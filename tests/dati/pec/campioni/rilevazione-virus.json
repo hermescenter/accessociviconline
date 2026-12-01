@@ -1,0 +1,16 @@
+{
+ "tipo": "rilevazione-virus",
+ "riferimento": "<aco-2027-7k3q9m.1700000000.42@pec.esempio.it>",
+ "problemi": [],
+ "daticert": {
+  "tipo": "rilevazione-virus",
+  "errore": "virus",
+  "id_pec": "opec210.20270302103102.00008.01.1.1@pec.gestore.example",
+  "msgid": "<aco-2027-7k3q9m.1700000000.42@pec.esempio.it>",
+  "consegnato_a": null,
+  "data_certificata": "2027-03-02T10:31:02+01:00",
+  "errore_esteso": null
+ },
+ "postacert": false,
+ "firmato": true
+}

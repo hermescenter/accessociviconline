@@ -1,0 +1,84 @@
+From: "Per conto di: ricerca@pec.esempio.it" <posta-certificata@pec.gestore.example>
+To: ricerca@pec.esempio.it
+Subject: CONSEGNA: Istanza di accesso civico generalizzato [ACO-2027-7K3Q9M]
+Date: Tue, 02 Mar 2027 10:31:02 +0100
+Message-ID: <opec210.20270302103102.00004.01.1.1@pec.gestore.example>
+X-Ricevuta: avvenuta-consegna
+X-Riferimento-Message-ID: <aco-2027-7k3q9m.1700000000.42@pec.esempio.it>
+X-TipoRicevuta: completa
+MIME-Version: 1.0
+Content-Type: multipart/signed; protocol="application/x-pkcs7-signature"; micalg="sha-256"; boundary="===============0875400736713462624=="
+
+This is an S/MIME signed message
+
+--===============0875400736713462624==
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============1026823561659035221=="
+
+--===============1026823561659035221==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Ricevuta di avvenuta-consegna
+Il messaggio "Istanza di accesso civico generalizzato [ACO-2027-7K3Q9M]" invi=
+ato da "ricerca@pec.esempio.it" il 02/03/2027 alle ore 10:31:02 ...
+Identificativo: opec210.20270302103102.00004.01.1.1@pec.gestore.example
+
+--===============1026823561659035221==
+Content-Type: message/rfc822
+Content-Transfer-Encoding: 8bit
+Content-Disposition: attachment; filename="postacert.eml"
+MIME-Version: 1.0
+
+Subject: x
+
+corpo
+
+--===============1026823561659035221==
+Content-Type: application/xml
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="daticert.xml"
+MIME-Version: 1.0
+
+PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHBvc3RhY2VydCB0aXBvPSJh
+dnZlbnV0YS1jb25zZWduYSIgZXJyb3JlPSJuZXNzdW5vIj4KICA8aW50ZXN0YXppb25lPgogICAg
+PG1pdHRlbnRlPnJpY2VyY2FAcGVjLmVzZW1waW8uaXQ8L21pdHRlbnRlPgogICAgPGRlc3RpbmF0
+YXJpIHRpcG89ImNlcnRpZmljYXRvIj5wcm90b2NvbGxvQHBlYy5jb211bmUuZXNlbXBpby5pdDwv
+ZGVzdGluYXRhcmk+CiAgICA8cmlzcG9zdGU+cmljZXJjYUBwZWMuZXNlbXBpby5pdDwvcmlzcG9z
+dGU+CiAgICA8b2dnZXR0bz5Jc3RhbnphIGRpIGFjY2Vzc28gY2l2aWNvIGdlbmVyYWxpenphdG8g
+W0FDTy0yMDI3LTdLM1E5TV08L29nZ2V0dG8+CiAgPC9pbnRlc3RhemlvbmU+CiAgPGRhdGk+CiAg
+ICA8Z2VzdG9yZS1lbWl0dGVudGU+R0VTVE9SRSBGSU5UTyBTLnAuQS48L2dlc3RvcmUtZW1pdHRl
+bnRlPgogICAgPGRhdGEgem9uYT0iKzAxMDAiPgogICAgICA8Z2lvcm5vPjAyLzAzLzIwMjc8L2dp
+b3Jubz4KICAgICAgPG9yYT4xMDozMTowMjwvb3JhPgogICAgPC9kYXRhPgogICAgPGlkZW50aWZp
+Y2F0aXZvPm9wZWMyMTAuMjAyNzAzMDIxMDMxMDIuMDAwMDQuMDEuMS4xQHBlYy5nZXN0b3JlLmV4
+YW1wbGU8L2lkZW50aWZpY2F0aXZvPgogICAgPG1zZ2lkPiZsdDthY28tMjAyNy03azNxOW0uMTcw
+MDAwMDAwMC40MkBwZWMuZXNlbXBpby5pdCZndDs8L21zZ2lkPgogICAgPHJpY2V2dXRhIHRpcG89
+ImNvbXBsZXRhIiAvPgogICAgPGNvbnNlZ25hPnByb3RvY29sbG9AcGVjLmNvbXVuZS5lc2VtcGlv
+Lml0PC9jb25zZWduYT4KICA8L2RhdGk+CjwvcG9zdGFjZXJ0Pgo=
+
+--===============1026823561659035221==--
+
+--===============0875400736713462624==
+Content-Type: application/x-pkcs7-signature; name="smime.p7s"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="smime.p7s"
+
+MIIDAwYJKoZIhvcNAQcCoIIC9DCCAvACAQExDzANBglghkgBZQMEAgEFADALBgkq
+hkiG9w0BBwGgggFvMIIBazCCARGgAwIBAgIUQ6kwT/Vgm9tPju9YnBBAvPXax5kw
+CgYIKoZIzj0EAwIwLzELMAkGA1UEBhMCSVQxIDAeBgNVBAMMF0NBIGZpbnRhIGRl
+bCBjb3JwdXMgUEVDMCAXDTIwMDEwMTAwMDAwMFoYDzIxMTkxMjA4MDAwMDAwWjA6
+MQswCQYDVQQGEwJJVDErMCkGA1UEAwwiR2VzdG9yZSBQRUMgZmludG8gLSBmaXJt
+YSByaWNldnV0ZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLhq/EPM2Ct1Ph9c
+c1zxOVKSqZDAOoMXMRt6KVbFfzOp1CUaIBHanhdPu1035jl3dPuAA0vgexl8Ec4o
+vvMnrIEwCgYIKoZIzj0EAwIDSAAwRQIgR+WJzsRsZwoDYQrMkmQ4OFc7QaehqFKe
+jrch2qe0XsgCIQDj/5yq4qryAQoUAoqFbU8AypdBtuUvxvGy+etw9lZUoTGCAVgw
+ggFUAgEBMEcwLzELMAkGA1UEBhMCSVQxIDAeBgNVBAMMF0NBIGZpbnRhIGRlbCBj
+b3JwdXMgUEVDAhRDqTBP9WCb20+O71icEEC89drHmTANBglghkgBZQMEAgEFAKCB
+oTAYBgkqhkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEy
+MDExODQwMzJaMC8GCSqGSIb3DQEJBDEiBCCKU5zKWXu7AdB6/6vA20hfxNpJtIqo
+qImevFpOCjjFWjA2BgkqhkiG9w0BCQ8xKTAnMAsGCWCGSAFlAwQBKjALBglghkgB
+ZQMEARYwCwYJYIZIAWUDBAECMAoGCCqGSM49BAMCBEcwRQIgJ3UhYuSicgMxJ43J
+COL8ddg4B8A/7bT024udXsLaxNACIQCRPAic6cfS8RNPgIsM2REA7vpWyz97RzJW
+I/oaIiEQIw==
+
+--===============0875400736713462624==--

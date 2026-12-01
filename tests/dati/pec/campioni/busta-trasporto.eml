@@ -1,0 +1,91 @@
+From: "Per conto di: protocollo@pec.comune.esempio.it" <posta-certificata@pec.ente.example>
+To: ricerca@pec.esempio.it
+Subject: POSTA CERTIFICATA: Re: Istanza di accesso civico generalizzato [ACO-2027-7K3Q9M]
+Date: Wed, 10 Mar 2027 11:00:00 +0000
+Message-ID: <opec299.20270310110000.00014.02.1.1@pec.ente.example>
+X-Trasporto: posta-certificata
+Reply-To: protocollo@pec.comune.esempio.it
+MIME-Version: 1.0
+Content-Type: multipart/signed; protocol="application/x-pkcs7-signature"; micalg="sha-256"; boundary="===============2807890500135808238=="
+
+This is an S/MIME signed message
+
+--===============2807890500135808238==
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============2808554933010540712=="
+
+--===============2808554933010540712==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Messaggio di posta certificata
+Il giorno 10/03/2027 alle ore 11:00:00 il messaggio "Re: Istanza di accesso c=
+ivico generalizzato [ACO-2027-7K3Q9M]" =C3=A8 stato inviato da "protocollo@pe=
+c.comune.esempio.it"
+
+--===============2808554933010540712==
+Content-Type: message/rfc822
+Content-Transfer-Encoding: 8bit
+Content-Disposition: attachment; filename="postacert.eml"
+MIME-Version: 1.0
+
+From: protocollo@pec.comune.esempio.it
+To: ricerca@pec.esempio.it
+Subject: Re: Istanza di accesso civico generalizzato [ACO-2027-7K3Q9M]
+Message-ID: <179615043234.2428051.11671626123642358094@pec.ente.example>
+Date: Wed, 10 Mar 2027 11:00:00 +0000
+In-Reply-To: <aco-2027-7k3q9m.1700000000.42@pec.esempio.it>
+References: <aco-2027-7k3q9m.1700000000.42@pec.esempio.it>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Si trasmettono i documenti.
+
+--===============2808554933010540712==
+Content-Type: application/xml
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="daticert.xml"
+MIME-Version: 1.0
+
+PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHBvc3RhY2VydCB0aXBvPSJw
+b3N0YS1jZXJ0aWZpY2F0YSIgZXJyb3JlPSJuZXNzdW5vIj4KICA8aW50ZXN0YXppb25lPgogICAg
+PG1pdHRlbnRlPnByb3RvY29sbG9AcGVjLmNvbXVuZS5lc2VtcGlvLml0PC9taXR0ZW50ZT4KICAg
+IDxkZXN0aW5hdGFyaSB0aXBvPSJjZXJ0aWZpY2F0byI+cmljZXJjYUBwZWMuZXNlbXBpby5pdDwv
+ZGVzdGluYXRhcmk+CiAgICA8cmlzcG9zdGU+cHJvdG9jb2xsb0BwZWMuY29tdW5lLmVzZW1waW8u
+aXQ8L3Jpc3Bvc3RlPgogICAgPG9nZ2V0dG8+UmU6IElzdGFuemEgZGkgYWNjZXNzbyBjaXZpY28g
+Z2VuZXJhbGl6emF0byBbQUNPLTIwMjctN0szUTlNXTwvb2dnZXR0bz4KICA8L2ludGVzdGF6aW9u
+ZT4KICA8ZGF0aT4KICAgIDxnZXN0b3JlLWVtaXR0ZW50ZT5HRVNUT1JFIEZJTlRPIFMucC5BLjwv
+Z2VzdG9yZS1lbWl0dGVudGU+CiAgICA8ZGF0YSB6b25hPSIrMDEwMCI+CiAgICAgIDxnaW9ybm8+
+MTAvMDMvMjAyNzwvZ2lvcm5vPgogICAgICA8b3JhPjExOjAwOjAwPC9vcmE+CiAgICA8L2RhdGE+
+CiAgICA8aWRlbnRpZmljYXRpdm8+b3BlYzI5OS4yMDI3MDMxMDExMDAwMC4wMDAxNC4wMi4xLjFA
+cGVjLmVudGUuZXhhbXBsZTwvaWRlbnRpZmljYXRpdm8+CiAgICA8bXNnaWQ+Jmx0OzE3OTYxNTA0
+MzIzNC4yNDI4MDUxLjExNjcxNjI2MTIzNjQyMzU4MDk0QHBlYy5lbnRlLmV4YW1wbGUmZ3Q7PC9t
+c2dpZD4KICA8L2RhdGk+CjwvcG9zdGFjZXJ0Pgo=
+
+--===============2808554933010540712==--
+
+--===============2807890500135808238==
+Content-Type: application/x-pkcs7-signature; name="smime.p7s"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="smime.p7s"
+
+MIIDAwYJKoZIhvcNAQcCoIIC9DCCAvACAQExDzANBglghkgBZQMEAgEFADALBgkq
+hkiG9w0BBwGgggFvMIIBazCCARGgAwIBAgIUQ6kwT/Vgm9tPju9YnBBAvPXax5kw
+CgYIKoZIzj0EAwIwLzELMAkGA1UEBhMCSVQxIDAeBgNVBAMMF0NBIGZpbnRhIGRl
+bCBjb3JwdXMgUEVDMCAXDTIwMDEwMTAwMDAwMFoYDzIxMTkxMjA4MDAwMDAwWjA6
+MQswCQYDVQQGEwJJVDErMCkGA1UEAwwiR2VzdG9yZSBQRUMgZmludG8gLSBmaXJt
+YSByaWNldnV0ZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLhq/EPM2Ct1Ph9c
+c1zxOVKSqZDAOoMXMRt6KVbFfzOp1CUaIBHanhdPu1035jl3dPuAA0vgexl8Ec4o
+vvMnrIEwCgYIKoZIzj0EAwIDSAAwRQIgR+WJzsRsZwoDYQrMkmQ4OFc7QaehqFKe
+jrch2qe0XsgCIQDj/5yq4qryAQoUAoqFbU8AypdBtuUvxvGy+etw9lZUoTGCAVgw
+ggFUAgEBMEcwLzELMAkGA1UEBhMCSVQxIDAeBgNVBAMMF0NBIGZpbnRhIGRlbCBj
+b3JwdXMgUEVDAhRDqTBP9WCb20+O71icEEC89drHmTANBglghkgBZQMEAgEFAKCB
+oTAYBgkqhkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEy
+MDExODQwMzJaMC8GCSqGSIb3DQEJBDEiBCAVOaHvujNSCcpPxwQy2jmDm3zT+Y0q
+F1H73PszvMRZUTA2BgkqhkiG9w0BCQ8xKTAnMAsGCWCGSAFlAwQBKjALBglghkgB
+ZQMEARYwCwYJYIZIAWUDBAECMAoGCCqGSM49BAMCBEcwRQIgKk+Ppo2EtMPu+yQU
+sD0Uqj/xN4lZ85I6wrRvwNRlcekCIQDdufuVqYggSyIr75op7e9AjeDOxwHgfuSj
+2x4a+uKCXA==
+
+--===============2807890500135808238==--

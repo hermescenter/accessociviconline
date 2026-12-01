@@ -41,7 +41,7 @@ visione = ["onnxruntime>=1.18", "opencv-python-headless>=4.10"]
 ner = ["gliner>=0.2"]
 vlm = []
 firma-digitale = ["pyhanko[pkcs11]>=0.25,<1"]
-test = ["pytest>=8,<10", "pytest-django>=4.9,<5"]
+test = ["pytest>=8,<10", "pytest-django>=4.9,<5", "aiosmtpd>=1.4,<2"]
 
 [project.scripts]
 aco = "aco.cli.principale:main"
@@ -55,3 +55,5 @@ testpaths = ["tests"]
 pythonpath = ["src", "tests"]
 # _ambiente isola la cartella dati prima che pytest-django carichi le impostazioni
 addopts = "-p _ambiente --basetemp=.lavoro/pytest"
+markers = ["tls(modo): modalità TLS dei server PEC finti (ssl o starttls)"]
+filterwarnings = ["ignore:Session.login_data is deprecated"]

@@ -1,0 +1,16 @@
+{
+ "tipo": "posta-certificata",
+ "riferimento": "<179615043234.2428051.11671626123642358094@pec.ente.example>",
+ "problemi": [],
+ "daticert": {
+  "tipo": "posta-certificata",
+  "errore": "nessuno",
+  "id_pec": "opec299.20270310110000.00014.02.1.1@pec.ente.example",
+  "msgid": "<179615043234.2428051.11671626123642358094@pec.ente.example>",
+  "consegnato_a": null,
+  "data_certificata": "2027-03-10T11:00:00+01:00",
+  "errore_esteso": null
+ },
+ "postacert": true,
+ "firmato": true
+}

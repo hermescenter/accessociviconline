@@ -1,0 +1,51 @@
+From: "Per conto di: ricerca@pec.esempio.it" <posta-certificata@pec.gestore.example>
+To: ricerca@pec.esempio.it
+Subject: ACCETTAZIONE: Istanza di accesso civico generalizzato [ACO-2027-7K3Q9M]
+Date: Tue, 02 Mar 2027 10:31:02 +0100
+Message-ID: <opec210.20270302103102.00010.01.1.1@pec.gestore.example>
+X-Ricevuta: accettazione
+X-Riferimento-Message-ID: <aco-2027-7k3q9m.1700000000.42@pec.esempio.it>
+MIME-Version: 1.0
+Content-Type: multipart/signed; protocol="application/x-pkcs7-signature"; micalg="sha-256"; boundary="===============4872734857917112686=="
+
+This is an S/MIME signed message
+
+--===============4872734857917112686==
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============4813357535327777363=="
+
+--===============4813357535327777363==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Ricevuta di accettazione
+Il messaggio "Istanza di accesso civico generalizzato [ACO-2027-7K3Q9M]" invi=
+ato da "ricerca@pec.esempio.it" il 02/03/2027 alle ore 10:31:02 ...
+Identificativo: opec210.20270302103102.00010.01.1.1@pec.gestore.example
+
+--===============4813357535327777363==--
+
+--===============4872734857917112686==
+Content-Type: application/x-pkcs7-signature; name="smime.p7s"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="smime.p7s"
+
+MIIDBAYJKoZIhvcNAQcCoIIC9TCCAvECAQExDzANBglghkgBZQMEAgEFADALBgkq
+hkiG9w0BBwGgggFvMIIBazCCARGgAwIBAgIUQ6kwT/Vgm9tPju9YnBBAvPXax5kw
+CgYIKoZIzj0EAwIwLzELMAkGA1UEBhMCSVQxIDAeBgNVBAMMF0NBIGZpbnRhIGRl
+bCBjb3JwdXMgUEVDMCAXDTIwMDEwMTAwMDAwMFoYDzIxMTkxMjA4MDAwMDAwWjA6
+MQswCQYDVQQGEwJJVDErMCkGA1UEAwwiR2VzdG9yZSBQRUMgZmludG8gLSBmaXJt
+YSByaWNldnV0ZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLhq/EPM2Ct1Ph9c
+c1zxOVKSqZDAOoMXMRt6KVbFfzOp1CUaIBHanhdPu1035jl3dPuAA0vgexl8Ec4o
+vvMnrIEwCgYIKoZIzj0EAwIDSAAwRQIgR+WJzsRsZwoDYQrMkmQ4OFc7QaehqFKe
+jrch2qe0XsgCIQDj/5yq4qryAQoUAoqFbU8AypdBtuUvxvGy+etw9lZUoTGCAVkw
+ggFVAgEBMEcwLzELMAkGA1UEBhMCSVQxIDAeBgNVBAMMF0NBIGZpbnRhIGRlbCBj
+b3JwdXMgUEVDAhRDqTBP9WCb20+O71icEEC89drHmTANBglghkgBZQMEAgEFAKCB
+oTAYBgkqhkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEy
+MDExODQwMzJaMC8GCSqGSIb3DQEJBDEiBCAE3lxipWpVoSU91GI/+fUofWpQZOi3
++3EHUK4Rz91cZzA2BgkqhkiG9w0BCQ8xKTAnMAsGCWCGSAFlAwQBKjALBglghkgB
+ZQMEARYwCwYJYIZIAWUDBAECMAoGCCqGSM49BAMCBEgwRgIhALI9IitY5zPETqLo
+CmtFQWxFA4DYr19PRsfSa2MvEGfuAiEA0mJ6vGi8454oBqh2F4T4htYjawbS4LWt
+FHZpQuu5yCw=
+
+--===============4872734857917112686==--

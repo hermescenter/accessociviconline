@@ -1,0 +1,16 @@
+{
+ "tipo": "avvenuta-consegna",
+ "riferimento": "<aco-2027-7k3q9m.1700000000.42@pec.esempio.it>",
+ "problemi": [],
+ "daticert": {
+  "tipo": "avvenuta-consegna",
+  "errore": "nessuno",
+  "id_pec": "opec210.20270302103102.00004.01.1.1@pec.gestore.example",
+  "msgid": "<aco-2027-7k3q9m.1700000000.42@pec.esempio.it>",
+  "consegnato_a": "protocollo@pec.comune.esempio.it",
+  "data_certificata": "2027-03-02T10:31:02+01:00",
+  "errore_esteso": null
+ },
+ "postacert": true,
+ "firmato": true
+}

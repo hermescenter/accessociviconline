@@ -1,0 +1,87 @@
+From: "Per conto di: ufficio@comune.esempio.it" <posta-certificata@pec.ente.example>
+To: ricerca@pec.esempio.it
+Subject: POSTA CERTIFICATA: Risposta da posta ordinaria
+Date: Wed, 10 Mar 2027 11:00:00 +0000
+Message-ID: <opec299.20270310110000.00015.02.1.1@pec.ente.example>
+X-Trasporto: errore
+Reply-To: ufficio@comune.esempio.it
+MIME-Version: 1.0
+Content-Type: multipart/signed; protocol="application/x-pkcs7-signature"; micalg="sha-256"; boundary="===============8933684223699373850=="
+
+This is an S/MIME signed message
+
+--===============8933684223699373850==
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============1540967112789151855=="
+
+--===============1540967112789151855==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Messaggio di posta certificata
+Il giorno 10/03/2027 alle ore 11:00:00 il messaggio "Risposta da posta ordina=
+ria" =C3=A8 stato inviato da "ufficio@comune.esempio.it"
+
+--===============1540967112789151855==
+Content-Type: message/rfc822
+Content-Transfer-Encoding: 8bit
+Content-Disposition: attachment; filename="postacert.eml"
+MIME-Version: 1.0
+
+From: ufficio@comune.esempio.it
+To: ricerca@pec.esempio.it
+Subject: Risposta da posta ordinaria
+Message-ID: <179615043235.2428051.1741062058046880725@pec.ente.example>
+Date: Wed, 10 Mar 2027 11:00:00 +0000
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Messaggio non PEC
+
+--===============1540967112789151855==
+Content-Type: application/xml
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="daticert.xml"
+MIME-Version: 1.0
+
+PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHBvc3RhY2VydCB0aXBvPSJl
+cnJvcmUiIGVycm9yZT0ibmVzc3VubyI+CiAgPGludGVzdGF6aW9uZT4KICAgIDxtaXR0ZW50ZT51
+ZmZpY2lvQGNvbXVuZS5lc2VtcGlvLml0PC9taXR0ZW50ZT4KICAgIDxkZXN0aW5hdGFyaSB0aXBv
+PSJjZXJ0aWZpY2F0byI+cmljZXJjYUBwZWMuZXNlbXBpby5pdDwvZGVzdGluYXRhcmk+CiAgICA8
+cmlzcG9zdGU+dWZmaWNpb0Bjb211bmUuZXNlbXBpby5pdDwvcmlzcG9zdGU+CiAgICA8b2dnZXR0
+bz5SaXNwb3N0YSBkYSBwb3N0YSBvcmRpbmFyaWE8L29nZ2V0dG8+CiAgPC9pbnRlc3RhemlvbmU+
+CiAgPGRhdGk+CiAgICA8Z2VzdG9yZS1lbWl0dGVudGU+R0VTVE9SRSBGSU5UTyBTLnAuQS48L2dl
+c3RvcmUtZW1pdHRlbnRlPgogICAgPGRhdGEgem9uYT0iKzAxMDAiPgogICAgICA8Z2lvcm5vPjEw
+LzAzLzIwMjc8L2dpb3Jubz4KICAgICAgPG9yYT4xMTowMDowMDwvb3JhPgogICAgPC9kYXRhPgog
+ICAgPGlkZW50aWZpY2F0aXZvPm9wZWMyOTkuMjAyNzAzMTAxMTAwMDAuMDAwMTUuMDIuMS4xQHBl
+Yy5lbnRlLmV4YW1wbGU8L2lkZW50aWZpY2F0aXZvPgogICAgPG1zZ2lkPiZsdDsxNzk2MTUwNDMy
+MzUuMjQyODA1MS4xNzQxMDYyMDU4MDQ2ODgwNzI1QHBlYy5lbnRlLmV4YW1wbGUmZ3Q7PC9tc2dp
+ZD4KICA8L2RhdGk+CjwvcG9zdGFjZXJ0Pgo=
+
+--===============1540967112789151855==--
+
+--===============8933684223699373850==
+Content-Type: application/x-pkcs7-signature; name="smime.p7s"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="smime.p7s"
+
+MIIDAgYJKoZIhvcNAQcCoIIC8zCCAu8CAQExDzANBglghkgBZQMEAgEFADALBgkq
+hkiG9w0BBwGgggFvMIIBazCCARGgAwIBAgIUQ6kwT/Vgm9tPju9YnBBAvPXax5kw
+CgYIKoZIzj0EAwIwLzELMAkGA1UEBhMCSVQxIDAeBgNVBAMMF0NBIGZpbnRhIGRl
+bCBjb3JwdXMgUEVDMCAXDTIwMDEwMTAwMDAwMFoYDzIxMTkxMjA4MDAwMDAwWjA6
+MQswCQYDVQQGEwJJVDErMCkGA1UEAwwiR2VzdG9yZSBQRUMgZmludG8gLSBmaXJt
+YSByaWNldnV0ZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLhq/EPM2Ct1Ph9c
+c1zxOVKSqZDAOoMXMRt6KVbFfzOp1CUaIBHanhdPu1035jl3dPuAA0vgexl8Ec4o
+vvMnrIEwCgYIKoZIzj0EAwIDSAAwRQIgR+WJzsRsZwoDYQrMkmQ4OFc7QaehqFKe
+jrch2qe0XsgCIQDj/5yq4qryAQoUAoqFbU8AypdBtuUvxvGy+etw9lZUoTGCAVcw
+ggFTAgEBMEcwLzELMAkGA1UEBhMCSVQxIDAeBgNVBAMMF0NBIGZpbnRhIGRlbCBj
+b3JwdXMgUEVDAhRDqTBP9WCb20+O71icEEC89drHmTANBglghkgBZQMEAgEFAKCB
+oTAYBgkqhkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEy
+MDExODQwMzJaMC8GCSqGSIb3DQEJBDEiBCB7mxiYGPjs+QXFRzy3RxvGlteiGYE0
+SFQh9RVq6HeoLDA2BgkqhkiG9w0BCQ8xKTAnMAsGCWCGSAFlAwQBKjALBglghkgB
+ZQMEARYwCwYJYIZIAWUDBAECMAoGCCqGSM49BAMCBEYwRAIgAxElgP8/U7Qncebf
+ieE2QULJ+n3Ks+YZm2jILQ2RI6sCIE2UdV2EWeDXMCWj22zKXAPQea52nq4Zx5XZ
++N56dMsG
+
+--===============8933684223699373850==--

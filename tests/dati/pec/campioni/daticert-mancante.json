@@ -1,0 +1,18 @@
+{
+ "tipo": "accettazione",
+ "riferimento": "<aco-2027-7k3q9m.1700000000.42@pec.esempio.it>",
+ "problemi": [
+  "daticert_mancante"
+ ],
+ "daticert": {
+  "tipo": null,
+  "errore": null,
+  "id_pec": null,
+  "msgid": null,
+  "consegnato_a": null,
+  "data_certificata": null,
+  "errore_esteso": null
+ },
+ "postacert": false,
+ "firmato": true
+}

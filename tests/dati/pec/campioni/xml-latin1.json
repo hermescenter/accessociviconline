@@ -1,0 +1,18 @@
+{
+ "tipo": "accettazione",
+ "riferimento": "<aco-2027-7k3q9m.1700000000.42@pec.esempio.it>",
+ "problemi": [
+  "xml_recuperato"
+ ],
+ "daticert": {
+  "tipo": "accettazione",
+  "errore": "nessuno",
+  "id_pec": "opec.latin1@pec.gestore.example",
+  "msgid": "<aco-2027-7k3q9m.1700000000.42@pec.esempio.it>",
+  "consegnato_a": null,
+  "data_certificata": "2027-03-02T10:00:00+01:00",
+  "errore_esteso": null
+ },
+ "postacert": false,
+ "firmato": true
+}

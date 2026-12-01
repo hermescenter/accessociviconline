@@ -1,0 +1,89 @@
+From: "Per conto di: protocollo@pec.comune.esempio.it" <posta-certificata@pec.ente.example>
+To: ricerca@pec.esempio.it
+Subject: POSTA CERTIFICATA: Risposta all'istanza: perché è così
+Date: Wed, 10 Mar 2027 11:00:00 +0000
+Message-ID: <opec299.20270310110000.00016.02.1.1@pec.ente.example>
+X-Trasporto: posta-certificata
+Reply-To: protocollo@pec.comune.esempio.it
+MIME-Version: 1.0
+Content-Type: multipart/signed; protocol="application/x-pkcs7-signature"; micalg="sha-256"; boundary="===============7776620566581884789=="
+
+This is an S/MIME signed message
+
+--===============7776620566581884789==
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============4725745016788948261=="
+
+--===============4725745016788948261==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Messaggio di posta certificata
+Il giorno 10/03/2027 alle ore 11:00:00 il messaggio "Risposta all'istanza: pe=
+rch=C3=A9 =C3=A8 cos=C3=AC" =C3=A8 stato inviato da "protocollo@pec.comune.es=
+empio.it"
+
+--===============4725745016788948261==
+Content-Type: message/rfc822
+Content-Transfer-Encoding: 8bit
+Content-Disposition: attachment; filename="postacert.eml"
+MIME-Version: 1.0
+
+From: protocollo@pec.comune.esempio.it
+To: ricerca@pec.esempio.it
+Subject: Risposta all'istanza: =?utf-8?q?perch=C3=A9_=C3=A8_cos=C3=AC?=
+Message-ID: <179615043236.2428051.1382850335136087686@pec.ente.example>
+Date: Wed, 10 Mar 2027 11:00:00 +0000
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+ACO-2027-7K3Q9M
+
+--===============4725745016788948261==
+Content-Type: application/xml
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="daticert.xml"
+MIME-Version: 1.0
+
+PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHBvc3RhY2VydCB0aXBvPSJw
+b3N0YS1jZXJ0aWZpY2F0YSIgZXJyb3JlPSJuZXNzdW5vIj4KICA8aW50ZXN0YXppb25lPgogICAg
+PG1pdHRlbnRlPnByb3RvY29sbG9AcGVjLmNvbXVuZS5lc2VtcGlvLml0PC9taXR0ZW50ZT4KICAg
+IDxkZXN0aW5hdGFyaSB0aXBvPSJjZXJ0aWZpY2F0byI+cmljZXJjYUBwZWMuZXNlbXBpby5pdDwv
+ZGVzdGluYXRhcmk+CiAgICA8cmlzcG9zdGU+cHJvdG9jb2xsb0BwZWMuY29tdW5lLmVzZW1waW8u
+aXQ8L3Jpc3Bvc3RlPgogICAgPG9nZ2V0dG8+UmlzcG9zdGEgYWxsJ2lzdGFuemE6IHBlcmNow6kg
+w6ggY29zw6w8L29nZ2V0dG8+CiAgPC9pbnRlc3RhemlvbmU+CiAgPGRhdGk+CiAgICA8Z2VzdG9y
+ZS1lbWl0dGVudGU+R0VTVE9SRSBGSU5UTyBTLnAuQS48L2dlc3RvcmUtZW1pdHRlbnRlPgogICAg
+PGRhdGEgem9uYT0iKzAxMDAiPgogICAgICA8Z2lvcm5vPjEwLzAzLzIwMjc8L2dpb3Jubz4KICAg
+ICAgPG9yYT4xMTowMDowMDwvb3JhPgogICAgPC9kYXRhPgogICAgPGlkZW50aWZpY2F0aXZvPm9w
+ZWMyOTkuMjAyNzAzMTAxMTAwMDAuMDAwMTYuMDIuMS4xQHBlYy5lbnRlLmV4YW1wbGU8L2lkZW50
+aWZpY2F0aXZvPgogICAgPG1zZ2lkPiZsdDsxNzk2MTUwNDMyMzYuMjQyODA1MS4xMzgyODUwMzM1
+MTM2MDg3Njg2QHBlYy5lbnRlLmV4YW1wbGUmZ3Q7PC9tc2dpZD4KICA8L2RhdGk+CjwvcG9zdGFj
+ZXJ0Pgo=
+
+--===============4725745016788948261==--
+
+--===============7776620566581884789==
+Content-Type: application/x-pkcs7-signature; name="smime.p7s"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="smime.p7s"
+
+MIIDBAYJKoZIhvcNAQcCoIIC9TCCAvECAQExDzANBglghkgBZQMEAgEFADALBgkq
+hkiG9w0BBwGgggFvMIIBazCCARGgAwIBAgIUQ6kwT/Vgm9tPju9YnBBAvPXax5kw
+CgYIKoZIzj0EAwIwLzELMAkGA1UEBhMCSVQxIDAeBgNVBAMMF0NBIGZpbnRhIGRl
+bCBjb3JwdXMgUEVDMCAXDTIwMDEwMTAwMDAwMFoYDzIxMTkxMjA4MDAwMDAwWjA6
+MQswCQYDVQQGEwJJVDErMCkGA1UEAwwiR2VzdG9yZSBQRUMgZmludG8gLSBmaXJt
+YSByaWNldnV0ZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLhq/EPM2Ct1Ph9c
+c1zxOVKSqZDAOoMXMRt6KVbFfzOp1CUaIBHanhdPu1035jl3dPuAA0vgexl8Ec4o
+vvMnrIEwCgYIKoZIzj0EAwIDSAAwRQIgR+WJzsRsZwoDYQrMkmQ4OFc7QaehqFKe
+jrch2qe0XsgCIQDj/5yq4qryAQoUAoqFbU8AypdBtuUvxvGy+etw9lZUoTGCAVkw
+ggFVAgEBMEcwLzELMAkGA1UEBhMCSVQxIDAeBgNVBAMMF0NBIGZpbnRhIGRlbCBj
+b3JwdXMgUEVDAhRDqTBP9WCb20+O71icEEC89drHmTANBglghkgBZQMEAgEFAKCB
+oTAYBgkqhkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEy
+MDExODQwMzJaMC8GCSqGSIb3DQEJBDEiBCAq9m5xHaJcumzgBhknyTXymFvTcMdy
+UxAQYQzbiHFahDA2BgkqhkiG9w0BCQ8xKTAnMAsGCWCGSAFlAwQBKjALBglghkgB
+ZQMEARYwCwYJYIZIAWUDBAECMAoGCCqGSM49BAMCBEgwRgIhAJM3BXvlrtpKWepR
+Zp6aJXN89TfW/q9in9SufBpp0+CxAiEAu8MrreM2FzcjkLEako2cKcSfabjznnME
+11oEKruXjVg=
+
+--===============7776620566581884789==--

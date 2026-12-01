@@ -1,0 +1,2 @@
+# Corpus PEC: bytes esatti, firme e sha256 non devono cambiare
+tests/dati/pec/campioni/*.eml -text
