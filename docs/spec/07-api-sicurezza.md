@@ -5,7 +5,7 @@ description: "API pubbliche e private (risorse, endpoint, token, ruoli, webhook,
 
 # 07 — API, sicurezza e privacy
 
-**Versione 0.2 (1/12/2026), bozza per revisione.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
+**Versione 0.5 (1/12/2026), bozza per revisione; M4 in corso.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
 
 Convenzioni:
 - i requisiti hanno un codice: `API-Rnn` (API), `SEC-Rnn` (sicurezza), `PRIV-Rnn` (privacy);
@@ -395,3 +395,6 @@ In modalità locale (12) valgono le eccezioni di 12 LOC-R43 (un solo utente, asc
 Correzioni del 1/12/2026 (sera): SEC-R01 senza secondo store (un solo `segreti.env` del worker, riletto all'uso per le password dei richiedenti); SEC-R02 con file distinti per web e worker; SEC-R18 con 2FA per ogni approvazione; API-R15 con seconda firma da un amministratore diverso e casi senza secondo amministratore o in locale. [superato dalle decisioni G e E del 1/12/2026 e dalla revisione G+J: nessuna 2FA, una sola approvazione del proprietario, password PEC in `dati.db`]
 
 **Revisione 1/12/2026 (decisioni G e J, «easy life»).** Tolta la 2FA ovunque (SEC-R18 riscritta, `django-otp` tolto dalla tabella § 1, endpoint e ruoli senza 2FA; le approvazioni restano solo da sessione web). Tolta ogni cifratura di base dati e file: SEC-R06..R09 riscritti (permessi `0600`/`0700`, file privati nell'archivio con `privato = 1`, niente chiave master), SEC-R04 senza busta X25519, SEC-R01b senza `segreti.env.enc`, PRIV-R09 con cancellazione del file al posto della cancellazione crittografica. La verifica S/MIME delle ricevute PEC (02) non è cifratura e resta.
+
+### 0.5 (1/12/2026) — M4
+Attuati § 4.1, § 4.2 (senza PATCH e webhook), § 5.1 (API-R16..R20); in più `GET /pub/enti?testo=`, `GET /pub/registro`, `GET/POST /classificazioni` (richiesti da 13). Esempi in `docs/api.md`.

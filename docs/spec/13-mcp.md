@@ -5,7 +5,7 @@ description: "Interfaccia MCP (Model Context Protocol) accanto alle API: SDK uff
 
 # 13 — Interfaccia MCP
 
-**Versione 0.2 (1/12/2026), bozza per revisione.** Attua la decisione di Fabio del 1/12/2026 (n. 4): «interfaccia MCP oltre alle API, stesse funzioni e permessi, pubblico in sola lettura e privato autenticato; invio, approvazioni e segnalazioni ANAC mai via MCP». Si appoggia su [07 — API e sicurezza](07-api-sicurezza.md) (endpoint, token, ruoli, audit) su [09 — Architettura](09-architettura-operativita.md) (processo `aco-web` sul server, WAL di ARC-R02), su [12 — Locale](12-locale-desktop.md) (processo unico, LOC-R30) e su [14 — Firma autografa](14-firma-autografa.md). Ruoli, stati ed esiti non si ridefiniscono qui: valgono 01, 03 e 07.
+**Versione 0.5 (1/12/2026), bozza per revisione; M4 in corso.** Attua la decisione di Fabio del 1/12/2026 (n. 4): «interfaccia MCP oltre alle API, stesse funzioni e permessi, pubblico in sola lettura e privato autenticato; invio, approvazioni e segnalazioni ANAC mai via MCP». Si appoggia su [07 — API e sicurezza](07-api-sicurezza.md) (endpoint, token, ruoli, audit) su [09 — Architettura](09-architettura-operativita.md) (processo `aco-web` sul server, WAL di ARC-R02), su [12 — Locale](12-locale-desktop.md) (processo unico, LOC-R30) e su [14 — Firma autografa](14-firma-autografa.md). Ruoli, stati ed esiti non si ridefiniscono qui: valgono 01, 03 e 07.
 
 **Nome del comando.** Il comando installato è `accessocivico` (12); `aco` è un alias breve installato insieme e usato in questa sezione e in 09 [proposta per Fabio]. `aco mcp` = `accessocivico mcp`, `aco serve` = `accessocivico serve`.
 
@@ -285,3 +285,6 @@ Nessun punto scartato come infondato.
 **Revisione 1/12/2026 (E — ruoli).** Tolti `operatore`/`revisore_legale` dai requisiti: agisce il proprietario della campagna; la revisione legale è un'attività, non un ruolo.
 
 **Revisione avversaria 1/12/2026.** MCP-R18 riscritto (bozza di pratica + rimando a R18b, `crea_bozza_pratica` come proposta per Fabio); `operatore`/`proprietario` sostituiti con `utente` nelle tabelle, in MCP-R10, R19 e CA-12; rimando alla pseudonimizzazione corretto (05 LLM-R70..R72); prenotazione della coda e costi (05 LLM-R24b, R24c); refuso in R18b; fatti esterni marcati [da verificare].
+
+### 0.5 (1/12/2026) — M4
+Attuato il trasporto stdio (`aco mcp`) con profilo pubblico e privato in lettura e la coda MCP-R18b; MCP-R17 verificato con un test sugli import. Da fare: HTTP con token, `prova_campagna`, `crea_bozza_pratica`, tabella `audit`.

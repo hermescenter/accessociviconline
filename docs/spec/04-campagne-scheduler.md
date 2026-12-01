@@ -5,7 +5,7 @@ description: "Come si carica una campagna, la prova a secco, il calendario di in
 
 # 04 — Campagne e scheduler
 
-**Versione 0.2 (1/12/2026).** Riferimenti: [Politica di invio](../limiti-di-invio.md) (fonte dei limiti numerici), [Specifica](../specifica.md) § 7-8, `DECISIONI.md` (1/12/2026: al massimo 1 richiesta a settimana per ente, su tutta la piattaforma). Se un numero qui e nella politica di invio non coincide, vale la politica di invio e questo file va corretto.
+**Versione 0.4 (1/12/2026), M4 in corso.** Riferimenti: [Politica di invio](../limiti-di-invio.md) (fonte dei limiti numerici), [Specifica](../specifica.md) § 7-8, `DECISIONI.md` (1/12/2026: al massimo 1 richiesta a settimana per ente, su tutta la piattaforma). Se un numero qui e nella politica di invio non coincide, vale la politica di invio e questo file va corretto.
 
 Prefisso dei requisiti: **CAM-** (campagne), **SCH-** (scheduler), **LIM-** (limiti).
 
@@ -300,3 +300,6 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 **Revisione 1/12/2026 (D, E — ruoli).** Slot senza settimana ISO (parametro unico N giorni, D-01); `operatore` sostituito da proprietario della campagna / amministratore.
 
 **Revisione 1/12/2026 (decisioni H e I di Fabio, 1/12/2026).** LIM-10 con tre limiti per casella configurabili (minuto, ora, giorno), nuovo LIM-11 (pausa dopo errore di limite del fornitore), SCH-R40 allineato a 02 PEC-R18e, nuovo SCH-R42 (somma dei limiti, capacità delle caselle nella prova a secco).
+
+### 0.4 (1/12/2026) — M4
+Attuati §§ 2-4, 6, 8 (sospensione per irragionevolezza) con gli stati di 01 (`prova_a_secco`, `in_invio`, `completata`); calendario simulato condiviso fra prova a secco e `data_prevista` dell'API; approvazione solo del proprietario da web o CLI. Da fare: SCH-R21, anomalie PEC, priorità, webhook, Idempotency-Key (stato in index § 5).

@@ -334,3 +334,6 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 - **LLM-R62.** Un assistente esterno collegato via MCP (13) legge solo ciò che il suo token può leggere e non può inviare né approvare; non sostituisce la coda di revisione di questa sezione.
 
 - **Revisione 1/12/2026 (decisione J).** LLM-R19: `segreti.env` non cifrato, protezione con i permessi.
+
+### 0.8 (1/12/2026) — M4
+Prima attuazione: regole deterministiche, libreria `llm` come extra `[llm]` (non più `openai` diretto) e impostazione `llm_attivo` **spenta di default**; pacchetto `interpreta-v001` (istruzioni e schema) in `aco/risposte/istruzioni/`; controlli LLM-R20 su citazioni, link e date citate; coda MCP con prenotazione (LLM-R24b); conferma umana come riga separata (LLM-R42). Lo schema accetta i 12 tipi di § 3 (01 ne elencava 9).
