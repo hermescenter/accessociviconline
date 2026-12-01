@@ -187,3 +187,17 @@ def test_schema_ente_come_spec_01():
     e.refresh_from_db()
     assert e.dominio_pec == "pec.esempio.it"
     assert Ente.objects.filter(pec_istituzionale="prot@pec.esempio.it").exists()  # COLLATE NOCASE
+
+
+def test_tracciato_amministrazioni_txt():
+    """Il file «amministrazioni.txt» (TSV, cod_amm…) del portale IndicePA si riconosce da solo (verificato il 2/12/2026)."""
+    from aco.enti.indicepa import leggi_righe
+
+    tsv = ("﻿cod_amm\tdes_amm\tComune\tProvincia\tRegione\tsito_istituzionale\ttipologia_istat\tcf\t"
+           "mail1\ttipo_mail1\n"
+           "c_h501\tRoma Capitale\tRoma\tRM\tLazio\twww.comune.roma.it\tComuni\t02438750586\t"
+           "protocollo@pec.comune.roma.it\tPec\n"
+           "x_1\tAltro\tRoma\tRM\tLazio\t\tAltro\t1\tinfo@x.it\tAltro\n")
+    righe, dup = leggi_righe(tsv.encode())
+    assert dup == 0 and righe[0]["codice_ipa"] == "c_h501" and righe[0]["codice_fiscale"] == "02438750586"
+    assert righe[0]["pec_istituzionale"] == "protocollo@pec.comune.roma.it" and righe[1]["pec_istituzionale"] == ""

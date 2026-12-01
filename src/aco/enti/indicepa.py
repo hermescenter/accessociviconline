@@ -39,6 +39,20 @@ CAMPI_PREDEFINITI = {
     "mail": "Mail1",
     "mail_tipo": "Tipo_Mail1",
 }
+# Tracciato del file «amministrazioni.txt» (TSV) del portale open data IndicePA, verificato il 2/12/2026 sul
+# file del mirror di analisi-spesa-ict (sha256 in 06 § 2): si riconosce da solo se manca Codice_IPA.
+CAMPI_AMMINISTRAZIONI_TXT = {
+    "codice_ipa": "cod_amm",
+    "denominazione": "des_amm",
+    "codice_fiscale": "cf",
+    "categoria_ipa": "tipologia_istat",
+    "regione": "Regione",
+    "provincia": "Provincia",
+    "comune_istat": "-",  # il file ha solo il nome del comune
+    "sito_url": "sito_istituzionale",
+    "mail": "mail1",
+    "mail_tipo": "tipo_mail1",
+}
 # Campi il cui cambio finisce in ente_storico (ENT-R03)
 CAMPI_STORICI = ["denominazione", "codice_fiscale", "categoria_ipa", "regione", "provincia", "comune_istat",
                  "sito_url", "pec_istituzionale", "pec_tipo"]
@@ -111,6 +125,9 @@ def leggi_righe(contenuto: bytes) -> tuple[list[dict], int]:
     testo = contenuto.decode("utf-8-sig")
     m = campi()
     lettore = csv.DictReader(io.StringIO(testo), **_dialetto(testo))
+    if m["codice_ipa"] not in (lettore.fieldnames or []) and "cod_amm" in (lettore.fieldnames or []) \
+            and not os.environ.get("ACO_IPA_CAMPI"):
+        m = CAMPI_AMMINISTRAZIONI_TXT
     if m["codice_ipa"] not in (lettore.fieldnames or []):
         raise ErroreImport(f"colonna {m['codice_ipa']} assente: file non riconosciuto")
     righe, duplicati = {}, 0

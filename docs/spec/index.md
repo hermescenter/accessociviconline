@@ -5,7 +5,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 
 # Specifica tecnica
 
-**Versione 0.8 (2/12/2026), bozza per revisione; M1 e M2 implementati, M3, M4 e M5 in corso (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.9 (2/12/2026), bozza per revisione; M1 e M2 implementati, M3, M4, M5 e M6 in corso (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -153,6 +153,14 @@ Manca per chiudere M5:
 - code `anomalie_pec`, `bozze_legali`, `pubblicazione`, `mappatura_enti`, presa in carico (OPS-R02), scorciatoie (OPS-R06), firma disegnata (FIR-R31) e cursore della soglia (FIR-R07);
 - prova della casella con caselle PEC reali (le due che Fabio fornirà).
 
+**Stato di M6 (2/12/2026): integrazione con l'osservatorio (analisi-spesa-ict) provata fino alla prova a secco su enti reali; invii reali da fare.** 303 test pytest (2 nuovi). Fatto:
+- **client Python** `aco.client` (colla su `httpx`, già nella base; nessun metodo per approvare) e guida [Programmare una campagna via API](../campagna-via-api.md);
+- **PDF di prova per ente**: `GET /api/v1/campagne/{codice}/prova/{codice_ipa}.pdf`, lo stesso PDF che partirebbe con codice `ACO-PROVA`, senza blob né eventi (`pdf.genera(..., salva=False)`);
+- **import IndicePA dal file reale** «amministrazioni.txt» (TSV, `cod_amm`…, riconosciuto da solo; 23.775 enti, sha256 `ef7b1a8d…`): risolve in parte il [da verificare] di ENT-R04c; il CSV con `Codice_IPA` resta il formato predefinito;
+- nell'osservatorio `tools/accesso_civico/campagna_aco.py` costruisce la campagna da `persistenti.json` e si ferma alla prova a secco; prova del 2/12/2026 su un'istanza locale con richiedente fittizio: 20 enti reali, prova ok, 20/20 PDF corretti, nessuno slot, pratica o messaggio.
+
+Manca per chiudere M6: categoria IPA in codice (il TSV ha solo `tipologia_istat` in testo, quindi `ente_locale_o_regione` e i filtri per categoria non valgono su quel file), approvazione e invii reali (dopo il collaudo delle due caselle PEC di Fabio), lettura notturna degli esiti dall'osservatorio, webhook.
+
 MCP nell'MVP: entra in sola lettura perché costa poco (un modulo ≤ 400 righe che chiama le funzioni dell'API, 13 MCP-R03); se il montaggio nell'app Django ASGI [da verificare] o il peso delle dipendenze (11 § 8, punto 3) lo rendono costoso, slitta subito dopo l'MVP senza bloccarlo.
 
 **Fuori dall'MVP** (in ordine, vedi [roadmap](../roadmap.md)): LLM sulle risposte con coda di revisione (05); crawler di AT e dashboard della mappatura (06 § 3, § 5); campagne pubbliche, log pubblico, API e MCP pubblici, Telegram, statistiche trasversali (08, 10 § 8); difensore civico, potere sostitutivo, segnalazioni ANAC, firma PAdES (extra `[firma-digitale]`); invito a pubblicare (10 § 5); moduli degli enti (10 § 7); eseguibile Windows (12 LOC-R06); scala nazionale.
@@ -181,6 +189,8 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 | D-21 | primo account in modalità server: solo da terminale (`aco createsuperuser`, oggi) o codice monouso stampato da `aco init` da inserire in `/benvenuto/`? | solo da terminale | 08 § 11 |
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
+
+**Revisione 0.9 (2/12/2026, M6).** Stato di M6 in § 5: client, PDF di prova via API, import di «amministrazioni.txt», campagna dall'osservatorio.
 
 **Revisione 0.8 (2/12/2026).** Correzioni di M5 dalle revisioni (08 0.4); D-21 aggiunta.
 
