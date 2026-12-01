@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 import pytest
+from _ambiente import modo_ok
 
 from aco.core import config as c
 
@@ -23,17 +24,13 @@ def cartella(monkeypatch):
 def test_predefiniti(cartella):
     conf = c.carica(cartella)
     assert conf.porta == 8765 and conf.secret_key is None
-    assert stat_modo(cartella) == 0o700
-
-
-def stat_modo(p):
-    return os.stat(p).st_mode & 0o777
+    assert modo_ok(cartella, 0o700)
 
 
 def test_precedenza(cartella, monkeypatch):
     (cartella / "config.toml").write_text('porta = 1000\nhost = "0.0.0.0"\nmodalita = "server"\n')
     f = c.crea_segreti(cartella)
-    assert stat_modo(f) == 0o600
+    assert modo_ok(f, 0o600)
     f.write_text("ACO_PORTA=2000\nACO_SECRET_KEY=dal-file\n")
     monkeypatch.setenv("ACO_PORTA", "3000")
     conf = c.carica(cartella)
@@ -61,7 +58,7 @@ def test_segreto_per_nome(cartella, monkeypatch):
 def test_percorso_dati(monkeypatch):
     monkeypatch.delenv("ACO_DATI", raising=False)
     monkeypatch.setenv("ACCESSOCIVICO_DATI", "/x/y")
-    assert str(c.percorso_dati()) == "/x/y"
+    assert c.percorso_dati() == Path("/x/y")
     assert str(c.percorso_dati("/a")) == "/a"
 
 
@@ -83,7 +80,9 @@ def test_modalita_server_senza_chiave_si_ferma(tmp_path):
     import subprocess
     import sys
 
-    env = {"ACO_DATI": str(tmp_path / "d"), "ACO_MODALITA": "server", "PATH": "/usr/bin:/bin",
+    env = {"ACO_DATI": str(tmp_path / "d"), "ACO_MODALITA": "server", "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+           # Windows: senza SYSTEMROOT asyncio/_overlapped non si carica (WinError 10106)
+           **{k: os.environ[k] for k in ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP") if k in os.environ},
            "PYTHONPATH": str(Path(__file__).resolve().parent.parent / "src")}
     r = subprocess.run([sys.executable, "-c", "import aco.settings"], env=env, capture_output=True, text=True)
     assert r.returncode != 0 and "ACO_SECRET_KEY mancante" in r.stderr

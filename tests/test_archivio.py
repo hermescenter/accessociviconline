@@ -2,10 +2,10 @@
 """Archivio content-addressed (ARC-R01..R04)."""
 import hashlib
 import shutil
-import stat
 from pathlib import Path
 
 import pytest
+from _ambiente import modo_ok
 from django.db import IntegrityError
 
 from aco.core import archivio
@@ -41,7 +41,7 @@ def test_salva_percorso_e_dedup():
 
 def test_privato_0600():
     b = archivio.salva(b"documento identita " + bytes(8), privato=True)
-    assert stat.S_IMODE(archivio.percorso(b.sha256).stat().st_mode) == 0o600
+    assert modo_ok(archivio.percorso(b.sha256), 0o600)
 
 
 def test_verifica_rileva_alterazione():
@@ -67,13 +67,13 @@ def test_percorso_rifiuta_sha_non_valido():
 
 def test_privato_vince_su_blob_gia_pubblico():
     b = archivio.salva(b"prima pubblico")
-    assert stat.S_IMODE(archivio.percorso(b.sha256).stat().st_mode) == 0o644
+    assert modo_ok(archivio.percorso(b.sha256), 0o644)
     archivio.salva(b"prima pubblico", privato=True, contiene_dati_personali=True)
     b.refresh_from_db()
     assert b.privato and b.contiene_dati_personali
-    assert stat.S_IMODE(archivio.percorso(b.sha256).stat().st_mode) == 0o600
+    assert modo_ok(archivio.percorso(b.sha256), 0o600)
     archivio.salva(b"prima pubblico")  # un salvataggio pubblico non riapre i permessi
-    assert stat.S_IMODE(archivio.percorso(b.sha256).stat().st_mode) == 0o600
+    assert modo_ok(archivio.percorso(b.sha256), 0o600)
 
 
 def test_salva_senza_hardlink(monkeypatch):

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Test del comando «aco» e dei job periodici."""
 import sqlite3
-import stat
 
 import pytest
+from _ambiente import modo_ok
 from django.conf import settings
 
 from aco.cli import comandi
@@ -21,7 +21,7 @@ def dati(tmp_path, settings):
 def test_init_crea_cartella(dati, capsys):
     assert main(["init"]) == 0
     assert (dati / "config.toml").exists()
-    assert stat.S_IMODE((dati / "segreti.env").stat().st_mode) == 0o600
+    assert modo_ok(dati / "segreti.env", 0o600)
     assert (dati / "archivio" / "blobs" / "sha256").is_dir()
     assert main(["init"]) == 0  # idempotente
 
@@ -49,7 +49,7 @@ def test_backup_coerente(dati, tmp_path):
     con.close()
     copia = sqlite3.connect(out / "dati.db")
     assert copia.execute("select x from t").fetchone() == (42,)
-    assert stat.S_IMODE((out / "dati.db").stat().st_mode) == 0o600
+    assert modo_ok(out / "dati.db", 0o600)
     assert (out / "archivio" / "blobs" / "sha256" / "ab" / "abcd").read_bytes() == b"x"
 
 
@@ -188,7 +188,7 @@ def test_backup_prima_delle_migrazioni(dati, monkeypatch):
     monkeypatch.setattr(comandi, "call_command", lambda *a, **k: None)
     comandi.migra()
     copia = dati / f"dati.db.{__version__}.bak"
-    assert copia.exists() and stat.S_IMODE(copia.stat().st_mode) == 0o600
+    assert copia.exists() and modo_ok(copia, 0o600)
     monkeypatch.setattr(comandi, "migrazioni_pendenti", lambda: 0)
     copia.unlink()
     comandi.migra()
@@ -200,8 +200,8 @@ def test_init_genera_secret_key(dati):
     main(["init"])
     testo = (dati / "segreti.env").read_text()
     assert "ACO_SECRET_KEY=" in testo and len(testo.split("ACO_SECRET_KEY=")[1].strip()) > 40
-    assert stat.S_IMODE((dati / "config.toml").stat().st_mode) == 0o600
-    assert stat.S_IMODE(dati.stat().st_mode) == 0o700
+    assert modo_ok(dati / "config.toml", 0o600)
+    assert modo_ok(dati, 0o700)
 
 
 def test_serve_usa_host_e_porta_della_configurazione(monkeypatch):
