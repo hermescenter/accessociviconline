@@ -1,0 +1,492 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Campagne (04): creazione, righe da elenco enti, prova a secco, approvazione, avvio, giro, sospensioni.
+
+Stati di 01 (`campagna.stato`): bozza → prova_a_secco → approvata → in_invio ⇄ sospesa → completata.
+Gli invii li fa sempre il trasporto PEC di M2 (slot e limiti per casella): qui si decide solo
+**quando** una pratica della campagna entra in coda (scaglionamento, 04 § 4-6).
+"""
+import csv
+import hashlib
+import io
+import json
+import math
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
+
+from django.db import transaction
+from django.db.models import Max
+
+from aco.core import archivio, eventi
+from aco.core.models import Evento, ParametroIstanza
+from aco.enti.models import Ente
+from aco.pec.finestra import giorno_roma, giorno_utile, in_finestra
+from aco.pratiche import pdf as pdf_mod
+from aco.pratiche import seguiti
+from aco.pratiche.models import Campagna, CampagnaRiga, Interpretazione, MessaggioPec, Pratica, Revisione, SlotInvio
+from aco.pratiche.servizi import crea_pratica
+
+RAMPA = (50, 200, 500)  # SCH-R20: invii al giorno per settimana 1, 2, dalla 3
+MAX_DOCUMENTI = 5  # CAM-R04, LIM-04
+VALIDITA_PROVA = timedelta(days=7)  # CAM-R12
+MOTIVI_IRRAGIONEVOLEZZA = {"richiesta_massiva", "richiesta_generica"}  # 03 WF-R45 (T17c), 04 SCH-R40
+GIRI_AL_GIORNO = 36  # SCH-R02.5: 3 ore, un giro ogni 5 minuti
+
+
+class CampagnaNonAmmessa(Exception):
+    pass
+
+
+def _n_giorni() -> int:
+    p = ParametroIstanza.objects.filter(nome="giorni_fra_richieste_per_ente").first()
+    return p.valore if p else 7
+
+
+def limiti_istanza() -> dict:
+    return {"giorni_fra_richieste_per_ente": _n_giorni(), "invii_giorno_campagna": RAMPA[-1],
+            "invii_giorno_dominio": 3, "soglia_irragionevolezza": 0.02}
+
+
+def valida_limiti(limiti: dict | None) -> dict:
+    """CAM-R05: i limiti di campagna possono solo essere più restrittivi di quelli di istanza."""
+    base = limiti_istanza()
+    limiti = dict(limiti or {})
+    ignoti = set(limiti) - set(base)
+    if ignoti:
+        raise CampagnaNonAmmessa(f"limiti sconosciuti: {sorted(ignoti)}")
+    for k, v in limiti.items():
+        piu_stretto = v >= base[k] if k == "giorni_fra_richieste_per_ente" else 0 < v <= base[k]
+        if not piu_stretto:
+            raise CampagnaNonAmmessa(f"limite {k}={v} più largo del valore d'istanza {base[k]} (CAM-R05)")
+    return {**base, **limiti}
+
+
+def _ev(tipo, c, *, attore="sistema", dati=None, **kw):
+    return eventi.scrivi(tipo, attore=attore, dati={"campagna": c.codice, **(dati or {})}, campagna_id=c.id,
+                         pubblico=c.pubblica, **kw)
+
+
+def tipo_accesso(c: Campagna) -> str:
+    return "semplice" if c.template_versione.template.tipo == "richiesta_semplice" else "generalizzato"
+
+
+# ---------------------------------------------------------------- creazione
+
+def crea(*, utente, codice: str, titolo: str, richiedente, casella, pubblica: bool = False,
+         tipo: str = "generalizzato", limiti: dict | None = None, descrizione: str | None = None,
+         ident_esterno: str | None = None, attore: str | None = None) -> Campagna:
+    """Campagna in bozza (CAM-R01). Chiunque può crearne di pubbliche (D-11); casella e richiedente suoi."""
+    if richiedente.utente_id != utente.id:
+        raise CampagnaNonAmmessa("il richiedente non appartiene all'utente")
+    if casella.richiedente_id != richiedente.id:
+        raise CampagnaNonAmmessa("la casella non appartiene al richiedente")
+    tv = pdf_mod.template_versione(seguiti.TIPO_TEMPLATE[tipo])
+    with transaction.atomic():
+        c = Campagna.objects.create(codice=codice, ident_esterno=ident_esterno, titolo=titolo, descrizione=descrizione,
+                                    pubblica=pubblica, creata_da=utente, richiedente=richiedente, casella=casella,
+                                    template_versione=tv, limiti=valida_limiti(limiti),
+                                    creata_il=datetime.now(timezone.utc))
+        _ev("campagna.creata", c, attore=attore or f"utente:{utente.id}",
+            dati={"titolo": titolo, "pubblica": pubblica, "limiti": c.limiti})
+    return c
+
+
+# ---------------------------------------------------------------- righe
+
+def righe_da_csv(testo: str) -> list[dict]:
+    """CSV UTF-8: ``codice_ipa`` più colonne libere; ``documenti`` separati da «;», ``cig`` diventa un documento,
+    ``parametri_json`` (04 CAM-R01) si fonde con le altre colonne."""
+    righe = []
+    for r in csv.DictReader(io.StringIO(testo.lstrip("﻿"))):
+        r = {k.strip(): (v or "").strip() for k, v in r.items() if k}
+        extra = json.loads(r.pop("parametri_json") or "{}") if "parametri_json" in r else {}
+        righe.append({**{k: v for k, v in r.items() if v != ""}, **extra})
+    return righe
+
+
+def righe_da_filtri(*, categoria: str | None = None, regione: str | None = None,
+                    codici: list[str] | None = None) -> list[dict]:
+    """Elenco enti da IndicePA (copia locale): categoria e/o regione, solo enti presenti con PEC."""
+    q = Ente.objects.filter(cessato_il__isnull=True).exclude(pec_istituzionale__isnull=True).exclude(pec_istituzionale="")
+    if categoria:
+        q = q.filter(categoria_ipa__iexact=categoria)
+    if regione:
+        q = q.filter(regione__iexact=regione)
+    if codici:
+        q = q.filter(codice_ipa__in=codici)
+    return [{"codice_ipa": c} for c in q.order_by("codice_ipa").values_list("codice_ipa", flat=True)]
+
+
+def _documenti(r: dict) -> list[str]:
+    docs = r.get("documenti") or []
+    if isinstance(docs, str):
+        docs = [d.strip() for d in docs.split(";") if d.strip()]
+    cig = r.get("cig") or []
+    if isinstance(cig, str):
+        cig = [x.strip() for x in cig.replace(";", ",").split(",") if x.strip()]
+    oggetto = r.get("oggetto_gara")
+    return list(docs) + [f"Contratto e atti del CIG {x}" + (f" ({oggetto})" if oggetto else "") for x in cig]
+
+
+def carica_righe(c: Campagna, righe: list[dict], *, variabili_comuni: dict | None = None,
+                 attore: str = "sistema") -> dict:
+    """CAM-R02..R04, API-R13: valida ogni riga, accorpa le righe dello stesso ente in una pratica (≤ 5
+    documenti), scarta con motivo. Ricaricare sostituisce l'elenco (solo prima dell'approvazione)."""
+    if c.stato not in ("bozza", "prova_a_secco"):
+        raise CampagnaNonAmmessa(f"righe modificabili solo in bozza (stato {c.stato})")
+    comuni = dict(variabili_comuni or {})
+    enti = {e.codice_ipa.lower(): e for e in
+            Ente.objects.filter(codice_ipa__in={str(r.get("codice_ipa", "")).strip() for r in righe})}
+    per_ente: dict[int, dict] = {}
+    scartate = []
+    for n, r in enumerate(righe, start=1):
+        codice = str(r.get("codice_ipa", "")).strip()
+        e = enti.get(codice.lower())
+        motivo = ("ente_sconosciuto" if e is None else "ente_inattivo" if e.cessato_il
+                  else "ente_senza_pec" if not e.pec_istituzionale else None)
+        docs = _documenti(r) or _documenti(comuni)
+        if motivo is None and not docs:
+            motivo = "variabili_non_valide"
+        if motivo:
+            scartate.append({"riga": n, "codice_ipa": codice, "motivo": motivo})
+            continue
+        acc = per_ente.setdefault(e.id, {"ente": e, "riga": n, "righe": [], "documenti": [],
+                                         "variabili": {k: v for k, v in {**comuni, **r}.items()
+                                                       if k not in ("codice_ipa", "documenti", "cig", "oggetto_gara")}})
+        acc["righe"].append(n)
+        acc["documenti"] += [d for d in docs if d not in acc["documenti"]]
+    with transaction.atomic():
+        c.righe.all().delete()
+        for s in scartate:
+            CampagnaRiga.objects.create(campagna=c, numero_riga=s["riga"], ente=enti.get(s["codice_ipa"].lower()),
+                                        codice_ipa_origine=s["codice_ipa"], variabili={},
+                                        esito_validazione=s["motivo"])
+        accettate = {}
+        for acc in per_ente.values():
+            troppi = len(acc["documenti"]) > MAX_DOCUMENTI
+            var = {**acc["variabili"], "documenti": acc["documenti"], "righe": acc["righe"]}
+            CampagnaRiga.objects.create(campagna=c, numero_riga=acc["riga"], ente=acc["ente"],
+                                        codice_ipa_origine=acc["ente"].codice_ipa, variabili=var,
+                                        esito_validazione="variabili_non_valide" if troppi else "ok")
+            if troppi:
+                scartate.append({"riga": acc["riga"], "codice_ipa": acc["ente"].codice_ipa,
+                                 "motivo": f"variabili_non_valide: {len(acc['documenti'])} documenti, massimo {MAX_DOCUMENTI}"})
+            else:
+                accettate[acc["ente"].codice_ipa] = len(acc["righe"])
+        if c.stato != "bozza":  # CAM-R12: cambiare le righe invalida la prova
+            Campagna.objects.filter(id=c.id).update(stato="bozza")
+            c.stato = "bozza"
+        _ev("campagna.righe_caricate", c, attore=attore,
+            dati={"righe": len(righe), "pratiche": len(accettate), "scartate": len(scartate)})
+    cal = calendario(c)
+    return {"righe_accettate": sum(accettate.values()), "scartate": sorted(scartate, key=lambda s: s["riga"]),
+            "enti": {k: {"pratiche": 1, "righe_accorpate": v, "data_prevista": cal["date"].get(k)}
+                     for k, v in accettate.items()}}
+
+
+# ---------------------------------------------------------------- calendario (04 § 4-6, simulato)
+
+def _capacita_casella(casella) -> int:
+    """SCH-R42: min(max_per_giorno, max_per_ora × 3, max_per_minuto × 180); NULL non conta."""
+    v = [x for x in (casella.max_per_giorno, casella.max_per_ora and casella.max_per_ora * 3,
+                     casella.max_per_minuto and casella.max_per_minuto * 180) if x]
+    return min(v) if v else RAMPA[-1]
+
+
+def _ultimi_slot(enti_ids, pec) -> tuple[dict, dict]:
+    per_ente = dict(SlotInvio.objects.filter(ente_id__in=enti_ids).values("ente_id")
+                    .annotate(g=Max("giorno")).values_list("ente_id", "g"))
+    per_pec = dict(SlotInvio.objects.filter(pec_norm__in=pec).values("pec_norm")
+                   .annotate(g=Max("giorno")).values_list("pec_norm", "g"))
+    return per_ente, per_pec
+
+
+def calendario(c: Campagna, oggi: date | None = None) -> dict:
+    """Data prevista per ogni ente (API-R14): calcolata, mai riservata (CAM-R11)."""
+    oggi = oggi or giorno_roma(datetime.now(timezone.utc))
+    lim = c.limiti or limiti_istanza()
+    n = lim["giorni_fra_richieste_per_ente"]
+    righe = list(c.righe.filter(esito_validazione="ok").select_related("ente").order_by("numero_riga"))
+    if c.pratiche.exists():  # dopo l'avvio contano solo le pratiche non ancora in coda
+        aperte = set(c.pratiche.filter(stato="bozza").values_list("ente_id", flat=True))
+        righe = [r for r in righe if r.ente_id in aperte]
+    pec = {r.ente.pec_istituzionale.lower() for r in righe}
+    per_ente, per_pec = _ultimi_slot([r.ente_id for r in righe], pec)
+    capacita = min(lim["invii_giorno_campagna"], _capacita_casella(c.casella))
+    da_fare = list(righe)
+    date_, slittati, per_dominio = {}, {}, Counter()
+    g, primo, giorni = oggi, None, 0
+    while da_fare and giorni < 3660:
+        giorni += 1
+        if giorno_utile(g):
+            settimana = 0 if primo is None else (g - primo).days // 7
+            budget = min(RAMPA[min(settimana, len(RAMPA) - 1)], capacita)
+            dominio_oggi, resto = Counter(), []
+            for r in da_fare:
+                e = r.ente
+                ultimo = max([x for x in (per_ente.get(e.id), per_pec.get(e.pec_istituzionale.lower())) if x],
+                             default=None)
+                dom = e.dominio_pec or ""
+                if budget <= 0 or (ultimo and (g - ultimo).days < n) or dominio_oggi[dom] >= lim["invii_giorno_dominio"]:
+                    if ultimo and (g - ultimo).days < n and e.codice_ipa not in slittati:
+                        slittati[e.codice_ipa] = f"ente già contattato il {ultimo.isoformat()} (1 ogni {n} giorni)"
+                    resto.append(r)
+                    continue
+                date_[e.codice_ipa] = g.isoformat()
+                per_dominio[dom] += 1
+                dominio_oggi[dom] += 1
+                per_ente[e.id] = per_pec[e.pec_istituzionale.lower()] = g
+                budget -= 1
+                primo = primo or g
+            da_fare = resto
+        g += timedelta(days=1)
+    dom, quanti = per_dominio.most_common(1)[0] if per_dominio else ("", 0)
+    return {"date": date_, "slittati": slittati, "prima": min(date_.values(), default=None),
+            "ultima": max(date_.values(), default=None),
+            "collo_dominio": {"dominio": dom, "pratiche": quanti,
+                              "giorni_minimi": math.ceil(quanti / lim["invii_giorno_dominio"]) if quanti else 0}}
+
+
+# ---------------------------------------------------------------- prova a secco (CAM-R10..R12)
+
+def impronta(c: Campagna) -> str:
+    """sha256 di template e righe: ogni cambio invalida la prova (CAM-R12)."""
+    righe = list(c.righe.order_by("numero_riga").values_list("codice_ipa_origine", "esito_validazione", "variabili"))
+    dati = {"template": c.template_versione.corpo_blob_id, "limiti": c.limiti, "richiedente": c.richiedente_id,
+            "casella": c.casella_id, "righe": righe}
+    return hashlib.sha256(json.dumps(dati, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def prova_a_secco(c: Campagna, *, attore: str = "sistema", oggi: date | None = None) -> dict:
+    """Tutto tranne inviare: via valida, testo di ogni pratica con sha256, calendario previsto, rapporto.
+    Non scrive slot né messaggi; scrive solo l'evento con il rapporto nell'archivio (CAM-R11)."""
+    c.refresh_from_db()
+    if c.stato not in ("bozza", "prova_a_secco"):
+        raise CampagnaNonAmmessa(f"prova a secco solo prima dell'approvazione (stato {c.stato})")
+    oggi = oggi or giorno_roma(datetime.now(timezone.utc))
+    errori, testi = [], []
+    righe = list(c.righe.select_related("ente").order_by("numero_riga"))
+    ok = [r for r in righe if r.esito_validazione == "ok"]
+    if not ok:
+        errori.append("nessuna riga valida")
+    tipo = c.template_versione.template.tipo
+    try:
+        v = pdf_mod.via(SimpleNamespace(richiedente=c.richiedente, casella=c.casella), oggi)
+    except pdf_mod.ViaNonValida as e:
+        v = None
+        errori.append(str(e))
+    if v is not None:
+        for r in ok:
+            finta = SimpleNamespace(codice="ACO-PROVA", ente=r.ente, pec_destinatario=r.ente.pec_istituzionale,
+                                    casella=c.casella, variabili=r.variabili)
+            try:
+                ctx = pdf_mod.contesto(finta, v)
+                ctx["allegati_testo"] = "come da elenco"
+                t = pdf_mod.rendi(tipo, ctx)
+                testi.append({"codice_ipa": r.ente.codice_ipa, "sha256_testo": hashlib.sha256(t.encode()).hexdigest(),
+                              **({"testo": t} if len(testi) < 5 else {})})
+            except Exception as e:  # una riga che non si compone blocca la prova, con il motivo
+                errori.append(f"{r.ente.codice_ipa}: {e}")
+    cal = calendario(c, oggi)
+    rapporto = {
+        "campagna": c.codice, "eseguita_il": datetime.now(timezone.utc).isoformat(), "impronta": impronta(c),
+        "esito": "errore" if errori else "ok", "errori": errori,
+        "righe_ok": len(ok), "scartate": [{"riga": r.numero_riga, "codice_ipa": r.codice_ipa_origine,
+                                          "motivo": r.esito_validazione} for r in righe if r.esito_validazione != "ok"],
+        "calendario": [{"codice_ipa": r.ente.codice_ipa, "denominazione": r.ente.denominazione,
+                        "pec": r.ente.pec_istituzionale, "data_prevista": cal["date"].get(r.ente.codice_ipa),
+                        "slittato": cal["slittati"].get(r.ente.codice_ipa)} for r in ok],
+        "prima_data": cal["prima"], "ultima_data": cal["ultima"], "collo_dominio": cal["collo_dominio"],
+        "pratiche": testi,
+    }
+    blob = archivio.salva(json.dumps(rapporto, ensure_ascii=False, indent=1).encode(), tipo_mime="application/json",
+                          nome_origine=f"prova-{c.codice}.json", privato=True, contiene_dati_personali=True)
+    with transaction.atomic():
+        _ev("campagna.prova_a_secco", c, attore=attore, blob=blob,
+            dati={"esito": rapporto["esito"], "impronta": rapporto["impronta"], "righe_ok": len(ok),
+                  "scartate": len(rapporto["scartate"]), "prima_data": cal["prima"], "ultima_data": cal["ultima"],
+                  "errori": errori[:20]})
+        nuovo = "prova_a_secco" if not errori else "bozza"
+        Campagna.objects.filter(id=c.id).update(stato=nuovo)
+        c.stato = nuovo
+    rapporto["rapporto_sha256"] = blob.sha256
+    return rapporto
+
+
+def ultima_prova(c: Campagna) -> Evento | None:
+    return Evento.objects.filter(campagna_id=c.id, tipo="campagna.prova_a_secco").order_by("-id").first()
+
+
+# ---------------------------------------------------------------- approvazione, avvio, sospensione
+
+MEZZI_APPROVAZIONE = ("web", "cli")  # 07 § 4.2, API-R22: mai da token API né da MCP
+
+
+def approva(c: Campagna, utente, *, mezzo: str) -> Campagna:
+    """``prova_a_secco → approvata`` dal proprietario, da sessione web o dalla CLI locale (stessa persona)."""
+    if mezzo not in MEZZI_APPROVAZIONE:
+        raise PermissionError("l'approvazione si fa solo da sessione web o CLI locale, non da token o MCP")
+    c.refresh_from_db()
+    if c.creata_da_id != utente.id:
+        raise PermissionError("approva solo chi ha creato la campagna (07 § 5.2)")
+    if c.stato != "prova_a_secco":
+        raise CampagnaNonAmmessa(f"serve una prova a secco riuscita (stato {c.stato})")
+    p = ultima_prova(c)
+    if (p is None or p.dati.get("esito") != "ok" or p.dati.get("impronta") != impronta(c)
+            or datetime.now(timezone.utc) - p.avvenuto_il > VALIDITA_PROVA):
+        Campagna.objects.filter(id=c.id).update(stato="bozza")
+        raise CampagnaNonAmmessa("prova a secco scaduta o non più valida: ripetila (CAM-R12)")
+    with transaction.atomic():
+        _ev("campagna.approvata", c, attore=f"utente:{utente.id}", utente=utente,
+            dati={"mezzo": mezzo, "impronta": p.dati["impronta"], "prova_evento": p.id})
+        c.stato, c.approvata_il = "approvata", datetime.now(timezone.utc)
+        c.save(update_fields=["stato", "approvata_il"])
+    return c
+
+
+def avvia(c: Campagna, *, attore: str, nota: str | None = None) -> Campagna:
+    """``approvata → in_invio`` (crea le pratiche in bozza) o ripresa manuale ``sospesa → in_invio`` con nota
+    (SCH-R42). Non invia nulla: il giro dello scheduler mette in coda con i limiti."""
+    c.refresh_from_db()
+    if c.stato == "sospesa":
+        if not nota:
+            raise CampagnaNonAmmessa("la ripresa richiede una nota (SCH-R42)")
+        with transaction.atomic():
+            _ev("campagna.ripresa", c, attore=attore, dati={"nota": nota})
+            Campagna.objects.filter(id=c.id).update(stato="in_invio", motivo_sospensione=None)
+        c.refresh_from_db()
+        return c
+    if c.stato != "approvata":
+        raise CampagnaNonAmmessa(f"si avvia solo una campagna approvata (stato {c.stato})")
+    tipo = tipo_accesso(c)
+    with transaction.atomic():
+        for r in c.righe.filter(esito_validazione="ok", pratica__isnull=True).select_related("ente"):
+            p = crea_pratica(campagna=c, ente=r.ente, richiedente=c.richiedente, casella=c.casella,
+                             template_versione=c.template_versione, tipo_accesso=tipo, oggetto=c.titolo,
+                             variabili=r.variabili, pec_destinatario=r.ente.pec_istituzionale,
+                             motivo_instradamento="pec IndicePA", attore=attore)
+            CampagnaRiga.objects.filter(id=r.id).update(pratica=p)
+        _ev("campagna.avviata", c, attore=attore, dati={"pratiche": c.pratiche.count()})
+        Campagna.objects.filter(id=c.id).update(stato="in_invio")
+    c.refresh_from_db()
+    return c
+
+
+def sospendi(c: Campagna, motivo: str, *, attore: str, cifre: dict | None = None) -> Campagna:
+    """SCH-R40/R41: niente nuovi invii; i seguiti continuano. Revisione al proprietario."""
+    with transaction.atomic():
+        c.refresh_from_db()
+        if c.stato != "in_invio":
+            raise CampagnaNonAmmessa(f"si sospende solo una campagna in invio (stato {c.stato})")
+        _ev("campagna.sospesa", c, attore=attore, dati={"motivo": motivo, **(cifre or {})})
+        Campagna.objects.filter(id=c.id).update(stato="sospesa", motivo_sospensione=motivo)
+        Revisione.objects.create(tipo="campagna_sospesa", campagna=c, motivo=motivo,
+                                 aperta_il=datetime.now(timezone.utc))
+    c.refresh_from_db()
+    return c
+
+
+def controlla_irragionevolezza(c: Campagna, ora: datetime | None = None) -> dict | None:
+    """SCH-R40: dinieghi per irragionevolezza o carico > 2 % delle risposte classificate (30 giorni, ≥ 50),
+    sotto 50 risposte basta il secondo. Contano solo le interpretazioni applicate o umane (non le proposte)."""
+    ora = ora or datetime.now(timezone.utc)
+    q = (Interpretazione.objects.filter(messaggio__pratica__campagna=c, creata_il__gte=ora - timedelta(days=30))
+         .filter(applicata=True) | Interpretazione.objects.filter(
+             messaggio__pratica__campagna=c, creata_il__gte=ora - timedelta(days=30), autore__isnull=False))
+    per_messaggio = {}
+    for i in q.order_by("id"):
+        per_messaggio[i.messaggio_id] = i  # l'ultima vale (correzione umana dopo la proposta)
+    totale = len(per_messaggio)
+    irr = sum(1 for i in per_messaggio.values() if i.tipo in ("diniego", "diniego_parziale")
+              and MOTIVI_IRRAGIONEVOLEZZA & set(i.dati.get("motivi_diniego") or []))
+    soglia = (c.limiti or {}).get("soglia_irragionevolezza", 0.02)
+    supera = irr / totale > soglia if totale >= 50 else irr >= 2
+    cifre = {"risposte_classificate": totale, "dinieghi_irragionevolezza": irr, "soglia": soglia}
+    if supera and c.stato == "in_invio":
+        sospendi(c, f"dinieghi per irragionevolezza: {irr} su {totale}", attore="sistema", cifre=cifre)
+        return cifre
+    return None
+
+
+# ---------------------------------------------------------------- giro dello scheduler (SCH-R02)
+
+def _oggi_inizio(ora):
+    from aco.pec.finestra import ROMA
+    return datetime.combine(giorno_roma(ora), datetime.min.time(), tzinfo=ROMA)
+
+
+def _accodate_oggi(ora: datetime, **filtro):
+    """Pratiche messe in coda oggi (Europe/Rome), dall'evento di T02."""
+    ev = Evento.objects.filter(tipo="pratica.stato_cambiato", dati__a="in_coda",
+                               avvenuto_il__gte=_oggi_inizio(ora), **filtro)
+    return Pratica.objects.filter(id__in=ev.values("pratica_id"))
+
+
+def budget_oggi(c: Campagna, ora: datetime) -> int:
+    """min(rampa, limite di campagna, capacità della casella) − pratiche della campagna già in coda oggi."""
+    lim = c.limiti or limiti_istanza()
+    primo = (Evento.objects.filter(campagna_id=c.id, tipo="pratica.stato_cambiato", dati__a="in_coda")
+             .order_by("id").values_list("avvenuto_il", flat=True).first())
+    settimana = 0 if primo is None else (giorno_roma(ora) - giorno_roma(primo)).days // 7
+    tetto = min(RAMPA[min(settimana, len(RAMPA) - 1)], lim["invii_giorno_campagna"], _capacita_casella(c.casella))
+    return max(0, tetto - _accodate_oggi(ora, campagna_id=c.id).count())
+
+
+def _ente_libero(p: Pratica, oggi: date, n: int) -> bool:
+    pec = p.pec_destinatario.lower()
+    ultimo = SlotInvio.objects.filter(ente_id=p.ente_id).aggregate(g=Max("giorno"))["g"]
+    ultimo_pec = SlotInvio.objects.filter(pec_norm=pec).aggregate(g=Max("giorno"))["g"]
+    for u in (ultimo, ultimo_pec):
+        if u and (oggi - u).days < n:
+            return False
+    # una richiesta già in coda (slot non ancora preso) verso lo stesso ente o PEC blocca l'altra
+    return not MessaggioPec.objects.filter(tipo="richiesta", direzione="uscita", stato_pec="in_coda",
+                                           slot__isnull=True).filter(
+        pratica__ente_id=p.ente_id).exists() and not MessaggioPec.objects.filter(
+        tipo="richiesta", direzione="uscita", stato_pec="in_coda", slot__isnull=True, a__iexact=pec).exists()
+
+
+def giro(*, ora: datetime | None = None, per_giro: int | None = None, forza_finestra: bool = False) -> dict:
+    """Mette in coda le pratiche delle campagne in invio rispettando rampa, limite per ente, per dominio e
+    per casella; distribuisce nella finestra (ceil(budget/36) per giro). Un ente che slitta non blocca gli altri."""
+    ora = ora or datetime.now(timezone.utc)
+    esito = {"accodate": 0, "slittate": 0, "errori": 0}
+    if not forza_finestra and not in_finestra(ora):
+        return esito
+    oggi = giorno_roma(ora)
+    for c in Campagna.objects.filter(stato="in_invio").order_by("id"):
+        lim = c.limiti or limiti_istanza()
+        budget = budget_oggi(c, ora)
+        quota = min(budget, per_giro or math.ceil(min(budget, lim["invii_giorno_campagna"]) / GIRI_AL_GIORNO) or 0)
+        dominio_oggi = defaultdict(int, Counter(x.rpartition("@")[2].lower() for x in
+                                                _accodate_oggi(ora).values_list("pec_destinatario", flat=True)))
+        fatte = 0
+        for p in c.pratiche.filter(stato="bozza").select_related("ente").order_by("id"):
+            if fatte >= quota:
+                break
+            dom = p.pec_destinatario.rpartition("@")[2].lower()
+            if dominio_oggi[dom] >= lim["invii_giorno_dominio"] or not _ente_libero(p, oggi, lim["giorni_fra_richieste_per_ente"]):
+                esito["slittate"] += 1
+                continue
+            try:
+                g = seguiti.anteprima(p, oggi)
+                seguiti.approva(p, g.blob.sha256, attore=f"campagna:{c.codice}")
+                seguiti.accoda(p, ora=ora)
+            except (pdf_mod.ViaNonValida, seguiti.NonAmmesso) as e:
+                esito["errori"] += 1
+                eventi.scrivi("invio.rinviato", dati={"motivo": "campagna", "dettaglio": str(e)},
+                              pratica_id=p.id, ente_id=p.ente_id, campagna_id=c.id)
+                break  # la via non valida vale per tutta la campagna
+            dominio_oggi[dom] += 1
+            fatte += 1
+        esito["accodate"] += fatte
+        if not c.pratiche.exclude(stato__in=("chiusa", "annullata")).exists() and c.pratiche.exists():
+            with transaction.atomic():
+                _ev("campagna.completata", c)
+                Campagna.objects.filter(id=c.id).update(stato="completata")
+    return esito
+
+
+def controlla_tutte(ora: datetime | None = None) -> dict:
+    return {c.codice: r for c in Campagna.objects.filter(stato="in_invio")
+            if (r := controlla_irragionevolezza(c, ora))}
