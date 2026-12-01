@@ -17,6 +17,7 @@ Sito: <https://hermescenter.github.io/accessociviconline/> · Chat Telegram: <ht
 | [Roadmap](docs/roadmap.md) | fasi, criteri di uscita |
 | [Prototipo interfacce](docs/mockup/index.html) | schermate con dati fittizi |
 | [Decisioni](DECISIONI.md) | decisioni prese e aperte |
+| [Kit di identità](docs/brand/index.md) | logo, avatar Telegram, copertine social, colori, testi per canale e bot |
 
 ## Principi
 

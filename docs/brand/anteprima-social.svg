@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#0066CC"/>
+<rect x="0" y="560" width="1200" height="70" fill="#004d99"/>
+<g transform="translate(90,150) scale(4.2)">
+<rect width="64" height="64" rx="14" fill="#fff"/>
+<path d="M12 22h30v24H12z" fill="#0066CC"/>
+<path d="M12 22l15 12 15-12" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="45" cy="42" r="9" fill="#0066CC" stroke="#fff" stroke-width="3"/>
+<path d="M40.5 42l3 3 5.5-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="420" y="250" font-family="Titillium Web, DejaVu Sans, sans-serif" font-size="76" font-weight="700" fill="#fff">Accesso Civico</text>
+<text x="420" y="335" font-family="Titillium Web, DejaVu Sans, sans-serif" font-size="76" font-weight="700" fill="#fff">Online</text>
+<text x="420" y="410" font-family="Titillium Web, DejaVu Sans, sans-serif" font-size="32" fill="#e6f0fa">Richieste FOIA via PEC, singole e in campagne:</text>
+<text x="420" y="452" font-family="Titillium Web, DejaVu Sans, sans-serif" font-size="32" fill="#e6f0fa">tracciate, trasparenti, rispettose degli enti</text>
+<text x="90" y="606" font-family="DejaVu Sans, sans-serif" font-size="26" fill="#fff">hermescenter.github.io/accessociviconline</text>
+</svg>
