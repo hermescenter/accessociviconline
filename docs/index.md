@@ -27,4 +27,5 @@ title: Accesso Civico Online
 
 ## Partecipa
 
-Commenti e proposte nelle [issue del repository](https://github.com/hermescenter/accessociviconline/issues).
+- Chat Telegram del progetto: [https://t.me/+AxGZs3Ul8OYxMWI0](https://t.me/+AxGZs3Ul8OYxMWI0)
+- Commenti e proposte nelle [issue del repository](https://github.com/hermescenter/accessociviconline/issues).

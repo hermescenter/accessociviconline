@@ -4,7 +4,7 @@ Piattaforma libera per gestire **richieste di accesso civico generalizzato** (FO
 
 > **Stato: progettazione (v0.1, dicembre 2026).** Questo repository contiene la specifica, l'analisi legale, la roadmap e un prototipo di interfacce con **dati fittizi** per la revisione collaborativa. Non c'è ancora codice di invio e **nessuna richiesta è stata inviata**.
 
-Sito: <https://hermescenter.github.io/accessociviconline/>
+Sito: <https://hermescenter.github.io/accessociviconline/> · Chat Telegram: <https://t.me/+AxGZs3Ul8OYxMWI0>
 
 ## Documenti
 
