@@ -5,7 +5,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 
 # Specifica tecnica
 
-**Versione 0.6 (1/12/2026), bozza per revisione; M1 e M2 implementati, M3 e M4 in corso (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.7 (2/12/2026), bozza per revisione; M1 e M2 implementati, M3, M4 e M5 in corso (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -127,9 +127,9 @@ Ordine di costruzione (ogni passo si chiude con i suoi criteri di accettazione p
 - **CLI**: `aco pratica crea|anteprima|approva|invia|mostra|riesame [--silenzi]|potere-sostitutivo|chiudi`, `aco firma foto|genera|revoca`, `aco scadenze`, `aco eventi rigioca` (01 CA-06, provato su 1.000 pratiche senza factory_boy).
 
 Manca per chiudere M3:
-- procedura guidata `aco init` (PEC, anagrafica, documenti, firma) e comandi per richiedenti, documenti e caselle (oggi solo da shell/admin);
+- procedura guidata `aco init` da terminale (PEC, anagrafica, documenti, firma) e comandi per richiedenti, documenti e caselle (dal 2/12/2026 la procedura c'è nell'interfaccia web, M5);
 - classificazione **manuale** delle risposte (T11-T18, T22 Garante, T13/T14 controinteressati) da CLI;
-- ZIP della pratica (10 § 10), pagina web della firma (anteprima animata, firma disegnata), coda `bozze_legali`;
+- ZIP della pratica (10 § 10), firma disegnata nella pagina web (l'anteprima animata c'è, M5), coda `bozze_legali`;
 - criterio «10 richieste reali a 10 enti»: serve il collaudo con caselle reali (le due caselle che Fabio fornirà) e il suo via libera agli invii;
 - CA-02 (hypothesis), CA-09 (Graphviz), CA-10 di 03.
 
@@ -144,6 +144,14 @@ Manca per chiudere M4:
 - webhook (07 § 6), `Idempotency-Key` (SCH-R53), limiti di frequenza (API-R11, R21), cache/ETag (API-R10), ambiti dei token, tabella `audit` (MCP-R25: oggi solo log), PATCH della campagna, profilo MCP HTTP con token (MCP-R12) e `prova_campagna`/`crea_bozza_pratica` via MCP;
 - rampa con le condizioni di SCH-R21 (anomalie < 5 %, consegne ≥ 80 %), sospensione per anomalie PEC > 5 % e per casella, priorità fra campagne (§ 7), riesame in blocco dall'API;
 - giuria di più LLM, misura sull'insieme di riferimento (05 § 6), estrazione da allegati con OCR (05 § 9), Presidio per i nomi liberi (oggi espressioni regolari, 05 § 8), solo fornitori locali per le pratiche private, LIM-R07 punto 2 (dominio condiviso fra enti) e allineamento del dominio fra prova a secco e giro.
+
+**Stato di M5 (2/12/2026): interfaccia web implementata e provata con il client di Django; collaudo in browser, accessibilità e dashboard pubblica completa da fare.** 292 test pytest (13 nuovi in `tests/test_web.py`). Template Django con Bootstrap Italia (CDN, `ACO_CSS_URL` per servirlo in locale), italiano, mobile first; login semplice senza 2FA (`django.contrib.auth`). Fatto (dettaglio in 08 § 11): procedura guidata `/benvenuto/` (account, anagrafica, persona giuridica e rapporto, casella PEC con prova, documento, firma da foto o generata con anteprima animata, `giorni_fra_richieste_per_ente` con la spiegazione «per non dare noia all'ente»); pratiche (elenco, dettaglio con cronologia e messaggi, anteprima PDF, invio con conferma sullo sha256); campagne (creazione, righe CSV, prova a secco, approvazione da web, avvio, sospensione, avanzamento, riesame in blocco); coda di revisione delle risposte; impostazioni con la **cancellazione della posta estranea spenta di default** e modificabile dall'amministratore; pagine pubbliche e registro pubblico solo in modalità server.
+
+Manca per chiudere M5:
+- collaudo in un browser vero (telefono e computer) e verifica di accessibilità (pa11y-ci/axe-core, tastiera, screen reader: PUB-R08);
+- dashboard completa (PUB-R03/R04 con Chart.js locale), pagina ente, `/limiti/`, log pubblico con catena (08 § 4), `id_pubblico` casuale negli URL pubblici (PUB-R01);
+- code `anomalie_pec`, `bozze_legali`, `pubblicazione`, `mappatura_enti`, presa in carico (OPS-R02), scorciatoie (OPS-R06), firma disegnata (FIR-R31) e cursore della soglia (FIR-R07);
+- prova della casella con caselle PEC reali (le due che Fabio fornirà).
 
 MCP nell'MVP: entra in sola lettura perché costa poco (un modulo ≤ 400 righe che chiama le funzioni dell'API, 13 MCP-R03); se il montaggio nell'app Django ASGI [da verificare] o il peso delle dipendenze (11 § 8, punto 3) lo rendono costoso, slitta subito dopo l'MVP senza bloccarlo.
 
@@ -169,8 +177,11 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 | D-17 | firma in immagine obbligatoria o consigliata; inchiostro nero o blu | consigliata; blu | 14 § 6 |
 | D-18 | MCP: sospensione di una campagna esponibile? ambito `mcp` separato sui token? | no nell'MVP; sì, ambito separato | 13 § 10 |
 | D-19 | nome del comando: `accessocivico` con alias `aco` | sì | 12 LOC-R32, 13 |
+| D-20 | Bootstrap Italia da CDN (come il sito) o servito dal nostro server (PUB-R09: l'IP dei visitatori non va a terzi)? | CDN in locale, file serviti da noi in modalità server (`ACO_CSS_URL`) | 08 § 11 |
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
+
+**Revisione 0.7 (2/12/2026, M5).** Stato di M5 in § 5: interfaccia web; D-20 aggiunta.
 
 **Revisione 0.6 (1/12/2026, M4).** Stato di M4 in § 5: campagne, API REST, MCP e interpretazione delle risposte; LLM spento di default.
 

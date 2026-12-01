@@ -5,7 +5,7 @@ description: "Pagine pubbliche e dashboard di campagna, log pubblico append-only
 
 # 08 — Trasparenza, notifiche e interfaccia
 
-**Versione 0.2 (1/12/2026; 0.1 stesso giorno).** Dettaglia i § 7-8 della [specifica funzionale](../specifica.md). Riferimenti: [04 — Campagne e scheduler](04-campagne-scheduler.md), [05 — LLM](05-llm.md), [analisi legale](../legale/analisi.md) (dati personali), `DECISIONI.md`.
+**Versione 0.3 (2/12/2026, M5; 0.2 e 0.1 del 1/12/2026).** Dettaglia i § 7-8 della [specifica funzionale](../specifica.md). Riferimenti: [04 — Campagne e scheduler](04-campagne-scheduler.md), [05 — LLM](05-llm.md), [analisi legale](../legale/analisi.md) (dati personali), `DECISIONI.md`.
 
 Prefissi dei requisiti: **PUB-** (pagine pubbliche), **LOG-** (log pubblico), **DL-** (download), **TG-** (Telegram), **NOT-** (notifiche personali), **OPS-** (interfaccia operatori). Ciò che non è verificato è marcato [da verificare].
 
@@ -272,3 +272,18 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 **Ruoli (decisione E del 1/12/2026).** Esistono solo `utente` e `amministratore` (01 § 2, 07 § 5.2). Dove questa sezione nomina `operatore` si legge **proprietario della campagna** (chi l'ha creata) o, fuori dalle campagne, il titolare della pratica; dove nomina `revisore_legale` si legge **proprietario della campagna** (approvazione di template, riesami e segnalazione ANAC).
 
 **Revisione 1/12/2026 (D, E — ruoli).** OPS-R07 a due ruoli; code e notifiche al proprietario della campagna; limite per ente a parametro unico N giorni (D-01), slot non partito consumato (D-07), riesame in blocco (D-05).
+
+## 11. Implementazione M5 (codice in `src/aco/web/`)
+
+**0.3 (2/12/2026).** Interfaccia web con template Django (nessuna libreria nuova: `django.contrib.auth`, `sessions`, `messages`, `forms`, `Paginator`), italiano, mobile first; Bootstrap Italia 2.8.8 da CDN come il sito, sostituibile con `ACO_CSS_URL` per servirlo in locale (PUB-R09 chiede niente CDN: **da decidere**, vedi indice § 6). Logica solo nei servizi già usati da CLI e API.
+
+- **Login semplice**, niente 2FA: account Django con username = email, collegato a `utente` per email; il primo account si crea dalla procedura guidata ed è amministratore; gli altri con `aco createsuperuser` o `crea_account`.
+- **Procedura guidata** `/benvenuto/` (12 § 3): account, anagrafica, persona giuridica e rapporto (facoltativa, delega in archivio privato), casella PEC con prova (solo login SMTP e IMAP, PEC-R07), documento d'identità (blob privato), firma da foto o generata con **anteprima animata** (rivelazione da sinistra a destra in CSS, spenta con `prefers-reduced-motion`; PNG servito solo alla sessione, `no-store`, foto temporanea cancellata alla conferma, FIR-R07) e avvertenza FIR-R27, parametro `giorni_fra_richieste_per_ente` (minimo 7) con la spiegazione «per non dare noia all'ente». Il passo corrente si ricava dai dati: si riprende dove ci si era fermati.
+- **Pratiche** `/io/pratiche/`: elenco filtrabile e paginato, creazione in bozza, dettaglio con scadenze, messaggi e cronologia degli eventi, anteprima PDF (`seguiti.anteprima`), **invio con conferma**: casella da spuntare e approvazione sullo sha256 mostrato (T01), poi accodamento (T02); parte solo con lo scheduler.
+- **Campagne** `/io/campagne/`: creazione, righe da CSV (testo o file), prova a secco, approvazione con conferma (`mezzo="web"`, API-R22), avvio, sospensione e ripresa con nota, avanzamento per stato ed esito, **riesame in blocco** dei silenzi con selezione e conferma (D-05).
+- **Coda di revisione** `/io/revisioni/`: risposte da classificare (`registro.da_classificare`), testo oscurato, proposta con citazioni, conferma o correzione con motivo obbligatorio (OPS-R03) via `interpreta.conferma`; elenco delle altre revisioni aperte.
+- **Impostazioni** `/io/impostazioni/`: prova delle caselle; per l'amministratore `giorni_fra_richieste_per_ente` e **cancellazione della posta estranea, spenta di default** (decisione di Fabio: «deve diventare un settings che di default è a off»). I valori stanno in `parametro_istanza` con evento `impostazione.cambiata`; se la configurazione (`ACO_CANCELLA_POSTA_ESTRANEA`) la accende, l'interfaccia non la spegne.
+- **Pagine pubbliche** solo in modalità server (PUB-R60, altrimenti 404): `/campagne/`, `/campagne/<codice>/` (conteggi per stato ed esito, pratiche paginate), `/pratiche/<codice>/`, `/registro/`; dati dalle letture dell'API pubblica, privato = 404 (PUB-R02), link al sorgente nel piè di pagina (PUB-R10).
+- **Test** `tests/test_web.py` (13) con il client di Django su ogni pagina principale.
+
+Non ancora fatto: dashboard completa di PUB-R03 (tempi di risposta, regioni, grafici Chart.js), pagina ente e `/limiti/`, log pubblico per campagna con catena (LOG), presa in carico con blocco di 30 minuti (OPS-R02), scorciatoie da tastiera (OPS-R06), code `anomalie_pec`, `bozze_legali`, `pubblicazione`, `mappatura_enti`, firma disegnata (signature_pad, FIR-R31), cursore della soglia e sfondo a scacchi (FIR-R07), pa11y-ci/axe-core in CI e verifica manuale (PUB-R08), `id_pubblico` casuale (oggi l'URL usa il codice della pratica, PUB-R01), commit nel link al sorgente, ALLOWED_HOSTS configurabile per il server.
