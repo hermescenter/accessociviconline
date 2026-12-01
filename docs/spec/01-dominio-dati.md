@@ -424,9 +424,11 @@ CREATE INDEX ix_pratica_ente ON pratica(ente_id, creata_il);
 CREATE INDEX ix_pratica_revisione ON pratica(richiede_revisione) WHERE richiede_revisione = 1;
 ```
 
-**PRA-R01. Transizioni ammesse.** Lo stato cambia solo con la funzione `transita(pratica, nuovo_stato, causa)`, che in una transazione: verifica la transizione, aggiorna `pratica`, scrive un `evento`. Implementazione con **una sola** libreria di macchina a stati invece di codice nostro: proposta `python-statemachine` [da verificare: manutenzione e licenza compatibile con AGPL-3.0]; il pacchetto originale `django-fsm` risulterebbe archiviato, con `django-fsm-2` come fork [da verificare]. Il trigger `trg_pratica_transizione` replica la tabella sotto nel database, così anche un `UPDATE` scritto a mano viene rifiutato.
+**PRA-R01. Transizioni ammesse.** Lo stato cambia solo con la funzione `transita(pratica, nuovo_stato, causa)`, che in una transazione: verifica la transizione, aggiorna `pratica`, scrive un `evento`. Implementazione con **una sola** libreria di macchina a stati invece di codice nostro: `python-statemachine` 3.2 (licenza MIT, compatibile con AGPL-3.0; ultima versione 3.2.2 del 14/10/2026, verificato su PyPI il 1/12/2026). Codice: `aco/pratiche/transizioni.py` (`TRANSIZIONI`, `transita`). Il trigger `trg_pratica_transizione` replica la tabella sotto nel database, così anche un `UPDATE` scritto a mano viene rifiutato.
 
 La tabella completa delle transizioni (eventi, guardie, effetti) è **una sola**: [03 § 5](03-workflow-termini.md#5-tabella-completa-delle-transizioni) (T01-T32). Il trigger `trg_pratica_transizione` si genera da quella tabella (`aco schema genera-trigger`), così codice e database non divergono. In più: `annullata` è ammessa solo da `bozza`, `approvata`, `in_coda`; dopo l'invio si chiude con esito `ritirata` (T30). Un errore PEC porta a `errore_invio` (T06/T07), mai direttamente a `chiusa`: la chiusura con esito `non_consegnabile` è una decisione dell'utente (T09).
+
+**PRA-R01b. Trigger della pratica (implementati, migrazione `aco_pratiche 0002`).** `trg_pratica_transizione` (coppie da→a della tabella; in più `da_classificare → stato_precedente`, T11); `trg_pratica_stato_con_evento` (EVT-R02: l'ultimo evento della pratica dev'essere `pratica.stato_cambiato` con gli stessi `da`/`a`; `transita` scrive l'evento subito prima dell'`UPDATE`, nella stessa transazione, quindi un `UPDATE` scritto a mano è rifiutato con `STATO_SENZA_EVENTO`); `trg_pratica_nasce_bozza` (l'`INSERT` è solo in `bozza`); `trg_pratica_stato_precedente` (entrando in `da_classificare` `stato_precedente` è lo stato di partenza e non cambia finché si resta lì); `trg_pratica_tipo_immutabile` (`tipo_accesso` non cambia, altrimenti PRA-R05 si aggirerebbe); `trg_pratica_potere_sostitutivo_solo_semplice`. Codici di errore in `RAISE(ABORT, …)`. T29 e T30 valgono solo dopo l'invio: prima si usa `annullata`. **Incoerenza da risolvere:** 03 T31 (riapertura `chiusa → da_classificare`) contraddice PRA-R03 (`chiusa` terminale); il codice segue 03, la tabella unica delle transizioni [decisione di Fabio]. Le transizioni dell'accesso semplice verso e da `potere_sostitutivo` (da `in_attesa_risposta`, `sollecitata`, `riesame_da_decidere`; verso `da_classificare`, `escalation_da_decidere`, `chiusa`) non sono in 03 § 5 e sono una proposta [da verificare con la revisione legale].
 
 **PRA-R05.** Con `tipo_accesso='semplice'` lo stato `riesame` è vietato (trigger `trg_pratica_semplice_no_riesame`): il riesame va al RPCT, che per il semplice è già il destinatario. Dopo il silenzio si passa a `potere_sostitutivo` (art. 2 c. 9-bis L. 241/1990 [da verificare]).
 
@@ -843,7 +845,7 @@ BEGIN SELECT RAISE(ABORT, 'EVENTO_APPEND_ONLY'); END;
 
 **EVT-R01b.** `ts_evento` e `riferimento` restano fuori dall'hash. `riferimento` governa l'idempotenza (stesso `(pratica_id, tipo, riferimento)` → si restituisce l'evento esistente, WF-R28): lo proteggono solo i trigger append-only, quindi una modifica diretta fatta dopo aver tolto i trigger **non** è rilevata dalla verifica della catena. `avvenuto_il` deve avere il fuso orario (un valore senza fuso è rifiutato) e `dati` si normalizza con un passaggio JSON prima dell'hash.
 
-**EVT-R03.** `pubblico = 1` solo se la pratica appartiene a una campagna pubblica; il trigger `trg_evento_pubblico` lo controlla.
+**EVT-R03.** `pubblico = 1` solo se la pratica appartiene a una campagna pubblica; il trigger `trg_evento_pubblico` lo controlla. Le colonne `evento.pratica_id` e `campagna_id` restano intere senza `REFERENCES` (create in M1 prima di `pratica`): aggiungere la FK ricreerebbe `evento`; si farà con `sospesi` quando servirà [da verificare se serve].
 
 **EVT-R04.** Ricostruzione: un comando `aco eventi rigioca --pratica ACO-…` ricalcola stato, esito e scadenze della pratica dai soli eventi e li confronta con la riga in `pratica`. Differenze = bug (CA-06).
 
@@ -884,7 +886,7 @@ Indicizza solo contenuti pubblicabili (oggetto della pratica, sintesi dell'inter
 
 **MIG-R02.** Prima di ogni `migrate` in produzione: backup con `VACUUM INTO 'backup/dati-<timestamp>.db'` (comando `aco db backup`) e controllo `PRAGMA integrity_check` = `ok`. Se fallisce, la migrazione non parte.
 
-**MIG-R03.** Le modifiche ai `CHECK` (es. nuovo valore di un enum) in SQLite richiedono di ricreare la tabella: si usa la procedura standard di Django (`AlterField` ricrea la tabella) e i trigger della tabella vanno **ricreati** nella stessa migrazione. Un test (CA-07) verifica dopo ogni migrazione che tutti i trigger elencati in questo documento esistano in `sqlite_schema`.
+**MIG-R03.** Le modifiche ai `CHECK` (es. nuovo valore di un enum) in SQLite richiedono di ricreare la tabella: si usa la procedura standard di Django (`AlterField` ricrea la tabella) e i trigger della tabella vanno **ricreati** nella stessa migrazione. Non bastano i trigger della tabella: il `RENAME` finale di Django fallisce se un trigger di un'altra tabella la nomina (es. `trg_documento_pubblico` e `trg_evento_pubblico` interrogano `pratica`). Si usa `aco.pratiche.trigger.sospesi(cursor, tabella)` (`RunPython`) intorno all'operazione: toglie trigger e viste che nominano la tabella e li rimette con lo stesso SQL. Un test (CA-07) verifica dopo ogni migrazione che tutti i trigger elencati in questo documento esistano in `sqlite_schema`.
 
 **MIG-R04.** Le migrazioni sono solo in avanti in produzione. Il `reverse_sql` serve per i test e lo sviluppo.
 
@@ -933,7 +935,7 @@ Tutti automatizzati in `tests/dati/` con pytest su un database creato dalle migr
 | bisogno | libreria | nota |
 |---|---|---|
 | ORM, migrazioni, admin | Django (versione: 11 § 8, punto 1) | scelta confermata in 11 § 2 |
-| macchina a stati | `python-statemachine` (una sola, vedi PRA-R01) | [da verificare: manutenzione e licenza compatibile con AGPL-3.0] |
+| macchina a stati | `python-statemachine` 3.2 (una sola, vedi PRA-R01) | MIT, mantenuta (3.2.2 del 14/10/2026), verificato su PyPI il 1/12/2026 |
 | festività | `holidays` | `holidays.Italy()`; licenza MIT [da verificare] |
 | tipo MIME | `mimetypes` (stdlib) + firma dei primi byte per PDF/PNG/JPEG/ZIP | `python-magic` scartato: richiede libmagic di sistema e viola 11 DEP-R50 |
 | JSON Schema delle variabili e dell'output LLM | `jsonschema` | |
@@ -1016,3 +1018,5 @@ CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE 
 **Revisione 1/12/2026 (decisioni H e I di Fabio, 1/12/2026).** `casella_pec`: tolti `gestore` e `segreto_rif`; aggiunti host, porta, TLS di SMTP e IMAP, `utente`/`password` (più `smtp_utente`/`imap_utente` facoltativi), `preset` facoltativo, limiti `max_per_minuto`/`max_per_ora`/`max_per_giorno` al posto di `limite_invii_giorno`, `pausa_fino_a`. I conteggi per i limiti si fanno su `messaggio_pec.smtp_iniziato_il` (02 PEC-R05), senza tabella di contatori.
 
 **Revisione 1/12/2026 (ente cessato).** Decisione di Fabio: `ente.attivo` tolto, resta solo `cessato_il` (NULL = ente presente in IndicePA), coerente con 06 ENT-R03.
+
+**Revisione 1/12/2026 (M1, schema implementato).** Tabelle di § 5.1-5.9 e § 6 implementate (app `aco.pratiche`), con i trigger di PRA-R01/R01b, PRA-R05, RICH-R01 (più `trg_rappresentanza_tipi_agg` e `trg_richiedente_tipo_immutabile`), TPL-R01, CAMP-R03, DOC-R01 (`trg_documento_pubblico`, `_agg`), EVT-R03 e § 6; `python-statemachine` verificato (MIT, mantenuto); MIG-R03 esteso con `sospesi`; CA-01 confronta il database con i blocchi SQL di questo file (`tests/dati/schema_atteso.json`, con i rinviati: § 5.10-5.12 e FTS). Rinviati alle milestone che li usano: `chiamata_llm`, `interpretazione`, `revisione`, `segnalazione_anac`, `segnalazione_pratica`, `approvazione`, `api_token`, `webhook`, `consegna_webhook`, `collegamento_telegram`, `notifica`, `impostazione`, `ricerca`, tabelle di 10.
