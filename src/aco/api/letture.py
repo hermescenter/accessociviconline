@@ -55,8 +55,23 @@ def pratica_pubblica(p: Pratica) -> dict:
             "scadenze": _scadenze(p)}
 
 
+def pratica_assistente(p: Pratica) -> dict:
+    """Vista per un assistente via MCP (MCP-R22): niente richiedente né variabili delle righe, che possono
+    contenere nome, codice fiscale o indirizzo; restano solo i documenti chiesti."""
+    d = pratica_privata(p)
+    d["richiedente"] = {"id": p.richiedente_id}
+    d["variabili"] = {k: v for k, v in d["variabili"].items() if k in ("documenti", "cig", "anno", "periodo")}
+    d["righe_campagna"] = None
+    return d
+
+
+def messaggio_assistente(m: MessaggioPec) -> dict:
+    """Come ``messaggio`` ma senza mittente e destinatario: uno dei due è la PEC del richiedente (MCP-R22)."""
+    return {k: v for k, v in messaggio(m).items() if k not in ("da", "a")}
+
+
 def pratica_privata(p: Pratica) -> dict:
-    """Pratica completa per il titolare, senza dati identificativi del richiedente (MCP-R22)."""
+    """Pratica completa per il titolare (REST privata). Per l'MCP: ``pratica_assistente``."""
     ultima = Interpretazione.objects.filter(messaggio__pratica=p).order_by("-id").first()
     return {**pratica_pubblica(p), "oggetto": p.oggetto, "tipo_accesso": p.tipo_accesso,
             "variabili": {k: v for k, v in (p.variabili or {}).items() if k != "righe"},
@@ -91,7 +106,7 @@ def revisione(r: Revisione) -> dict:
 # ---------------------------------------------------------------- pubbliche
 
 def campagne_pubbliche():
-    return Campagna.objects.filter(pubblica=True).exclude(stato="bozza").order_by("-creata_il")
+    return Campagna.objects.filter(pubblica=True).exclude(stato__in=("bozza", "prova_a_secco")).order_by("-creata_il")
 
 
 def campagna_pubblica(codice: str) -> Campagna:
@@ -118,6 +133,10 @@ def pratica_pubblica_per_codice(codice: str) -> Pratica:
     if p is None:
         raise NonTrovato(codice)
     return p
+
+
+def registro_pubblico(dopo: int = 0):
+    return Evento.objects.filter(pubblico=True, id__gt=dopo, campagna_id__in=campagne_pubbliche().values("id")).order_by("id")
 
 
 def eventi_pubblici(codice_campagna: str, dopo: int = 0):

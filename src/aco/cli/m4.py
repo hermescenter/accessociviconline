@@ -88,10 +88,12 @@ def esegui(args) -> int:
     if args.comando == "mcp":
         from django.conf import settings
 
-        from aco import mcp
-
         if not settings.CONF.mcp_abilitato:
             raise SystemExit("MCP disattivato in configurazione (mcp_abilitato = false)")
+        try:
+            from aco import mcp
+        except ImportError as e:
+            raise SystemExit(f"manca l'SDK MCP: pip install 'accessociviconline[mcp]' ({e})") from e
         mcp.avvia_stdio(None if args.pubblico else _utente(args.utente))
         return 0
     if args.comando == "token":

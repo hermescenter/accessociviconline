@@ -109,6 +109,7 @@ def da_inviare(casella, ora: datetime):
     """Messaggi in coda pronti: mai quelli con un invio interrotto (PEC-R19)."""
     return (MessaggioPec.objects
             .filter(casella=casella, direzione="uscita", stato_pec="in_coda", richiede_revisione=False)
+            .exclude(tipo="richiesta", pratica__campagna__stato="sospesa")  # SCH-R41: restano in coda
             .filter(Q(smtp_iniziato_il__isnull=True) | Q(smtp_esito__isnull=False))
             .filter(Q(prossimo_tentativo_il__isnull=True) | Q(prossimo_tentativo_il__lte=ora))
             .order_by("id"))

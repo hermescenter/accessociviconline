@@ -55,6 +55,8 @@ def valida_limiti(limiti: dict | None) -> dict:
     if ignoti:
         raise CampagnaNonAmmessa(f"limiti sconosciuti: {sorted(ignoti)}")
     for k, v in limiti.items():
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise CampagnaNonAmmessa(f"limite {k}: atteso un numero, non {v!r}")
         piu_stretto = v >= base[k] if k == "giorni_fra_richieste_per_ente" else 0 < v <= base[k]
         if not piu_stretto:
             raise CampagnaNonAmmessa(f"limite {k}={v} più largo del valore d'istanza {base[k]} (CAM-R05)")
@@ -99,7 +101,12 @@ def righe_da_csv(testo: str) -> list[dict]:
     righe = []
     for r in csv.DictReader(io.StringIO(testo.lstrip("﻿"))):
         r = {k.strip(): (v or "").strip() for k, v in r.items() if k}
-        extra = json.loads(r.pop("parametri_json") or "{}") if "parametri_json" in r else {}
+        try:
+            extra = json.loads(r.pop("parametri_json") or "{}") if "parametri_json" in r else {}
+        except ValueError as e:
+            raise CampagnaNonAmmessa(f"riga {len(righe) + 2}: parametri_json non valido ({e})") from e
+        if not isinstance(extra, dict):
+            raise CampagnaNonAmmessa(f"riga {len(righe) + 2}: parametri_json deve essere un oggetto")
         righe.append({**{k: v for k, v in r.items() if v != ""}, **extra})
     return righe
 
@@ -352,14 +359,18 @@ def avvia(c: Campagna, *, attore: str, nota: str | None = None) -> Campagna:
         if not nota:
             raise CampagnaNonAmmessa("la ripresa richiede una nota (SCH-R42)")
         with transaction.atomic():
-            _ev("campagna.ripresa", c, attore=attore, dati={"nota": nota})
-            Campagna.objects.filter(id=c.id).update(stato="in_invio", motivo_sospensione=None)
+            if not Campagna.objects.filter(id=c.id, stato="sospesa").update(stato="in_invio", motivo_sospensione=None):
+                raise CampagnaNonAmmessa("campagna non più sospesa")
+            # SCH-R22: si riparte dal passo di rampa precedente a quello raggiunto
+            passo = max(0, passo_rampa(c, datetime.now(timezone.utc)) - 1)
+            _ev("campagna.ripresa", c, attore=attore, dati={"nota": nota, "passo_rampa": passo})
         c.refresh_from_db()
         return c
-    if c.stato != "approvata":
-        raise CampagnaNonAmmessa(f"si avvia solo una campagna approvata (stato {c.stato})")
     tipo = tipo_accesso(c)
     with transaction.atomic():
+        if not Campagna.objects.filter(id=c.id, stato="approvata").update(stato="in_invio"):
+            c.refresh_from_db()
+            raise CampagnaNonAmmessa(f"si avvia solo una campagna approvata (stato {c.stato})")
         for r in c.righe.filter(esito_validazione="ok", pratica__isnull=True).select_related("ente"):
             p = crea_pratica(campagna=c, ente=r.ente, richiedente=c.richiedente, casella=c.casella,
                              template_versione=c.template_versione, tipo_accesso=tipo, oggetto=c.titolo,
@@ -367,7 +378,6 @@ def avvia(c: Campagna, *, attore: str, nota: str | None = None) -> Campagna:
                              motivo_instradamento="pec IndicePA", attore=attore)
             CampagnaRiga.objects.filter(id=r.id).update(pratica=p)
         _ev("campagna.avviata", c, attore=attore, dati={"pratiche": c.pratiche.count()})
-        Campagna.objects.filter(id=c.id).update(stato="in_invio")
     c.refresh_from_db()
     return c
 
@@ -422,13 +432,25 @@ def _accodate_oggi(ora: datetime, **filtro):
     return Pratica.objects.filter(id__in=ev.values("pratica_id"))
 
 
+def passo_rampa(c: Campagna, ora: datetime) -> int:
+    """Indice in RAMPA: settimane dal primo invio, o dall'ultima ripresa più il passo salvato (SCH-R22).
+    [Aperto SCH-R21: l'avanzamento non controlla ancora anomalie < 5 % e consegne ≥ 80 %.]"""
+    ripresa = (Evento.objects.filter(campagna_id=c.id, tipo="campagna.ripresa").order_by("-id")
+               .values_list("avvenuto_il", "dati").first())
+    if ripresa is not None:
+        base, partenza = ripresa[0], int((ripresa[1] or {}).get("passo_rampa", 0))
+    else:
+        base = (Evento.objects.filter(campagna_id=c.id, tipo="pratica.stato_cambiato", dati__a="in_coda")
+                .order_by("id").values_list("avvenuto_il", flat=True).first())
+        partenza = 0
+    settimane = 0 if base is None else (giorno_roma(ora) - giorno_roma(base)).days // 7
+    return min(partenza + settimane, len(RAMPA) - 1)
+
+
 def budget_oggi(c: Campagna, ora: datetime) -> int:
     """min(rampa, limite di campagna, capacità della casella) − pratiche della campagna già in coda oggi."""
     lim = c.limiti or limiti_istanza()
-    primo = (Evento.objects.filter(campagna_id=c.id, tipo="pratica.stato_cambiato", dati__a="in_coda")
-             .order_by("id").values_list("avvenuto_il", flat=True).first())
-    settimana = 0 if primo is None else (giorno_roma(ora) - giorno_roma(primo)).days // 7
-    tetto = min(RAMPA[min(settimana, len(RAMPA) - 1)], lim["invii_giorno_campagna"], _capacita_casella(c.casella))
+    tetto = min(RAMPA[passo_rampa(c, ora)], lim["invii_giorno_campagna"], _capacita_casella(c.casella))
     return max(0, tetto - _accodate_oggi(ora, campagna_id=c.id).count())
 
 

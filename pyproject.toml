@@ -26,7 +26,6 @@ dependencies = [
   "holidays>=0.50,<1",
   "pypdf>=5,<7",
   "httpx>=0.27,<1",
-  "mcp>=1.2,<3",
   "pydantic-settings>=2.4,<3",
   "python-dotenv>=1,<2",
 ]
@@ -35,13 +34,14 @@ dependencies = [
 # Extra: spec 11 § 4
 server = ["sentry-sdk>=2,<4"]
 llm = ["llm>=0.23,<1"]  # libreria «llm» (Apache-2.0): schemi JSON dalla 0.23; plugin per i fornitori (05 § 2)
+mcp = ["mcp>=2,<3"]  # SDK MCP ufficiale: serve MCPServer, presente dalla 2.x (13)
 telegram = []
 ocr = ["ocrmypdf>=16", "pytesseract>=0.3", "rapidocr>=1", "onnxruntime>=1.18", "opencv-python-headless>=4.10", "pillow-heif>=0.18"]
 visione = ["onnxruntime>=1.18", "opencv-python-headless>=4.10"]
 ner = ["gliner>=0.2"]
 vlm = []
 firma-digitale = ["pyhanko[pkcs11]>=0.25,<1"]
-test = ["pytest>=8,<10", "pytest-django>=4.9,<5", "aiosmtpd>=1.4,<2"]
+test = ["mcp>=2,<3", "pytest>=8,<10", "pytest-django>=4.9,<5", "aiosmtpd>=1.4,<2"]
 
 [project.scripts]
 aco = "aco.cli.principale:main"

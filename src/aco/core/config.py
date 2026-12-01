@@ -96,7 +96,7 @@ class Configurazione(BaseSettings):
     llm_attivo: bool = False
     llm_modello: str = ""  # nome di modello della libreria llm, es. «gpt-4o-mini» o un modello locale
     llm_soglia: float = 0.8  # 05 LLM-R40/R43, in [0,5; 1,0]
-    mcp_abilitato: bool = True  # 13 MCP-R05
+    mcp_abilitato: bool = False  # 13 MCP-R05: spento di default, come llm_attivo (decisione di Fabio)
     luogo_firma: str = ""  # luogo predefinito del riquadro firma (14 FIR-R13)
 
     @classmethod

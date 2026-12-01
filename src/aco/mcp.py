@@ -103,19 +103,19 @@ def crea_server(utente=None) -> MCPServer:
     def elenca_pratiche(campagna: str | None = None, stato: str | None = None, limite: int = 50,
                         dopo: int = 0) -> list[dict]:
         """Pratiche proprie (GET /api/v1/pratiche), senza dati identificativi del richiedente."""
-        return _pagina(L.pratiche_private(utente, campagna=campagna, stato=stato), L.pratica_privata, limite, dopo)
+        return _pagina(L.pratiche_private(utente, campagna=campagna, stato=stato), L.pratica_assistente, limite, dopo)
 
     @s.tool()
     @_sync
     def pratica(codice: str) -> dict:
         """Pratica propria completa, con esito e interpretazione."""
-        return L.pratica_privata(L.pratica_privata_per_codice(utente, codice))
+        return L.pratica_assistente(L.pratica_privata_per_codice(utente, codice))
 
     @s.tool()
     @_sync
     def messaggi_pratica(codice: str) -> list[dict]:
         """Messaggi PEC e ricevute della pratica: metadati e sha256, nessun allegato."""
-        return [L.messaggio(m) for m in L.messaggi_pratica(utente, codice)]
+        return [L.messaggio_assistente(m) for m in L.messaggi_pratica(utente, codice)]
 
     @s.tool()
     @_sync

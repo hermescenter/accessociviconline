@@ -106,7 +106,7 @@ def interpreta(m: MessaggioPec) -> Interpretazione | None:
         i, _ = registra(m, dati, fornitore="regole", tipo_fornitore="regole", modello="regole-v1", testo_inviato=testo)
     elif llm_disponibile():
         try:
-            dati, inviato, grezza, durata = chiama_llm(testo)
+            dati, inviato, grezza, durata = chiama_llm(registro.input_di(m)[0])  # oscurato (LLM-R24)
             i, _ = registra(m, dati, fornitore="llm", tipo_fornitore="llm", testo_inviato=inviato,
                             modello=settings.CONF.llm_modello or "predefinito", uscita_grezza=grezza, durata_ms=durata)
         except Exception as e:  # rete, modello, JSON: si ripiega senza perdere il messaggio

@@ -15,6 +15,7 @@ from django.db.models import Q
 
 from aco.core import archivio, eventi
 from aco.pratiche.models import TIPI_INTERPRETAZIONE, ChiamataLlm, Interpretazione, MessaggioPec, Pratica, Revisione
+from aco.risposte.oscura import oscura
 from aco.risposte.testo import del_messaggio, normalizza
 
 ISTRUZIONI = Path(__file__).parent / "istruzioni" / "interpreta" / "v001"
@@ -33,9 +34,17 @@ def soglia() -> float:
     return s
 
 
+def nomi_della_pratica(m: MessaggioPec) -> tuple[str, ...]:
+    p = m.pratica
+    if p is None or p.richiedente_id is None:
+        return ()
+    return (p.richiedente.denominazione or "",)
+
+
 def input_di(m: MessaggioPec) -> tuple[str, str]:
-    """Testo normalizzato del messaggio e il suo sha256 (``sha256_input`` di LLM-R34, MCP-R18b)."""
-    t = normalizza(del_messaggio(m))
+    """Testo **oscurato** e normalizzato del messaggio e il suo sha256 (``sha256_input`` di LLM-R34,
+    MCP-R18b): è ciò che esce verso LLM e assistenti (LLM-R24)."""
+    t = normalizza(oscura(del_messaggio(m), nomi_della_pratica(m)))
     return t, hashlib.sha256(t.encode("utf-8")).hexdigest()
 
 
@@ -44,7 +53,18 @@ def valida(dati: dict, testo_norm: str) -> tuple[dict, list[str]]:
     errori = []
     d = {"schema": "aco.interpretazione/1", "motivi_diniego": [], "documenti_citati": [], "link": [], "date": [],
          "protocollo": None, "ufficio_competente_indicato": None, "importo_richiesto_eur": None, "sintesi": "",
-         "citazioni": [], "confidenza": 0.0, "dati_personali_presenti": False, **(dati or {})}
+         "citazioni": [], "confidenza": 0.0, "dati_personali_presenti": False,
+         **(dati if isinstance(dati, dict) else {})}
+    if not isinstance(dati, dict):
+        errori.append("classificazione non è un oggetto JSON")
+    for campo, voce in (("motivi_diniego", str), ("citazioni", str), ("link", dict), ("date", dict),
+                        ("documenti_citati", None)):
+        v = d.get(campo)
+        if v is None:
+            d[campo] = []
+        elif not isinstance(v, list) or (voce and not all(isinstance(x, voce) for x in v)):
+            errori.append(f"{campo}: atteso un elenco di {'testi' if voce is str else 'oggetti'}")
+            d[campo] = []
     if d.get("tipo") not in TIPI_INTERPRETAZIONE:
         errori.append(f"tipo non ammesso: {d.get('tipo')!r}")
         d["tipo"] = "altro"
@@ -130,21 +150,27 @@ def _visibili(utente):
 
 
 def da_classificare(utente):
-    return _visibili(utente).filter(interpretazioni__isnull=True)
+    """Messaggi senza decisione: nessuna interpretazione applicata o umana, nessuna proposta esterna già data.
+    Le proposte del ripiego a parole chiave (job ``risposte_interpreta``) restano in coda."""
+    decisi = Interpretazione.objects.filter(Q(applicata=True) | Q(autore__isnull=False)
+                                            | Q(chiamata__tipo_fornitore="mcp")).values("messaggio_id")
+    return _visibili(utente).exclude(id__in=decisi)
 
 
 def coda(utente, client: str, *, campagna: str | None = None, limite: int = 20) -> list[dict]:
     """Prenota fino a 20 messaggi non classificati per 15 minuti e li restituisce con ``sha256_input``."""
     limite = max(1, min(int(limite), 20))
     ora = datetime.now(timezone.utc)
-    q = da_classificare(utente).filter(Q(prenotato_fino_a__isnull=True) | Q(prenotato_fino_a__lt=ora)
-                                       | Q(prenotato_da=client))
-    if campagna:
-        q = q.filter(pratica__campagna__codice=campagna)
+    libero = Q(prenotato_fino_a__isnull=True) | Q(prenotato_fino_a__lt=ora) | Q(prenotato_da=client)
     uscita = []
-    with transaction.atomic():
+    with transaction.atomic():  # IMMEDIATE: select e prenotazione sotto lo stesso lock di scrittura
+        q = da_classificare(utente).filter(libero)
+        if campagna:
+            q = q.filter(pratica__campagna__codice=campagna)
         for m in q.select_related("pratica", "pratica__ente").order_by("id")[:limite]:
-            MessaggioPec.objects.filter(id=m.id).update(prenotato_da=client, prenotato_fino_a=ora + PRENOTAZIONE)
+            if not MessaggioPec.objects.filter(libero, id=m.id).update(prenotato_da=client,
+                                                                       prenotato_fino_a=ora + PRENOTAZIONE):
+                continue
             t, sha = input_di(m)
             uscita.append({"messaggio_id": m.id, "pratica": m.pratica.codice, "ente": m.pratica.ente.codice_ipa,
                            "ricevuto_il": m.ricevuto_il.isoformat() if m.ricevuto_il else None,
@@ -158,20 +184,22 @@ def classifica_esterna(utente, client: str, messaggio_id: int, sha256_input: str
                        modello_dichiarato: str | None = None) -> dict:
     """Classificazione da un assistente (MCP): stessi controlli di un fornitore LLM, sempre **proposta**
     (LLM-R25: un fornitore mcp:* non ha superato la misura di LLM-R52), revisione aperta. Non cambia stati."""
-    m = _visibili(utente).filter(id=messaggio_id).first()
-    if m is None:
-        return {"errori": ["non trovato"]}
-    if m.interpretazioni.exists():
-        return {"errori": ["già classificato"]}
-    ora = datetime.now(timezone.utc)
-    if m.prenotato_da != client or not m.prenotato_fino_a or m.prenotato_fino_a < ora:
-        return {"errori": ["prenotazione assente o scaduta: chiama coda_da_classificare"]}
-    testo, sha = input_di(m)
-    if sha != sha256_input:
-        return {"errori": ["sha256_input diverso dal testo attuale"]}
-    i, errori = registra(m, classificazione, fornitore=f"mcp:{modello_dichiarato or 'sconosciuto'}",
-                         tipo_fornitore="mcp", modello=modello_dichiarato or "sconosciuto", testo_inviato=testo)
-    MessaggioPec.objects.filter(id=m.id).update(prenotato_da=None, prenotato_fino_a=None)
-    r = apri_revisione(m, f"proposta mcp: {i.tipo}" + (" (controlli falliti)" if errori else ""))
-    return {"classificazione_id": i.id, "tipo": i.tipo, "confidenza_effettiva": i.confidenza,
-            "errori": errori, "revisione_id": r.id}
+    with transaction.atomic():  # controlli e scrittura sotto lo stesso lock (due chiamate parallele)
+        m = _visibili(utente).filter(id=messaggio_id).first()
+        if m is None:
+            return {"errori": ["non trovato"]}
+        if not da_classificare(utente).filter(id=m.id).exists():
+            return {"errori": ["già classificato"]}
+        ora = datetime.now(timezone.utc)
+        if not MessaggioPec.objects.filter(id=m.id, prenotato_da=client, prenotato_fino_a__gte=ora).update(
+                prenotato_da=None, prenotato_fino_a=None):
+            return {"errori": ["prenotazione assente o scaduta: chiama coda_da_classificare"]}
+        testo, sha = input_di(m)
+        if sha != sha256_input:
+            return {"errori": ["sha256_input diverso dal testo attuale"]}
+        i, errori = registra(m, classificazione, fornitore=f"mcp:{modello_dichiarato or 'sconosciuto'}",
+                             tipo_fornitore="mcp", modello=modello_dichiarato or "sconosciuto", testo_inviato=testo)
+        r = apri_revisione(m, f"proposta mcp: {i.tipo}" + (" (controlli falliti)" if errori else ""))
+    # 13 § 6.2: {classificazione_id, esito, errori?}; i campi in più restano per compatibilità
+    return {"classificazione_id": i.id, "esito": "proposta_con_errori" if errori else "proposta",
+            "tipo": i.tipo, "confidenza_effettiva": i.confidenza, "errori": errori, "revisione_id": r.id}

@@ -44,12 +44,24 @@ class Pagina(LimitOffsetPagination):
         return super().paginate_queryset(queryset, pagination, **params)
 
 
+def _token_in_query(request):
+    for k in ("token", "access_token", "api_key"):
+        if request.GET.get(k, "").startswith("aco_"):
+            tok.revoca_se_esposto(request.GET[k])
+            raise HttpError(400, "token nella query string: revocato (API-R19)")
+
+
+class Pubblico:
+    """Nessuna autenticazione, ma anche qui un token in query si revoca (API-R19)."""
+
+    def __call__(self, request: HttpRequest):
+        _token_in_query(request)
+        return True
+
+
 class Token(HttpBearer):
     def __call__(self, request: HttpRequest):
-        for k in ("token", "access_token", "api_key"):
-            if request.GET.get(k, "").startswith("aco_"):
-                tok.revoca_se_esposto(request.GET[k])
-                raise HttpError(400, "token nella query string: revocato (API-R19)")
+        _token_in_query(request)
         return super().__call__(request)
 
     def authenticate(self, request, token):
@@ -74,7 +86,7 @@ def _cache(response):
 
 # ---------------------------------------------------------------- pubblica (07 § 4.1)
 
-pub = Router(tags=["pubblica"])
+pub = Router(tags=["pubblica"], auth=Pubblico())
 
 
 @pub.get("/campagne", response=list[dict])
@@ -125,10 +137,8 @@ def ente(request, codice_ipa: str):
 @pub.get("/registro", response=list[dict])
 @paginate(Pagina)
 def registro_pubblico(request, dopo: int = 0):
-    """Registro pubblico: tutti gli eventi pubblici dell'istanza (campagne pubbliche), append-only."""
-    from aco.core.models import Evento
-
-    return Mappata(Evento.objects.filter(pubblico=True, id__gt=dopo).order_by("id"), L.evento)
+    """Registro pubblico: eventi pubblici delle campagne pubbliche uscite dalla bozza (API-R12), append-only."""
+    return Mappata(L.registro_pubblico(dopo), L.evento)
 
 
 # ---------------------------------------------------------------- privata (07 § 4.2)
@@ -238,7 +248,12 @@ def carica_enti(request, codice: str):
     S = _servizi()
     c = L.campagna_privata(request.utente, codice)
     if request.content_type == "text/csv":
-        righe, comuni = S.righe_da_csv(request.body.decode("utf-8")), None
+        try:
+            righe, comuni = S.righe_da_csv(request.body.decode("utf-8")), None
+        except UnicodeDecodeError as e:
+            raise HttpError(422, "CSV non in UTF-8") from e
+        except S.CampagnaNonAmmessa as e:
+            raise HttpError(422, str(e)) from e
     else:
         dati = _corpo(request, EntiIn)
         righe, comuni = list(dati.righe), dati.variabili_comuni
@@ -273,8 +288,11 @@ def attivazione(request, codice: str):
     """Corpo facoltativo ``{"nota": ...}``: obbligatorio per riprendere una campagna sospesa (SCH-R42)."""
     S = _servizi()
     dati = _corpo(request, NotaIn)
+    c = L.campagna_privata(request.utente, codice)
+    if c.stato == "sospesa":  # SCH-R42: la ripresa la decide una persona, come l'approvazione
+        raise HttpError(403, "la ripresa di una campagna sospesa si fa solo da sessione web o CLI locale")
     try:
-        c = S.avvia(L.campagna_privata(request.utente, codice), attore=f"token:{request.auth.prefisso}",
+        c = S.avvia(c, attore=f"token:{request.auth.prefisso}",
                     nota=dati.nota)
     except S.CampagnaNonAmmessa as e:
         _err(e)
@@ -357,8 +375,13 @@ def coda_classificazioni(request, campagna: str | None = None, limite: int = 20)
 def classifica(request, dati: ClassificaIn):
     from aco.risposte import registro
 
-    return registro.classifica_esterna(request.utente, f"token:{request.auth.prefisso}", dati.messaggio_id,
-                                       dati.sha256_input, dati.classificazione, dati.modello_dichiarato)
+    r = registro.classifica_esterna(request.utente, f"token:{request.auth.prefisso}", dati.messaggio_id,
+                                    dati.sha256_input, dati.classificazione, dati.modello_dichiarato)
+    if r.get("errori") == ["non trovato"]:
+        raise L.NonTrovato(dati.messaggio_id)  # parità con l'MCP (CA-3): 404
+    if "classificazione_id" not in r:
+        raise HttpError(409, "; ".join(r["errori"]))
+    return r
 
 
 api.add_router("/pub", pub)
