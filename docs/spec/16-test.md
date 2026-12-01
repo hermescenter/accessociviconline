@@ -81,6 +81,8 @@ Struttura: `tests/unita/`, `tests/integrazione/`, `tests/e2e/`, dati in `tests/d
 
 **TST-R60.** La batteria dell'oscuramento è definita in [15](15-anonimizzazione.md) (requisiti ANO e casi di test): testo, intestazioni, HTML, PDF con verifica a due vie (PyMuPDF e pypdf), p7m, regole con regex e timeout, accenti e apostrofi, indice di ricerca e API pubblica. I casi tradotti dai test di Alaveteli e froide tengono la fonte e la licenza in testa al file. Non-regressione sul codice riusato, con casi espliciti: froide `replace_custom` deve sostituire **tutte** le corrispondenze, non solo la prima; la regex email deve riconoscere `x@y.technology` e altri TLD lunghi (difetti descritti in 15).
 
+**TST-R61. Scansioni e foto.** Esegue 15 § 9.3bis con l'extra `[ocr]` (job separato in CI, Tesseract `ita` installato): 0 valori del dizionario del profilo rimasti dopo il controllo indipendente di 15 § 4ter, compreso il caso «foto ruotata con rumore» che nella prova del 1/12/2026 lasciava CF, PEC e indirizzo.
+
 **TST-R62. Firma e documento.** Le versioni pubbliche di richieste e risposte non contengono firma autografa né documento d'identità (14 FIR-R20, FIR-CA05); un test intercetta le chiamate LLM (05) e fallisce se nel contenuto inviato compaiono firma o documento.
 
 **TST-R61. Controllo sulle uscite pubbliche.** Un test end-to-end pubblica una campagna di prova con un profilo noto e scandisce tutte le pagine pubbliche, l'API pubblica, il profilo MCP pubblico e gli export: nessun valore del profilo compare.
@@ -165,3 +167,4 @@ I criteri di accettazione per fase della 09 (§ 10) citano i nuovi numeri.
 
 - **0.1 (1/12/2026).** Prima stesura (decisione L): livelli, corpus PEC, termini, limiti per ente e per casella (decisione I), rimando a 15, API/MCP, matrice Linux/macOS/Windows, copertura, «ogni bug un test». Riassorbe e rinumera il § 9 della 09.
 - **0.2 (1/12/2026).** Revisione avversaria: dichiarati i disallineamenti con 05, 07, 09, 10, 11, 12, 14 e test di assenza TST-R94; TST-R72 allineato a 02 PEC-R15b (CLI unica, CHECK, audit, solo sessione web); TST-R51 rimanda a 02 PEC-R18h (pause, `sospesa`, 4xx, Europe/Rome, tolto `conta_ricevute`); confine N giorni corretto; domini condivisi; CLI `aco`; `time-machine` unico; presa in carico; non-regressione sul codice riusato; TST-R62 firma e LLM; soglie marcate [S]/[proposta]; licenze e fonti.
+- **0.3 (1/12/2026).** TST-R61: scansioni e foto per l'oscuramento (15 v0.2).

@@ -5,7 +5,7 @@ description: "Oscuramento dei dati del richiedente e di terzi prima di pubblicar
 
 # 15. Oscuramento dei dati personali per la pubblicazione
 
-**Versione 0.1 (1/12/2026), bozza.** Attua la decisione di Fabio del 1/12/2026 (K, L): prima di pubblicare richieste e risposte di una campagna pubblica si oscurano i dati del richiedente e di terzi. Si valuta il riuso di froide (Open Knowledge Foundation Germania) e Alaveteli (mySociety). Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio]**.
+**Versione 0.2 (1/12/2026), bozza.** La 0.2 imposta tutto sui **dati noti del mittente** (§ 1bis) ed estende l'oscuramento a PDF scansionati e fotografie (§ 4bis). Versione 0.1 come base. Attua la decisione di Fabio del 1/12/2026 (K, L): prima di pubblicare richieste e risposte di una campagna pubblica si oscurano i dati del richiedente e di terzi. Si valuta il riuso di froide (Open Knowledge Foundation Germania) e Alaveteli (mySociety). Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio]**.
 
 Vale il principio «easy life» del 1/12/2026: nessuna cifratura di base dati o file (decisione J), nessuna 2FA (decisione G). L'oscuramento serve solo a ciò che si **pubblica**; gli originali restano privati, protetti dai permessi dei file.
 
@@ -22,6 +22,14 @@ Abbiamo valutato tre strade (ricerche del 1/12/2026 su froide ramo `main` e Alav
 | **3. Ibrido (scelta)** | **8/10** | Riusiamo pochi pezzi piccoli e autocontenuti, citando fonte e licenza; scriviamo noi la parte italiana e quella più rischiosa; traduciamo i test esistenti. |
 
 Motivo di fondo: un errore costa in modo asimmetrico. Pubblicare un nome per sbaglio è un problema serio di dati personali; oscurare troppo è un fastidio. Quindi la regola centrale è **«se fallisce, non si pubblica»**, e prima di pubblicare c'è sempre una persona che guarda.
+
+## 1bis. Principio: si cercano valori noti, non «dati personali qualsiasi»
+
+Il software **conosce già** i dati del mittente, perché sono nel profilo ([10](10-profilo-documenti-estensioni.md)): nome, cognome, codice fiscale, indirizzo, PEC, email, telefono, numero del documento, ente rappresentato, immagine della firma ([14](14-firma-autografa.md)). Il problema quindi non è riconoscere entità (NER), ma **trovare con altissima affidabilità valori noti e le loro varianti** in testo, PDF, scansioni e foto. Ne seguono tre scelte:
+
+1. **Dizionario di varianti** generato dal profilo (§ 3.2), unico per tutti i tipi di documento.
+2. **Corrispondenza esatta e approssimata** (RapidFuzz) su testo normalizzato e concatenato, con mappa carattere → riquadro: deterministica e testabile.
+3. **Controllo finale indipendente** (§ 4ter) che blocca la pubblicazione: l'affidabilità viene da questa regola, non da un modello. I modelli (§ 4quater) sono solo una seconda rete facoltativa, per ciò che non è testo (firma, volto) e per i dati di terzi.
 
 ## 2. Cosa si oscura e dove
 
@@ -48,8 +56,10 @@ Motivo di fondo: un errore costa in modo asimmetrico. Pubblicare un nome per sba
 | Intestazioni pubblicate (oggetto, mittente, destinatario) | oscuramento del testo; il mittente PEC del richiedente diventa «[richiedente]» |
 | HTML | conversione in testo, poi oscuramento; non si pubblica l'HTML originale |
 | PDF con testo | rimozione vera del testo con PyMuPDF (§ 4) |
-| PDF scansionato o immagine | nessuna pubblicazione automatica: oscuramento a mano con riquadri o `non_pubblicabile` |
-| `.p7m` | si estrae il contenuto e lo si tratta come gli altri file; il `.p7m` originale **non si pubblica mai** (il certificato contiene nome e codice fiscale) |
+| PDF scansionato, fotografia (JPG, PNG, HEIC, TIFF) | OCR con coordinate, corrispondenza approssimata, riquadri, **appiattimento in immagine** (§ 4bis); sempre in revisione umana; con extra `[ocr]` non installato: oscuramento a mano o `non_pubblicabile` |
+| Email (testo, HTML, intestazioni, PEC) | si pubblica solo il corpo testo ricostruito e una whitelist di intestazioni (data, oggetto oscurato); `daticert.xml` e `smime.p7s` mai; immagini inline alla pipeline immagini (§ 4bis) |
+| Nomi dei file | rinominati con progressivo o sha256; il nome originale passa per lo stesso dizionario |
+| `.p7m` (anche annidati) | estrazione ricorsiva con limite di profondità (asn1crypto); il contenuto segue il suo formato; il `.p7m` originale **non si pubblica mai** (il certificato contiene nome e codice fiscale). PAdES: campi firma (`/Sig`, widget, certificato in `/Contents`) rimossi |
 | Zip, office, altri formati | `non_pubblicabile` finché non c'è un trattamento testato [proposta: conversione in PDF in una versione successiva] |
 | PDF generati da noi (richiesta, sollecito) | la versione pubblica si **rigenera** senza dati personali e senza firma ([14](14-firma-autografa.md)), non si oscura il PDF firmato |
 | Indice di ricerca e API pubblica | contengono solo il testo oscurato (Alaveteli issue #9583: l'indice teneva il testo originale) |
@@ -79,7 +89,17 @@ Generate dal profilo (in froide la stessa idea è `get_user_redactions`, ~20 rig
 - nomi e cognomi composti, ciascuna parte e l'insieme;
 - apostrofi dritti e tipografici («D'Angelo», «D’Angelo», «D Angelo»);
 - accenti ignorati con la tabella degli accenti («Nicolò» = «Nicolo»);
-- maiuscole ignorate.
+- maiuscole ignorate;
+- **codice fiscale**: intero, con spazi o trattini, a metà (i 9 e i 7 caratteri, come li spezza l'OCR), con la mappa delle confusioni OCR (0/O, 1/I/L, 5/S, 8/B, 2/Z) **solo** nelle posizioni numeriche e le lettere di omocodia (LMNPQRSTUV); dal CF si derivano data e comune di nascita, cercati vicino al nome;
+- **email e PEC**: intera, parte locale e dominio separati, `[at]`/`[dot]`, con spazi attorno a `@`, spezzata su due righe (confronto sulla stringa concatenata), entità HTML (`&#64;`) e quoted-printable decodificati prima;
+- **telefono**: confronto sulle sole cifre (ultime 8-10), con +39 / 0039 / 39 e separatori `. - /`;
+- **indirizzo**: diviso in parti (toponimo, civico, CAP, comune, provincia) con abbreviazioni (via/v., n./civico); una parte si oscura se è a meno di N parole da un'altra [proposta N = 8]; il CAP del mittente sempre;
+- **numero del documento** e **ente rappresentato**: letterali, più versione senza spazi; MRZ con check digit;
+- **slug** per i nomi dei file (`rossi_mario`, `RossiM`).
+
+Il dizionario è un oggetto unico (`varianti_profilo`) usato da tutte le pipeline e dal controllo finale; si rigenera quando cambia il profilo.
+
+**Nome e cognome da soli nelle scansioni e nelle foto**: nella prova pratica (§ 9.5) un «Mario» isolato è sfuggito. Nelle pagine OCR si oscurano **sempre** anche nome e cognome da soli, accettando gli oscuramenti in eccesso; nel testo nativo resta la regola sotto [proposta per Fabio].
 
 Regola sui nomi comuni («Rosa», «Marino»): il **nome completo** si oscura sempre; il **cognome da solo** si oscura solo vicino a nome, iniziale o titolo (Sig., Sig.ra, Dott., Avv.) oppure se non è in un elenco di parole comuni [proposta]; il **nome da solo** si segnala per la revisione, non si oscura in automatico. Proposta più prudente, se Fabio preferisce: oscurare anche il cognome da solo ovunque, accettando i falsi positivi [decisione di Fabio].
 
@@ -100,6 +120,47 @@ Semantica presa da Alaveteli (`censor_rule.rb`, `censor_rule/regexp.rb`), reimpl
 5. **Ripiego**: se `apply_redactions` fallisce su una pagina, solo quella pagina diventa immagine a 200-300 dpi con riquadri neri (metodo di froide `redaction.py`, rifatto con PyMuPDF, senza ImageMagick).
 6. **Verifica**: si estrae il testo dal PDF risultante (con PyMuPDF **e** con pypdf, due vie indipendenti) e si cercano tutti i valori oscurati. Se ne compare uno: `oscuramento_fallito`, il file non si pubblica.
 7. Scartato il metodo di Alaveteli (modifica dei byte con pdftk): fallisce senza segnalarlo con font a sottoinsiemi e testo per glifi (issue #277, #5966).
+
+Dettagli 0.2 per i PDF con testo (tutto PyMuPDF, nessun pezzo nuovo):
+
+- ricerca su `get_text("rawdict")`: stringa normalizzata della pagina (ligature espanse, sillabazione a fine riga ricomposta, spazi compressi) con mappa carattere → riquadro; le varianti (§ 3.2) si cercano sulla stringa e i quad tornano ai caratteri (gestisce testo ruotato e su più righe);
+- prima della redazione `doc.bake()` appiattisce annotazioni e widget (FreeText, Stamp, valori `/V` dei moduli), poi `add_redact_annot` + `apply_redactions(images=PDF_REDACT_IMAGE_PIXELS)`; si estrae su tutto il MediaBox, non solo il CropBox;
+- pulizia: `doc.scrub()` con tutte le opzioni (metadati, XMP, file incorporati, JavaScript, link, miniature, livelli OCG), `set_toc([])`, `save(garbage=4, deflate=True, clean=True, incremental=False)`;
+- **pagina sospetta** (font senza ToUnicode, Type3: quota alta di caratteri fuori alfabeto, o OCR della pagina renderizzata che non coincide col testo estratto) → la pagina passa alla pipeline del § 4bis e si appiattisce;
+- **modalità paranoica** [proposta di default per le campagne pubbliche, decisione di Fabio]: dopo la redazione ogni pagina si rasterizza (`get_pixmap`, 150-200 dpi) e si ricompone un PDF di sole immagini, come fa Dangerzone ma senza container; garantisce che non resti testo nascosto (bianco su bianco, fuori pagina, sotto immagini, JBIG2/SMask).
+
+## 4bis. PDF scansionati e fotografie (extra `[ocr]`)
+
+1. **Normalizzazione**: TIFF multipagina pagina per pagina; HEIC con `pillow-heif`; rotazione EXIF applicata e poi EXIF scartato (si salva sempre un'immagine **nuova** con Pillow, mai l'originale con le sue miniature).
+2. **Raddrizzamento** delle foto con OpenCV (`opencv-python-headless`): contorno del foglio, `getPerspectiveTransform`, deskew, binarizzazione adattiva. Per i PDF scansionati OCRmyPDF `-l ita --deskew --rotate-pages`.
+3. **OCR con coordinate, due motori**: Tesseract `ita` (via OCRmyPDF per i PDF, `pytesseract.image_to_data` per le immagini) **e** RapidOCR (ONNX, senza PyTorch). Si **uniscono** i riquadri: oscurare in più costa poco, mancare un dato costa molto.
+4. **Corrispondenza**: stringa concatenata senza separatori con mappa carattere → parola (così `RSSMRA80A` | `01H501U` su due parole si trova), RapidFuzz `partial_ratio`/Levenshtein con soglie per tipo [proposta: CF e numero documento distanza ≤ 2 dopo la mappa delle confusioni; nomi ≥ 85; valori lunghi in verifica ≥ 75], frammenti del § 3.2.
+5. **Elementi non testuali**: immagine della firma configurata cercata con `cv2.matchTemplate` multiscala e ORB + omografia; zona attorno a «firma», «In fede», «Il dichiarante» sempre oscurata; volto (se l'extra `[visione]` è installato, § 4quater). **Documento d'identità** riconosciuto (MRZ, «CARTA D'IDENTITÀ», volto + tessera): si oscura **tutta** l'immagine del documento.
+6. **Riquadri** neri pieni sui pixel e **appiattimento**: l'output è sempre un'immagine (o PDF di sole immagini) senza strato di testo; lo strato OCR in ingresso (anche quello «sandwich» ricevuto dall'ente, testo invisibile render mode 3) si butta.
+7. **Pagina non verificabile**: confidenza media Tesseract sotto soglia [proposta 60], motori discordi, inchiostro non classificato → la pagina va in revisione umana o si oscura per intero. «0 fughe» su una pagina illeggibile vale «non verificabile», non «pulita».
+
+## 4ter. Controllo finale indipendente (blocca la pubblicazione)
+
+Il controllo **non** deve usare gli stessi strumenti del cercatore: nella prova pratica (§ 9.5) una verifica a stringa esatta con lo stesso OCR dava «0 fughe» mentre CF, PEC e indirizzo erano ancora leggibili.
+
+1. Riapertura del file **salvato**; testo estratto con PyMuPDF e pypdf (PDF con testo) e grep sui byte decompressi (`pikepdf`/`qpdf --qdf --object-streams=disable` nei test).
+2. Su ogni pagina e immagine (anche le immagini estratte con `extract_image`): nuovo OCR col **motore diverso** da quello che ha guidato la redazione (RapidOCR se ha guidato Tesseract e viceversa).
+3. Ricerca approssimata di **tutto** il dizionario sul testo concatenato, con soglia più bassa del cercatore, frammenti compresi.
+4. Metadati, nome del file, campi firma, allegati incorporati: ricerca del dizionario.
+5. Esito: `pulito` solo se nessuna variante compare e ogni pagina è verificabile; altrimenti `fallito` (il file non si pubblica) e la pagina va in revisione.
+
+## 4quater. Piccoli modelli facoltativi (seconda rete)
+
+Non sostituiscono la corrispondenza dei valori noti e non bastano da soli; servono per ciò che non è testo e per i dati di terzi. Tutti in extra, nessuno con licenza incompatibile.
+
+| Uso | Strumento | Licenza | Extra |
+|---|---|---|---|
+| Volto su documenti fotografati | [YuNet, opencv_zoo](https://github.com/opencv/opencv_zoo) (~300 KB, solo `opencv-python-headless`) | Apache-2.0 | `[visione]` |
+| Firma a penna (non quella configurata) | [tech4humans/yolov8s-signature-detector](https://huggingface.co/tech4humans/yolov8s-signature-detector) esportato in ONNX ed eseguito con onnxruntime, senza ultralytics [da verificare l'export] | AGPL-3.0 (scheda HF) [da verificare] | `[visione]` |
+| Dati di terzi nel testo | [GLiNER](https://github.com/urchade/GLiNER) con `urchade/gliner_multi_pii-v1` (porta PyTorch, ~0,5-1 GB [da verificare]); solo **segnalazioni** per la revisione (ANO-R20) | Apache-2.0 | `[ner]` |
+| Secondo controllo sulle pagine-immagine («compare ancora il nome X? c'è una firma?») | [Florence-2](https://huggingface.co/microsoft/Florence-2-base) (MIT, `trust_remote_code` con revisione fissata) o [moondream 2](https://github.com/m87-labs/moondream) (Apache-2.0, anche via Ollama) | MIT / Apache-2.0 | `[vlm]` |
+
+**Esclusi**: Surya (pesi con licenza commerciale con limiti), Qwen2.5-VL-3B (licenza Qwen Research) [da verificare], EasyOCR e doctr come base (PyTorch), PaddleOCR diretto (dipendenza paddle: si usa via RapidOCR), Presidio come dipendenza (si riusa l'idea del riconoscitore a lista di valori, `deny_list`), Dangerzone e Stirling-PDF (container o server Java: si riusa l'idea dell'appiattimento), pdf-redact-tools (archiviato), pdf-redactor (fragile con font reali). **[decisione di Fabio]**: se gli extra con PyTorch (`[ner]`, `[vlm]`) entrano nella distribuzione standard o restano facoltativi.
 
 ## 5. Dati e stati
 
@@ -132,7 +193,23 @@ Il nostro codice è AGPL-3.0. Ogni file con codice adattato da altri porta in te
 
 **Non si riusano**: `replace_custom` di froide (difetto della prima corrispondenza), `redaction.py` di froide (ImageMagick, reportlab, django-filingcabinet con licenza [da verificare]), il mascheramento binario dei PDF di Alaveteli, l'interfaccia Vue di froide.
 
-**Librerie** (da registrare in [11](11-componenti-riusati.md)): `regex` (Apache-2.0) per timeout e Unicode; PyMuPDF (AGPL-3.0 o commerciale, compatibile con la licenza AGPL [da verificare la versione]); `python-stdnum` (LGPL-2.1+) facoltativo per codice fiscale e IBAN; pypdf (già presente) per la seconda verifica. **Escluse**: Presidio e spaCy (pesanti, e il nome del richiedente lo conosciamo già), ImageMagick.
+**Librerie** (registrate in [11](11-componenti-riusati.md); stelle e ultimo push da `gh api` del 1/12/2026):
+
+| Libreria | Licenza | Ruolo | Dove |
+|---|---|---|---|
+| `regex` | Apache-2.0 | timeout e Unicode | base |
+| [PyMuPDF](https://github.com/pymupdf/PyMuPDF) (11.229 stelle, push 1/12/2026; versione ≥ 1.24 per `bake()` [da fissare]) | AGPL-3.0 | ricerca con riquadri, redazione vera, `scrub`, rasterizzazione | base |
+| [RapidFuzz](https://github.com/rapidfuzz/RapidFuzz) (4.228 stelle, push 1/12/2026) | MIT | corrispondenza approssimata | base |
+| pypdf (già presente) | BSD-3 | seconda estrazione nel controllo | base |
+| `python-stdnum` | LGPL-2.1+ | CF e IBAN, facoltativo | base [proposta] |
+| [OCRmyPDF](https://github.com/ocrmypdf/OCRmyPDF) 17.14.2 + Tesseract `ita` di sistema | MPL-2.0 / Apache-2.0 | strato OCR, deskew, rotazione | `[ocr]` |
+| [pytesseract](https://github.com/madmaze/pytesseract) | Apache-2.0 | OCR parole con coordinate e confidenza | `[ocr]` |
+| [RapidOCR](https://github.com/RapidAI/RapidOCR) + onnxruntime | Apache-2.0 / MIT | secondo motore OCR (modelli PaddleOCR in ONNX) | `[ocr]` |
+| `opencv-python-headless` | Apache-2.0 | raddrizzamento, template matching firma, YuNet | `[ocr]` |
+| `pillow-heif` | BSD-3 | foto HEIC | `[ocr]` |
+| asn1crypto (già presente) | MIT | p7m annidati | base |
+
+**Escluse** dalla base: Presidio e spaCy, ImageMagick, PyTorch (vedi § 4quater).
 
 Esempio di intestazione:
 
@@ -166,6 +243,12 @@ Esempio di intestazione:
 - **ANO-R19** Ogni oscuramento applicato è registrato (regola, oggetto, campo, occorrenze, versione dell'algoritmo, data) senza il testo oscurato.
 - **ANO-R20** I nomi di terzi non noti si segnalano nella revisione; non si promette di oscurarli in automatico.
 - **ANO-R21** Ogni file con codice di terzi ha l'intestazione del § 7 e una riga in `NOTICE`.
+- **ANO-R23** Tutte le pipeline usano un unico dizionario di varianti generato dal profilo (§ 1bis, § 3.2); il controllo finale usa lo stesso dizionario.
+- **ANO-R24** PDF scansionati e foto: OCR con due motori e riquadri uniti, corrispondenza su testo concatenato con mappa carattere → parola, output appiattito in immagine senza strato di testo né EXIF (§ 4bis).
+- **ANO-R25** Il controllo finale (§ 4ter) rilegge il file salvato con strumenti diversi da quelli del cercatore e con soglia più bassa; una pagina non verificabile non è pulita.
+- **ANO-R26** Documento d'identità riconosciuto in un'immagine: si oscura l'intera immagine del documento.
+- **ANO-R27** I modelli del § 4quater sono facoltativi; senza di loro il programma funziona e le pagine con firma o volto vanno in revisione umana.
+- **ANO-R28** Nomi dei file pubblicati rinominati; email PEC pubblicate senza `daticert.xml`, `smime.p7s` e intestazioni fuori whitelist.
 - **ANO-R22** Nessuna cifratura dei dati: la protezione degli originali sono i permessi dei file (decisione J).
 
 ## 9. Batteria di test
@@ -193,12 +276,28 @@ Per ogni profilo generato e ogni variante del § 3.2 inserita in un punto qualun
 
 PDF con testo (testo non più estraibile con due librerie), font a sottoinsiemi, pagina ruotata, pagina ritagliata, con password, scansionato (non pubblicato), con metadati e allegati incorporati (tolti), `.p7m` (contenuto estratto e oscurato, originale mai pubblicato), ripiego in immagine.
 
+### 9.3bis Scansioni e foto (`test_ocr.py`, extra `[ocr]`)
+
+Documento sintetico con «Mario Rossi», «MARIO ROSSI», «Rossi Mario», nome spezzato su due righe, CF intero e con spazi, PEC, «via Roma 1»; reso come: PDF con testo; scansione a 200 e 150 dpi; foto ruotata (3°, 10°) con rumore e sfocatura; prospettiva; documento d'identità finto con MRZ; firma configurata incollata e firma a penna; PDF sandwich con strato OCR invisibile; font senza ToUnicode; testo bianco su bianco, fuori CropBox, sotto immagine; JBIG2; modulo compilato; annotazione FreeText; PAdES firmato; nome del file con CF. Per ognuno: 0 valori del dizionario rimasti nel controllo del § 4ter **e** in una rilettura con il motore OCR non usato.
+
 ### 9.4 Corpus e non-regressione
 
 - `tests/anonimizzazione/corpus/`: almeno 100 documenti sintetici [proposta] (richieste, risposte, dinieghi, PDF), ognuno con un `.json` che elenca i valori che devono sparire.
 - **Metrica**: fughe del nome e dei dati del richiedente sul corpus = **0**. Si misurano anche gli oscuramenti in più (falsi positivi) e si riportano, senza soglia bloccante [proposta].
 - Ogni errore trovato in produzione diventa un caso del corpus prima della correzione.
 - Test di integrazione: API pubblica, indice di ricerca e MCP non restituiscono mai un valore del corpus.
+
+### 9.5 Prova pratica del 1/12/2026
+
+Script fuori dal repository (`accessociviconline-prove/prova.py`, `c2.py`), Tesseract 5 `ita`, PyMuPDF, RapidFuzz, RapidOCR; ricerca su finestre di 1-4 parole con `ratio ≥ 85`, verifica a stringa esatta.
+
+| Caso | Varianti trovate prima | Tempo | Fughe con verifica esatta | Fughe reali |
+|---|---|---|---|---|
+| A: PDF con testo | 5 su 5 | 0,02 s | 0 (testo e byte) | 0 |
+| B: scansione 200 dpi | 5 su 5 | 0,9 s | 0 | 0 |
+| C: foto ruotata 3°, rumore, sfocatura | 2 su 5 | 1,5 s | 0 | **CF, PEC, indirizzo, «Mario»** |
+
+Nel caso C Tesseract spezza `RSSMRA80A` | `01H501U` e `mario.rossi@pec.` | `example.it`; RapidOCR (2,9 s) sulla stessa immagine già oscurata legge CF e PEC interi. Da qui le scelte 0.2: concatenazione con mappa, frammenti, nome e cognome da soli, raddrizzamento, due motori, controllo con motore diverso e soglia approssimata. Il caso C va ripetuto con la pipeline 0.2 [da fare]. Spazio: venv di prova ~650 MB, di cui base (PyMuPDF 116 MB, RapidFuzz 12 MB, Pillow, pytesseract) ~135 MB; RapidOCR porta onnxruntime (78 MB) e opencv completo (~290 MB, da sostituire con `-headless`).
 
 ## 10. Criteri di accettazione
 
@@ -209,11 +308,15 @@ PDF con testo (testo non più estraibile con due librerie), font a sottoinsiemi,
 | ANO-CA3 | Copertura delle righe del modulo di oscuramento ≥ 95 % [proposta]. |
 | ANO-CA4 | Un documento `fallito`, `da_fare`, `proposto` o `non_pubblicabile` non è raggiungibile da API pubblica, sito, MCP o indice (test di integrazione). |
 | ANO-CA5 | `NOTICE` e intestazioni presenti per ogni pezzo del § 7. |
-| ANO-CA6 | Nessuna dipendenza da Presidio, spaCy, ImageMagick o Django. |
+| ANO-CA6 | Nessuna dipendenza da Presidio, spaCy, ImageMagick o Django; nessun PyTorch in base e in `[ocr]`. |
+| ANO-CA7 | Casi del § 9.3bis: 0 fughe, compreso il caso C della prova pratica. |
 
 ## 11. Aperto
 
-- Nome da solo e cognome da solo: quanto oscurare in automatico (§ 3.2) [decisione di Fabio].
+- Nome da solo e cognome da solo: quanto oscurare in automatico nel testo nativo (§ 3.2) [decisione di Fabio]; nelle pagine OCR si propone sempre.
+- Modalità paranoica (appiattimento di tutti i PDF) come default per le campagne pubbliche [decisione di Fabio].
+- Extra con PyTorch (`[ner]`, `[vlm]`) nella distribuzione standard o no [decisione di Fabio].
+- Comportamento di `apply_redactions` con Type3 e XObject Form annidati; export ONNX del rilevatore di firme [da verificare con la batteria].
 - Conferma della licenza di PyMuPDF nella versione scelta e dei file di prova di froide [da verificare].
 - SHA dei commit di origine da fissare al momento della copia [da verificare].
 - Allineamenti in 01 (nuovi stati, tabelle `regola_oscuramento` e `oscuramento_applicato`), 08 (schermata di revisione), 11 (librerie), 13 (MCP solo testo oscurato).
@@ -223,3 +326,4 @@ PDF con testo (testo non più estraibile con due librerie), font a sottoinsiemi,
 | Versione | Data | Modifica |
 |---|---|---|
 | 0.1 | 1/12/2026 | Prima stesura: strada ibrida, requisiti ANO-R01..R22, batteria di test, criteri di accettazione. |
+| 0.2 | 1/12/2026 | Impianto sui dati noti del mittente (§ 1bis, dizionario di varianti § 3.2); PDF con testo con mappa carattere → riquadro, `bake`, `scrub`, modalità paranoica; nuova pipeline per scansioni e foto (§ 4bis); controllo finale indipendente (§ 4ter); modelli piccoli facoltativi (§ 4quater); tabella librerie; ANO-R23..R28, ANO-CA7; prova pratica (§ 9.5). |

@@ -53,6 +53,9 @@ Allineamento con [09](09-architettura-operativita.md): il framework web resta **
 | Firma digitale PAdES (extra) | **pyHanko** (extra `pkcs11` per CNS/smart card) | 0.38.2 | MIT | 6 → 21 transitive | Nessuna alternativa Python matura. `aiohttp` e `lxml` sono obbligatorie (`requires_dist`). |
 | Testo dai PDF delle risposte | **pypdf** | 7.2.0 | BSD-3 | 1 | **pdfminer.six**: più preciso, fallback. |
 | OCR (extra) | **ocrmypdf** | 17.14.2 | MPL-2.0 | 12 | Richiede Tesseract e Ghostscript di sistema: per questo è opzionale. |
+| Oscuramento dei dati noti (base) | **PyMuPDF** + **RapidFuzz** | ≥ 1.24 [da fissare] / [da fissare] | AGPL-3.0 / MIT | 0 / 0 | Redazione vera, `scrub`, rasterizzazione; corrispondenza approssimata delle varianti del profilo ([15](15-anonimizzazione.md) § 1bis). Scartati come dipendenza: Presidio, pdf-redactor, Stirling-PDF, Dangerzone. |
+| OCR e foto per l'oscuramento (extra `[ocr]`) | **pytesseract**, **RapidOCR** + onnxruntime, **opencv-python-headless**, **pillow-heif** | [da fissare] | Apache-2.0, Apache-2.0/MIT, Apache-2.0, BSD-3 | onnxruntime porta qualche transitiva [da misurare] | Due motori OCR uniti ([15](15-anonimizzazione.md) § 4bis). Scartati: EasyOCR, doctr (PyTorch), PaddleOCR diretto, Surya (licenza dei pesi). |
+| Seconda rete facoltativa (extra `[visione]`, `[ner]`, `[vlm]`) | YuNet e rilevatore firme in ONNX; GLiNER; Florence-2 / moondream | — | Apache-2.0; AGPL-3.0 [da verificare]; Apache-2.0; MIT/Apache-2.0 | `[ner]` e `[vlm]` portano PyTorch | Solo seconda rete ([15](15-anonimizzazione.md) § 4quater). |
 | Festività | **holidays** (`holidays.IT`) | 0.109 | MIT | 1 (dateutil) | Lista statica (froide), tabella importata (Alaveteli). Patroni locali per provincia [da verificare la copertura]. |
 | Log ed errori | **logging** (stdlib), JSON su file nella cartella dati; **sentry-sdk** come extra | — / 3.0.2 | PSF / MIT | 0 / 2 | **structlog**: utile ma una dipendenza in più [da decidere]. |
 | Segreti (password PEC, token, chiavi LLM) | **nessuna libreria nuova**: variabili d'ambiente + file `segreti.env` (0600) letto con `pydantic-settings` (aggiunge 2 pacchetti: pydantic-settings e python-dotenv; pydantic è già nella base via mcp); **nessuna cifratura** del file né della base dati (decisione J del 1/12/2026): protezione con i permessi | — | — | 2 | `keyring` tolto il 1/12/2026 (decisione di Fabio): mai portachiavi del sistema, stesso meccanismo su server e computer personale (12 § 6). |
@@ -79,7 +82,10 @@ Conteggio misurato (`pip install --dry-run --ignore-installed --report`, Python 
 | `[server]` | integrazioni da istanza pubblica: `sentry-sdk`, eventuale `structlog` [da decidere] | installazione su server multi-utente |
 | `[llm]` | `openai` | classificazione e bozze con un LLM ([05](05-llm.md)); senza, tutto si classifica a mano |
 | `[telegram]` | nessun pacchetto nuovo (usa httpx); l'extra attiva il modulo | notifiche e comandi Telegram ([08](08-trasparenza-notifiche-ui.md)) |
-| `[ocr]` | `ocrmypdf` (+ Tesseract e Ghostscript di sistema) | PDF scansionati senza testo |
+| `[ocr]` | `ocrmypdf`, `pytesseract`, `rapidocr` + `onnxruntime`, `opencv-python-headless`, `pillow-heif` (+ Tesseract `ita` e Ghostscript di sistema) | PDF scansionati e foto: OCR, raddrizzamento, oscuramento ([15](15-anonimizzazione.md) § 4bis) |
+| `[visione]` | modelli ONNX (YuNet, rilevatore di firme) su `onnxruntime` e opencv | volti e firme a penna come seconda rete |
+| `[ner]` | `gliner` (PyTorch) | segnalazione di dati di terzi |
+| `[vlm]` | Florence-2 o moondream (transformers o Ollama) | secondo controllo sulle pagine-immagine |
 | `[firma-digitale]` | `pyhanko`, `pyhanko[pkcs11]` | firma PAdES con CNS, CIE o firma remota al posto dell'immagine |
 
 Nessun extra è necessario per inviare una richiesta, ricevere le ricevute e seguire la pratica fino alla segnalazione ANAC.
@@ -141,7 +147,7 @@ Tutto il resto (parsing MIME, IMAP, coda, cron, macchina a stati, PDF, crittogra
 *Accettazione:* regola `import-linter` dedicata.
 
 **DEP-R61.** L'immagine della firma si elabora solo con Pillow nella base; nessun modello di rimozione dello sfondo (rembg, onnxruntime).
-*Accettazione:* `pip install` della base e di tutti gli extra non installa onnxruntime.
+*Accettazione:* `pip install` della base non installa onnxruntime (con la 15 v0.2 onnxruntime entra negli extra `[ocr]` e `[visione]`: criterio da rivedere [proposta per Fabio]).
 
 **DEP-R62.** Gli aggiornamenti di sicurezza delle dipendenze si controllano ogni settimana.
 *Accettazione:* `pip-audit` in CI pianificata; una vulnerabilità alta apre un ticket.
@@ -190,3 +196,4 @@ Nessuna correzione scartata: le versioni già dichiarate (Django, uvicorn, huey,
 - **Revisione 1/12/2026 (bis).** Riga LLM: tre vie (adattatore OpenAI, CLI via subprocess, app desktop via MCP) ed extra `[llm-tutti]`; riga segreti senza keyring confermata.
 - **Revisione 1/12/2026 (ter).** Conteggi rimisurati: base 60 pacchetti con pydantic-settings (margine 10 su DEP-R52); litellm 1.111.1 con 60 pacchetti; riga segreti con 2 pacchetti nuovi.
 - **Revisione 1/12/2026 (decisioni G e J).** `cryptography` resta nella base **solo** per la verifica S/MIME delle ricevute PEC e la lettura dei certificati X.509 (02): è verifica di firme, non cifratura. Tolti ogni uso per cifrare (AES-GCM a busta, `segreti.env.enc`, scrypt) e la fonte su Fernet; nessuna 2FA, quindi nessun `django-otp` (non era nella base). Conteggio invariato: **60 pacchetti** (nessun pacchetto entra o esce) [da verificare con una nuova misura `pip install --dry-run --report`].
+- **Revisione 1/12/2026 (oscuramento 0.2).** Righe e extra per l'oscuramento dei dati noti: PyMuPDF e RapidFuzz in base; `[ocr]` esteso (pytesseract, RapidOCR, opencv-headless, pillow-heif); nuovi extra facoltativi `[visione]`, `[ner]`, `[vlm]`. RapidFuzz aggiunge 1 pacchetto alla base [da rimisurare].
