@@ -1,0 +1,29 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "aco.interpretazione/1",
+ "type": "object",
+ "required": ["tipo", "motivi_diniego", "citazioni", "sintesi", "confidenza"],
+ "properties": {
+  "schema": {"const": "aco.interpretazione/1"},
+  "tipo": {"enum": ["documenti", "link", "chiarimenti", "diniego", "diniego_parziale", "differimento",
+                    "controinteressati", "incompetenza", "ricevuta_protocollo", "richiesta_pagamento",
+                    "risposta_automatica", "altro"]},
+  "motivi_diniego": {"type": "array", "items": {"enum": ["5bis_c1_a", "5bis_c1_b", "5bis_c1_c", "5bis_c1_d",
+    "5bis_c1_e", "5bis_c1_f", "5bis_c1_g", "5bis_c2_a", "5bis_c2_b", "5bis_c2_c", "5bis_c3", "richiesta_massiva",
+    "richiesta_generica", "rielaborazione_necessaria", "dato_non_detenuto", "altro", "nessuno_indicato"]}},
+  "documenti_citati": {"type": "array", "items": {"type": "object", "properties": {
+    "descrizione": {"type": "string"}, "allegato_sha256": {"type": "string"}, "pagina": {"type": "integer"}}}},
+  "link": {"type": "array", "items": {"type": "object", "required": ["url"], "properties": {
+    "url": {"type": "string"}, "descrizione": {"type": "string"}}}},
+  "date": {"type": "array", "items": {"type": "object", "properties": {
+    "tipo": {"enum": ["protocollo", "nuova_scadenza", "comunicazione_controinteressati", "altro"]},
+    "data": {"type": "string"}, "citazione": {"type": "string"}}}},
+  "protocollo": {"type": ["object", "null"]},
+  "ufficio_competente_indicato": {"type": ["object", "null"]},
+  "importo_richiesto_eur": {"type": ["number", "null"]},
+  "sintesi": {"type": "string", "maxLength": 400},
+  "citazioni": {"type": "array", "maxItems": 5, "items": {"type": "string"}},
+  "confidenza": {"type": "number", "minimum": 0, "maximum": 1},
+  "dati_personali_presenti": {"type": "boolean"}
+ }
+}
