@@ -89,7 +89,7 @@ Ogni pratica porta `variabili.documenti` (con i CIG), `righe_campagna` (i numeri
 {"mcpServers": {"accesso-civico": {"command": "aco", "args": ["mcp"]}}}
 ```
 
-`aco mcp` (stdio) espone in lettura campagne, pratiche, messaggi, eventi, enti e revisioni, più `coda_da_classificare` e `classifica_risposta`: la classificazione è una **proposta** che passa gli stessi controlli di un LLM (citazioni letterali) e va in revisione umana. Non esistono strumenti per inviare, approvare, attivare, sospendere, segnalare ad ANAC o gestire token (13 MCP-R16). `aco mcp --pubblico` espone solo il profilo pubblico.
+L'MCP è **spento di default**: serve l'extra `pip install "accessociviconline[mcp]"` e `mcp_abilitato = true` in `config.toml` (o `ACO_MCP_ABILITATO=true`). Il testo delle risposte esce oscurato (codice fiscale, email, IBAN, telefono, nome del richiedente) e senza nome né PEC del richiedente. `aco mcp` (stdio) espone in lettura campagne, pratiche, messaggi, eventi, enti e revisioni, più `coda_da_classificare` e `classifica_risposta`: la classificazione è una **proposta** che passa gli stessi controlli di un LLM (citazioni letterali) e va in revisione umana. Non esistono strumenti per inviare, approvare, attivare, sospendere, segnalare ad ANAC o gestire token (13 MCP-R16). `aco mcp --pubblico` espone solo il profilo pubblico.
 
 ## Interpretazione delle risposte
 

@@ -5,7 +5,7 @@ description: "Come si carica una campagna, la prova a secco, il calendario di in
 
 # 04 — Campagne e scheduler
 
-**Versione 0.4 (1/12/2026), M4 in corso.** Riferimenti: [Politica di invio](../limiti-di-invio.md) (fonte dei limiti numerici), [Specifica](../specifica.md) § 7-8, `DECISIONI.md` (1/12/2026: al massimo 1 richiesta a settimana per ente, su tutta la piattaforma). Se un numero qui e nella politica di invio non coincide, vale la politica di invio e questo file va corretto.
+**Versione 0.5 (1/12/2026), M4 in corso.** Riferimenti: [Politica di invio](../limiti-di-invio.md) (fonte dei limiti numerici), [Specifica](../specifica.md) § 7-8, `DECISIONI.md` (1/12/2026: al massimo 1 richiesta a settimana per ente, su tutta la piattaforma). Se un numero qui e nella politica di invio non coincide, vale la politica di invio e questo file va corretto.
 
 Prefisso dei requisiti: **CAM-** (campagne), **SCH-** (scheduler), **LIM-** (limiti).
 
@@ -58,7 +58,7 @@ r_lazio,"{""cig"": [""Z1234567AB"", ""Z7654321BA""], ""anno"": 2024}"
 
 **CAM-R05.** I limiti di campagna possono solo essere **più restrittivi** dei default di istanza. Una campagna pubblica con un limite più largo è rifiutata al caricamento. In istanza privata l'amministratore può cambiare i default; la pagina pubblica mostra sempre i **limiti effettivi** di ogni campagna.
 
-**CAM-R06.** Stati della campagna: `bozza → provata → approvata → attiva ⇄ sospesa → conclusa` (più `annullata` da qualunque stato prima di `conclusa`). Solo `attiva` produce invii. Il passaggio `provata → approvata` richiede **una** di queste: (a) sessione web autenticata di un utente con ruolo proprietario della campagna; (b) token **personale** (non di servizio) di un utente con ruolo `approva`. L'evento registra utente e mezzo. Un token di servizio riceve **403**.
+**CAM-R06.** Stati della campagna: `bozza → provata → approvata → attiva ⇄ sospesa → conclusa` (più `annullata` da qualunque stato prima di `conclusa`). Solo `attiva` produce invii. Il passaggio `provata → approvata` richiede **una** di queste: (a) sessione web autenticata del proprietario della campagna; (b) CLI locale dello stesso utente. Nessun token, personale o di servizio, approva: riceve **403** (allineato a 07 API-R22 e SEC-R18). L'evento registra utente e mezzo. Anche la ripresa `sospesa → in_invio` (SCH-R42) si fa solo da web o CLI: con un token l'attivazione di una campagna sospesa riceve 403.
 
 **CAM-R07.** Dopo il caricamento il template e i parametri sono **congelati**: si salva lo sha256 del template renderizzato per ogni pratica. Cambiare il template crea una nuova versione della campagna, valida solo per le pratiche non ancora inviate.
 
@@ -303,3 +303,6 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 
 ### 0.4 (1/12/2026) — M4
 Attuati §§ 2-4, 6, 8 (sospensione per irragionevolezza) con gli stati di 01 (`prova_a_secco`, `in_invio`, `completata`); calendario simulato condiviso fra prova a secco e `data_prevista` dell'API; approvazione solo del proprietario da web o CLI. Da fare: SCH-R21, anomalie PEC, priorità, webhook, Idempotency-Key (stato in index § 5).
+
+### 0.5 (1/12/2026) — correzioni dopo la revisione di M4
+CAM-R06 allineato a 07: nessun token approva o riprende. SCH-R41 attuato: le richieste già in coda di una campagna sospesa non partono (restano in coda e ripartono alla ripresa). SCH-R22: alla ripresa la rampa riparte dal passo precedente (salvato nell'evento `campagna.ripresa`). Avvio e ripresa con aggiornamento condizionale dello stato (niente doppio `campagna.avviata`). Ancora da fare: SCH-R21, anomalie PEC (SCH-R40), LIM-R07 punto 2 (dominio condiviso), fonte dell'indirizzo per pratica (CAM-R02).

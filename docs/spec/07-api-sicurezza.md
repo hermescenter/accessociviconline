@@ -5,7 +5,7 @@ description: "API pubbliche e private (risorse, endpoint, token, ruoli, webhook,
 
 # 07 — API, sicurezza e privacy
 
-**Versione 0.5 (1/12/2026), bozza per revisione; M4 in corso.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
+**Versione 0.6 (1/12/2026), bozza per revisione; M4 in corso.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
 
 Convenzioni:
 - i requisiti hanno un codice: `API-Rnn` (API), `SEC-Rnn` (sicurezza), `PRIV-Rnn` (privacy);
@@ -398,3 +398,6 @@ Correzioni del 1/12/2026 (sera): SEC-R01 senza secondo store (un solo `segreti.e
 
 ### 0.5 (1/12/2026) — M4
 Attuati § 4.1, § 4.2 (senza PATCH e webhook), § 5.1 (API-R16..R20); in più `GET /pub/enti?testo=`, `GET /pub/registro`, `GET/POST /classificazioni` (richiesti da 13). Esempi in `docs/api.md`.
+
+### 0.6 (1/12/2026) — correzioni dopo la revisione di M4
+Registro pubblico solo per campagne pubbliche uscite da bozza e prova a secco (API-R12); token in query revocato anche sulle rotte pubbliche (API-R19); input non validi (CSV non UTF-8, `parametri_json` rotto, limiti non numerici, classificazioni malformate) → 422 invece di 500; `POST /classificazioni` → 404 se il messaggio non esiste, 409 per gli altri rifiuti (parità con MCP, CA-3); attivazione di una campagna sospesa con token → 403. Da fare: cache ed ETag (API-R10), limiti di frequenza (API-R11, R21), ambiti dei token.

@@ -337,3 +337,6 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 
 ### 0.8 (1/12/2026) — M4
 Prima attuazione: regole deterministiche, libreria `llm` come extra `[llm]` (non più `openai` diretto) e impostazione `llm_attivo` **spenta di default**; pacchetto `interpreta-v001` (istruzioni e schema) in `aco/risposte/istruzioni/`; controlli LLM-R20 su citazioni, link e date citate; coda MCP con prenotazione (LLM-R24b); conferma umana come riga separata (LLM-R42). Lo schema accetta i 12 tipi di § 3 (01 ne elencava 9).
+
+### 0.9 (1/12/2026) — correzioni dopo la revisione di M4
+Pseudonimizzazione prima dell'uscita (LLM-R24, prima attuazione di § 8): `aco/risposte/oscura.py` usa Presidio se installato, altrimenti espressioni regolari per codice fiscale, email/PEC, IBAN, telefono e il nome del richiedente; vale per la libreria `llm` e per la coda MCP/API (lo `sha256_input` è quello del testo oscurato). La coda di classificazione contiene anche i messaggi con la sola proposta a parole chiave: escono solo quelli applicati, decisi da una persona o già proposti da un assistente. `valida` rifiuta tipi sbagliati senza eccezioni. Da fare: nomi di persona liberi senza Presidio, «pratica privata → solo fornitori locali».
