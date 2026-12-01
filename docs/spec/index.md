@@ -109,9 +109,14 @@ Ordine di costruzione (ogni passo si chiude con i suoi criteri di accettazione p
 - installazione pulita su Windows e macOS (solo Linux provato; il blocco di `serve` usa `msvcrt` su Windows, non provato);
 - CA-03 con due processi separati (web e worker) e CA-06 (`aco eventi rigioca` su 1.000 pratiche con factory_boy): servono lo scheduler e le scadenze (M3);
 - tabelle rinviate con il motivo in `tests/dati/schema_atteso.json` (01 § 5.10-5.12, FTS, tabelle di 10);
-- `config/campi_ipa.yaml` con lo sha256 di un file IndicePA reale (ENT-R04c) e URL del CSV [da verificare]; avviso all'amministratore per import annullato solo nel log (notifiche in M2);
+- `config/campi_ipa.yaml` con lo sha256 di un file IndicePA reale (ENT-R04c) e URL del CSV [da verificare]; avviso all'amministratore per import annullato solo nel log (notifiche in M4/M6);
 - cartella predefinita per Windows/macOS (`%LOCALAPPDATA%`, `~/Library/Application Support`) da decidere con 12 § 4;
 - decisioni: transizioni del potere sostitutivo per l'accesso semplice [da verificare] (la riapertura di una pratica chiusa è decisa: sì, 03 T31, Fabio 1/12/2026).
+
+**Stato di M2 (1/12/2026): nucleo PEC implementato e provato con server finti; collaudo con caselle reali da fare.** 217 test pytest (68 nuovi per la PEC). Fatto: invio SMTP (`ssl`/`starttls`, bytes serializzati una volta e archiviati, Message-ID salvato prima, un destinatario), limiti per casella al minuto/ora/giorno (Europe/Rome), pause per limite del fornitore con ripresa da un solo messaggio e sospensione dopo 5 pause, ritentativi 4xx e A-SMTP, sospensione per credenziali, slot per ente prenotato subito prima dell'SMTP e consumato anche se la PEC non parte (D-07), finestra 9-12 per le richieste, invio interrotto mai ripetuto (PEC-R19); lettura IMAP con imap-tools per UID, UIDVALIDITY, deduplica; sbustamento e `daticert.xml` (anche `certdata.xml`), verifica S/MIME, ricevute collegate e transizioni della pratica (T03-T07, T10, T31, T32), risposte dell'ente per In-Reply-To, codice pratica o mittente; anomalie A-24H, A-ACC-30M, A-DEST, A-FIRMA, A-INDICEPA, A-NONPEC; job huey e `aco pec`. Dettaglio e scostamenti in [02 § 15](02-pec.md). Manca:
+- collaudo con due caselle PEC reali (`aco pec collaudo`, PEC-R74) e criterio «100 messaggi fra caselle proprie» dal vivo (provato solo con i server finti);
+- fascio delle CA dei gestori (`ca-pec.pem` / `config/ca-pec.yaml`) e indice AgID (PEC-R41/R42): senza, ogni firma vera risulta `non_verificata` e va in revisione;
+- IMAP IDLE, minimizzazione dei messaggi non correlati (PEC-R23b), metriche (PEC-R18g, § 10.2), anomalie per dominio e per campagna, PEC-R08 (`via_non_valida`, con il PDF di M3), scadenze alla consegna (M3).
 
 MCP nell'MVP: entra in sola lettura perché costa poco (un modulo ≤ 400 righe che chiama le funzioni dell'API, 13 MCP-R03); se il montaggio nell'app Django ASGI [da verificare] o il peso delle dipendenze (11 § 8, punto 3) lo rendono costoso, slitta subito dopo l'MVP senza bloccarlo.
 

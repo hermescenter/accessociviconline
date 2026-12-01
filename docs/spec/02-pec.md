@@ -234,7 +234,7 @@ multipart/signed; protocol="application/pkcs7-signature"
 | oggetto con caratteri codificati (RFC 2047) | decodifica con `email.header`; mai confronto sull'oggetto grezzo |
 | dimensione > 100 MB | si archivia comunque, non si sbusta; si marca `troppo_grande` e `richiede_revisione = 1` (test dedicato con un campione sintetico da 101 MB) |
 | `daticert` estivo (`zona = +0200`) | conversione con il fuso dichiarato, non con quello del server (campione estivo obbligatorio in PEC-R70) |
-| risposta dell'ente a una pratica già chiusa | si correla normalmente, si registra l'evento, la pratica non cambia stato e va in `richiede_revisione` |
+| risposta dell'ente a una pratica già chiusa | si correla normalmente e la pratica si **riapre** (03 T31, `chiusa → da_classificare`; decisione di Fabio del 1/12/2026); l'esito precedente resta negli eventi |
 
 ## 8. Verifica della firma
 
@@ -394,6 +394,7 @@ Scelta dell'indirizzo dell'ente (instradamento: specifica § 6); calcolo delle s
 |---|---|---|
 | 0.1 | 1/12/2026 | prima stesura |
 | 0.3 | 1/12/2026 | PEC-R08 allineata a 14 FIR-R17 e estesa a `segnalazione`; slot «1 ogni N giorni per ente» (decisione D) in PEC-R06, esempio, PEC-R56 |
+| 0.6 | 1/12/2026 | implementazione M2 (§ 15): scelte e scostamenti; § 7.3 riapertura delle pratiche chiuse (T31) |
 | 0.2 | 1/12/2026 | revisione: deduplica in SQLite, serializzazione unica, segnalazione bloccata nei dati, due messaggi per ANAC/RPCT, finestra condivisa, minimizzazione, domicilio digitale, casi limite, fonti marcate |
 
 ## Revisione (0.2)
@@ -429,3 +430,22 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 ### 0.5 (1/12/2026) — revisione «H+I PEC»
 
 Password PEC in chiaro in `casella_pec.password` come unica via (allineate 07 SEC-R01/R02/R04, 09 CFG-R02, 12 LOC-R40/R42/CA-LOC-40, 16 TST-R82, criterio 8); nuovo § 4.2 con il modello unico degli stati della casella (`in_errore` tolto, `motivo_sospensione`, uscita da ogni stato; le pause per limite non contano per `A-SMTP`); `config/gestori.yaml` → `config/ca-pec.yaml` solo per le CA; PEC-R18b senza `4.3.2` e senza la regola sulle connessioni chiuse, ticket #6 per i testi reali; PEC-R18c e 01 LIM-R03: giorno dello slot invariato, N giorni dall'invio reale; PEC-R05b senza il riferimento a Legalmail; § 11 rimanda a 01 § 5.2, § 12 con PEC-R71b; PEC-R76 senza «uno per gestore» come requisito.
+
+## 15. Implementazione M2 (codice in `src/aco/pec/`)
+
+Moduli: `sbusta.py` (funzione pura), `firma.py`, `trasporto.py` (smtplib, imap-tools), `invio.py`, `ricezione.py` (correlazione inclusa), `anomalie.py`, `caselle.py` (stati e prova), `finestra.py` (`in_finestra`, PEC-R20). Job huey `pec_invia` (ogni minuto), `pec_leggi` (ogni 2 minuti), `pec_anomalie` (ogni 15 minuti), spegnibili da `config.toml`. Comandi: `aco pec caselle | prova-casella <id> | invia [--casella] | leggi [--casella] | anomalie | riprendi <id>`.
+
+Scelte e scostamenti dalla spec, con il motivo:
+
+- **Tabelle**: vale 01 (fonte unica), non il § 11. Niente `messaggio_in` né `busta`: le buste ricevute sono `messaggio_pec` (`direzione='entrata'`, `chiave_entrata` = identificativo PEC o sha256) e `ricevuta_pec`; la deduplica sta nei loro `UNIQUE`. Aggiunte a 01: `messaggio_pec.smtp_iniziato_il`, `smtp_tentativi`, `smtp_esito`, `prossimo_tentativo_il`, `richiede_revisione`, stato `errore_invio`; `casella_pec.ultima_lettura_imap_il`, `pause_consecutive` (migrazione `aco_pratiche 0003`). Lo stato «in invio» di § 9.1 è `in_coda` con `smtp_iniziato_il` valorizzato e `smtp_esito` vuoto.
+- **Elaborazione in linea**: il blob si salva prima, poi in una sola transazione righe, eventi e `ultimo_imap_uid` (PEC-R23); niente job `elabora` separato. Il criterio 11 resta vero: un crash dopo il blob rilegge il messaggio e i vincoli scartano i doppioni.
+- **Firma** (PEC-R40): verifica con `asn1crypto` + `cryptography` (11 § 2, nessun binario di sistema), non con `openssl cms`. Fascio delle CA in `<cartella dati>/ca-pec.pem` (PEM; `config/ca-pec.yaml` con le fonti resta da fare). Esiti mappati sull'enum di 01: `catena_non_valida` ed `errore_verifica` → `non_verificata`; `firma_non_valida` → `non_valida`. CRL non verificata (PEC-R43 rinviato).
+- **XML**: `xml.etree` (11), DOCTYPE rifiutato; codifica sbagliata ritentata in latin-1 (`xml_recuperato`).
+- **Message-ID**: `<codice-pratica.64-bit-casuali@dominio-casella>`, corto per non essere ripiegato a 78 colonne (con `make_msgid` il ripiego rompeva il confronto).
+- **IMAP**: polling per UID; **IDLE non implementato** (PEC-R21): il job ogni 2 minuti basta in modalità locale. I bytes si leggono con `UID FETCH (BODY.PEEK[])` sul client imaplib di imap-tools, che altrimenti ricostruisce il messaggio e cambierebbe lo sha256.
+- **Errore SMTP definitivo** su una `richiesta`: messaggio `errore_invio`, slot `non_partito` (D-07), pratica resta `in_coda` con `richiede_revisione` (03 non ha una transizione `in_coda → errore_invio`) [da decidere in 03].
+- **A-24H** porta la pratica in `errore_invio` (03 T07); una consegna tardiva la riporta a `in_attesa_risposta` (T32).
+- **Tentativi 4xx**: 3 tentativi (attese 5 e 15 minuti), poi `errore_invio`; A-SMTP sospende la casella dopo 3 errori 4xx/rete in 1 ora.
+- **Non ancora fatto**: PEC-R08 (`via_non_valida`: serve il PDF di M3), PEC-R14 (passaggio a `breve` oltre il limite di dimensione), PEC-R18d proposta di limiti più bassi dopo 3 pause, PEC-R18g metriche, PEC-R23b cancellazione entro 24 h dei messaggi non correlati, PEC-R42 indice LDIF AgID, A-DOMINIO, A-GIORNO, A-PIENA, A-HASH, `stato_salute`, scadenze alla consegna (M3), `aco pec collaudo` con caselle reali (PEC-R74, decisione di Fabio sulle caselle).
+
+Test (16): `tests/test_pec_unita.py` (corpus di 16 campioni in `tests/dati/pec/campioni/` con `.json` atteso, rigenerabile con `genera_campioni.py`; firma valida, alterata, CA sconosciuta; classificazione SMTP; finestra) e `tests/test_pec_integrazione.py` (aiosmtpd e un server IMAP minimo in Python, entrambi con TLS implicito e STARTTLS e una CA finta: criteri 2-8, 10-13 e PEC-R18h, 100 messaggi con tutti gli stati). Il server IMAP in Python risolve il [da verificare] di 16 TST-R21: gira su Linux, macOS e Windows senza Docker.

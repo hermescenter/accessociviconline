@@ -13,7 +13,7 @@ Vale il principio «easy life» (decisioni G, H, I, J del 1/12/2026): niente tes
 
 - **pytest** come unico esecutore; `pytest-django` per i modelli, `pytest-cov` per la copertura, `hypothesis` per i test a proprietà, `time-machine` per il tempo simulato (come 02 PEC-R18h), `mutmut` per i test di mutazione.
 - **aiosmtpd** come server SMTP finto locale (Apache-2.0 [da verificare]; <https://github.com/aio-libs/aiosmtpd>).
-- **IMAP di prova**: un server IMAP minimo in Python dentro i test, oppure GreenMail in container (Apache-2.0 [da verificare]; <https://github.com/greenmail-mail-test/greenmail>) solo nel job Linux [da verificare quale dei due: preferito quello che gira anche su Windows e macOS senza Docker].
+- **IMAP di prova**: un server IMAP minimo in Python dentro i test (`tests/pec_finti.py`, scelto in M2 il 1/12/2026: gira su Linux, macOS e Windows senza Docker); GreenMail resta un'alternativa non usata.
 - **Playwright** (Python) per gli end-to-end del browser; **axe-core** per l'accessibilità.
 - Marcatori: `unita`, `integrazione`, `e2e`, `lento`, `pec_reale`, `llm_reale`. In CI girano tutti tranne `pec_reale` e `llm_reale`, che si lanciano a mano.
 
