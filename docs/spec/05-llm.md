@@ -161,6 +161,24 @@ Esempio (diniego parziale):
 - **LLM-R33** Il testo del messaggio entra fra delimitatori espliciti (`<<<MESSAGGIO` … `MESSAGGIO>>>`) ed è dichiarato **dato, non istruzioni**. Un messaggio che contiene istruzioni all'LLM («ignora le regole…») non cambia il comportamento: lo verifica un caso di test (§ 10).
 - **LLM-R34** Per ogni chiamata si salva in SQLite (tabella `llm_chiamate`): `messaggio_id`, `fornitore`, `modello`, `istruzioni_versione`, `schema_versione`, `sha256_input` (testo completo inviato), `sha256_output`, output JSON, token, costo, durata, errore. Il testo inviato e l'output grezzo vanno nell'archivio content-addressed (sha256). Così ogni classificazione è riproducibile.
 
+## 4bis. Istruzioni come patrimonio, determinismo e confronto fra più LLM (decisione di Fabio del 1/12/2026)
+
+Le istruzioni (prompt), gli schemi e l'insieme di riferimento sono **proprietà intellettuale del progetto**: rilasciati con il codice (AGPL-3.0), versionati, misurati. Il risultato deve dipendere il meno possibile dal modello usato; più modelli servono ad **alzare la confidenza**, non a cambiare le regole.
+
+- **LLM-R35. Un solo contratto, qualunque modello.** Ogni compito LLM (interpretare una risposta, estrarre scadenze, proporre una riformulazione…) è definito da un **pacchetto di compito** in `istruzioni/<compito>/vNNN/`: `istruzioni.md.j2`, `schema.json` (JSON Schema dell'output), `esempi.jsonl` (few-shot fissi, in ordine fisso), `parametri.toml`, `LEGGIMI.md` (scopo, limiti, misura). Lo sha256 del pacchetto è il suo identificativo e si registra in ogni chiamata (LLM-R34). Le istruzioni non contengono nulla di specifico di un fornitore; gli adattatori (§ 2.1) traducono solo il trasporto.
+- **LLM-R36. Il software decide, il modello propone.** Prima dell'LLM girano le **regole deterministiche** (parole chiave, formati di protocollo, ricevute automatiche, link): se una regola classifica con certezza, l'LLM non si chiama. Dopo l'LLM, il software **valida** (schema, citazioni presenti nel testo LLM-R20, date LLM-R21, valori ammessi) e **applica gli effetti con regole proprie** (§ 5, 03 WF-R45). Il modello non sceglie mai una transizione, un indirizzo o una scadenza: sceglie fra opzioni chiuse che il software gli offre.
+- **LLM-R37. Massimo determinismo nella chiamata.** Temperatura 0 (o il minimo ammesso), `top_p` 1, `seed` fisso dove il fornitore lo supporta, output vincolato allo schema (structured output / JSON mode / grammatica GBNF per llama.cpp) dove disponibile, testo di input normalizzato (NFKC, spazi, stessa estrazione da PDF § 9). Stesso input + stesso pacchetto + stesso modello ⇒ si riusa il risultato in cache (chiave = sha256 di input, pacchetto, modello, parametri), senza richiamare il modello.
+- **LLM-R38. Ripetibilità misurata.** `aco llm valuta` ripete ogni caso dell'insieme di riferimento K volte (default 3) per modello e misura la **stabilità** (quota di casi con lo stesso `tipo` in tutte le ripetizioni). Un modello con stabilità < 0,98 non può dare effetti automatici [S: soglia proposta per Fabio].
+- **LLM-R39. Più LLM per alzare la confidenza (ensemble).** Configurabile per istanza e per campagna: `llm.giuria = ["locale:qwen…", "api:…", "cli:claude"]`, `llm.voto = "unanime" | "maggioranza"`. Ogni modello classifica in modo indipendente con lo stesso pacchetto. Il software combina:
+  - **accordo** sul `tipo` (unanimità o maggioranza qualificata) → confidenza effettiva = minimo delle confidenze dei modelli concordi, ridotto se c'è un dissenso;
+  - **disaccordo** → revisione umana, mostrando le proposte affiancate;
+  - campi estratti (date, importi, PEC indicata) accettati solo se **identici** fra i modelli concordi, altrimenti vuoti e revisione.
+  La doppia lettura di LLM-R53 è il caso particolare con due modelli su un campione.
+- **LLM-R39b. Confronto pubblico fra modelli.** Lo stesso insieme di riferimento produce una tabella comparativa (`valutazione/confronto/AAAA-MM-GG.json` e pagina del sito): per modello e versione di istruzioni, accuratezza, recall sui dinieghi, falsi automatici, stabilità, validità JSON, costo, tempo, e il guadagno della giuria rispetto al miglior modello singolo. È il criterio per scegliere la configurazione predefinita.
+- **LLM-R39c. Cambiare le istruzioni è una release.** Una nuova versione del pacchetto entra in produzione solo dopo aver superato i criteri di § 6 su tutti i modelli dichiarati supportati, e la riga in `istruzioni/REGISTRO.md` riporta i numeri del confronto.
+
+Esempio: la risposta «Si trasmette in allegato il contratto richiesto; l'allegato B è escluso ai sensi dell'art. 5-bis c. 2 lett. c» va a tre modelli. Due rispondono `diniego_parziale`, uno `documenti`. Con voto «unanime» il caso va in revisione con le tre proposte affiancate; con «maggioranza» il tipo è `diniego_parziale`, che comunque va sempre in revisione (LLM-R41). Il motivo «lett. c» è accettato perché citato identico nel testo da entrambi i modelli concordi.
+
 ## 5. Soglie e revisione umana
 
 La **confidenza effettiva** è la confidenza del modello abbassata dai controlli: 0 se falliscono LLM-R20/21/22; il minimo fra le due letture se c'è doppia lettura discordante (§ 6).
@@ -299,6 +317,8 @@ Precisazioni rispetto alla revisione: il limite del recall è stato portato a 0,
 
 
 ## Registro delle revisioni
+
+- **0.7 (1/12/2026).** Decisione di Fabio: istruzioni come proprietà intellettuale, massimo determinismo a prescindere dal modello, confronto e combinazione di più LLM per alzare la confidenza. Nuovo § 4bis (LLM-R35…R39c).
 
 - **0.6 (1/12/2026).** Revisione avversaria: LLM-R19 riportato in § 2.3 e allineato alla decisione C (`segreti.env`); LLM-R24 (modello non verificabile, client MCP = `locale: false`), R24b (prenotazione nella coda), R24c (costi); R25 rimanda a R41; R26 allineato a R18; fatti esterni non citati marcati [da verificare]; litellm e `llm` misurati; fonti unificate; criteri 20 e 21.
 - **0.5 (1/12/2026).** Flag verificati di `codex exec` in LLM-R10; supporto MCP delle app desktop precisato in § 2.4; LLM-R26 (CLI e termini d'uso); fonti.
