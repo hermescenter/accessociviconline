@@ -22,6 +22,9 @@ modalita = "locale"
 [lavori]
 # Job periodici huey; false per spegnerli (anche con ACO_LAVORI_DISATTIVATI=nome1,nome2)
 indicepa_settimanale = true
+pec_invia = true      # ogni minuto: code di invio delle caselle (02 § 5)
+pec_leggi = true      # ogni 2 minuti: lettura IMAP e ricevute (02 § 6)
+pec_anomalie = true   # ogni 15 minuti: A-24H, invii interrotti (02 § 10)
 """
 
 SEGRETI_ESEMPIO = """\
@@ -204,4 +207,47 @@ def stato() -> int:
     from aco.lavori.tasks import lavori_attivi
 
     print(f"Job periodici attivi: {', '.join(lavori_attivi()) or 'nessuno'}")
+    return 0
+
+
+def _casella(rif):
+    from aco.pratiche.models import CasellaPec
+
+    q = CasellaPec.objects.filter(id=int(rif)) if str(rif).isdigit() else CasellaPec.objects.filter(indirizzo__iexact=rif)
+    c = q.first()
+    if c is None:
+        raise SystemExit(f"Casella non trovata: {rif}")
+    return c
+
+
+def pec(args) -> int:
+    """aco pec ... (02 PEC-R07, § 5, § 6, § 10)."""
+    import json
+
+    from aco.pec import anomalie, caselle, invio, ricezione
+    from aco.pratiche.models import CasellaPec
+
+    stampa = lambda x: print(json.dumps(x, ensure_ascii=False, indent=2, default=str))  # noqa: E731
+    if args.azione == "caselle":
+        for c in CasellaPec.objects.order_by("id"):
+            pausa = f", in pausa fino a {c.pausa_fino_a:%d/%m %H:%M}" if c.pausa_fino_a else ""
+            print(f"{c.id}\t{c.indirizzo}\t{c.stato}{' (' + c.motivo_sospensione + ')' if c.motivo_sospensione else ''}"
+                  f"\tlimiti {c.max_per_minuto or '-'}/min {c.max_per_ora or '-'}/ora {c.max_per_giorno}/giorno{pausa}")
+        return 0
+    if args.azione == "prova-casella":
+        esito = caselle.prova(_casella(args.casella))
+        stampa(esito)
+        return 0 if esito["ok"] else 1
+    if args.azione == "riprendi":
+        c = _casella(args.casella)
+        caselle.cambia_stato(c, "attiva", None, attore="utente:cli", dettaglio="riprendi da CLI")
+        print(f"{c.indirizzo}: attiva")
+        return 0
+    if args.azione == "anomalie":
+        stampa(anomalie.controlla())
+        return 0
+    if args.azione == "invia":
+        stampa({args.casella: invio.invia_casella(_casella(args.casella))} if args.casella else invio.invia_tutte())
+        return 0
+    stampa({args.casella: ricezione.leggi_casella(_casella(args.casella))} if args.casella else ricezione.leggi_tutte())
     return 0

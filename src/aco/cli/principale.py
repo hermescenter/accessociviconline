@@ -8,7 +8,7 @@ import argparse
 import os
 import sys
 
-SOTTOCOMANDI = {"init", "serve", "enti", "archivio", "backup", "stato"}
+SOTTOCOMANDI = {"init", "serve", "enti", "archivio", "backup", "stato", "pec"}
 
 
 def _django():
@@ -39,6 +39,18 @@ def _parser() -> argparse.ArgumentParser:
     b = sub.add_parser("backup", help="copia coerente di dati.db, coda.db e archivio (LOC-R60)")
     b.add_argument("destinazione", nargs="?", help="cartella di destinazione; predefinita <cartella dati>/backup")
     sub.add_parser("stato", help="mostra lo stato della cartella dati")
+    pc = sub.add_parser("pec", help="caselle PEC, invio e lettura (spec 02)")
+    psub = pc.add_subparsers(dest="azione", required=True)
+    psub.add_parser("caselle", help="elenca le caselle con stato e limiti")
+    pp = psub.add_parser("prova-casella", help="login SMTP e IMAP senza invio (PEC-R07)")
+    pp.add_argument("casella", help="id o indirizzo della casella")
+    for nome, aiuto in (("invia", "invia la coda (un lotto per casella)"),
+                        ("leggi", "legge IMAP: ricevute e risposte")):
+        x = psub.add_parser(nome, help=aiuto)
+        x.add_argument("--casella", help="id o indirizzo; predefinito tutte le attive")
+    psub.add_parser("anomalie", help="regole a tempo: A-24H, A-ACC-30M, invii interrotti")
+    pr = psub.add_parser("riprendi", help="riporta attiva una casella sospesa (02 § 4.2)")
+    pr.add_argument("casella", help="id o indirizzo della casella")
     return p
 
 
@@ -71,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
         return comandi.enti_aggiorna(args.da_file, args.forza)
     if args.comando == "archivio":
         return comandi.archivio_verifica()
+    if args.comando == "pec":
+        return comandi.pec(args)
     if args.comando == "backup":
         comandi.backup(args.destinazione)
         return 0

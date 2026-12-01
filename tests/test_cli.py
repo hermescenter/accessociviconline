@@ -72,12 +72,14 @@ def test_lavori_disattivabili(dati, monkeypatch):
     dati.mkdir(parents=True)
     chiamati = []
     monkeypatch.setattr(tasks, "call_command", lambda *a, **k: chiamati.append(a))
-    assert tasks.lavori_attivi() == ["indicepa_settimanale"]
+    assert tasks.lavori_attivi() == list(tasks.LAVORI)
     monkeypatch.setenv("ACO_LAVORI_DISATTIVATI", "indicepa_settimanale")
     assert tasks.esegui_indicepa() is False
     monkeypatch.delenv("ACO_LAVORI_DISATTIVATI")
     (dati / "config.toml").write_text("[lavori]\nindicepa_settimanale = false\n")
-    assert tasks.lavori_attivi() == []
+    assert tasks.lavori_attivi() == ["pec_invia", "pec_leggi", "pec_anomalie"]
+    monkeypatch.setenv("ACO_LAVORI_DISATTIVATI", "pec_invia")
+    assert tasks.esegui_pec("pec_invia") is None
     (dati / "config.toml").write_text("")
     assert tasks.esegui_indicepa() is True and chiamati == [("importa_indicepa",)]
 

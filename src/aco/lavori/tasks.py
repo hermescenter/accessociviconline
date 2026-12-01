@@ -15,7 +15,7 @@ from huey.contrib.djhuey import db_periodic_task
 
 log = logging.getLogger(__name__)
 
-LAVORI = ("indicepa_settimanale",)
+LAVORI = ("indicepa_settimanale", "pec_invia", "pec_leggi", "pec_anomalie")
 
 
 def _config_lavori() -> dict:
@@ -53,3 +53,31 @@ def esegui_indicepa() -> bool:
 @db_periodic_task(crontab(day_of_week="1", hour="3", minute="17"))
 def indicepa_settimanale():
     return esegui_indicepa()
+
+
+# ---------------------------------------------------------------- PEC (02 PEC-R03, R21, R60)
+
+def esegui_pec(nome: str):
+    """Corpo comune dei job PEC: niente dentro una richiesta web (PEC-R03)."""
+    if not attivo(nome):
+        log.info("Job %s disattivato", nome)
+        return None
+    from aco.pec import anomalie, invio, ricezione
+
+    return {"pec_invia": invio.invia_tutte, "pec_leggi": ricezione.leggi_tutte,
+            "pec_anomalie": anomalie.controlla}[nome]()
+
+
+@db_periodic_task(crontab(minute="*"))
+def pec_invia():
+    return esegui_pec("pec_invia")
+
+
+@db_periodic_task(crontab(minute="*/2"))  # polling ogni 2 minuti (PEC-R21)
+def pec_leggi():
+    return esegui_pec("pec_leggi")
+
+
+@db_periodic_task(crontab(minute="*/15"))  # regole a tempo (PEC-R60)
+def pec_anomalie():
+    return esegui_pec("pec_anomalie")
