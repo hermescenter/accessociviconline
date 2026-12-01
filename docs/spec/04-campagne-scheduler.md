@@ -94,10 +94,11 @@ Tutti i limiti numerici stanno in una tabella di configurazione dell'istanza (`l
 | LIM-07 | finestra oraria | lun-ven 9:00-12:00 Europe/Rome | scheduler |
 | LIM-08 | giorni vietati | festivi nazionali, giorno prima di un festivo, 5-25 agosto | scheduler |
 | LIM-09 | sollecito | 1, al giorno 25 dalla consegna | scheduler (seguito) |
-| LIM-10 | invii al giorno per casella PEC mittente | configurabile per casella, es. 200 [da verificare per gestore] | scheduler |
+| LIM-10 | invii per casella PEC mittente: `max_per_minuto`, `max_per_ora`, `max_per_giorno` (01 `casella_pec`) | configurabili per casella; default dell'istanza 5 / 60 / 100 [proposta]; capacità giornaliera con la formula di SCH-R42 | scheduler, nella transazione dello slot (02 PEC-R05) |
+| LIM-11 | pausa della casella dopo un errore di limite del fornitore | 5, 15, 45 min, 2 h 15, poi giorno dopo (02 PEC-R18c) | trasporto + scheduler |
 
 **LIM-R01.** Il limite si garantisce in due modi, entrambi obbligatori:
-- **database**: il trigger `trg_slot_n_giorni` di 01 rifiuta due slot dello stesso ente o della stessa PEC a meno di N giorni;
+- **database**: il trigger `trg_slot_n_giorni` di 01 rifiuta due slot dello stesso ente a meno di N giorni; la stessa PEC destinataria conta come lo stesso ente, per i doppioni di IndicePA (06 ENT-R33);
 - **codice**: il controllo si ripete nella **stessa** transazione `BEGIN IMMEDIATE` che inserisce lo slot: `SELECT max(giorno)` degli slot dell'ente *o* della stessa PEC; se < N giorni → slitta alla prima data utile; altrimenti `INSERT`.
 
 Lo schema di `slot_invio` è **uno solo**, in [01 § 6](01-dominio-dati.md#6-vincolo-cardine-al-massimo-1-richiesta-ogni-n-giorni-per-ente): trigger degli N giorni, nessuna `DELETE`, stati `prenotato | usato | non_partito | fallito_consegna`.
@@ -177,7 +178,9 @@ L'elenco dei domini condivisi è una tabella di configurazione con la fonte di o
 **SCH-R40.** Un controllo (task huey ogni 15 minuti, più a fine giornata) sospende la campagna (`attiva → sospesa`) quando:
 - anomalie PEC (non accettazione, mancata consegna, preavviso, virus) > **5 %** degli invii delle **ultime 24 h con esito noto** (accettazione + consegna o anomalia), con almeno 20 invii (sotto 20: soglia assoluta di 3 anomalie). Le ricevute di mancata consegna possono arrivare fino a 24 h dopo: gli invii senza esito non entrano nel denominatore;
 - dinieghi motivati da «irragionevolezza» o carico eccessivo > **2 %** delle risposte classificate (sui 30 giorni mobili, almeno 50 risposte; sotto 50: 2 dinieghi del genere). La classificazione viene dall'LLM, ma se la confidenza è bassa la risposta conta solo dopo conferma umana;
-- la casella PEC mittente restituisce errori di autenticazione o quota per 3 giri consecutivi (sospende **tutte** le campagne su quella casella).
+- la casella PEC mittente restituisce errori di autenticazione, oppure va in `sospesa` (02 § 4.2) dopo 5 pause consecutive per limite del fornitore (02 PEC-R18e): sospende **tutte** le campagne su quella casella. Una singola pausa per limite del fornitore **non** sospende la campagna: la rallenta.
+
+**SCH-R42.** I limiti si sommano: un invio parte solo se rispetta insieme LIM-01 (`giorni_fra_richieste_per_ente`), LIM-05, LIM-06 (con rampa), LIM-07/08, LIM-10 e se la casella non è in pausa (LIM-11). Nel calcolo del prossimo invio (§ 6) il budget di oggi di una campagna è anche limitato dalla capacità residua delle sue caselle. Capacità giornaliera di una casella = min(`max_per_giorno`, `max_per_ora` × ore della finestra, `max_per_minuto` × minuti della finestra), con finestra 9-12 (LIM-07) = 3 ore, 180 minuti; un limite `NULL` non conta. Esempio: 5 / 60 / 100 → min(100, 180, 900) = 100; 10 / 20 / 500 → min(500, 60, 1800) = 60. Residuo di oggi = capacità − invii di oggi. La prova a secco (§ 3) usa la stessa formula per stimare la durata e segnala quale limite fa da collo di bottiglia.
 
 **SCH-R41.** Effetti della sospensione: nessun nuovo invio; i task `invia_pec` già accodati ma non partiti vengono annullati (non hanno slot: lo slot si prenota solo subito prima dell'SMTP, 01 LIM-R01); i **seguiti continuano** (le scadenze di legge non si fermano). Notifica al proprietario della campagna via **Telegram personale e notifica in app** (non per email: la casella PEC campagne non si usa per notifiche; un'email da SMTP non PEC è decisione da chiedere a Fabio) e, per le campagne pubbliche, riga nel log pubblico con il motivo e le cifre.
 
@@ -295,3 +298,5 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 **Allineamento 1/12/2026 (sera).** Limite per ente con un solo parametro `giorni_fra_richieste_per_ente` (predefinito 7, D-01); slot `non_partito` consumato (D-07); riesame in blocco per le mancate risposte (D-05). Fonte unica: 01 § 6.
 
 **Revisione 1/12/2026 (D, E — ruoli).** Slot senza settimana ISO (parametro unico N giorni, D-01); `operatore` sostituito da proprietario della campagna / amministratore.
+
+**Revisione 1/12/2026 (decisioni H e I di Fabio, 1/12/2026).** LIM-10 con tre limiti per casella configurabili (minuto, ora, giorno), nuovo LIM-11 (pausa dopo errore di limite del fornitore), SCH-R40 allineato a 02 PEC-R18e, nuovo SCH-R42 (somma dei limiti, capacità delle caselle nella prova a secco).

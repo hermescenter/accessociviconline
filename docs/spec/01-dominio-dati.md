@@ -12,9 +12,9 @@ Decisioni fisse che questa sezione rispetta:
 - Python; database **solo SQLite**, un file per istanza, nessun server di database.
 - Solo PEC per inviare e ricevere.
 - **Al massimo 1 richiesta ogni N giorni per ente destinatario** (predefinito 7, LIM-R02), su tutta la piattaforma: il vincolo sta **nel database**, non solo nel codice.
-- Segnalazioni ANAC **mai automatiche**: il database rifiuta un invio senza due approvazioni umane.
+- Segnalazioni ANAC **mai automatiche**: il database rifiuta un invio senza l'approvazione del proprietario della campagna (decisione E; niente 2FA, decisione G).
 - Eventi append-only, archivio content-addressed (sha256), nessuna cancellazione.
-- Riuso di librerie: ORM e migrazioni di Django (proposta della ricerca tecnica, da confermare nella sezione architettura), FTS5 di SQLite per la ricerca, `cryptography` per la cifratura a riposo.
+- Riuso di librerie: ORM e migrazioni di Django (proposta della ricerca tecnica, da confermare nella sezione architettura), FTS5 di SQLite per la ricerca. **Nessuna cifratura** della base dati o dei file (decisione J del 1/12/2026): la protezione sono i permessi del sistema.
 
 ## 1. Convenzioni
 
@@ -54,10 +54,10 @@ istanza/
     blobs/sha256/ab/cd/abcdef…   # contenuto, mai riscritto
   config.toml        # configurazione, mai segreti (12 LOC-R42)
   log/               # log JSON (11 § 2)
-  segreti.env        # segreti, permessi 0600, cifratura facoltativa con passphrase (segreti.env.enc); mai portachiavi di sistema (12 § 6)
+  segreti.env        # segreti, permessi 0600, non cifrato (decisione J); mai portachiavi di sistema (12 § 6)
 ```
 
-La stessa cartella vale in modalità locale e server (12 LOC-R20): non esiste una cartella `privato/` separata; firma autografa e documenti d'identità stanno nell'archivio **cifrati** (§ 5.x, 14 FIR-R09). La cartella si sceglie con `--dati` o `ACCESSOCIVICO_DATI`.
+La stessa cartella vale in modalità locale e server (12 LOC-R20): non esiste una cartella `privato/` separata; firma autografa e documenti d'identità stanno nell'archivio come blob **privati** (`privato = 1`, file `0600`, mai serviti; 14 FIR-R09). La cartella si sceglie con `--dati` o `ACCESSOCIVICO_DATI`.
 
 **DATI-R01.** All'apertura di ogni connessione a `dati.db`:
 
@@ -76,9 +76,9 @@ Con Django ≥ 5.1 si passano in `OPTIONS["init_command"]` e si usa `transaction
 
 ## 3. Archivio content-addressed
 
-Ogni file che entra o esce (PEC grezza `.eml`, `daticert.xml`, PDF inviato, allegati ricevuti, documento d'identità cifrato, input e output dei modelli) si salva **una volta sola** come blob.
+Ogni file che entra o esce (PEC grezza `.eml`, `daticert.xml`, PDF inviato, allegati ricevuti, documento d'identità, input e output dei modelli) si salva **una volta sola** come blob.
 
-**ARC-R01.** Percorso: `archivio/blobs/sha256/<h[0:2]>/<h[2:4]>/<h>`, con `h` = sha256 del contenuto **così come è salvato** (per i file cifrati: del testo cifrato).
+**ARC-R01.** Percorso: `archivio/blobs/sha256/<h[0:2]>/<h[2:4]>/<h>`, con `h` = sha256 del contenuto. Nessun file è cifrato (decisione J). I blob privati (`privato = 1`: firma, documenti d'identità, deleghe) hanno permessi `0600` e non si servono mai (07 SEC-R07).
 
 **ARC-R02.** Scrittura atomica: file temporaneo nella stessa cartella `archivio/tmp/`, `fsync`, `os.link` sul percorso finale (se esiste già, si scarta il temporaneo: è lo stesso contenuto), poi riga in `blob` con `INSERT OR IGNORE`. Ordine: **prima il file, poi la riga**. Un file senza riga è innocuo (lo raccoglie la verifica); una riga senza file è un errore grave.
 
@@ -92,7 +92,7 @@ CREATE TABLE blob (
   byte          INTEGER NOT NULL CHECK (byte >= 0),
   tipo_mime     TEXT NOT NULL,                -- da python-magic o dall'header MIME
   nome_origine  TEXT,                         -- nome file come arrivato, solo informativo
-  cifrato       INTEGER NOT NULL DEFAULT 0 CHECK (cifrato IN (0,1)),
+  privato       INTEGER NOT NULL DEFAULT 0 CHECK (privato IN (0,1)),  -- 1 = mai servito né pubblicato (07 SEC-R07)
   contiene_dati_personali INTEGER NOT NULL DEFAULT 0 CHECK (contiene_dati_personali IN (0,1)),
   creato_il     TEXT NOT NULL,
   cancellato_il TEXT                          -- solo GDPR (ARC-R03)
@@ -101,7 +101,7 @@ CREATE TABLE blob (
 
 Esempio:
 
-| sha256 | byte | tipo_mime | nome_origine | cifrato |
+| sha256 | byte | tipo_mime | nome_origine | privato |
 |---|---|---|---|---|
 | `9f2c…e1` | 48211 | `message/rfc822` | `ricevuta-consegna.eml` | 0 |
 | `41aa…07` | 1830 | `application/xml` | `daticert.xml` | 0 |
@@ -159,16 +159,15 @@ CREATE TABLE richiedente (
   utente_id     INTEGER NOT NULL REFERENCES utente(id),
   tipo          TEXT NOT NULL CHECK (tipo IN ('persona_fisica','persona_giuridica')),
   denominazione TEXT NOT NULL,          -- "Mario Rossi" o "Associazione Esempio APS"
-  codice_fiscale_cifrato BLOB NOT NULL, -- AES-256-GCM con la chiave del richiedente (busta, 07 SEC-R06 e § 9)
-  codice_fiscale_hash    TEXT NOT NULL, -- HMAC-SHA256 del CF normalizzato, chiave separata segreti/hmac.key: unicità senza decifrare
-  dati_cifrati  BLOB,                   -- JSON cifrato: nascita, residenza/sede, P.IVA
+  codice_fiscale TEXT NOT NULL,        -- in chiaro, normalizzato (maiuscole, senza spazi); niente cifratura (decisione J)
+  dati_personali TEXT CHECK (dati_personali IS NULL OR json_valid(dati_personali)), -- JSON: nascita, residenza/sede, P.IVA
   nome_pubblico TEXT,                   -- mostrato nelle campagne pubbliche; NULL = non pubblico
   creato_il     TEXT NOT NULL,
-  UNIQUE (codice_fiscale_hash)
+  UNIQUE (codice_fiscale)
 );
 ```
 
-**UTE-R01.** La chiave HMAC (`segreti/hmac.key`) è distinta dalla chiave master di cifratura (07 SEC-R06). Ruotare la chiave master (si ricifrano solo le chiavi dei richiedenti e dei file, non i dati) non cambia gli hash. Ruotare la chiave HMAC obbliga a ricalcolare tutti i `codice_fiscale_hash`, decifrando i CF, in una sola migrazione dati: per questo si ruota solo se compromessa.
+**UTE-R01.** Nessuna chiave di cifratura né chiave HMAC per i dati del richiedente (decisione J del 1/12/2026): `codice_fiscale` e `dati_personali` stanno in chiaro in `dati.db`, protetto dai permessi (`0600`, 12 LOC-R41) e dalle regole di accesso di 07 SEC-R10.
 
 ```sql
 
@@ -178,7 +177,7 @@ CREATE TABLE rappresentanza (
   persona_fisica_id   INTEGER NOT NULL REFERENCES richiedente(id),
   persona_giuridica_id INTEGER NOT NULL REFERENCES richiedente(id),
   rapporto  TEXT NOT NULL CHECK (rapporto IN ('legale_rappresentante','delegato','socio','dipendente')),
-  documento_blob TEXT REFERENCES blob(sha256),   -- delega o visura, cifrata
+  documento_blob TEXT REFERENCES blob(sha256),   -- delega o visura, blob privato
   valido_dal TEXT NOT NULL, valido_al TEXT,
   CHECK (persona_fisica_id <> persona_giuridica_id)
 );
@@ -187,7 +186,7 @@ CREATE TABLE documento_richiedente (
   id             INTEGER PRIMARY KEY,
   richiedente_id INTEGER NOT NULL REFERENCES richiedente(id),
   tipo           TEXT NOT NULL CHECK (tipo IN ('carta_identita','passaporto','patente','delega','visura')),
-  blob_sha256    TEXT NOT NULL REFERENCES blob(sha256),  -- blob con cifrato=1
+  blob_sha256    TEXT NOT NULL REFERENCES blob(sha256),  -- blob con privato=1
   scade_il       TEXT,                                   -- AAAA-MM-GG
   caricato_il    TEXT NOT NULL
 );
@@ -197,7 +196,7 @@ CREATE TABLE documento_richiedente (
 
 **RICH-R02.** Un invio che richiede il documento d'identità (art. 65 CAD, invio da casella che non è il domicilio digitale del richiedente) è bloccato se il documento è scaduto alla data dell'invio. Il controllo sta nello scheduler (§ 6.3, condizione `documento_valido`). Quando serve il documento è materia della sezione legale [da verificare in `docs/legale/analisi.md` § 1, art. 65 CAD].
 
-**RICH-R03.** I campi cifrati non compaiono mai nelle API pubbliche, nei log e negli eventi.
+**RICH-R03.** `codice_fiscale`, `dati_personali` e i blob privati non compaiono mai nelle API pubbliche, nei log e negli eventi.
 
 ### 5.2 Caselle PEC
 
@@ -206,13 +205,29 @@ CREATE TABLE casella_pec (
   id             INTEGER PRIMARY KEY,
   richiedente_id INTEGER NOT NULL REFERENCES richiedente(id),
   indirizzo      TEXT NOT NULL UNIQUE COLLATE NOCASE,   -- es. ricerca@pec.esempio.it
-  gestore        TEXT NOT NULL,                         -- es. 'aruba', 'poste', 'infocert'
-  segreto_rif    TEXT NOT NULL,     -- nome della voce in segreti/ (host, porte, utente, password): mai la password qui
+  -- configurazione come un normale programma di posta (decisione H): il gestore è irrilevante
+  smtp_host      TEXT NOT NULL,
+  smtp_porta     INTEGER NOT NULL DEFAULT 465,
+  smtp_tls       TEXT NOT NULL DEFAULT 'ssl' CHECK (smtp_tls IN ('ssl','starttls')),
+  imap_host      TEXT NOT NULL,
+  imap_porta     INTEGER NOT NULL DEFAULT 993,
+  imap_tls       TEXT NOT NULL DEFAULT 'ssl' CHECK (imap_tls IN ('ssl','starttls')),
+  utente         TEXT NOT NULL,     -- login, di solito l'indirizzo
+  smtp_utente    TEXT,              -- solo se diverso da utente
+  imap_utente    TEXT,              -- solo se diverso da utente
+  password       TEXT NOT NULL,     -- in chiaro: protezione con i permessi di dati.db (decisione J)
+  preset         TEXT,              -- facoltativo, solo promemoria della fonte dei parametri (02 PEC-R05c)
+  cartelle       TEXT,              -- JSON facoltativo, es. {"in": "INBOX"} (02 § 4.1)
   e_domicilio_digitale INTEGER NOT NULL DEFAULT 0 CHECK (e_domicilio_digitale IN (0,1)),
-  limite_invii_giorno  INTEGER NOT NULL CHECK (limite_invii_giorno > 0),  -- dal contratto del gestore
-  limite_mb_messaggio  INTEGER NOT NULL DEFAULT 30,
+  -- limiti di invio della casella (decisione I, 02 PEC-R05); si sommano a giorni_fra_richieste_per_ente
+  max_per_minuto INTEGER CHECK (max_per_minuto IS NULL OR max_per_minuto > 0),
+  max_per_ora    INTEGER CHECK (max_per_ora IS NULL OR max_per_ora > 0),
+  max_per_giorno INTEGER NOT NULL DEFAULT 100 CHECK (max_per_giorno > 0),
+  pausa_fino_a   TEXT,              -- pausa dopo un errore di limite del fornitore (02 PEC-R18c)
+  limite_dimensione_mb  INTEGER NOT NULL DEFAULT 30,
   tipo_ricevuta  TEXT NOT NULL DEFAULT 'completa' CHECK (tipo_ricevuta IN ('completa','breve','sintetica')),
-  stato          TEXT NOT NULL DEFAULT 'attiva' CHECK (stato IN ('attiva','sospesa','in_errore','dismessa')),
+  stato          TEXT NOT NULL DEFAULT 'attiva' CHECK (stato IN ('attiva','sospesa','dismessa')),  -- 02 § 4.2
+  motivo_sospensione TEXT CHECK (motivo_sospensione IN ('credenziali','errori_smtp','limite_fornitore','manuale')),
   ultimo_imap_uid INTEGER,          -- per riprendere la lettura (UIDVALIDITY in ultimo_imap_uidvalidity)
   ultimo_imap_uidvalidity INTEGER,
   verificata_il  TEXT
@@ -656,7 +671,7 @@ CREATE TABLE approvazione (
 );
 ```
 
-**ANAC-R01.** Trigger `trg_segnalazione_invio`: `stato` passa ad `approvata` o `inviata` **solo se** esiste una riga in `approvazione` sul `pdf_blob` attuale, dell'utente `creata_da` della campagna (o titolare della pratica singola), da sessione web con 2FA. Decisione E: le revisioni le fa chi possiede la campagna, senza un passaggio obbligatorio dell'amministratore; funziona anche in modalità locale con un solo utente (12 LOC-R43). L'amministratore può solo bloccare per abuso (sospensione dell'account o della campagna). [proposta per Fabio: una seconda approvazione facoltativa, mai obbligatoria] Se il PDF cambia, l'approvazione decade.
+**ANAC-R01.** Trigger `trg_segnalazione_invio`: `stato` passa ad `approvata` o `inviata` **solo se** esiste una riga in `approvazione` sul `pdf_blob` attuale, dell'utente `creata_da` della campagna (o titolare della pratica singola), da sessione web (niente 2FA, decisione G). Decisione E: le revisioni le fa chi possiede la campagna, senza un passaggio obbligatorio dell'amministratore; funziona anche in modalità locale con un solo utente (12 LOC-R43). L'amministratore può solo bloccare per abuso (sospensione dell'account o della campagna). [proposta per Fabio: una seconda approvazione facoltativa, mai obbligatoria] Se il PDF cambia, l'approvazione decade.
 
 **ANAC-R02.** Nessun job della coda può creare una `approvazione`: la tabella si scrive solo da una richiesta web autenticata di un utente con il ruolo indicato (controllo in Python; `sessione_web_id` e `richiesta_http_id` sono `NOT NULL` e il worker non ne ha; verifica in CA-08 con una chiamata reale dal worker). Il sistema al più **propone** (revisione di tipo `segnalazione_anac`).
 
@@ -747,7 +762,8 @@ CREATE TABLE slot_invio (
 CREATE INDEX ix_slot_ente_giorno ON slot_invio(ente_id, giorno);
 CREATE INDEX ix_slot_pec_giorno ON slot_invio(pec_norm, giorno);
 
--- unica regola: almeno N giorni dall'ultimo slot dello stesso ente (o della stessa PEC)
+-- unica regola: almeno N giorni dall'ultimo slot dello stesso ente. Il confronto su pec_norm è solo una difesa:
+-- due righe `ente` diverse con la stessa PEC destinataria (doppioni di IndicePA) sono lo stesso ente (06 ENT-R33)
 CREATE TRIGGER trg_slot_n_giorni BEFORE INSERT ON slot_invio
 WHEN EXISTS (SELECT 1 FROM slot_invio s
              WHERE (s.ente_id = NEW.ente_id OR s.pec_norm = NEW.pec_norm)
@@ -769,7 +785,7 @@ BEGIN SELECT RAISE(ABORT, 'SLOT_IMMUTABILE'); END;
 
 **LIM-R02.** Una sola regola, con un solo parametro: **al massimo 1 richiesta ogni N giorni per ente** (`giorni_fra_richieste_per_ente`, predefinito 7, in `parametro_istanza`). Esempio con N = 7: dopo un invio di venerdì 4/12 il successivo allo stesso ente parte non prima di venerdì 11/12. Il parametro si cambia in `config.toml` (`[limiti] giorni_fra_richieste_per_ente = 7`) o dall'interfaccia dell'amministratore; accanto al campo si mostra sempre la spiegazione «serve a non dare noia all'ente». Valori ammessi: 1-90; sotto 7 l'interfaccia chiede conferma, perché il predefinito della [politica di invio](../limiti-di-invio.md) è 7. **Dove vive N (una sola fonte):** il valore valido è la riga di `parametro_istanza`, l'unica letta dal trigger. `config.toml` è il modo per impostarlo: all'avvio (e a ogni modifica dall'interfaccia dell'amministratore, che riscrive anche il file) il valore si copia in `parametro_istanza`; non esiste una chiave `limiti_default` in `impostazione`. **N di campagna:** una campagna può solo **aumentare** N, mai ridurlo; il suo valore sta in `campagna.limiti.giorni_fra_richieste_per_ente` (CAMP-R01). Il trigger garantisce il minimo di istanza; il valore più alto della campagna lo controlla lo scheduler in Python, nella stessa transazione `BEGIN IMMEDIATE` che precede l'`INSERT` (query sull'ultimo `slot_invio` dell'ente; se mancano giorni, la pratica slitta come in LIM-R01). Test: campagna con N = 14, ente contattato 10 giorni prima → nessuno slot, evento `invio.rinviato`. Questa è la regola di tutta la specifica (02, 03, 04, 09 la richiamano). Decisione di Fabio D-01 (1/12/2026).
 
-**LIM-R03.** Gli slot non si liberano mai e non si cancellano mai (`trg_slot_immutabile`): un ente che ha ricevuto un tentativo (anche respinto) non ne riceve un altro prima di N giorni (LIM-R02). Coerente con la ricerca PEC § 8 punto 4. Lo `stato` registra cosa è successo: `usato` (PEC partita), `fallito_consegna` (mancata consegna), `non_partito` (errore SMTP, quota del gestore, non accettazione: la PEC non ha lasciato il nostro gestore). Anche `non_partito` **consuma** lo slot (decisione di Fabio D-07, 1/12/2026). Poiché lo slot si prenota solo subito prima dell'SMTP (LIM-R01), i task annullati da una sospensione di campagna non hanno slot: non c'è nulla da liberare (04 SCH-R41).
+**LIM-R03.** Gli slot non si liberano mai e non si cancellano mai (`trg_slot_immutabile`): un ente che ha ricevuto un tentativo (anche respinto) non ne riceve un altro prima di N giorni (LIM-R02). Coerente con la ricerca PEC § 8 punto 4. Lo `stato` registra cosa è successo: `usato` (PEC partita), `fallito_consegna` (mancata consegna), `non_partito` (errore SMTP definitivo, non accettazione: la PEC non ha lasciato il nostro gestore). Anche `non_partito` **consuma** lo slot (decisione di Fabio D-07, 1/12/2026). **Eccezione: limite del fornitore** (decisione I): un errore riconosciuto come superamento di quota (02 PEC-R18b) **non** rende lo slot `non_partito` né la pratica `errore_invio`: la casella va in pausa (`pausa_fino_a`), lo slot resta `prenotato` e il messaggio riparte alla ripresa (02 PEC-R18c..R18e). **Pausa per limite del fornitore** (02 PEC-R18c): il messaggio che ha ricevuto l'errore tiene il suo slot e il `giorno` dello slot **non cambia** (`trg_slot_chiave_immutabile`), anche se riparte un altro giorno. Per non accorciare l'intervallo verso l'ente, il controllo Python di LIM-R02 conta N giorni dal più recente fra `slot_invio.giorno` e la data (Europe/Rome) di `messaggio_pec.inviato_il` del messaggio di quello slot. Esempio con N = 7: slot di lunedì 7/12, pausa fino a martedì, invio reale martedì 8/12 → la richiesta successiva allo stesso ente parte non prima di martedì 15/12. Se il messaggio non parte più (pratica annullata), lo slot resta `non_partito` e consumato (D-07). Poiché lo slot si prenota solo subito prima dell'SMTP (LIM-R01), i task annullati da una sospensione di campagna non hanno slot: non c'è nulla da liberare (04 SCH-R41).
 
 **LIM-R03b.** Un nuovo tentativo dopo una mancata consegna (`inviata → in_coda`) prende una nuova riga in `slot_invio` per la stessa pratica, soggetta agli stessi vincoli: per questo `pratica_id` non è `UNIQUE` (lo è `messaggio_id`).
 
@@ -800,7 +816,7 @@ CREATE TABLE evento (
   campagna_id INTEGER REFERENCES campagna(id),
   ente_id     INTEGER REFERENCES ente(id),
   attore      TEXT NOT NULL,                  -- 'sistema', 'utente:12', 'api:3', 'llm:45'
-  dati        TEXT NOT NULL CHECK (json_valid(dati)),   -- mai dati cifrati o personali
+  dati        TEXT NOT NULL CHECK (json_valid(dati)),   -- mai dati personali
   blob_sha256 TEXT REFERENCES blob(sha256),   -- prova collegata (ricevuta, PDF)
   pubblico    INTEGER NOT NULL CHECK (pubblico IN (0,1)),
   hash_prec   TEXT NOT NULL,                  -- hash dell'evento precedente (catena)
@@ -878,8 +894,8 @@ Indicizza solo contenuti pubblicabili (oggetto della pratica, sintesi dell'inter
 
 ## 9. Dati personali e cancellazione
 
-- **GDPR-R01.** Dati personali del richiedente: solo cifrati (`*_cifrato`, blob con `cifrato=1`). **Schema unico di cifratura** (sostituisce Fernet della 0.1): AES-256-GCM a busta, come in 07 SEC-R06. Ogni richiedente ha una chiave dati casuale (campi `*_cifrato`); ogni file ha la sua chiave; le chiavi sono cifrate con la chiave master, che sta in una credenziale systemd (`LoadCredential=`), mai in SQLite né nel repository. La cancellazione crittografica (07 PRIV-R09) distrugge la chiave del richiedente e quelle dei suoi file. [decisione di Fabio D-03]
-- **GDPR-R02.** Richiesta di cancellazione: si cancellano i file dei blob personali (ARC-R03), si azzerano i campi cifrati, si sostituisce `denominazione` con `richiedente-<id> (cancellato)`. Il nome resta però nei PDF e nelle ricevute già archiviati: se cancellarli o conservarli come prova va deciso esplicitamente [da verificare, base giuridica della conservazione]. Gli **eventi restano** (non contengono dati personali per EVT-R01/R03). Le ricevute PEC delle pratiche inviate contengono il testo della richiesta con il nome del richiedente: se conservarle per obblighi o difesa in giudizio prevale sulla cancellazione è [da verificare con la revisione legale].
+- **GDPR-R01.** Dati personali del richiedente: **in chiaro**, protetti dai permessi dei file (`dati.db` e blob privati `0600`, cartelle `0700`) e dai controlli di accesso (07 SEC-R10); mai nelle API pubbliche, nei log, negli eventi. Nessuna cifratura e nessuna chiave master (decisione J di Fabio del 1/12/2026, che sostituisce D-03). La cancellazione (07 PRIV-R09) cancella i file e azzera i campi.
+- **GDPR-R02.** Richiesta di cancellazione: si cancellano i file dei blob personali (ARC-R03), si azzerano `codice_fiscale` (sostituito da un valore segnaposto unico) e `dati_personali`, si sostituisce `denominazione` con `richiedente-<id> (cancellato)`. Il nome resta però nei PDF e nelle ricevute già archiviati: se cancellarli o conservarli come prova va deciso esplicitamente [da verificare, base giuridica della conservazione]. Gli **eventi restano** (non contengono dati personali per EVT-R01/R03). Le ricevute PEC delle pratiche inviate contengono il testo della richiesta con il nome del richiedente: se conservarle per obblighi o difesa in giudizio prevale sulla cancellazione è [da verificare con la revisione legale].
 - **GDPR-R03.** Le risposte degli enti possono contenere dati di terzi: `documento_ricevuto.pubblico=0` finché non è oscurato (DOC-R01).
 
 ## 10. Criteri di accettazione
@@ -895,12 +911,12 @@ Tutti automatizzati in `tests/dati/` con pytest su un database creato dalle migr
 | CA-05 | Per ogni transizione della tabella PRA-R01 esiste un test che verifica la riga in `pratica` **e** un evento `pratica.stato_cambiato`; una transizione non in tabella (es. `bozza → consegnata`) è rifiutata dal trigger anche con `UPDATE` SQL diretto. |
 | CA-06 | `aco eventi rigioca` su 1.000 pratiche generate (con `factory_boy`) non trova differenze; la catena di hash degli eventi si verifica dall'inizio alla fine. |
 | CA-07 | Una migrazione di prova che ricrea `pratica` (nuovo valore di `esito`) lascia intatti tutti i trigger. |
-| CA-08 | Una segnalazione con una sola approvazione, o con due approvazioni dello stesso utente, o con approvazioni su un PDF diverso da quello attuale, non può passare ad `approvata` né `inviata`. Un'approvazione di un utente senza il ruolo in `ruolo_utente` non conta. Una chiamata reale dal worker huey che prova a creare un'approvazione fallisce (manca `sessione_web_id`). |
+| CA-08 | Una segnalazione senza l'approvazione del proprietario della campagna (o titolare della pratica), o con l'approvazione su un PDF diverso da quello attuale, non può passare ad `approvata` né `inviata`. L'approvazione di un altro utente non conta. Una chiamata reale dal worker huey che prova a creare un'approvazione fallisce (manca `sessione_web_id`). |
 | CA-09 | Rileggere due volte la stessa casella IMAP non crea righe duplicate in `messaggio_pec`, `ricevuta_pec`, `notifica`, `consegna_webhook`. |
 | CA-10 | Ricevuta di consegna con `data_certificata` 2/3/2027 → scadenza `risposta_ente` il 1/4/2027; consegna 31/3/2027 alle 23:30 UTC (1/4 in Italia) → giorno 0 = 1/4/2027; scadenza che cade a Pasquetta → spostata al giorno dopo. |
 | CA-11 | Un blob scritto due volte con lo stesso contenuto produce un solo file e una sola riga; un blob alterato su disco è segnalato da `aco archivio verifica`. |
 | CA-12 | Un `documento_ricevuto` di una campagna privata, o non oscurato, non può avere `pubblico=1`. |
-| CA-13 | Le risposte delle API pubbliche e i `dati` degli eventi non contengono mai valori dei campi `*_cifrato` né codici fiscali (test con un CF sentinella cercato in tutto l'output). |
+| CA-13 | Le risposte delle API pubbliche e i `dati` degli eventi non contengono mai `codice_fiscale`, `dati_personali` né byte dei blob privati (test con un CF sentinella cercato in tutto l'output). |
 | CA-14 | Una campagna pubblica con `invii_giorno_per_dominio_pec` = 5 (più largo del default 3) non può essere salvata. |
 | CA-15 | Un secondo `INSERT` identico in `ruolo_utente` con `campagna_id` NULL fallisce. Un `codice` di campagna `Ab_!` è rifiutato. |
 | CA-16 | Pratica con `tipo_accesso='semplice'`: la transizione verso `riesame` è rifiutata dal trigger. |
@@ -917,7 +933,6 @@ Tutti automatizzati in `tests/dati/` con pytest su un database creato dalle migr
 | ORM, migrazioni, admin | Django (versione: 11 § 8, punto 1) | scelta confermata in 11 § 2 |
 | macchina a stati | `python-statemachine` (una sola, vedi PRA-R01) | [da verificare: manutenzione e licenza compatibile con AGPL-3.0] |
 | festività | `holidays` | `holidays.Italy()`; licenza MIT [da verificare] |
-| cifratura | `cryptography` (`AESGCM`, cifratura a busta) | schema unico con 07 SEC-R06 |
 | tipo MIME | `mimetypes` (stdlib) + firma dei primi byte per PDF/PNG/JPEG/ZIP | `python-magic` scartato: richiede libmagic di sistema e viola 11 DEP-R50 |
 | JSON Schema delle variabili e dell'output LLM | `jsonschema` | |
 | coda | huey (SqliteHuey) su `coda.db` | |
@@ -942,7 +957,7 @@ Riferimento di modello: gli enum `Status`/`Resolution` e il modello `Campaign` d
 
 ## Revisione
 
-Revisione del 2026-12-01: applicate le correzioni su cifratura (Fernet è AES-128-CBC + HMAC, non AES-GCM), chiave HMAC separata, `ruolo_utente` con NULL, GLOB del codice campagna, slot di invio (retry, prenotazione subito prima dell'SMTP, UPDATE bloccato, settimana ISO calcolata da `giorno`), limite per dominio su tutte le PEC e senza `TZ`, messaggi in entrata senza Message-ID, campagna pubblica→privata, ruoli e provenienza web delle approvazioni ANAC, catena di hash, codice pratica, ordine delle migrazioni, ente senza PEC, riesame vietato per il semplice, PEC-R08 legato alla lettura IMAP, GDPR-R02, criteri CA-15…CA-21, licenze delle librerie.
+Revisione del 2026-12-01: applicate le correzioni su cifratura (Fernet è AES-128-CBC + HMAC, non AES-GCM), chiave HMAC separata, `ruolo_utente` con NULL, GLOB del codice campagna, slot di invio (retry, prenotazione subito prima dell'SMTP, UPDATE bloccato, settimana ISO calcolata da `giorno`), limite per dominio su tutte le PEC e senza `TZ`, messaggi in entrata senza Message-ID, campagna pubblica→privata, ruoli e provenienza web delle approvazioni ANAC, catena di hash, codice pratica, ordine delle migrazioni, ente senza PEC, riesame vietato per il semplice, PEC-R08 legato alla lettura IMAP, GDPR-R02, criteri CA-15…CA-21, licenze delle librerie. [parti su cifratura e chiave HMAC superate dalla decisione J del 1/12/2026: nessuna cifratura]
 
 Scartate o ridimensionate:
 - **`strftime('%G-W%V')` come colonna generata**: non adottata, perché la versione di SQLite che la supporta non è verificata; la settimana si calcola in Python e un test controlla la coerenza.
@@ -954,7 +969,7 @@ Scartate o ridimensionate:
 
 ### 0.3 (1/12/2026) — allineamento fra sezioni
 
-Allineamento con 03, 04, 07, 08 (lacune e incoerenze B1-B5): stati ed esiti della pratica presi dall'elenco unico della 03 (aggiunto `errore_invio`; un errore PEC non chiude più la pratica); tabella delle transizioni solo in 03 § 5; `evento` unico qui, con `ts_evento`, `riferimento`, `utente_id` e indice di idempotenza della 03 (la 03 non lo ridefinisce); `slot_invio` unico qui, con `pec_norm` e stati `non_partito`/`fallito_consegna` (la 04 non lo ridefinisce); slot mai liberati anche dopo non accettazione (D-07); cifratura unica AES-256-GCM a busta al posto di Fernet (D-03); rimando alla nuova sezione 10.
+Allineamento con 03, 04, 07, 08 (lacune e incoerenze B1-B5): stati ed esiti della pratica presi dall'elenco unico della 03 (aggiunto `errore_invio`; un errore PEC non chiude più la pratica); tabella delle transizioni solo in 03 § 5; `evento` unico qui, con `ts_evento`, `riferimento`, `utente_id` e indice di idempotenza della 03 (la 03 non lo ridefinisce); `slot_invio` unico qui, con `pec_norm` e stati `non_partito`/`fallito_consegna` (la 04 non lo ridefinisce); slot mai liberati anche dopo non accettazione (D-07); cifratura unica AES-256-GCM a busta al posto di Fernet (D-03); rimando alla nuova sezione 10. [superato dalla decisione J del 1/12/2026: nessuna cifratura]
 
 ## Allineamento alle decisioni del 1/12/2026
 
@@ -968,11 +983,8 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 CREATE TABLE firma_autografa (
   id               INTEGER PRIMARY KEY,
   richiedente_id   INTEGER NOT NULL REFERENCES richiedente(id),
-  hmac_png         TEXT NOT NULL,              -- HMAC-SHA256 con chiave dell'istanza, mai sha256 del chiaro
-  file_cifrato     TEXT NOT NULL,              -- percorso relativo nella cartella dati, nome casuale
-  chiave_cifrata   BLOB,                       -- chiave AES del file cifrata con la master; NULL dopo la revoca
-  nonce            BLOB NOT NULL,
-  id_chiave_master TEXT NOT NULL,
+  blob_sha256      TEXT REFERENCES blob(sha256), -- PNG della firma, blob privato; NULL dopo la revoca (file cancellato)
+  sha256_png       TEXT NOT NULL,              -- resta dopo la revoca, per gli eventi passati
   colore           TEXT NOT NULL DEFAULT 'blu' CHECK (colore IN ('nero','blu')),
   soglia           INTEGER NOT NULL,
   creata_il        TEXT NOT NULL,
@@ -982,13 +994,13 @@ CREATE TABLE firma_autografa (
 CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE revocata_il IS NULL;
 ```
 
-**RICH-R21.** Il file della firma sta in `archivio/blobs/sha256/…` cifrato come ogni file privato (LOC-R20, 14 FIR-R09). Non esiste una cartella `privato/`.
+**RICH-R21.** Il file della firma sta in `archivio/blobs/sha256/…` come blob privato (`privato = 1`, `0600`, non cifrato: decisione J) (LOC-R20, 14 FIR-R09). Non esiste una cartella `privato/`.
 
 **RICH-R22.** La firma non compare mai in API, MCP, pagine pubbliche, log, backup in chiaro, prompt LLM (14 FIR-R11). Ogni PDF firmato registra l'evento **privato** `firma_apposta` (§ 7, 14 FIR-R12).
 
-**RICH-R23.** Cancellazione: revocare la firma azzera `chiave_cifrata` (cancellazione crittografica, 07 PRIV-R09); i PDF già inviati restano nell'archivio come atti della pratica.
+**RICH-R23.** Cancellazione: revocare la firma cancella il file del blob e azzera `blob_sha256` (07 PRIV-R09); i PDF già inviati restano nell'archivio come atti della pratica.
 
-*Accettazione:* CA-RICH-20, un secondo `INSERT` di firma attiva per lo stesso richiedente fallisce; CA-RICH-21, dopo la revoca il file non si decifra più; CA-RICH-22, nessun endpoint API o strumento MCP restituisce byte della firma.
+*Accettazione:* CA-RICH-20, un secondo `INSERT` di firma attiva per lo stesso richiedente fallisce; CA-RICH-21, dopo la revoca il file non esiste più nell'archivio; CA-RICH-22, nessun endpoint API o strumento MCP restituisce byte della firma.
 
 ### Registro delle revisioni
 
@@ -996,3 +1008,7 @@ CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE 
 - **0.3 (1/12/2026).** Decisioni di Fabio del 1/12: un solo parametro `giorni_fra_richieste_per_ente` (D-01) con tabella `parametro_istanza` e trigger `trg_slot_n_giorni` al posto di `settimana_iso` e dei due `UNIQUE`; slot `non_partito` consumato (D-07); ruoli ridotti a `utente` e `amministratore`, approvazioni ANAC `proprietario` + `amministratore` (D-11, decisione E); RICH-R21 allineato a 14.
 
 **Revisione 1/12/2026 (D, E — ruoli).** Ultimo residuo di `operatore` sostituito; LIM-R02/R03 già allineati a D-01 e D-07.
+
+**Revisione 1/12/2026 (decisioni G e J, «easy life»).** Tolta ogni cifratura: `blob.cifrato` → `blob.privato`; `richiedente` con `codice_fiscale` e `dati_personali` in chiaro (niente chiave master né `hmac.key`); `firma_autografa` senza `chiave_cifrata`, `nonce`, `id_chiave_master`, con `blob_sha256` e `sha256_png`; GDPR-R01 e RICH-R21/R23 riscritti; `cryptography` tolto dalle librerie di questa sezione (resta in 02 solo per la verifica S/MIME). ANAC-R01 senza 2FA (decisione G).
+
+**Revisione 1/12/2026 (decisioni H e I di Fabio, 1/12/2026).** `casella_pec`: tolti `gestore` e `segreto_rif`; aggiunti host, porta, TLS di SMTP e IMAP, `utente`/`password` (più `smtp_utente`/`imap_utente` facoltativi), `preset` facoltativo, limiti `max_per_minuto`/`max_per_ora`/`max_per_giorno` al posto di `limite_invii_giorno`, `pausa_fino_a`. I conteggi per i limiti si fanno su `messaggio_pec.smtp_iniziato_il` (02 PEC-R05), senza tabella di contatori.

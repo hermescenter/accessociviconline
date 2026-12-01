@@ -86,7 +86,7 @@ llm:
     ict-2027: {ordine: [locale]}   # override per campagna
 ```
 
-- **LLM-R19** La configurazione si valida all'avvio (pydantic). Le chiavi API si leggono con il meccanismo standard dei segreti (07 SEC-R01b, 12 LOC-R40): variabile d'ambiente indicata da `api_key_env` oppure file `segreti.env` con permessi 0600, eventualmente cifrato con passphrase; mai nel file di configurazione, mai nel database, mai nel portachiavi del sistema operativo. L'attributo `locale` è **obbligatorio** per ogni fornitore (nessun default); un fornitore `cli` con `locale: true` è rifiutato.
+- **LLM-R19** La configurazione si valida all'avvio (pydantic). Le chiavi API si leggono con il meccanismo standard dei segreti (07 SEC-R01b, 12 LOC-R40): variabile d'ambiente indicata da `api_key_env` oppure file `segreti.env` con permessi 0600, non cifrato (decisione J); mai nel file di configurazione, mai nel database, mai nel portachiavi del sistema operativo. L'attributo `locale` è **obbligatorio** per ogni fornitore (nessun default); un fornitore `cli` con `locale: true` è rifiutato.
 
 ### 2.4 Tutte le vie, in una tabella (decisione di Fabio del 1/12/2026)
 
@@ -312,3 +312,5 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 - **LLM-R60.** L'LLM è un componente **opzionale** (extra `[llm]`, 11 § 4); senza, tutto si classifica a mano. In locale si può usare un modello locale (Ollama, llama.cpp) o una CLI in abbonamento (12 § 10).
 - **LLM-R61.** Il modulo LLM rifiuta qualunque contenuto con `tipo = firma` o documento d'identità (14 FIR-R11).
 - **LLM-R62.** Un assistente esterno collegato via MCP (13) legge solo ciò che il suo token può leggere e non può inviare né approvare; non sostituisce la coda di revisione di questa sezione.
+
+- **Revisione 1/12/2026 (decisione J).** LLM-R19: `segreti.env` non cifrato, protezione con i permessi.

@@ -1,0 +1,14 @@
+Accesso Civico Online
+Copyright (c) contributori di Accesso Civico Online. Licenza AGPL-3.0 (vedi LICENSE).
+
+Codice di terzi incluso o adattato (vedi docs/spec/15-anonimizzazione.md § 7).
+Ogni voce indica fonte, commit di origine e licenza; l'avviso completo è anche
+in testa al file che contiene il codice.
+
+[Nessun codice di terzi ancora copiato. Voci previste:]
+- froide (https://github.com/okfde/froide), froide/helper/text_utils.py:
+  replace_word, remove_closing. Licenza MIT, Copyright (c) Open Knowledge
+  Foundation Deutschland e contributori. Commit: [da fissare].
+- Alaveteli (https://github.com/mysociety/alaveteli),
+  app/models/censor_rule/diacritics/diacritic_expander.rb: tabella degli accenti.
+  AGPL-3.0 o successiva, Copyright (c) UK Citizens Online Democracy. Commit: [da fissare].

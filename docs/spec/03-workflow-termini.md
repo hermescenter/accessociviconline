@@ -213,7 +213,7 @@ Colonne: **evento** (tipo registrato in `evento.tipo`), **da** → **a**, **guar
 
 ### 8.2 Requisiti
 
-- **WF-R40** Nessuna segnalazione passa a `approvata` (§ 8.3) senza l'evento `approvazione` del proprietario della campagna, da web con 2FA (decisione E; vale anche in locale con un solo utente). Vincolo anche nel database: trigger di 01 ANAC-R01, che fallisce se manca l'approvazione sul PDF attuale.
+- **WF-R40** Nessuna segnalazione passa a `approvata` (§ 8.3) senza l'evento `approvazione` del proprietario della campagna, da sessione web, senza 2FA (decisioni E e G; vale anche in locale con un solo utente). Vincolo anche nel database: trigger di 01 ANAC-R01, che fallisce se manca l'approvazione sul PDF attuale.
 - **WF-R41** L'LLM può solo scrivere la bozza; il campo `generato_da_llm` resta visibile al revisore.
 - **WF-R42** Contenuto minimo: fatti, cronologia con le ricevute PEC (sha256), richiesta, risposte, riesame, inadempienze, richiesta di intervento. RPCT dell'ente in copia. Template versionato.
 - **WF-R43** Aggregazione per campagna: più pratiche con lo stesso `inadempienza_sistema` possono confluire in una segnalazione cumulativa (§ 8.3); le pratiche ricevono il flag `segnalata_anac`, il riferimento e un evento (T27).
@@ -313,3 +313,5 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 **Allineamento 1/12/2026 (sera).** Limite per ente con un solo parametro `giorni_fra_richieste_per_ente` (predefinito 7, D-01); slot `non_partito` consumato (D-07); riesame in blocco per le mancate risposte (D-05). Fonte unica: 01 § 6.
 
 **Revisione 1/12/2026 (E — ruoli).** Tolti `operatore`/`revisore_legale` dai requisiti: agisce il proprietario della campagna; la revisione legale è un'attività, non un ruolo.
+
+**Revisione 1/12/2026 (decisione G).** WF-R40: tolta la 2FA dall'approvazione della segnalazione ANAC; resta l'obbligo della sessione web.

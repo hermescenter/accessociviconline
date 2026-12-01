@@ -33,9 +33,9 @@ Un solo server Linux, un solo utente di sistema (`aco`), cinque processi gestiti
 journal_mode=WAL  busy_timeout=5000  synchronous=NORMAL  foreign_keys=ON
 ```
 
-Si richiede **Django ≥ 5.1** [da verificare sulle note di rilascio], che avrebbe introdotto per SQLite le opzioni `OPTIONS: {"init_command": "...", "transaction_mode": "IMMEDIATE"}` (note di rilascio 5.1). I valori vanno confermati con il test di carico TST-R09.
+Si richiede **Django ≥ 5.1** [da verificare sulle note di rilascio], che avrebbe introdotto per SQLite le opzioni `OPTIONS: {"init_command": "...", "transaction_mode": "IMMEDIATE"}` (note di rilascio 5.1). I valori vanno confermati con il test di carico 16 TST-R90.
 
-**ARC-R03.** Nessuna operazione lenta dentro una transazione: PEC, LLM, PDF, HTTP girano fuori; la transazione registra solo l'esito. Le transazioni di scrittura durano meno di 100 ms (misurato in TST-R09).
+**ARC-R03.** Nessuna operazione lenta dentro una transazione: PEC, LLM, PDF, HTTP girano fuori; la transazione registra solo l'esito. Le transazioni di scrittura durano meno di 100 ms (misurato in 16 TST-R90).
 
 **ARC-R04.** L'archivio dei file è **content-addressed e append-only**: `archivio/sha256/ab/cd/abcdef….eml|pdf|xml`. Un file non si sovrascrive né si cancella; in `dati.db` si salvano sha256, dimensione, tipo MIME, origine. Scrittura atomica, in quest'ordine: 1) scrivere il file temporaneo nella stessa cartella; 2) `fsync` del file; 3) `os.replace` sul nome finale; 4) `fsync` della cartella. Senza il passo 2 un crash può lasciare un file vuoto con il nome giusto. Test: dopo la scrittura si rilegge il file e lo sha256 deve coincidere col nome.
 
@@ -81,7 +81,7 @@ Il «cron» citato in 07 SEC-R15 è questo job, non un crontab di sistema. `aco-
 
 ### 1.3 Verifica delle ricevute PEC
 
-**ARC-R08.** La verifica della firma S/MIME usa `openssl cms -verify` (sottoprocesso con timeout 10 s) contro un bundle di certificati dei gestori accreditati, configurato in `pec.ca_bundle`. Alternativa da valutare: endesive [da verificare che verifichi firme S/MIME detached]. Il controllo dell'hash del certificato sull'indice LDAP AgID si aggiunge solo se il file LDIF è scaricabile [da verificare]. La fonte del bundle CA è anch'essa [da verificare]. **Regola per la Fase 0:** finché la fonte non è accertata si accetta l'esito `non_verificabile` con la sola verifica crittografica della firma (`openssl cms -verify -noverify`, cioè senza verifica della catena), registrando nell'esito che la catena non è stata verificata. Se Fabio preferisce, la fonte del bundle diventa invece un blocco esplicito della Fase 0 (domanda aperta 6).
+**ARC-R08.** La verifica della firma S/MIME usa librerie Python (`cryptography` + `asn1crypto` + `pyhanko-certvalidator`, 02 § 1, 11 DEP-R50: nessun binario di sistema); `openssl cms -verify` serve solo come controllo incrociato nei test, contro un bundle di certificati dei gestori accreditati, configurato in `pec.ca_bundle`. Alternativa da valutare: endesive [da verificare che verifichi firme S/MIME detached]. Il controllo dell'hash del certificato sull'indice LDAP AgID si aggiunge solo se il file LDIF è scaricabile [da verificare]. La fonte del bundle CA è anch'essa [da verificare]. **Regola per la Fase 0:** finché la fonte non è accertata si accetta l'esito `non_verificabile` con la sola verifica crittografica della firma (`openssl cms -verify -noverify`, cioè senza verifica della catena), registrando nell'esito che la catena non è stata verificata. Se Fabio preferisce, la fonte del bundle diventa invece un blocco esplicito della Fase 0 (domanda aperta 6).
 
 **ARC-R09.** Esito della verifica salvato per ogni ricevuta: `valida | non_valida | non_verificabile` + messaggio. Una ricevuta `non_valida` non cambia lo stato della pratica e apre una revisione.
 
@@ -144,17 +144,17 @@ accessociviconline/
 | firma webhook | `standardwebhooks` (schema Standard Webhooks) |
 | errori (opzionale) | `sentry-sdk` verso un GlitchTip self-hosted, extra `[server]`, disattivato per default |
 | MCP | `mcp` (SDK ufficiale) o `fastmcp` (11 § 8, punto 3) |
-| segreti (locale e server) | file `segreti.env` 0600 + variabili d'ambiente, cifratura opzionale con passphrase (12 § 6) |
+| segreti (locale e server) | file `segreti.env` 0600 + variabili d'ambiente, non cifrato (decisione J, 12 § 6) |
 | backup | Litestream (binario esterno, solo server e facoltativo), `sqlite3` |
 | test | pytest, pytest-django, `freezegun`, `hypothesis` |
 
-Licenze verificate su PyPI nella 11 § 2 (1/12/2026); qui le restanti attese: Litestream Apache-2.0, fpdf2 LGPL-3.0, imap-tools Apache-2.0, structlog MIT/Apache-2.0: tutte compatibili con AGPL-3.0 [da verificare con `pip-licenses`, TST-R12]. Anche la licenza MIT di froide citata nel NOTICE va confermata sul repository [da verificare].
+Licenze verificate su PyPI nella 11 § 2 (1/12/2026); qui le restanti attese: Litestream Apache-2.0, fpdf2 LGPL-3.0, imap-tools Apache-2.0, structlog MIT/Apache-2.0: tutte compatibili con AGPL-3.0 [da verificare con `pip-licenses`, 16 TST-R92]. Anche la licenza MIT di froide citata nel NOTICE va confermata sul repository [da verificare].
 
 ## 3. Configurazione
 
 **CFG-R01.** Un file TOML (`/etc/aco/aco.toml`) letto con `pydantic-settings`; ogni chiave sovrascrivibile da variabile d'ambiente `ACO_<SEZIONE>__<CHIAVE>`. All'avvio la configurazione è validata: un errore blocca l'avvio con messaggio chiaro (es. `pec.caselle[0].smtp_host mancante`).
 
-**CFG-R02.** I segreti **non** stanno nel TOML né nel database (specifica § 11): password PEC, chiavi API LLM, token Telegram, chiave di cifratura dei documenti d'identità stanno in `/etc/aco/segreti.env` (permessi `0600`, proprietario `aco`), caricato da systemd con `EnvironmentFile=` **solo nell'unità `aco-worker`** (e `aco-imap`, stesso utente). Il processo web ha un file distinto, `/etc/aco/web.env` (proprietario l'utente Unix del web, `0600`), con solo ciò che gli serve (chiave di sessione Django, chiave pubblica del worker): così il web non riceve le password PEC (07 SEC-R02). Il file è unico per unità, non un elenco di file. systemd lo legge come root prima di avviare il processo; per questo il controllo dei permessi lo fa anche `aco controlla` (12 LOC-R41). Su server `segreti.env.enc` non è ammesso con `EnvironmentFile=` (systemd non decifra): si usa il file in chiaro con permessi ristretti. Nel TOML si indica solo il nome della variabile (`password_env = "ACO_PEC1_PASSWORD"`). Stesso meccanismo del computer personale (12 § 6): variabile d'ambiente prima, poi `segreti.env`; se i permessi sono più larghi di `0600` l'avvio si ferma; cifratura facoltativa con passphrase (`segreti.env.enc`). Mai il portachiavi del sistema operativo; `keyring` non è fra le dipendenze.
+**CFG-R02.** Le **password PEC** stanno nel database (`casella_pec.password`, in chiaro, 07 SEC-R01; decisioni H e J). Gli **altri** segreti (chiavi API LLM, token Telegram, chiave di sessione Django) non stanno nel TOML né nel database: stanno in `/etc/aco/segreti.env` (permessi `0600`, proprietario `aco`), caricato da systemd con `EnvironmentFile=`. Prima la variabile d'ambiente, poi `segreti.env`; se i permessi sono più larghi di `0600` l'avvio si ferma (anche `aco controlla`, 12 LOC-R41). Niente cifratura del file (decisione J), mai il portachiavi del sistema operativo; `keyring` non è fra le dipendenze. Le caselle PEC si configurano dall'interfaccia o con `aco pec casella aggiungi`, non nel TOML.
 
 Esempio:
 
@@ -171,14 +171,8 @@ invii_giorno_per_dominio = 3
 invii_giorno_campagna = [50, 200, 500]   # rampa per settimana (04 SCH-R20); 500 è il tetto
 finestra_invio = "lun-ven 09:00-12:00"
 
-[[pec.caselle]]
-nome = "principale"
-indirizzo = "richieste@pec.esempio.it"
-smtp_host = "smtps.pec.esempio.it"
-imap_host = "imaps.pec.esempio.it"
-password_env = "ACO_PEC1_PASSWORD"
-invii_giorno_max = 200                   # limite del gestore [da verificare per gestore]
-tipo_ricevuta = "completa"
+# le caselle PEC non si configurano qui: stanno in dati.db (02 § 4.1), con password,
+# host/porta/TLS di SMTP e IMAP e limiti max_per_minuto / max_per_ora / max_per_giorno
 
 [pec]
 ca_bundle = "/etc/aco/ca-gestori-pec.pem"
@@ -225,7 +219,7 @@ invio_abilitato = false                  # anche se true, serve l'approvazione u
 | `aco verifica-archivio` | ricalcola gli sha256 di un campione o di tutto | `aco verifica-archivio --campione 1000` |
 | `aco esporta` | esportazione open data delle campagne pubbliche (CSV/JSON) | |
 
-**CLI-R02.** Non esiste un comando per inviare una segnalazione ANAC: si fa solo da web, con approvazione del proprietario e 2FA (01 ANAC-R01) (specifica § 10.2).
+**CLI-R02.** Non esiste un comando per inviare una segnalazione ANAC: si fa solo da web, con approvazione del proprietario da sessione web (01 ANAC-R01; niente 2FA, decisione G) (specifica § 10.2).
 
 **CLI-R03.** Non esiste un comando che aggiri il limite per ente; il limite sta nel vincolo del database (04 LIM-R01). Il vincolo impedisce gli **errori dell'applicazione**, non chi ha accesso root: una shell Django o uno `smtplib` lanciato a mano possono inviare una PEC senza passare dal vincolo. Per renderlo visibile:
 
@@ -317,42 +311,7 @@ Esempio:
 
 ## 9. Piano di test
 
-**TST-R01.** pytest con copertura ≥ 80 % sui pacchetti `pec`, `scadenze`, `campagne` (limiti e scheduler). La copertura non misura la correttezza: su `scadenze` e sul codice degli slot si eseguono anche i test di mutazione (`mutmut`). I test girano in CI (GitHub Actions o equivalente) a ogni push.
-
-**TST-R02. Parser PEC su buste reali.** Cartella `tests/dati/pec/` con almeno una busta reale (anonimizzata nel testo, firma non alterata quando possibile) per ogni tipo: accettazione, non accettazione, consegna completa/breve/sintetica, mancata consegna, preavviso 12 h, anomalia, rilevazione virus; almeno 3 gestori diversi [raccolta da fare con la casella di prova]. Ogni file ha il risultato atteso in un `.json` accanto.
-
-**TST-R03. Scadenze legali.** Tabella di casi in `tests/scadenze/casi.yaml` verificati a mano dal revisore legale, per esempio:
-
-| consegna | scadenza ente | motivo |
-|---|---|---|
-| 2027-03-02 | 2027-04-01 | 30 giorni, giorno iniziale escluso |
-| 2027-03-29 | 2027-04-28 | 30 giorni; giorno iniziale festivo (Pasquetta), irrilevante perché escluso [da verificare dal revisore] |
-| 2027-11-25 | 2027-12-27 | scadenza 25/12 (Natale), 26/12 S. Stefano (domenica): slitta a lunedì 27/12 |
-| consegna con scadenza che cade di sabato [date da fissare col revisore] | il sabato stesso se `sabato_festivo = false`, il lunedì dopo se `true` | parametro `sabato_festivo` |
-
-Sabato: per i termini processuali è equiparato al festivo (art. 155 c.p.c.); per l'art. 5 del d.lgs. 33/2013 [da verificare dal revisore legale]. Il calcolo ha quindi un parametro `sabato_festivo` con un caso di test per ciascun valore. Festa del patrono dell'ente: non è un festivo nazionale; se contarla è [da decidere con il revisore legale], default: non contata.
-
-Più test con `hypothesis`: la scadenza non cade mai di domenica o in un festivo nazionale. La proprietà presuppone la proroga al primo giorno non festivo ex art. 2963 c.c. [da verificare dal revisore], che va citata come fonte nel codice.
-
-**TST-R04. Limite per ente.** Test di concorrenza: 20 thread provano a riservare lo stesso ente nello stesso giorno; esattamente 1 riesce. Variante: 20 thread su giorni diversi entro N giorni (trigger `trg_slot_n_giorni`, 01); esattamente 1 riesce. Test che solleciti e riesami non consumano lo slot. Test con N = 7: invio venerdì, tentativo martedì → rifiutato. Test che uno slot `non_partito` resta consumato (D-07).
-
-**TST-R05. Trasporto finto.** `TrasportoFinto` simula il gestore: genera ricevute con ritardi configurabili, perdite, duplicati, ordine invertito (consegna prima dell'accettazione). Test end-to-end di una campagna di 1000 enti con tempo simulato (`freezegun`): nessun ente riceve più di 1 richiesta ogni N giorni, ogni pratica ha uno stato coerente.
-
-**TST-R06. Guasti.** Kill del worker fra SMTP e commit (ARC-R06): nessun doppio invio, pratica in revisione. Kill di `aco-imap` a metà: nessun messaggio perso, duplicati scartati.
-
-**TST-R07. LLM.** Fornitore finto che restituisce JSON valido, JSON non valido, timeout: nessun crash, la pratica va in revisione. Test di contratto per ogni backend reale, eseguiti solo a mano (`pytest -m llm_reale`).
-
-**TST-R08. ANAC.** Test concreti: 1) un trigger SQLite rifiuta l'inserimento di un `messaggio_pec` di tipo `segnalazione_anac` senza due approvazioni registrate da utenti diversi; 2) il trasporto rifiuta quel tipo se manca il flag `anac.invio_abilitato`; 3) un test prova ogni via d'ingresso (API, CLI, task huey, admin) e verifica il rifiuto. Resta [da verificare] se ANAC accetta segnalazioni sulla trasparenza via PEC a `protocollo@pec.anticorruzione.it` o richiede il proprio modulo online: in quel caso la piattaforma prepara solo la bozza e l'invio resta manuale.
-
-**TST-R09. Carico.** Su una macchina come DEP-R01 (2 vCPU, 4 GB, disco SSD), per 30 minuti: 50.000 pratiche, 500 invii/giorno simulati, web a 20 richieste/s in lettura mentre il worker scrive. Nessun `database is locked` che arrivi all'utente; p95 pagine pubbliche < 300 ms; risposte elaborate entro 1 ora (specifica § 11).
-
-**TST-R10. API.** Lo schema OpenAPI generato è salvato in `docs/openapi.json` e un test fallisce se cambia senza aggiornare la versione. Test di autorizzazione: un token vede solo le sue campagne private.
-
-**TST-R11. Backup.** In CI: snapshot, ripristino, `integrity_check`.
-
-**TST-R12. Licenze.** `pip-licenses` in CI fallisce se compare una licenza incompatibile con AGPL-3.0; il primo esito conferma l'elenco di ARC-R12.
-
-**TST-R13. Accessibilità.** `pa11y` o `axe` sulle pagine pubbliche (WCAG 2.1 AA).
+Il piano di test è nella [16](16-test.md), che rinumera i vecchi TST-R01–R13 (tabella in 16 § 12). Qui restano i rimandi: i numeri TST citati sotto sono quelli della 16.
 
 ## 10. Fasi, MVP e criteri di accettazione
 
@@ -369,31 +328,31 @@ Criteri di accettazione:
 1. 10 richieste reali a 10 enti diversi (scelte con Fabio), tutte con ricevuta di consegna verificata (anche `non_verificabile` con sola verifica crittografica, ARC-R08) e scadenza calcolata uguale a quella calcolata a mano.
 2. Seconda richiesta allo stesso ente entro N giorni: rifiutata dal database, rinviata dallo scheduler alla prima data utile.
 3. Ripristino da backup provato una volta.
-4. TST-R02, R03, R04, R06 verdi.
+4. 16 TST-R31, R40, R50, R24 verdi.
 
 ### Fase 1 — Campagne private e API (primo cliente)
 
 Dentro: campagne, prova a secco, scheduler, rampe e sospensioni (04); API privata, webhook, token; LLM con revisione umana (05); metriche e allarmi.
 
-Accettazione: analisi-spesa-ict crea via API una campagna di ≥ 100 enti, riceve tutti gli eventi via webhook, si riallinea via `GET`; nessuna violazione del limite per ente nei log; accordo LLM–revisore misurato su ≥ 50 risposte (soglia in 05); TST-R05, R07, R09, R10 verdi.
+Accettazione: analisi-spesa-ict crea via API una campagna di ≥ 100 enti, riceve tutti gli eventi via webhook, si riallinea via `GET`; nessuna violazione del limite per ente nei log; accordo LLM–revisore misurato su ≥ 50 risposte (soglia in 05); 16 TST-R23, R73, R90, R70 verdi.
 
 ### Fase 2 — Campagne pubbliche
 
 Dentro: pagine e log pubblico, API pubblica, open data, bot Telegram pubblico e notifiche personali, accessibilità.
 
-Accettazione: una campagna pubblica con log consultabile e scaricabile; ogni evento pubblico ha la ricevuta con sha256; nessun dato personale del richiedente nelle pagine pubbliche (controllo a campione di 100 pagine); TST-R13 verde.
+Accettazione: una campagna pubblica con log consultabile e scaricabile; ogni evento pubblico ha la ricevuta con sha256; nessun dato personale del richiedente nelle pagine pubbliche (controllo a campione di 100 pagine); 16 TST-R61 e TST-R93 verdi.
 
 ### Fase 3 — Seguiti legali
 
 Dentro: solleciti, riesame, difensore civico, potere sostitutivo, bozze di segnalazione ANAC con approvazione umana; firma PAdES opzionale.
 
-Accettazione: per ogni evento della tabella legale (E1–E12 della ricerca legale, da validare con il revisore) esiste un test; TST-R08 verde; il revisore legale approva i template.
+Accettazione: per ogni evento della tabella legale (E1–E12 della ricerca legale, da validare con il revisore) esiste un test; 16 TST-R72 verde; il revisore legale approva i template.
 
 ## 11. Casi limite operativi
 
 - **Disco pieno**: sotto 5 GB liberi lo scheduler sospende i nuovi invii (i task in corso finiscono), allarme. L'elaborazione delle ricevute continua.
 - **Casella PEC che rifiuta il login**: `aco-imap` riprova con backoff fino a 15 minuti, allarme dopo 3 errori; nessun invio da quella casella finché il login SMTP non torna.
-- **Limite giornaliero del gestore raggiunto** (es. errore SMTP 4xx/5xx di quota): la casella si ferma fino al giorno dopo. Regola attuale (01 LIM-R03): lo slot passa a `non_partito` e **resta consumato**; la pratica va in `errore_invio` (decisione di Fabio D-07, 1/12/2026).
+- **Limite del fornitore raggiunto** (errore SMTP riconosciuto come limite, 02 PEC-R18b): la casella va in pausa (02 PEC-R18c); il messaggio resta in coda con il suo slot e **non** va in `errore_invio`; dopo 5 pause consecutive la casella va in `sospesa` (02 PEC-R18e). Lo slot resta consumato anche se il messaggio non partirà mai (D-07, 01 LIM-R03).
 - **Volume**: «1 ogni N giorni» è un massimo, non un obiettivo. Si parte dal tetto: con ~23.000 enti in IndicePA [stima della ricerca PEC] e ≤ 500 invii al giorno per campagna, una campagna nazionale dura ~46 giorni lavorativi (02), circa 54 giorni validi con la rampa di SCH-R20 (04). Il numero di caselle serve a reggere il tetto giornaliero, non a «coprire ogni settimana»: con caselle da ~200/giorno [da verificare] ne servono 3 per 500/giorno (CFG-R04), oppure un contratto «invio massivo». Decisione di Fabio (costi e gestore).
 - **Ora legale**: tutte le date salvate in UTC con fuso esplicito; le scadenze legali sono date (non orari) nel fuso `Europe/Rome`.
 - **Ricevuta che arriva dopo mesi** o per una pratica sconosciuta: salvata nell'archivio, elencata in una coda «ricevute orfane» da admin.
@@ -451,6 +410,10 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 
 **Allineamento 1/12/2026 (sera).** Limite per ente con un solo parametro `giorni_fra_richieste_per_ente` (predefinito 7, D-01); slot `non_partito` consumato (D-07); riesame in blocco per le mancate risposte (D-05). Fonte unica: 01 § 6.
 
-**Decisione C (1/12/2026).** CFG-R02 allineata a 12 § 6 (rev. 1/12 sera: solo il worker carica i segreti PEC; un solo file per istanza): segreti solo da variabili d'ambiente e `segreti.env` 0600, cifratura facoltativa con passphrase, mai portachiavi del sistema.
+**Decisione C (1/12/2026).** CFG-R02 allineata a 12 § 6 (rev. 1/12 sera: solo il worker carica i segreti PEC; un solo file per istanza): segreti solo da variabili d'ambiente e `segreti.env` 0600, cifratura facoltativa con passphrase, mai portachiavi del sistema. [superato dalla decisione J del 1/12/2026: nessuna cifratura]
 
 **Correzioni 1/12/2026 (revisione).** Parametro `giorni_fra_richieste_per_ente` in TOML, CFG-R03 e testi (D-01); tolto lo stato `annullato_senza_invio` (01 LIM-R03); `messaggio_pec` al singolare; TST-R04 copre giorni diversi entro N; token senza ruoli (07 API-R22); CFG-R02 con file distinti per worker e web.
+
+**Test (1/12/2026, decisione L).** § 9 spostato nella [16](16-test.md) con nuova numerazione; rimandi TST aggiornati; TST ANAC senza 2FA (decisione G).
+
+**Revisione 1/12/2026 (decisioni G e J).** Tabella dei componenti e CFG-R02 senza cifratura (né `segreti.env` cifrato né chiave di cifratura dei documenti: protezione con i permessi); CLI-R02 senza 2FA. La verifica S/MIME (ARC-R08) non è cifratura e resta.

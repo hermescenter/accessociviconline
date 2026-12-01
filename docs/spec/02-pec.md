@@ -68,25 +68,45 @@ Ogni casella appartiene a un **richiedente** (specifica § 3): l'invio dalla PEC
 | `id` | 7 | |
 | `richiedente_id` | 3 | |
 | `indirizzo` | `mario.rossi@pec.it` | univoco |
-| `gestore` | `aruba` | chiave in `config/gestori.yaml` |
-| `smtp_host`, `smtp_porta`, `smtp_tls` | `smtps.pec.aruba.it`, 465, `ssl` | i valori del gestore vanno presi dalla sua documentazione [da verificare per ciascuno] |
-| `imap_host`, `imap_porta` | `imaps.pec.aruba.it`, 993 | |
-| `segreto_ref` | `env:PEC_7_PASSWORD` o `file:/etc/aco/pec/7` | **mai** la password nel database |
-| `limite_giornaliero` | 200 | dal gestore o dal contratto; default prudente 100 |
+| `smtp_host`, `smtp_porta`, `smtp_tls` | `smtps.pec.aruba.it`, 465, `ssl` | `smtp_tls` ∈ `ssl` (TLS implicito, di solito 465), `starttls` (di solito 587); si inseriscono a mano come per un normale programma di posta; i nomi Aruba sono solo un esempio [da verificare su https://guide.pec.it] |
+| `imap_host`, `imap_porta`, `imap_tls` | `imaps.pec.aruba.it`, 993, `ssl` | `imap_tls` ∈ `ssl`, `starttls` |
+| `utente`, `password` | `mario.rossi@pec.it`, `…` | utente di login (di solito l'indirizzo); se SMTP e IMAP usano utenti diversi, `smtp_utente`/`imap_utente` facoltativi. Protezione: permessi dei file, nessuna cifratura (PEC-R04) |
+| `max_per_minuto`, `max_per_ora`, `max_per_giorno` | 5, 60, 200 (solo esempio) | limiti di invio della casella, configurabili (PEC-R05); `NULL` = nessun limite su quella scala, ma `max_per_giorno` è obbligatorio (default 100, come in 01 e PEC-R05b; 200 è solo un esempio) |
+| `preset` | `NULL` | facoltativo, solo promemoria di dove vengono i parametri (PEC-R05c) |
+| `pausa_fino_a` | `NULL` | istante prima del quale la casella non invia, dopo un errore di superamento limite del fornitore (PEC-R18c) |
 | `limite_dimensione_mb` | 30 | fissato dal gestore o dalle regole tecniche, non dalla RFC 6109; valori per offerta [da verificare per gestore] |
 | `tipo_ricevuta` | `completa` | vedi PEC-R14 |
 | `cartelle` | `{"in": "INBOX"}` | alcuni gestori mettono le ricevute in cartelle diverse [da verificare] |
-| `stato_salute` | `ok` / `degradata` / `sospesa` | calcolato (§ 9) |
+| `stato`, `motivo_sospensione` | `attiva`, `NULL` | vedi § 4.2 (unico modello degli stati) |
+| `stato_salute` | `ok` / `degradata` | solo informativo, non ferma gli invii (§ 4.2) ; **non** è una colonna: si calcola, lo stato salvato è `casella_pec.stato` di 01 |
 | `ultimo_uid_visto`, `uidvalidity` | 18234, 1700000000 | per la ricezione idempotente |
 | `e_domicilio_digitale` | 1 | vero se l'indirizzo è il domicilio digitale del richiedente iscritto in INAD (art. 65 CAD); vedi PEC-R08 |
 
-- **PEC-R04** I segreti DEVONO stare fuori da SQLite; il campo contiene solo un riferimento. Una casella senza segreto leggibile va in `sospesa` all'avvio, con allarme.
-- **PEC-R05** Prima di ogni invio lo scheduler DEVE controllare il contatore giornaliero della casella (`invii_casella(casella_id, giorno, n)`). Raggiunto il limite, il messaggio resta in coda fino al giorno dopo. Le ricevute in arrivo non contano, salvo gestori che le contano (es. Legalmail massivo conta invii + ricevute) [da verificare per gestore]: il flag `conta_ricevute` in `config/gestori.yaml` lo gestisce.
+### 4.2 Stati della casella (modello unico)
+
+- **PEC-R03b** Una casella ha **un solo** campo di stato, `stato` ∈ `attiva`, `sospesa`, `dismessa` (01 § 5.2). Non esiste uno stato `in_errore` né `credenziali_non_valide`: sono motivi di `sospesa`.
+
+| da | a | quando | `motivo_sospensione` | come si esce |
+|---|---|---|---|---|
+| `attiva` | `sospesa` | primo errore di autenticazione SMTP o IMAP (`535`, `5.7.8`, login IMAP rifiutato) (PEC-R24b) | `credenziali` | l'utente aggiorna la password; il salvataggio prova il login (PEC-R07) e, se riesce, torna `attiva` |
+| `attiva` | `sospesa` | 3 errori SMTP 4xx o di rete **non** riconosciuti come limite del fornitore in 1 ora (`A-SMTP`) | `errori_smtp` | «riprendi» manuale del titolare dopo `aco pec prova-casella` riuscita |
+| `attiva` | `sospesa` | 5 pause consecutive per limite del fornitore senza un invio riuscito (PEC-R18e) | `limite_fornitore` | «riprendi» manuale del titolare, con proposta di limiti più bassi (PEC-R18d) |
+| `attiva` | `sospesa` | decisione del titolare o dell'amministratore | `manuale` | «riprendi» manuale |
+| qualunque | `dismessa` | la casella non si usa più (resta per lo storico) | — | non si esce |
+
+- **PEC-R03c** La **pausa** (`pausa_fino_a` nel futuro) non è uno stato: la casella resta `attiva` e riprende da sola alla scadenza (PEC-R18d). Gli errori riconosciuti come limite del fornitore (PEC-R18b) **non** contano per `A-SMTP`: valgono solo per PEC-R18e.
+- **PEC-R03d** `stato_salute` (`ok` / `degradata`) è solo un indicatore per l'interfaccia: `degradata` con ≥ 3 `A-ACC-30M` nello stesso giorno, torna `ok` il giorno dopo senza nuove `A-ACC-30M`. Non ferma gli invii.
+- **PEC-R03e** Ogni passaggio di stato produce un evento `pec.casella_stato` (da, a, motivo, utente o «sistema») e una notifica al titolare. Il ritorno ad `attiva` è sempre umano, salvo la fine di una pausa.
+
+- **PEC-R04** Il gestore PEC è irrilevante (decisione H): una casella si configura come in un normale programma di posta, con host, porta, TLS, utente e password di SMTP e di IMAP. Nessuna cifratura della password né del database (decisione J): la protezione è data dai permessi del file `dati.db` (0600, cartella 0700) e del sistema. Una casella le cui credenziali falliscono va in `sospesa` (PEC-R24b), con allarme.
+- **PEC-R05** Limiti per casella (decisione I). Prima di ogni invio (richieste **e** seguiti) lo scheduler DEVE contare i messaggi della casella con `smtp_iniziato_il` negli ultimi 60 s, 60 min e nel giorno di calendario (Europe/Rome) e confrontarli con `max_per_minuto`, `max_per_ora`, `max_per_giorno`. Il conteggio si fa su `messaggio_pec` (nessun contatore separato da tenere allineato) nella stessa transazione `IMMEDIATE` che prenota lo slot (01 LIM-R01). Se un limite è raggiunto, il messaggio resta in coda fino al primo istante in cui tutti e tre sono rispettati e dentro la finestra di invio (PEC-R20). I tentativi falliti con 4xx contano (il fornitore li ha visti), i messaggi mai partiti no.
+- **PEC-R05b** Valori: li sceglie l'utente dal contratto o dal sito del suo fornitore; in mancanza, i default prudenti dell'istanza (`max_per_minuto` 5, `max_per_ora` 60, `max_per_giorno` 100) [proposta, da verificare sui fornitori più usati]. Se il contratto del fornitore conta nel limite anche altro (per esempio i messaggi ricevuti: caso ipotetico, nessuna fonte trovata [da verificare]), l'utente abbassa `max_per_giorno` di conseguenza: niente logica per fornitore nel codice.
+- **PEC-R05c** Preset dei fornitori PEC (parametri SMTP/IMAP trovabili online): **facoltativi e futuri**, non un requisito. Se si aggiungono, stanno in `config/preset-pec.yaml` con fonte (URL) e data di verifica per ogni riga, e servono solo a precompilare la procedura guidata; la casella salva i valori, non il riferimento al preset, e funziona anche se il preset sparisce.
 - **PEC-R06** Il limite per casella è **in aggiunta** ai limiti della [politica di invio](../limiti-di-invio.md) (al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma, default N = 7, 01 § 6; ≤ 3 al giorno per dominio PEC destinatario, ≤ 500 al giorno per campagna). Il vincolo per ente è applicato nel database dal trigger `trg_slot_n_giorni` della tabella `slot_invio` (01 § 6); il sottosistema PEC non lo reimplementa ma DEVE rifiutare un invio di tipo `richiesta` che non abbia la riga corrispondente (difesa in profondità).
 - **PEC-R07** Comando `aco pec prova-casella <id>`: login SMTP e IMAP, elenco cartelle, nessun invio. Esito registrato in `evento`.
 - **PEC-R08** Se `e_domicilio_digitale = 0`, l'invio da quella casella non basta da solo come via valida dell'art. 65 CAD: il messaggio DEVE rispettare 14 FIR-R17: PDF firmato digitalmente (PAdES), oppure firma in immagine **e** copia del documento d'identità. Il trasporto rifiuta un messaggio di tipo `richiesta`, `sollecito`, `riesame` o `segnalazione` che non li contiene (errore `via_non_valida`).
 - **PEC-R09** Si raccomanda al richiedente una **casella dedicata** alle pratiche, non il domicilio digitale personale: la piattaforma legge la casella intera (§ 6) e una casella dedicata riduce i dati estranei trattati.
-- **PEC-R06b** Regola unica, al massimo 1 richiesta ogni N giorni per ente (`giorni_fra_richieste_per_ente`, predefinito 7; 01 LIM-R02, D-01): la difesa in profondità di PEC-R06 rifiuta un invio `richiesta` se esiste un invio `richiesta` allo stesso ente (o alla stessa PEC) con `inviato_il` negli ultimi N giorni. Il vincolo vale su **tutta la piattaforma**: due richiedenti diversi che scrivono allo stesso ente entro N giorni non partono entrambi; il secondo slitta.
+- **PEC-R06b** Regola unica, al massimo 1 richiesta ogni N giorni per ente (`giorni_fra_richieste_per_ente`, predefinito 7; 01 LIM-R02, D-01): la difesa in profondità di PEC-R06 rifiuta un invio `richiesta` se esiste un invio `richiesta` allo stesso ente (o alla stessa PEC destinataria, doppioni di IndicePA: 06 ENT-R33) con `inviato_il` negli ultimi N giorni. Il vincolo vale su **tutta la piattaforma**: due richiedenti diversi che scrivono allo stesso ente entro N giorni non partono entrambi; il secondo slitta.
 
 Esempio di dimensionamento (da spiegare a Fabio, decisione sua): una campagna su ~23.000 enti con 1 richiesta ogni N giorni per ente (default 7), distribuita su 5 giorni lavorativi, fa ~4.600 invii al giorno. Con la politica attuale (≤ 500/giorno per campagna) la campagna dura ~46 giorni lavorativi e serve almeno una casella con limite ≥ 500 al giorno, oppure 3 caselle da 200 (valide solo se ciascuna è domicilio digitale di un richiedente o se i messaggi rispettano 14 FIR-R17, PEC-R08). Il limite di 200/giorno di Poste è riferito da utenti di un forum [da verificare nel manuale operativo Poste].
 
@@ -109,7 +129,24 @@ Esempio di dimensionamento (da spiegare a Fabio, decisione sua): una campagna su
 - **PEC-R18** Esiti del dialogo SMTP:
   - `250` → `stato = inviato`, `inviato_il = now()`.
   - errore 4xx o di rete → nuovo tentativo con attesa 5, 15, 45 minuti; un tentativo che cadrebbe fuori finestra (PEC-R20) slitta all'inizio della prossima finestra valida, senza superare i limiti; dopo 3 fallimenti `stato = errore_invio` e anomalia `A-SMTP`.
-  - errore 5xx → `errore_invio` subito, nessun nuovo tentativo automatico, anomalia.
+  - errore 5xx → `errore_invio` subito, nessun nuovo tentativo automatico, anomalia; **eccezione**: gli errori riconosciuti come superamento di un limite del fornitore seguono PEC-R18b-R18f.
+
+### 5.3 Superamento dei limiti del fornitore
+
+Il fornitore può avere limiti propri, non pubblicati o diversi da quelli configurati. Si riconoscono dall'errore SMTP e si gestiscono con una pausa della **casella**, non del singolo messaggio.
+
+- **PEC-R18b** Errori trattati come «limite del fornitore» (`A-LIMITE-FORNITORE`):
+  - codice `421` o `450`/`451`/`452` con testo che contiene (senza distinguere maiuscole) `rate`, `limit`, `too many`, `quota`, `exceeded`, `try again later`, `superat`, `troppi`;
+  - codici estesi RFC 3463 [RFC 3463](https://www.rfc-editor.org/rfc/rfc3463) `4.7.0`, `4.7.1` (errore di policy temporaneo), `4.5.3` (troppi destinatari), `5.7.1` o `5.5.3`, sempre **solo** se il testo contiene una delle parole sopra (alcuni fornitori rispondono con 5xx anche a un limite temporaneo [da verificare sui testi reali]). `4.3.2` («system not accepting network messages») **non** è un limite di invio: è un errore 4xx ordinario (PEC-R18);
+  - una connessione chiusa dal server, senza codice, è sempre un errore di rete (PEC-R18), mai un limite: senza testo non si distingue da un guasto.
+  Tutto ciò che non rientra qui segue PEC-R18. Le parole chiave e i default di PEC-R05b sono [proposta]: la raccolta dei testi reali dei fornitori è il ticket [#6](https://github.com/hermescenter/accessociviconline/issues/6) [da verificare].
+  I testi esatti dei fornitori si raccolgono in `tests/pec/limiti/` man mano che compaiono; l'elenco delle parole è configurabile in `config.toml`.
+- **PEC-R18c** Effetto: la casella va in pausa (`pausa_fino_a`), con attesa a crescita esponenziale per tentativi consecutivi: 5 min, 15 min, 45 min, 2 h 15 min, poi «domani all'apertura della finestra» (PEC-R20), con ±10 % di variazione casuale. Il messaggio che ha ricevuto l'errore torna in coda **senza** contare come tentativo fallito (non va in `errore_invio` per questo motivo) e mantiene il suo slot (01 LIM-R01: lo slot è legato al messaggio), con il `giorno` della prenotazione; se riparte un altro giorno, gli N giorni per ente si contano dall'invio reale (01 LIM-R03). La connessione del lotto si chiude: nessun altro messaggio parte da quella casella fino alla fine della pausa.
+- **PEC-R18d** Ripresa: alla fine della pausa si invia **un solo** messaggio di prova del ritmo (il primo in coda); se va (`250`), il contatore dei tentativi consecutivi si azzera e la casella riprende ai limiti configurati. Dopo 3 pause nello stesso giorno, la piattaforma **propone** all'utente di abbassare `max_per_ora` / `max_per_giorno` al numero di invii riusciti prima del primo errore (non lo cambia da sola).
+- **PEC-R18e** Dopo 5 pause consecutive senza un invio riuscito, la casella va in `sospesa` con `motivo_sospensione = limite_fornitore` e allarme al titolare (§ 4.2) (le campagne su quella casella si sospendono, 04 SCH-R40). Un errore di autenticazione (`535`, `5.7.8`) non è un limite: vale PEC-R24b.
+- **PEC-R18f** Ogni pausa produce un evento `pec.limite_fornitore` con casella, codice, codice esteso, testo della risposta del server (troncato a 500 caratteri), invii della casella nell'ultimo minuto/ora/giorno e durata della pausa.
+- **PEC-R18g** Metriche (esposte come le altre di § 10): `aco_pec_limite_fornitore_totale{casella}` (pause), `aco_pec_casella_in_pausa{casella}` (0/1), `aco_pec_invii_rinviati_limite_totale{casella,scala}` con `scala` ∈ `minuto`, `ora`, `giorno`, `fornitore` (rinvii per limite configurato o per errore del fornitore), e nel cruscotto il ritardo medio introdotto dai limiti.
+- **PEC-R18h** Test (con `aiosmtpd`, § 12): un server finto che risponde `421 4.7.0 Too many messages, try again later` dopo k messaggi; si verifica che (1) la casella va in pausa per 5 min, (2) il messaggio non va in `errore_invio` e resta con il suo slot, (3) nessun altro messaggio parte durante la pausa (orologio finto con `time-machine`), (4) dopo la pausa parte un solo messaggio e poi si riprende, (5) dopo 5 pause la casella è `sospesa` (`limite_fornitore`); (6) le 421 per limite non aprono `A-SMTP`; più un test per ciascun limite configurato (minuto, ora, giorno) e per il cambio di giorno a mezzanotte Europe/Rome.
 - **PEC-R19** Idempotenza: se il processo muore dopo il `250` ma prima di scrivere `inviato`, al riavvio un messaggio in `in_invio` da più di 10 minuti **non** si reinvia automaticamente: si attende 30 minuti la ricevuta di accettazione con quel Message-ID; se arriva, si recupera lo stato; se non arriva, va in revisione umana (`richiede_revisione = 1`). Un doppio invio allo stesso ente è peggio di un ritardo.
 - **PEC-R19b** Caso diverso da PEC-R19: il processo ha registrato il `250` (`stato = inviato`) ma la ricevuta di accettazione non arriva. Nessun reinvio: vale l'anomalia `A-ACC-30M` e, dopo 24 h, `A-24H` con revisione umana.
 - **PEC-R20** La finestra di invio è definita da **una sola funzione** `in_finestra(dt) -> bool`, in un modulo comune usato sia dallo scheduler (spec 04, criterio 6) sia dal trasporto. Regola (LIM-07): lun-ven 9-12 ora italiana, esclusi i festivi (`holidays`, IT), i giorni prima dei festivi e il periodo 5-25 agosto. Il trasporto rifiuta un invio fuori finestra se il messaggio è di tipo `richiesta` e non porta il flag `forza_orario` (solo admin). Esempio: un 4xx alle 11:50 di un martedì feriale, con nuovo tentativo previsto alle 12:35, slitta al mercoledì alle 9:00 (se il mercoledì è valido per `in_finestra`).
@@ -125,7 +162,7 @@ Esempio di dimensionamento (da spiegare a Fabio, decisione sua): una campagna su
   4. accodamento del job `elabora(sha256)`.
 - **PEC-R23b** Minimizzazione (GDPR art. 5 c. 1 lett. c): la casella può contenere posta estranea alle pratiche. Si archiviano in modo **permanente** solo i messaggi correlati con le chiavi 1-4 di PEC-R50 e quelli finiti «da smistare». Per gli altri si conservano solo sha256, UID, data, mittente e tipo PEC; il blob scaricato per classificarlo (le chiavi si leggono anche nel `postacert.eml`, quindi il corpo serve) si cancella dall'archivio entro 24 h [da verificare con revisione legale; il trattamento va annotato in `docs/legale/analisi.md`]. Questa è un'eccezione esplicita all'archivio append-only, limitata ai messaggi non correlati.
 - **PEC-R24** La piattaforma **non cancella mai** messaggi dalla casella né li sposta. Cancellazione o archiviazione lato gestore è una scelta manuale del richiedente (la casella può riempirsi: vedi anomalia `A-CASELLA-PIENA` sul nostro lato, se il gestore la segnala [da verificare come la segnala]).
-- **PEC-R24b** Se il login IMAP o SMTP fallisce per credenziali (password scaduta o cambiata), la casella va in `sospesa` al primo errore di autenticazione, con allarme al richiedente; il worker smette di ritentare il login finché un umano non aggiorna il segreto (nessun ciclo di tentativi, che può anche far bloccare l'account dal gestore).
+- **PEC-R24b** Se il login IMAP o SMTP fallisce per credenziali (password scaduta o cambiata), la casella va in `sospesa` (`credenziali`, § 4.2) al primo errore di autenticazione, con allarme al richiedente; il worker smette di ritentare il login finché un umano non aggiorna il segreto (nessun ciclo di tentativi, che può anche far bloccare l'account dal gestore).
 - **PEC-R24c** Se `UIDVALIDITY` cambia e nel frattempo il richiedente ha cancellato messaggi, quei messaggi non si recuperano: si riscarica ciò che c'è, si deduplica per sha256 su `messaggio_in` e si registra un evento `pec.uidvalidity_cambiato` con il numero di UID prima e dopo.
 - **PEC-R25** Il job `elabora` è idempotente: rieseguirlo sullo stesso sha256 produce lo stesso risultato e non duplica eventi (vincolo `UNIQUE(sha256)` su `busta`).
 
@@ -207,7 +244,7 @@ multipart/signed; protocol="application/pkcs7-signature"
   ```
   eseguito con `subprocess.run(..., timeout=30)`, su file in una cartella di lavoro del progetto (non `/tmp` condiviso). Esiti: `valida`, `catena_non_valida`, `firma_non_valida`, `assente`, `errore_verifica`. Si salvano esito, impronta SHA-256 del certificato del firmatario, soggetto, emittente, validità.
 - **PEC-R41** `gestori.pem` è il fascio dei certificati delle CA dei gestori accreditati. Fonte: l'indice dei gestori PEC di AgID (LDAP `o=postacert`, distribuito come LDIF firmato `.p7m`) [da verificare: se e dove è scaricabile pubblicamente]. Finché non è verificato:
-  1. si costruisce il fascio a mano dai certificati incontrati, uno per gestore, con fonte e data in `config/gestori.yaml`;
+  1. si costruisce il fascio a mano dai certificati incontrati, uno per gestore, in `config/ca-pec.yaml` (un file solo per le CA delle firme delle ricevute, non per configurare caselle: per ogni certificato impronta SHA-256, soggetto, fonte con URL e data);
   2. un certificato nuovo non presente nel fascio dà `catena_non_valida` + revisione umana, non un rifiuto del messaggio.
 - **PEC-R42** Se l'indice LDIF è disponibile, si aggiunge il controllo della RFC 6109 § 4.5: lo SHA-1 del certificato (`providerCertificateHash`) deve comparire nell'indice e il dominio mittente fra i `managedDomains` del gestore. L'indice si scarica una volta al giorno e si archivia con sha256.
 - **PEC-R43** La verifica della CRL è DOVREBBE (rete esterna, può fallire): se non raggiungibile si registra `crl_non_verificata` senza invalidare. Si ritenta con il job periodico di PEC-R60 dopo 1 h, 6 h e 24 h; al primo esito utile `firma_esito` si aggiorna e si registra un evento con il vecchio e il nuovo esito; dopo il terzo fallimento resta `crl_non_verificata`.
@@ -247,14 +284,14 @@ errore_invio                                                    (finale, SMTP)
 | codice | regola | effetto |
 |---|---|---|
 | `A-24H` | `inviato` o `accettato` da > 24 h senza esito finale | allarme admin; pratica `richiede_revisione` |
-| `A-ACC-30M` | nessuna accettazione entro 30 min dall'invio (con polling a 2 min e controllo ogni 15 min l'anomalia si apre fra 30 e 47 min; il test accetta quella tolleranza) | avviso; casella in `degradata` se ≥ 3 nello stesso giorno |
+| `A-ACC-30M` | nessuna accettazione entro 30 min dall'invio (con polling a 2 min e controllo ogni 15 min l'anomalia si apre fra 30 e 47 min; il test accetta quella tolleranza) | avviso; `stato_salute = degradata` se ≥ 3 nello stesso giorno (solo indicatore, PEC-R03d) |
 | `A-FIRMA` | firma `assente`, `firma_non_valida`, `catena_non_valida` | revisione umana |
 | `A-DEST` | `consegnato_a` diverso dal destinatario | revisione |
 | `A-NONPEC` | `busta_anomalia` o `posta_ordinaria` da un indirizzo di ente, o `destinatari/@tipo = esterno` | il destinatario non è PEC: segnalare l'indirizzo IndicePA come sospetto |
 | `A-INDICEPA` | mancata consegna per casella inesistente o dominio inesistente | indirizzo IndicePA errato; candidato per `richieste-e-raccomandazioni` |
 | `A-PIENA` | `errore-esteso` che indica casella piena [da verificare i testi dei gestori] | propone un nuovo tentativo dopo 7 giorni; parte **solo** dopo conferma umana, come nuova riga soggetta al limite di 1 ogni N giorni (PEC-R56) |
 | `A-DOMINIO` | ≥ 3 mancate consegne nello stesso dominio destinatario in 7 giorni | sospende gli invii verso quel dominio |
-| `A-SMTP` | errori SMTP ripetuti sulla stessa casella | casella `sospesa` dopo 3 errori in 1 ora |
+| `A-SMTP` | errori SMTP ripetuti sulla stessa casella | casella `sospesa` (`errori_smtp`) dopo 3 errori 4xx o di rete in 1 ora; gli errori di limite del fornitore (PEC-R18b) non contano (§ 4.2) |
 | `A-HASH` | hash della ricevuta breve diverso dal nostro | revisione. **Non attiva** finché l'algoritmo non è verificato (§ 7.3) |
 | `A-GIORNO` | anomalie PEC > 5 % degli invii del giorno di una campagna | **sospensione automatica della campagna** (politica di invio) |
 
@@ -310,7 +347,7 @@ CREATE TABLE busta (                    -- ogni messaggio ricevuto
 CREATE INDEX busta_xrif ON busta(x_riferimento_message_id);
 ```
 
-I bytes stanno solo nell'archivio content-addressed; in SQLite solo campi estratti e sha256.
+I bytes stanno solo nell'archivio content-addressed; in SQLite solo campi estratti e sha256. Lo schema di `casella_pec` (campi SMTP/IMAP, `password` in chiaro, `max_per_minuto`/`max_per_ora`/`max_per_giorno`, `pausa_fino_a`, `stato`, `motivo_sospensione`) è solo in 01 § 5.2, fonte unica; qui non si ripete.
 
 ## 12. Test
 
@@ -318,6 +355,7 @@ I bytes stanno solo nell'archivio content-addressed; in SQLite solo campi estrat
 
 - **PEC-R70** Cartella `tests/pec/campioni/` con `.eml` reali **anonimizzati** (indirizzi e nomi sostituiti, firma ovviamente invalidata) o sintetici, almeno uno per: ogni riga della tabella § 7.2, busta di trasporto, busta di anomalia, ricevuta completa/breve/sintetica, `daticert.xml` assente, XML malformato, oggetto RFC 2047, busta annidata, `daticert` estivo con `zona = +0200`, e una busta di anomalia per ogni gestore incontrato. Per ognuno un `.json` con il risultato atteso di `sbusta()`.
 - **PEC-R71** Campioni firmati validi generati in test con una CA finta (`cryptography`) per esercitare `firma.py` su tutti gli esiti.
+- **PEC-R71b** Casella: salvataggio con login SMTP e IMAP di prova (`aiosmtpd` e server IMAP di test), con `ssl` e `starttls`; password sbagliata → non salvata (CA-PEC-90); passaggi di stato di § 4.2 con evento `pec.casella_stato`; criterio 8 (password solo nella sua colonna). Limiti e pause: PEC-R18h.
 - **PEC-R72** Copertura di `sbusta.py`, `firma.py`, `correla.py` ≥ 90 % delle righe.
 
 ### 12.2 Integrazione (in CI)
@@ -328,7 +366,7 @@ I bytes stanno solo nell'archivio content-addressed; in SQLite solo campi estrat
 
 - **PEC-R74** Due caselle PEC di prova di gestori diversi (es. una Aruba, una Poste o Legalmail), intestate al progetto, **mai** enti pubblici come destinatari. Lo script `aco pec collaudo` invia da A a B e da B ad A, attende le ricevute, verifica tutto il percorso e produce un rapporto con sha256 dei messaggi. Le caselle e il loro costo sono una decisione di Fabio.
 - **PEC-R75** Prova di mancata consegna: invio a un indirizzo inesistente su un dominio PEC del gestore di prova. Prova di destinatario non PEC: invio a una casella ordinaria di proprietà del progetto [da verificare: alcuni gestori bloccano l'invio verso caselle ordinarie, altri lo consentono].
-- **PEC-R76** I campioni reali raccolti in collaudo, anonimizzati, entrano in `tests/pec/campioni/` (uno per gestore incontrato).
+- **PEC-R76** I campioni reali raccolti in collaudo, anonimizzati, entrano in `tests/pec/campioni/` (uno per fornitore PEC incontrato, solo come casi di prova: il codice non ha logica per fornitore, PEC-R04).
 
 ## 13. Criteri di accettazione
 
@@ -339,7 +377,7 @@ I bytes stanno solo nell'archivio content-addressed; in SQLite solo campi estrat
 5. Una ricevuta con firma della CA non fidata è correlata ma marcata `catena_non_valida` e non utilizzabile come prova senza revisione.
 6. Un secondo invio di tipo `richiesta` allo stesso ente entro N giorni è rifiutato dal database (`LIMITE_PER_ENTE`) anche lanciando due worker in parallelo.
 7. Dopo una mancata consegna non parte nessun invio automatico verso lo stesso ente.
-8. Nessuna password di casella compare in SQLite, nei log o negli eventi (test che cerca la stringa del segreto di prova in tutto `dati.db` e nei log).
+8. La password di casella sta solo in `casella_pec.password` (PEC-R04): un test cerca la stringa del segreto di prova in log, eventi, `evento.dati`, risposte API/MCP ed esportazioni e non la trova; in `dati.db` compare una sola volta, in quella colonna.
 9. Il collaudo con le caselle reali (PEC-R74) produce ricevute valide da entrambi i gestori e firma `valida` con il fascio `gestori.pem`.
 10. Un job huey che prova a inviare un messaggio di tipo `segnalazione` riceve un errore (dal trasporto e, senza `approvato_da`, dal `CHECK` del database).
 11. Un worker ucciso dopo il salvataggio del blob e prima della riga in `messaggio_in` non perde il messaggio: al riavvio viene elaborato una volta sola.
@@ -377,9 +415,17 @@ Tabella `casella` → `casella_pec` (nome di 01); `invii_ente` → `slot_invio` 
 Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
 
 - **PEC-R90.** Il sottosistema PEC funziona uguale in modalità locale e server (12): stessa casella, stessi limiti, IMAP IDLE con ripiego a polling; al riavvio dopo giorni di computer spento riprende dall'ultimo UID (12 LOC-R33).
-- **PEC-R91.** Le password delle caselle stanno in variabili d'ambiente o nel file `segreti.env`, con lo stesso meccanismo in locale e sul server (12 § 6, LOC-R40); mai nel portachiavi del sistema. La procedura guidata (`accessocivico init`, 12 § 3) prova login IMAP e SMTP prima di salvarle.
+- **PEC-R91.** Le credenziali SMTP e IMAP della casella si inseriscono come in un normale programma di posta (PEC-R04), con lo stesso meccanismo in locale e sul server; nessuna cifratura e nessun portachiavi del sistema: protezione con i permessi dei file (decisione J). La procedura guidata (`accessocivico init`, 12 § 3) prova login IMAP e SMTP prima di salvarle.
 - **PEC-R92.** Nessun invio via MCP (13 § 5). La via valida dell'invio (PEC-R08) si legge insieme a 14 FIR-R17: la firma in immagine si aggiunge, non sostituisce domicilio digitale o documento d'identità.
 
 *Accettazione:* CA-PEC-90, `accessocivico init` con password errata non salva la casella e mostra l'errore del server IMAP.
 
 **Allineamento 1/12/2026 (sera).** Limite per ente con un solo parametro `giorni_fra_richieste_per_ente` (predefinito 7, D-01); slot `non_partito` consumato (D-07); riesame in blocco per le mancate risposte (D-05). Fonte unica: 01 § 6.
+
+### 0.4 (1/12/2026) — PEC configurata come casella normale e limiti per casella (decisioni H e I di Fabio, 1/12/2026)
+
+§ 4.1: tolti `gestore`, `segreto_ref` e `config/gestori.yaml`; campi SMTP/IMAP con host, porta, TLS, utente, password; limiti `max_per_minuto`, `max_per_ora`, `max_per_giorno`; `pausa_fino_a`; preset dei fornitori facoltativi e futuri (PEC-R05c). PEC-R04, PEC-R05, PEC-R91 riscritti; nuovi PEC-R05b, R05c; nuova § 5.3 sul superamento dei limiti del fornitore (PEC-R18b-R18h: errori 4xx/5xx riconosciuti, pausa con attesa crescente, ripresa con un messaggio, metriche, test). Restano da allineare il § 11 (tabelle) e il § 12 (test) a questi campi [fatto nella 0.5].
+
+### 0.5 (1/12/2026) — revisione «H+I PEC»
+
+Password PEC in chiaro in `casella_pec.password` come unica via (allineate 07 SEC-R01/R02/R04, 09 CFG-R02, 12 LOC-R40/R42/CA-LOC-40, 16 TST-R82, criterio 8); nuovo § 4.2 con il modello unico degli stati della casella (`in_errore` tolto, `motivo_sospensione`, uscita da ogni stato; le pause per limite non contano per `A-SMTP`); `config/gestori.yaml` → `config/ca-pec.yaml` solo per le CA; PEC-R18b senza `4.3.2` e senza la regola sulle connessioni chiuse, ticket #6 per i testi reali; PEC-R18c e 01 LIM-R03: giorno dello slot invariato, N giorni dall'invio reale; PEC-R05b senza il riferimento a Legalmail; § 11 rimanda a 01 § 5.2, § 12 con PEC-R71b; PEC-R76 senza «uno per gestore» come requisito.

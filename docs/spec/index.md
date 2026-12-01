@@ -17,14 +17,16 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 | 04 | [Campagne e scheduler](04-campagne-scheduler.md) | caricamento, prova a secco, limiti, rampe, sospensioni, idempotenza |
 | 05 | [LLM](05-llm.md) | fornitori configurabili, schema JSON, soglie, revisione umana, accuratezza |
 | 06 | [Mappatura enti](06-mappatura-enti.md) | IndicePA, crawler di Amministrazione trasparente, instradamento, open data |
-| 07 | [API e sicurezza](07-api-sicurezza.md) | API pubbliche e private, ruoli, webhook, cifratura, audit, GDPR |
+| 07 | [API e sicurezza](07-api-sicurezza.md) | API pubbliche e private, ruoli, webhook, permessi dei file, audit, GDPR |
 | 08 | [Trasparenza, notifiche, interfaccia](08-trasparenza-notifiche-ui.md) | pagine pubbliche, log pubblico, Telegram, notifiche, code di revisione |
 | 09 | [Architettura e operatività](09-architettura-operativita.md) | processi, job periodici, configurazione, CLI, deploy, backup, test; modalità locale § 5bis |
 | 10 | [Profilo, documenti, estensioni](10-profilo-documenti-estensioni.md) | profilo utente, più caselle, documenti per rapporto, PDF unico, invito a pubblicare, statistiche, download, abusi, parametri per ente (CIG) |
 | 11 | [Componenti riusati](11-componenti-riusati.md) | libreria per ogni componente, licenze, dipendenze (65 pacchetti misurati), extra opzionali, regola per aggiungerne |
 | 12 | [Uso locale](12-locale-desktop.md) | installazione con un comando, procedura guidata, cartella dati unica, un processo, segreti in file + variabili d'ambiente come sul server |
 | 13 | [Interfaccia MCP](13-mcp.md) | profilo pubblico in sola lettura e privato con token, stdio e HTTP, divieti |
-| 14 | [Firma autografa](14-firma-autografa.md) | foto della firma, elaborazione con Pillow, conservazione cifrata, apposizione nei PDF, mai pubblica |
+| 14 | [Firma autografa](14-firma-autografa.md) | foto della firma, elaborazione con Pillow, conservazione come file privato, apposizione nei PDF, mai pubblica |
+| 15 | [Oscuramento per la pubblicazione](15-anonimizzazione.md) | dati del richiedente e di terzi, strada ibrida froide/Alaveteli, PDF con PyMuPDF, revisione umana, test con zero fughe |
+| 16 | [Batteria di test](16-test.md) | pytest, SMTP/IMAP finti, corpus PEC, termini con festività, limiti per ente e per casella, oscuramento, API/MCP, CI Linux/macOS/Windows |
 
 Regola di precedenza quando due sezioni sembrano dire cose diverse: lo **schema** è quello di 01 (più le tabelle di 10); le **librerie** quelle di 11; la **modalità locale** quella di 12; **MCP** quello di 13; la **firma** quella di 14; **stati, esiti e transizioni** sono quelli di 03; i **numeri dei limiti** sono quelli della [politica di invio](../limiti-di-invio.md). Una differenza trovata è un errore da correggere, non una scelta.
 
@@ -72,7 +74,9 @@ Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio rig
 | 12 | LOC | 47 |
 | 13 | MCP | 31 |
 | 14 | FIR | 32 |
-| **totale** | | **641** |
+| 15 | ANO | 22 |
+| 16 | TST | 38 |
+| **totale** | | **701** |
 
 Il prefisso `LIM` compare in 01 e in 04, `DEP` in 09 e in 11, con numeri diversi: per citarli si scrive sempre la sezione (`01 LIM-R03`, `11 DEP-R50`).
 
@@ -109,14 +113,12 @@ L'instradamento nell'MVP usa solo la PEC di IndicePA e le correzioni manuali (10
 
 ## 6. Decisioni aperte per Fabio
 
-Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-01 (1 richiesta ogni N giorni, predefinito 7), D-05 (riesame in blocco per le mancate risposte), D-07 (la PEC mai partita consuma lo slot), D-11 (campagne pubbliche per qualunque utente; ruoli solo utente e amministratore).
+Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-01 (1 richiesta ogni N giorni, predefinito 7), D-05 (riesame in blocco per le mancate risposte), D-07 (la PEC mai partita consuma lo slot), D-11 (campagne pubbliche per qualunque utente; ruoli solo utente e amministratore). Risolte dalle decisioni G-L dello stesso giorno: D-03 (nessuna cifratura di base dati e file, decisione J) e D-08 (gestore PEC irrilevante, caselle configurate con SMTP e IMAP e limiti di invio per casella, decisioni H e I).
 
 | # | decisione | proposta | dove |
 |---|---|---|---|
-| D-03 | schema di cifratura | AES-256-GCM a busta, chiave master dal meccanismo unico dei segreti (variabile d'ambiente o `segreti.env`, decisione C) | 01 GDPR-R01, 07 SEC-R06 |
 | D-04 | invito a pubblicare: solo dopo documenti inviati per PEC, o anche quando l'ente dà un link fuori da AT? | solo dopo documenti per PEC, uno per pratica | 10 § 5 |
 | D-06 | fase in cui si compilano i moduli degli enti | dopo campagne pubbliche ed escalation (fase 8) | 10 § 7, roadmap |
-| D-08 | gestore e numero di caselle PEC per il volume nazionale | da preventivi | 09 § 11 |
 | D-09 | CLI degli assistenti in abbonamento solo per uso personale/sviluppo | sì; in produzione API o modelli locali | 05 § 2.2, 09 § 12 |
 | D-10 | email non PEC per le notifiche (conferme, riepiloghi) | sì, mai verso gli enti | 10 ACC-R05, 04 SCH-R41 |
 | D-12 | versione di Django: 5.2 LTS o 6.1 (richiede Python ≥ 3.12) | 5.2 LTS se django-ninja e huey non sono verificati su 6.1 | 11 § 8 |
@@ -129,3 +131,9 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 | D-19 | nome del comando: `accessocivico` con alias `aco` | sì | 12 LOC-R32, 13 |
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
+
+**Test (1/12/2026).** Aggiunta la 16 (batteria di test, decisione L).
+
+**Revisione 1/12/2026 (decisioni G e J).** Indice e D-03 allineati: niente 2FA, niente cifratura di base dati e file (la cifratura AES-GCM citata nella nota della 0.3 è superata).
+
+**Revisione 1/12/2026 (decisioni G-L).** Aggiunte le sezioni 15 (oscuramento, strada ibrida) e 16 (test) al conteggio: 701 requisiti; tolte D-03 e D-08, risolte.

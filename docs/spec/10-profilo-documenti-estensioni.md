@@ -39,16 +39,16 @@ CREATE TABLE profilo (
 
 Il **richiedente** (01 § 5) ha un profilo che serve a comporre i PDF. Dati, dove stanno e chi li vede:
 
-| dato | dove (01) | cifrato | pubblico | usato in |
+| dato | dove (01) | protezione | pubblico | usato in |
 |---|---|---|---|---|
-| nome, cognome, codice fiscale | `richiedente` | sì | mai | PDF, intestazione |
-| denominazione (persona giuridica) | `richiedente` | no | solo se la campagna è pubblica (08) | PDF, pagine pubbliche |
-| domicilio digitale (PEC) | `richiedente` | sì | mai | PEC-R08 |
-| documento d'identità | `documento_richiedente` (§ 3) | sì | mai | allegato al PDF |
-| delega, visura | `documento_richiedente` (§ 3) | sì | mai | allegato al PDF |
-| **firma autografa in immagine** | `firma_autografa` (01 RICH-R21, 14 FIR-R10) | sì | **mai** | richiesta, sollecito, riesame, segnalazione |
+| nome, cognome, codice fiscale | `richiedente` | permessi di `dati.db` (`0600`) | mai | PDF, intestazione |
+| denominazione (persona giuridica) | `richiedente` | permessi di `dati.db` | solo se la campagna è pubblica (08) | PDF, pagine pubbliche |
+| domicilio digitale (PEC) | `richiedente` | permessi di `dati.db` (`0600`) | mai | PEC-R08 |
+| documento d'identità | `documento_richiedente` (§ 3) | blob privato `0600` | mai | allegato al PDF |
+| delega, visura | `documento_richiedente` (§ 3) | blob privato `0600` | mai | allegato al PDF |
+| **firma autografa in immagine** | `firma_autografa` (01 RICH-R21, 14 FIR-R10) | blob privato `0600` | **mai** | richiesta, sollecito, riesame, segnalazione |
 
-- **PRF-R04** Firma, tre modi (14 § 3.9, FIR-R26): 1) **foto** (JPEG/PNG; HEIC solo con l'extra `aco[heic]` (pillow-heif), altrimenti messaggio «esporta in JPEG», 14 FIR-R01) della firma su carta bianca, che Pillow raddrizza, ritaglia, rende trasparente e colora (14 § 3.2); 2) **genera** da nome e cognome con un font calligrafico OFL e anteprima animata a tratto di penna (FIR-R28..R30), con l'avvertenza legale di FIR-R27 sempre visibile [da verificare con revisione legale]; 3) **disegna** a mano libera con signature_pad (FIR-R31). L'utente conferma l'anteprima. Una sola firma attiva per richiedente; sostituirla revoca la precedente (14 § 3.8). Il file sta nell'archivio cifrato a busta (14 FIR-R09, 12 LOC-R20): non esiste una cartella `privato/`.
+- **PRF-R04** Firma, tre modi (14 § 3.9, FIR-R26): 1) **foto** (JPEG/PNG; HEIC solo con l'extra `aco[heic]` (pillow-heif), altrimenti messaggio «esporta in JPEG», 14 FIR-R01) della firma su carta bianca, che Pillow raddrizza, ritaglia, rende trasparente e colora (14 § 3.2); 2) **genera** da nome e cognome con un font calligrafico OFL e anteprima animata a tratto di penna (FIR-R28..R30), con l'avvertenza legale di FIR-R27 sempre visibile [da verificare con revisione legale]; 3) **disegna** a mano libera con signature_pad (FIR-R31). L'utente conferma l'anteprima. Una sola firma attiva per richiedente; sostituirla revoca la precedente (14 § 3.8). Il file sta nell'archivio come blob privato `0600`, non cifrato (decisione J; 14 FIR-R09, 12 LOC-R20): non esiste una cartella `privato/`.
 - **PRF-R05** La procedura guidata di primo avvio (12 § 3) chiede la firma dopo anagrafica e documenti; si può saltare e aggiungere dopo.
 - **PRF-R06** La firma non è mai restituita da API o MCP, mai inviata a un LLM, mai nei log (14 FIR-R11).
 
@@ -73,6 +73,9 @@ CREATE TABLE casella_autorizzazione (
 - **CAS-R03** Tutti i seguiti (sollecito, riesame, riformulazione) partono dalla **stessa** casella del primo invio: l'ente risponde lì e il richiedente resta riconoscibile. Se quella casella è `dismessa`, il seguito parte da un'altra casella autorizzata con una frase nel PDF («le comunicazioni successive vanno a …») e un evento `pratica.casella_cambiata`.
 - **CAS-R04** `aco-imap` legge **tutte le caselle non dismesse da meno di 180 giorni** [proposta]. Una casella dismessa resta in lettura finché ha pratiche aperte; la dismissione è bloccata se il segreto non è più leggibile e ci sono pratiche aperte (allarme).
 - **CAS-R05** Casella condivisa da più richiedenti (es. associazione con più soci richiedenti): ammessa solo se nel PDF compare il richiedente formale e la casella non è il suo domicilio digitale; allora vale la regola di invio di 14 FIR-R17 (prevalente su 02 PEC-R08): firma in immagine **e** copia del documento d'identità, oppure PDF firmato digitalmente PAdES. Il nome del richiedente sta nell'oggetto del PDF, non nell'oggetto della PEC.
+- **CAS-R06** Ogni casella ha i propri limiti di invio (`max_per_minuto`, `max_per_ora`, `max_per_giorno`, 01 `casella_pec`), modificabili dal titolare in `/io/caselle/`. Una casella usata da più richiedenti o campagne ha **un solo** insieme di limiti: i contatori sono per casella, non per chi la usa (il fornitore vede la casella).
+- **CAS-R07** Superamento dei limiti del fornitore (02 § 5.3): la pagina `/io/caselle/` mostra lo stato (`attiva`, `in pausa fino alle …`, `sospesa` con il motivo, 02 § 4.2), l'ultimo errore del server con codice e testo, gli invii dell'ultimo minuto/ora/giorno e, dopo 3 pause in un giorno, la proposta di abbassare i limiti (02 PEC-R18d) con un pulsante per accettarla.
+- **CAS-R08** Quando una casella è in pausa, CAS-R02 sceglie per le campagne un'altra casella della campagna con capacità residua; le pratiche già partite non cambiano casella (CAS-R03): i loro seguiti aspettano la fine della pausa, e se un termine di legge (es. riesame) scadrebbe durante l'attesa si avvisa il titolare.
 
 ## 3. Richiedenti: documenti per tipo di rapporto
 
@@ -88,7 +91,7 @@ CREATE TABLE casella_autorizzazione (
 In pratica `socio` e `dipendente` agiscono come delegati: il rapporto resta registrato per sapere chi è la persona, ma il PDF usa la formula della delega.
 
 - **RAP-R02** Scadenze: documento d'identità alla data indicata; visura con età massima **6 mesi** [proposta, da verificare]; delega alla data `valido_al` se indicata, altrimenti 12 mesi [proposta]. Lo scheduler blocca l'invio con un documento scaduto (estende 01 RICH-R02) e manda una notifica 30 e 7 giorni prima della scadenza.
-- **RAP-R03** Caricamento: modulo web con tipo, scadenza, file (PDF, JPG, PNG; massimo 10 MB); il file si cifra subito (01 GDPR-R01) e si mostra solo un'anteprima a bassa risoluzione al proprietario. Il tipo MIME si controlla con la libreria standard di Python (firma iniziale del file, come nel registro 0.2 di 01), senza `python-magic`.
+- **RAP-R03** Caricamento: modulo web con tipo, scadenza, file (PDF, JPG, PNG; massimo 10 MB); il file si salva come blob privato `0600`, non cifrato (01 GDPR-R01, decisione J) e si mostra solo un'anteprima a bassa risoluzione al proprietario. Il tipo MIME si controlla con la libreria standard di Python (firma iniziale del file, come nel registro 0.2 di 01), senza `python-magic`.
 - **RAP-R04** Persona giuridica senza persona fisica attiva collegata: non può creare pratiche.
 
 ## 4. PDF unico: composizione, anteprima, approvazione
@@ -165,7 +168,7 @@ CREATE TABLE statistica_campagna (
 ## 9. Registrazione, abusi, termini d'uso, email
 
 - **ACC-R01** Registrazione con email e conferma (link monouso, 24 h), con `django-allauth` [da verificare la licenza MIT]. Account nuovo = ruolo `utente`: può creare pratiche singole (massimo 10 pratiche al mese [proposta]) e campagne private o pubbliche (ACC-R02).
-- **ACC-R02** **Qualunque utente** può creare una campagna pubblica (decisione di Fabio D-11, 1/12/2026), senza approvazione preventiva. Chi crea la campagna ne è il proprietario e fa le revisioni (07 § 5.2). Condizioni: un richiedente con documento valido, 2FA attiva (07 SEC-R18), prova a secco degli ultimi 7 giorni. I limiti di invio (01 LIM-R02, 04 § 1) valgono uguali per tutti. L'`amministratore` interviene solo dopo, per abuso (ACC-R03).
+- **ACC-R02** **Qualunque utente** può creare una campagna pubblica (decisione di Fabio D-11, 1/12/2026), senza approvazione preventiva. Chi crea la campagna ne è il proprietario e fa le revisioni (07 § 5.2). Condizioni: un richiedente con documento valido, prova a secco degli ultimi 7 giorni. I limiti di invio (01 LIM-R02, 04 § 1) valgono uguali per tutti. L'`amministratore` interviene solo dopo, per abuso (ACC-R03).
 - **ACC-R03** Abusi: un `amministratore` può sospendere un account (tutte le sue pratiche non inviate si fermano, i seguiti di legge continuano). Segnali automatici in coda `anomalie`: tasso di dinieghi per irragionevolezza > 2 % (04 SCH-R40), testo libero con insulti o dati personali di terzi (filtro a parole chiave + revisione).
 - **ACC-R04** Termini d'uso versionati (`docs/termini.md`), accettati alla registrazione e a ogni nuova versione; testo [da scrivere con la revisione legale].
 - **ACC-R05** Email non PEC: solo per notifiche e conferme, da un server SMTP normale configurato in `aco.toml` (`[email]`), con `django.core.mail`. Mai per comunicare con gli enti (solo PEC), mai con allegati, contenuti come 08 NOT-R07.
@@ -197,7 +200,7 @@ CREATE TABLE statistica_campagna (
 ## Registro delle revisioni
 
 - **0.4 (1/12/2026).** Ruoli solo `utente`/`amministratore` scritti nelle regole (PRF-R03, PDF-R02, INV-R01/R02, MAP-R01 all'amministratore, MOD-R02) e criterio 8 (decisione E, D-11); CAS-R05, PDF-R01, PDF-R03 rimandano a 14 FIR-R17; INV-R02 con slot «1 ogni N giorni» (decisione D); HEIC come 14 FIR-R01; RICH-R21; RAP-R03 senza python-magic. La 0.3 conteneva già ACC-R02 e la nota sui ruoli (decisione E).
-- **0.3 (1/12/2026).** PRF-R04: tre modi per la firma (foto, generata, disegnata) e avvertenza legale, dal generatore di 14 § 3.9 (decisione B); firma nell'archivio cifrato, niente `privato/` (decisione F).
+- **0.3 (1/12/2026).** PRF-R04: tre modi per la firma (foto, generata, disegnata) e avvertenza legale, dal generatore di 14 § 3.9 (decisione B); firma nell'archivio cifrato, niente `privato/` (decisione F). [superato dalla decisione J del 1/12/2026: nessuna cifratura]
 - **0.2 (1/12/2026).** Allineata a 11-14: § 1bis profilo e firma, PDF-R03 con firma in immagine, token MCP, criteri 9-10.
 - **0.1 (1/12/2026).** Prima stesura, dalle lacune A1-A6, A8, A10-A12, A15 della revisione delle sezioni 01-09.
 
@@ -206,3 +209,7 @@ CREATE TABLE statistica_campagna (
 Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
 
 **Ruoli (decisione E del 1/12/2026).** Esistono solo `utente` e `amministratore` (01 § 2, 07 § 5.2). Le regole sono scritte con questi due ruoli; i dati condivisi (mappatura enti, moduli, template comuni) li decide l'`amministratore`, le campagne il loro proprietario.
+
+- **0.5 (1/12/2026) (decisioni H e I di Fabio, 1/12/2026).** CAS-R06-R08: limiti per casella configurabili e unici per casella, stato e proposta di riduzione in `/io/caselle/`, scelta di un'altra casella in pausa (rimando a 02 § 5.3 per errori 4xx/5xx, ritardo, ripresa, metriche).
+
+- **Revisione 1/12/2026 (decisioni G e J).** Tabella del profilo: colonna «cifrato» sostituita da «protezione» (permessi dei file, nessuna cifratura: decisione J); ACC-R02 senza 2FA (decisione G).

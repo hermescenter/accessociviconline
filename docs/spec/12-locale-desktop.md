@@ -5,7 +5,7 @@ description: "Installazione con un comando su Linux, macOS e Windows, procedura 
 
 # 12 — Uso locale sul computer di una persona
 
-**Versione 0.2 (1/12/2026), bozza rivista (vedi «Revisione» in fondo).** Attua la decisione di Fabio del 1/12/2026: il software nasce per il server ma deve girare **anche** sul computer di una persona, con poche dipendenze e nessun servizio esterno obbligatorio. Requisiti con prefisso **LOC-Rnn**. Ciò che non è verificato è marcato [da verificare]. Si lega a [09 — Architettura](09-architettura-operativita.md), [07 — API e sicurezza](07-api-sicurezza.md) e [10 — Profilo e documenti](10-profilo-documenti-estensioni.md).
+**Versione 0.3 (1/12/2026), bozza rivista (vedi «Revisione» in fondo).** Attua la decisione di Fabio del 1/12/2026: il software nasce per il server ma deve girare **anche** sul computer di una persona, con poche dipendenze e nessun servizio esterno obbligatorio. Requisiti con prefisso **LOC-Rnn**. Ciò che non è verificato è marcato [da verificare]. Si lega a [09 — Architettura](09-architettura-operativita.md), [07 — API e sicurezza](07-api-sicurezza.md) e [10 — Profilo e documenti](10-profilo-documenti-estensioni.md).
 
 ## 1. Idea in breve
 
@@ -37,10 +37,10 @@ La procedura si apre nel browser (pagina locale) oppure in terminale (`--testo`)
 | # | requisito |
 |---|---|
 | LOC-R10 | **Cartella dati**: si propone la cartella standard del sistema (via `platformdirs` [da verificare se aggiungere la dipendenza o usare un percorso fisso]) oppure una scelta dall'utente. |
-| LOC-R11 | **Casella PEC** (della persona: l'istanza inviata dalla PEC del richiedente è valida ai sensi dell'art. 65 CAD) [da verificare la lettera applicabile]: indirizzo, server IMAP/SMTP (precompilati per i gestori più diffusi da una tabella in `config/`, [da verificare i parametri dei gestori]), password. Prova di connessione IMAP e SMTP **senza inviare nulla**; invio di prova solo alla propria casella, su richiesta. |
+| LOC-R11 | **Casella PEC** (della persona: l'istanza inviata dalla PEC del richiedente è valida ai sensi dell'art. 65 CAD) [da verificare la lettera applicabile]: indirizzo; SMTP (host, porta, TLS `ssl`/`starttls`) e IMAP (host, porta, TLS), utente e password, inseriti come in un normale programma di posta (02 PEC-R04: il gestore è irrilevante); limiti di invio della casella (`max_per_minuto`, `max_per_ora`, `max_per_giorno`) con i default dell'istanza proposti e la spiegazione «se il tuo fornitore ha limiti più bassi, mettili qui» (02 PEC-R05b). I preset dei fornitori sono facoltativi e futuri (02 PEC-R05c): se ci sono, precompilano i campi, che restano modificabili. Prova di connessione IMAP e SMTP **senza inviare nulla**; invio di prova solo alla propria casella, su richiesta. |
 | LOC-R12 | **Anagrafica**: nome, cognome, codice fiscale (controllo formale), indirizzo; dati usati solo nei PDF e mai pubblicati (sez. 10). |
-| LOC-R13 | **Documento d'identità**: caricamento di PDF o immagine, tipo e scadenza. Salvato cifrato; avviso 30 giorni prima della scadenza. |
-| LOC-R14 | **Firma autografa**: foto della firma, pulizia con Pillow (EXIF rimossi, soglia, sfondo trasparente, ritaglio), anteprima con cursore della soglia, conferma a mano. Salvata cifrata, mai pubblica, mai inviata a un LLM (requisiti FIR-1..FIR-9 in sez. 10). |
+| LOC-R13 | **Documento d'identità**: caricamento di PDF o immagine, tipo e scadenza. Salvato come file privato (`0600`, non cifrato: decisione J); avviso 30 giorni prima della scadenza. |
+| LOC-R14 | **Firma autografa**: foto della firma, pulizia con Pillow (EXIF rimossi, soglia, sfondo trasparente, ritaglio), anteprima con cursore della soglia, conferma a mano. Salvata come file privato (`0600`, non cifrato: decisione J), mai pubblica, mai inviata a un LLM (requisiti FIR-1..FIR-9 in sez. 10). |
 | LOC-R15 | **Firma digitale (facoltativa, extra `[firma-digitale]`)**: se la persona ha una firma qualificata (file o smart card), si configura pyHanko e si usa al posto dell'immagine. La smart card passa da python-pkcs11, estensione in C: sta nell'extra perché potrebbe non avere wheel per tutte le piattaforme (LOC-R02) [da verificare su PyPI i wheel disponibili e il supporto su Windows]. |
 | LOC-R16 | **Enti**: ricerca su IndicePA (dati scaricati e messi in cache nella cartella dati) e scelta di uno o più enti; oppure caricamento di un elenco CSV. |
 | LOC-R17 | **Riepilogo e prova a secco**: il sistema genera il PDF di una richiesta di esempio con firma e mostra cosa invierebbe, senza inviare. L'invio vero parte solo dopo conferma esplicita. |
@@ -54,13 +54,13 @@ La procedura si apre nel browser (pagina locale) oppure in terminale (`--testo`)
 
 | # | requisito |
 |---|---|
-| LOC-R20 | Tutto lo stato sta in una cartella, con gli stessi nomi della sez. 01 § 2: `dati.db` (dominio), `coda.db` (huey), `archivio/blobs/sha256/…` (mail grezze, ricevute PEC, PDF; firma e documento d'identità vi stanno **cifrati a busta**, con nome = sha256 del **cifrato**, mai del chiaro: 14 FIR-R09, 01 RICH-R21), `segreti.env` (§ 6), `config.toml`, `log/`. Non esiste una cartella `privato/` separata. |
+| LOC-R20 | Tutto lo stato sta in una cartella, con gli stessi nomi della sez. 01 § 2: `dati.db` (dominio), `coda.db` (huey), `archivio/blobs/sha256/…` (mail grezze, ricevute PEC, PDF; firma e documento d'identità vi stanno come blob **privati**, `privato = 1`, permessi `0600`, non cifrati: 14 FIR-R09, 01 RICH-R21), `segreti.env` (§ 6), `config.toml`, `log/`. Non esiste una cartella `privato/` separata. |
 | LOC-R21 | Il programma non scrive altrove, salvo la cache di `uv`. Non usa mai il portachiavi del sistema (§ 6). |
 | LOC-R22 | La cartella si indica con `--dati` o con la variabile `ACCESSOCIVICO_DATI`; più cartelle = più profili indipendenti. |
 | LOC-R23 | Un file di blocco impedisce di aprire la stessa cartella con due processi. |
 
 **Criteri di accettazione**
-- CA-LOC-20. Copiare la cartella (a programma fermo) su un altro computer e lanciare `serve` riproduce lo stesso stato; se `segreti.env` è cifrato serve la stessa passphrase, se i segreti stanno in variabili d'ambiente vanno reimpostati (§ 6).
+- CA-LOC-20. Copiare la cartella (a programma fermo) su un altro computer e lanciare `serve` riproduce lo stesso stato; se i segreti stanno in variabili d'ambiente vanno reimpostati (§ 6).
 - CA-LOC-21. Un secondo `serve` sulla stessa cartella esce con un messaggio chiaro.
 
 ## 5. Un solo processo, due modalità
@@ -86,16 +86,16 @@ La procedura si apre nel browser (pagina locale) oppure in terminale (`--testo`)
 
 | # | requisito |
 |---|---|
-| LOC-R40 | **Mai nel portachiavi del sistema** (decisione di Fabio del 1/12/2026). Un solo meccanismo, uguale su server e computer personale: password PEC, chiave master, token API e chiavi LLM si leggono **prima dalle variabili d'ambiente** (`ACO_…`, es. `ACO_PEC1_PASSWORD`, `ACO_CHIAVE_MASTER`), **poi** dal file `segreti.env` (righe `CHIAVE=valore`): in locale nella cartella dati, sul server `/etc/aco/segreti.env` (09 CFG-R02). `config.toml` contiene solo il **nome** della variabile (`password_env = "ACO_PEC1_PASSWORD"`). Lettura con `pydantic-settings` (`env_file`), già nella base. |
+| LOC-R40 | **Mai nel portachiavi del sistema** (decisione di Fabio del 1/12/2026). Le **password PEC** stanno nel database (`casella_pec.password`, in chiaro, 07 SEC-R01; decisioni H e J). Gli altri segreti (token API, chiavi LLM, token Telegram) si leggono **prima dalle variabili d'ambiente** (`ACO_…`), **poi** dal file `segreti.env` (righe `CHIAVE=valore`): in locale nella cartella dati, sul server `/etc/aco/segreti.env` (09 CFG-R02). `config.toml` contiene solo il **nome** della variabile (es. `api_key_env`). Lettura con `pydantic-settings` (`env_file`), già nella base. |
 | LOC-R41 | Permessi ristretti: il programma crea `segreti.env` con `0600` (`os.open(..., 0o600)`) in una cartella `0700` (in locale, la cartella dati). All'avvio, se i permessi del file sono più larghi di `0600`, si ferma con un messaggio chiaro («esegui `chmod 600 segreti.env`»). Sul server `/etc/aco` resta `0755` (contiene anche `aco.toml`, 09 CFG-R01); il controllo vale per `segreti.env` e `web.env`: proprietario dell'unità e `0600`. Poiché systemd legge il file come root prima che parta il processo, il controllo lo fanno sia il processo all'avvio (sul percorso noto) sia `aco controlla`. **Windows:** `chmod` e `0600` non hanno senso; il programma verifica con `icacls` che l'ACL del file conceda accesso solo all'utente corrente (e a SYSTEM/Administrators) e altrimenti si ferma; il file sta in `%LOCALAPPDATA%` [da verificare: ACL predefinite di `%LOCALAPPDATA%` e lettura delle ACL da Python senza dipendenze nuove]. |
-| LOC-R41b | **Cifratura facoltativa** con passphrase: `aco segreti cifra` trasforma `segreti.env` in `segreti.env.enc` (AES-256-GCM di `cryptography`, chiave da `hashlib.scrypt` con sale casuale; parametri N=2^17, r=8, p=1, il minimo dell'OWASP Password Storage Cheat Sheet [da verificare sulla versione vigente]; servono 128·r·N = 128 MiB, oltre il `maxmem` predefinito di `hashlib.scrypt` (32 MiB, limite di OpenSSL), quindi la chiamata passa `maxmem=256*1024*1024`, altrimenti fallisce con `ValueError` [da verificare sulla documentazione di `hashlib`]); `aco segreti decifra` fa l'inverso. All'avvio un nostro modulo (`aco/segreti.py`, poche decine di righe) chiede la passphrase **a terminale**, decifra in memoria e passa le coppie a pydantic-settings come sorgente (`env_file` non legge file cifrati); il file in chiaro non tocca il disco. `ACO_PASSPHRASE` in una variabile d'ambiente o in un file accanto annullerebbe la cifratura: è ammessa solo per i test automatici e il programma avvisa quando la trova (limite dichiarato). Default: **non cifrato** (più semplice; su un computer con disco cifrato i permessi bastano); la procedura guidata lo spiega e propone la cifratura. Sul server `segreti.env.enc` **non** è ammesso: `EnvironmentFile=` di systemd non decifra e un servizio non ha un terminale; si usano il file in chiaro, i permessi e (consigliato) il disco cifrato. |
-| LOC-R41c | Nessuna dipendenza nuova: `os`, `hashlib`, `getpass` (stdlib), `pydantic-settings` e `cryptography` (già nella base), più il nostro modulo `aco/segreti.py` (decifratura e controllo dei permessi). `keyring` è tolto dalle dipendenze (11). |
-| LOC-R43 | **Eccezione alla sez. 07.** In modalità locale SEC-R02 e SEC-R04 (processo web che non legge i segreti, utenti Unix distinti) non si applicano: c'è un solo utente, il proprietario del computer, e l'ascolto è solo su `127.0.0.1`. Conseguenza dichiarata: la segnalazione ANAC, che richiede l'approvazione di due persone diverse (07 API-R15), **non è mai approvabile in locale**; la piattaforma prepara solo la bozza e l'invio resta manuale, fuori dal programma. In modalità server valgono la 07 e la 09 (CFG-R02, `/etc/aco/segreti.env`). Il meccanismo di lettura dei segreti (LOC-R40) è lo stesso nelle due modalità. |
-| LOC-R42 | Nessun segreto in `config.toml`, nei log o nei backup in chiaro. |
+| LOC-R41b | **Nessuna cifratura** di `segreti.env`, della base dati o dei file (decisione J di Fabio del 1/12/2026, principio «easy life»): niente passphrase, niente `segreti.env.enc`. La protezione sono i permessi (LOC-R41) e, a scelta della persona o dell'amministratore, il disco cifrato del sistema operativo, fuori dal programma. |
+| LOC-R41c | Nessuna dipendenza: `os` e `stat` (stdlib), `pydantic-settings` (già nella base), più il nostro modulo `aco/segreti.py` (lettura e controllo dei permessi). `keyring` è tolto dalle dipendenze (11). |
+| LOC-R43 | **Eccezione alla sez. 07.** In modalità locale c'è un solo utente, il proprietario del computer, e l'ascolto è solo su `127.0.0.1`. La segnalazione ANAC si approva come sul server, con **una sola approvazione del proprietario** da sessione web (03 WF-R40, 01 ANAC-R01, 07 API-R15; decisione E e G, nessuna 2FA). In modalità server valgono la 07 e la 09. Password PEC in `dati.db` (07 SEC-R01) e altri segreti con LOC-R40, uguali nelle due modalità. |
+| LOC-R42 | Nessun segreto in `config.toml` né nei log. I backup contengono `dati.db`, quindi le password PEC: vanno protetti come la cartella dati (LOC-R63). |
 
 **Criteri di accettazione**
-- CA-LOC-40. `grep` della password PEC su tutta la cartella dati: zero risultati.
-- CA-LOC-41. Con `segreti.env.enc` il programma chiede la passphrase e funziona; con `segreti.env` a permessi `0644` si ferma con il messaggio di LOC-R41; dopo un'installazione pulita `pip show keyring` non trova il pacchetto; lo stesso `segreti.env` funziona copiato da un computer personale al server.
+- CA-LOC-40. `grep` della password PEC di prova su log, eventi, `config.toml`, `segreti.env` e risposte di API e MCP: zero risultati (in `dati.db` c'è, per scelta: decisione J).
+- CA-LOC-41. Con `segreti.env` a permessi `0644` si ferma con il messaggio di LOC-R41; dopo un'installazione pulita `pip show keyring` non trova il pacchetto; lo stesso `segreti.env` funziona copiato da un computer personale al server.
 
 ## 7. Aggiornamenti
 
@@ -116,7 +116,7 @@ La procedura si apre nel browser (pagina locale) oppure in terminale (`--testo`)
 | LOC-R60 | `accessocivico backup <destinazione>` crea un archivio coerente (SQLite con l'API di backup online, più l'archivio sha256) anche a programma acceso. In locale il backup è questo comando; Litestream (09 BAK-R01) resta solo per il server ed è facoltativo. |
 | LOC-R61 | `accessocivico esporta` produce, per ogni richiesta, una cartella leggibile senza il programma: PDF inviati, ricevute PEC, risposte, cronologia in CSV e JSON. |
 | LOC-R62 | `accessocivico importa` accetta un backup o un'esportazione e permette di **spostare** una persona da locale a un server (e viceversa) [da verificare la gestione dei conflitti di ID]. |
-| LOC-R63 | Firma, documento d'identità e altri file privati restano cifrati nel backup. |
+| LOC-R63 | Firma, documento d'identità e altri file privati sono nel backup come nella cartella dati (non cifrati, decisione J): il comando avvisa che la destinazione del backup va protetta come la cartella dati e crea l'archivio con permessi `0600`. |
 
 **Criteri di accettazione**
 - CA-LOC-60. Ripristino di un backup su un computer nuovo: stessi conteggi di richieste, eventi e blob (sha256 verificati).
@@ -159,8 +159,6 @@ La procedura si apre nel browser (pagina locale) oppure in terminale (`--testo`)
 - pipx: https://pipx.pypa.io/
 - huey e SqliteHuey: https://huey.readthedocs.io/en/latest/api.html#SqliteHuey
 - pydantic-settings, file dotenv: https://docs.pydantic.dev/latest/concepts/pydantic_settings/#dotenv-env-support
-- Python `hashlib.scrypt`: https://docs.python.org/3/library/hashlib.html#hashlib.scrypt
-- OWASP Password Storage Cheat Sheet (parametri scrypt): https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - fpdf2: https://py-pdf.github.io/fpdf2/
 - pyHanko: https://github.com/MatthiasValvekens/pyHanko
 - SQLite, backup online: https://www.sqlite.org/backup.html
@@ -181,6 +179,10 @@ Non applicate in questo file, perché toccano altri file (da fare a parte, nessu
 
 ## Registro delle revisioni (1/12/2026, decisioni «easy life»)
 
-- § 6 riscritta (decisione C di Fabio): segreti mai nel portachiavi; stesso meccanismo del server (variabili d'ambiente + `segreti.env` 0600, cifratura facoltativa con passphrase); `keyring` tolto da dipendenze, licenze, fonti e conteggi. LOC-R20: firma e documento cifrati nell'archivio con nome = sha256 del cifrato, allineata a 14 FIR-R09 e 01 RICH-R21 (decisione F).
+- § 6 riscritta (decisione C di Fabio): segreti mai nel portachiavi; stesso meccanismo del server (variabili d'ambiente + `segreti.env` 0600, cifratura facoltativa con passphrase); `keyring` tolto da dipendenze, licenze, fonti e conteggi. LOC-R20: firma e documento cifrati nell'archivio con nome = sha256 del cifrato, allineata a 14 FIR-R09 e 01 RICH-R21 (decisione F). [superato dalla decisione J del 1/12/2026: nessuna cifratura]
 
-Correzioni del 1/12/2026 (sera): LOC-R70/R71 e CA-LOC-70 portati al parametro N giorni (D-01); LOC-R41 con controllo dei permessi sul server e regola per Windows; LOC-R41b con scrypt N=2^17 e `maxmem`, modulo di decifratura, `ACO_PASSPHRASE` solo per test, `.enc` non ammesso con systemd; LOC-R43 dichiara che la segnalazione ANAC non è approvabile in locale.
+Correzioni del 1/12/2026 (sera): LOC-R70/R71 e CA-LOC-70 portati al parametro N giorni (D-01); LOC-R41 con controllo dei permessi sul server e regola per Windows; LOC-R41b con scrypt N=2^17 e `maxmem`, modulo di decifratura, `ACO_PASSPHRASE` solo per test, `.enc` non ammesso con systemd; LOC-R43 dichiara che la segnalazione ANAC non è approvabile in locale. [superato dalla decisione J del 1/12/2026: nessuna cifratura]
+
+**Revisione 1/12/2026 (decisioni H e I di Fabio, 1/12/2026).** LOC-R11: la procedura guidata chiede SMTP e IMAP (host, porta, TLS, utente, password) come un normale programma di posta e i limiti di invio della casella; preset dei fornitori solo facoltativi.
+
+**0.3 (1/12/2026), decisione J (e G).** Niente cifratura: LOC-R41b riscritto (nessuna passphrase, nessun `segreti.env.enc`), LOC-R41c senza `cryptography` né `hashlib.scrypt`, LOC-R13/R14/R20/R63 con file privati `0600` non cifrati, CA-LOC-20/41 aggiornati, tolte le fonti su scrypt; nessuna chiave master. Niente 2FA neppure in locale (decisione G).

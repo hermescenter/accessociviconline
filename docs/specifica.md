@@ -152,14 +152,14 @@ La segnalazione ad ANAC è l'ultimo passo del workflow (§ 4.2) e **non parte ma
 1. **Quando si propone**: (a) silenzio dell'ente **e** del RPCT dopo il riesame; (b) diniego confermato dal RPCT senza motivazione sui criteri dell'art. 5-bis; (c) inadempienze di sistema emerse nella pratica: ufficio per l'accesso civico non indicato, registro degli accessi assente, dati obbligatori non pubblicati (art. 45 d.lgs. 33/2013, vigilanza ANAC sulla trasparenza).
 2. **Contenuto**: fatti, cronologia con le ricevute PEC (sha256), richiesta, risposte, riesame, inadempienze riscontrate, richiesta di intervento; **RPCT dell'ente in copia**.
 3. **Invio**: via PEC al protocollo ANAC (o al canale indicato da ANAC per le segnalazioni), dalla casella del richiedente.
-4. **Approvazione**: proprietario della campagna, da web con 2FA; ogni segnalazione ha il suo template versionato.
+4. **Approvazione**: proprietario della campagna, da sessione web (niente 2FA, decisione G del 1/12/2026); ogni segnalazione ha il suo template versionato.
 5. **Aggregazione**: per le campagne, le inadempienze di sistema dello stesso tipo possono confluire in **una segnalazione cumulativa** con l'elenco degli enti, invece di migliaia di segnalazioni singole (meno carico anche per ANAC).
 6. **Misure**: segnalazioni inviate, risposte di ANAC, esiti, tempi.
 
 ## 11. Requisiti non funzionali
 
 - ogni pratica e ogni stato riproducibili dagli eventi; nessuna cancellazione;
-- sicurezza: documenti d'identità cifrati a riposo, mai pubblici; segreti delle caselle PEC fuori dal database;
+- sicurezza: documenti d'identità mai pubblici, protetti dai permessi dei file (nessuna cifratura, decisione J del 1/12/2026); segreti delle caselle PEC fuori dal database;
 - scala: 50.000 pratiche per campagna, 500 invii/giorno, risposte elaborate entro 1 ora;
 - accessibilità delle pagine pubbliche (WCAG 2.1 AA).
 

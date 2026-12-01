@@ -1,13 +1,13 @@
 ---
 title: "Specifica tecnica 14: firma autografa in immagine"
-description: "Fotografia della firma autografa nel profilo del richiedente: caricamento, elaborazione con Pillow, anteprima, conservazione cifrata, apposizione nei PDF di richiesta, sollecito, riesame e segnalazione, rapporto con documento d'identità e firma PAdES, base legale, versioni pubbliche senza firma, revoca."
+description: "Fotografia della firma autografa nel profilo del richiedente: caricamento, elaborazione con Pillow, anteprima, conservazione come file privato, apposizione nei PDF di richiesta, sollecito, riesame e segnalazione, rapporto con documento d'identità e firma PAdES, base legale, versioni pubbliche senza firma, revoca."
 ---
 
 # 14. Firma autografa in immagine
 
-**Versione 0.4 (1/12/2026), bozza rivista (vedi § 8 «Revisione»).** Attua la decisione di Fabio del 1/12/2026 (n. 5): nel profilo del richiedente si carica la fotografia della firma autografa, che va apposta nei PDF di richiesta, sollecito, riesame e segnalazione e non è **mai** pubblica. Le tabelle seguono le convenzioni di [01 § 1](01-dominio-dati.md#1-convenzioni). Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio]**.
+**Versione 0.5 (1/12/2026), bozza rivista (vedi § 8 «Revisione»).** Attua la decisione di Fabio del 1/12/2026 (n. 5): nel profilo del richiedente si carica la fotografia della firma autografa, che va apposta nei PDF di richiesta, sollecito, riesame e segnalazione e non è **mai** pubblica. Le tabelle seguono le convenzioni di [01 § 1](01-dominio-dati.md#1-convenzioni). Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio]**.
 
-Collegamenti: profilo e PDF unico in [10](10-profilo-documenti-estensioni.md) (PDF-R03), via valida dell'invio in [02](02-pec.md) (PEC-R08, da allineare a FIR-R17), cifratura a busta (SEC-R06) e cancellazione crittografica (PRIV-R09) in [07](07-api-sicurezza.md), MCP in [07](07-api-sicurezza.md), log pubblico in [08](08-trasparenza-notifiche-ui.md) (LOG-R01).
+Collegamenti: profilo e PDF unico in [10](10-profilo-documenti-estensioni.md) (PDF-R03), via valida dell'invio in [02](02-pec.md) (PEC-R08, da allineare a FIR-R17), file privati protetti dai permessi (SEC-R06, niente cifratura: decisione J) e cancellazione (PRIV-R09) in [07](07-api-sicurezza.md), MCP in [07](07-api-sicurezza.md), log pubblico in [08](08-trasparenza-notifiche-ui.md) (LOG-R01).
 
 **Prerequisiti su altre sezioni** (fuori da questo file): a) 02 PEC-R08 va allineato alla tabella FIR-R17 (oggi chiede «PDF firmato digitalmente **oppure** copia del documento», cioè basta il documento senza firma) e deve includere il tipo `segnalazione`; in alternativa 02 dichiara che FIR-R17 lo sostituisce; b) in 01 esiste un secondo PEC-R08 (ricevute a 24 h) con lo stesso ID: va rinumerato; c) 09 cita ancora WeasyPrint come motore PDF: va allineata a fpdf2 (12 LOC-R02); d) il nome del comando va unificato: qui si usa `aco` come in 09.
 
@@ -58,28 +58,25 @@ Conseguenze:
 - **FIR-R07** L'anteprima mostra la firma elaborata su sfondo bianco e su sfondo a scacchi (per vedere la trasparenza), con un cursore che sposta la soglia ±30 e un pulsante «ruota». Nell'interfaccia web l'anteprima è servita solo alla sessione del proprietario, con `Cache-Control: no-store`; nella CLI si apre un file temporaneo nella cartella dati, cancellato alla conferma.
 - **FIR-R08** Il richiedente vede anche un'anteprima del riquadro firma dentro un PDF di prova (stessa funzione di FIR-R13) e conferma esplicitamente. Senza conferma la firma non si salva.
 
-### 3.4 Conservazione cifrata
+### 3.4 Conservazione
 
-- **FIR-R09** La firma confermata (caricata o generata, § 3.9) si salva **nell'archivio** `<cartella-dati>/archivio/blobs/sha256/…`, come ogni file privato (12 LOC-R20, 01 RICH-R21): non esiste una cartella `privato/`. Il file è cifrato **a busta come in 07 SEC-R06**: AES-256-GCM (`cryptography`, `AESGCM`) con chiave casuale per file; la chiave del file è cifrata con la chiave master. Il nome è lo sha256 del **testo cifrato** (che, con chiave casuale, non rivela né permette di confermare il contenuto), mai lo sha256 del PNG in chiaro. `cryptography` è **dipendenza diretta** dell'installazione base. La chiave master viene dal meccanismo unico dei segreti (12 § 6): variabile d'ambiente `ACO_CHIAVE_MASTER` o file `segreti.env` (0600, cifratura facoltativa con passphrase), uguale su server e computer personale; **mai** il portachiavi del sistema.
+- **FIR-R09** La firma confermata (caricata o generata, § 3.9) si salva **nell'archivio** `<cartella-dati>/archivio/blobs/sha256/…`, come ogni file privato (12 LOC-R20, 01 RICH-R21): non esiste una cartella `privato/`. Il file **non è cifrato** (decisione J di Fabio del 1/12/2026, principio «easy life»): la riga di `blob` ha `privato = 1`, il file ha permessi `0600` in cartelle `0700` e non si serve mai (FIR-R11, 07 SEC-R07). Nessuna chiave master, nessuna dipendenza crittografica. Limite dichiarato: chi accede alla cartella dati (o a un suo backup) può leggere la firma; l'informativa di FIR-R25 lo dice.
 - **FIR-R10** Tabella (schema di 01):
 
 | campo | tipo | note |
 |---|---|---|
 | `id` | intero | chiave |
 | `richiedente_id` | FK | proprietario |
-| `hmac_png` | testo | HMAC-SHA256 del PNG con chiave dell'istanza (SEC-R06), mai sha256 del chiaro |
-| `file_cifrato` | testo | sha256 del testo cifrato (blob dell'archivio, FIR-R09) |
-| `chiave_cifrata` | blob | chiave AES del file cifrata con la chiave master; nulla dopo la revoca |
-| `nonce` | blob | nonce AES-GCM |
-| `id_chiave_master` | testo | versione della chiave master usata |
+| `blob_sha256` | testo | sha256 del PNG (blob privato dell'archivio, FIR-R09); nullo dopo la revoca |
+| `sha256_png` | testo | sha256 del PNG; resta dopo la revoca per gli eventi passati |
 | `colore`, `soglia` | testo, intero | parametri usati |
 | `origine` | testo | `foto`, `generata` o `disegnata` (§ 3.9) |
 | `font`, `seme` | testo, intero | solo per `generata`: font e seme casuale usati, per rigenerare la stessa immagine |
 | `creata_il`, `confermata_il`, `revocata_il` | data-ora | `revocata_il` nullo = attiva |
 
   Al massimo **una firma attiva** per richiedente (indice unico parziale su `revocata_il IS NULL`).
-- **FIR-R11** La firma **non** è mai: servita da URL, API o strumento MCP; inclusa in chiaro nei backup (nei backup c'è solo il file cifrato e la riga con `chiave_cifrata`); inviata a un LLM (il modulo LLM, 05, rifiuta qualunque contenuto con `tipo = firma`); scritta nei log o in Sentry (filtro `before_send`).
-- **FIR-R12** Ogni uso (generazione di un PDF firmato) produce un evento append-only `firma_apposta` (01) con `richiesta_id`, `firma_id`, `hmac_png`, `sha256_pdf`. Così si sa sempre quali PDF contengono la firma. `firma_apposta` è un **evento privato**: non entra mai in `log_pubblico` (08 LOG-R01).
+- **FIR-R11** La firma **non** è mai: servita da URL, API o strumento MCP; copiata in cartelle o backup accessibili ad altri (i backup ereditano le regole di accesso di 09 BAK e 07 SEC-R08); inviata a un LLM (il modulo LLM, 05, rifiuta qualunque contenuto con `tipo = firma`); scritta nei log o in Sentry (filtro `before_send`).
+- **FIR-R12** Ogni uso (generazione di un PDF firmato) produce un evento append-only `firma_apposta` (01) con `richiesta_id`, `firma_id`, `sha256_png`, `sha256_pdf`. Così si sa sempre quali PDF contengono la firma. `firma_apposta` è un **evento privato**: non entra mai in `log_pubblico` (08 LOG-R01).
 
 ### 3.5 Apposizione nei PDF
 
@@ -99,7 +96,7 @@ Conseguenze:
 | non domicilio | no | sì | sì, non scaduto | invio ammesso (lett. c) |
 | non domicilio | no | manca uno dei due | | **bloccato** |
 
-- **FIR-R18** La copia del documento d'identità segue le stesse regole di cifratura e di non pubblicità della firma (FIR-R09, FIR-R11); se ne registra la scadenza, con avviso 30 giorni prima; documento scaduto = come assente in FIR-R17.
+- **FIR-R18** La copia del documento d'identità segue le stesse regole di conservazione e di non pubblicità della firma (FIR-R09, FIR-R11); se ne registra la scadenza, con avviso 30 giorni prima; documento scaduto = come assente in FIR-R17.
 - **FIR-R19** Firma PAdES opzionale (fase 7, 10 PDF-R03): con **pyHanko** si firma il PDF **dopo** aver apposto l'immagine, così la firma digitale copre anche l'immagine. Con PAdES l'immagine resta facoltativa (aspetto grafico) e il documento d'identità non serve. Il certificato e il PIN non si salvano mai in chiaro (07). [da verificare] il supporto pyHanko a CNS/smart card su Windows tramite l'extra `pkcs11`.
 
 ### 3.7 Versioni pubbliche
@@ -110,15 +107,15 @@ Conseguenze:
 
 ### 3.8 Revoca e sostituzione
 
-- **FIR-R23** Sostituzione: una nuova firma confermata imposta `revocata_il` sulla precedente e applica la **cancellazione crittografica** di 07 PRIV-R09: si azzera `chiave_cifrata` (la chiave del file è distrutta) e si cancella il file cifrato. Le copie del file cifrato rimaste in Litestream e nei backup (09 BAK) diventano illeggibili perché la chiave non esiste più nel database corrente; `hmac_png` resta per gli eventi passati.
-- **FIR-R24** Revoca senza sostituzione: stessa cancellazione crittografica di FIR-R23; i nuovi invii seguono FIR-R17 come «firma assente». **Limite dichiarato all'utente:** i PDF già inviati contengono la firma e restano nell'archivio sha256 privato append-only (e nei suoi backup) per tutto il periodo di conservazione del trattamento GDPR (07 § 8), come prova dell'istanza; la revoca non li tocca. Un ripristino da backup **precedente** alla revoca riporterebbe la chiave: dopo ogni ripristino si riapplicano le revoche registrate nel registro eventi (FIR-CA11).
+- **FIR-R23** Sostituzione: una nuova firma confermata imposta `revocata_il` sulla precedente, **cancella il file** del blob (01 ARC-R03, 07 PRIV-R09) e azzera `blob_sha256`. Le copie rimaste in Litestream e nei backup (09 BAK) spariscono alla loro scadenza (massimo 30 giorni [proposta]); `sha256_png` resta per gli eventi passati.
+- **FIR-R24** Revoca senza sostituzione: stessa cancellazione del file di FIR-R23; i nuovi invii seguono FIR-R17 come «firma assente». **Limite dichiarato all'utente:** i PDF già inviati contengono la firma e restano nell'archivio sha256 privato append-only (e nei suoi backup) per tutto il periodo di conservazione del trattamento GDPR (07 § 8), come prova dell'istanza; la revoca non li tocca. Un ripristino da backup **precedente** alla revoca riporterebbe il file: dopo ogni ripristino si riapplicano le revoche registrate nel registro eventi (FIR-CA11).
 - **FIR-R25** Informativa nel profilo, prima del caricamento: che cos'è una firma semplice, dove viene usata, che può essere riusata in caso di furto della cartella dati, come revocarla.
 
 ### 3.9 Generatore di firma «a penna» (decisione di Fabio del 1/12/2026)
 
 Chi non vuole o non può fotografare la firma la può **generare** dal proprio nome, oppure **disegnare** con mouse o dito. La foto (§ 3.1) resta la prima scelta proposta.
 
-- **FIR-R26** Tre modi, nella stessa pagina del profilo e nel passo «firma» di `aco init`: 1) **foto** (§ 3.1-3.3); 2) **genera** dal nome e cognome con un font calligrafico; 3) **disegna** a mano libera. Tutti e tre producono lo stesso PNG trasparente e passano dalla stessa anteprima, conferma, cifratura e revoca (FIR-R07..R12, R23, R24). `origine` registra `foto`, `generata` o `disegnata`.
+- **FIR-R26** Tre modi, nella stessa pagina del profilo e nel passo «firma» di `aco init`: 1) **foto** (§ 3.1-3.3); 2) **genera** dal nome e cognome con un font calligrafico; 3) **disegna** a mano libera. Tutti e tre producono lo stesso PNG trasparente e passano dalla stessa anteprima, conferma, salvataggio privato (file `0600`, nessuna cifratura, decisione J) e revoca (FIR-R07..R12, R23, R24). `origine` registra `foto`, `generata` o `disegnata`.
 - **FIR-R27 Avvertenza legale, sempre visibile prima della conferma** di una firma generata: *«Questa firma è prodotta dal computer: non è una firma autografa in senso stretto. La tua istanza resta valida se la invii dal tuo domicilio digitale iscritto negli elenchi pubblici (INAD o INI-PEC; una PEC qualsiasi non basta) o se alleghi la copia del tuo documento d'identità (art. 65 CAD).»* La regola di invio FIR-R17 **non cambia**: una firma generata o disegnata vale come «firma in immagine», mai come sostituto del documento o del domicilio digitale iscritto (`e_domicilio_digitale = 1`, 02 PEC-R08); la «PEC personale» della decisione B si intende così [da verificare con revisione legale: se la firma generata vada indicata nel PDF, es. «firma riprodotta»; se una firma disegnata col dito sia equiparabile alla foto].
 - **FIR-R28 Font.** Solo font con licenza **SIL Open Font License 1.1** (OFL) o Apache-2.0, inclusi nel pacchetto (cartella `aco/firme/font/`) con il file di licenza accanto a ciascuno e la voce in `NOTICE`. Niente download a runtime (LOC-R90). Elenco iniziale, licenza verificata sul repository `google/fonts` il 1/12/2026 (la cartella `ofl/` o `apache/` dichiara la licenza; il file `METADATA.pb` riporta `license: "OFL"`):
 
@@ -153,11 +150,10 @@ Chi non vuole o non può fotografare la firma la può **generare** dal proprio n
 |---|---|---|
 | elaborazione immagine | Pillow | dipendenza di fpdf2 (con defusedxml e fonttools) [da verificare: <https://github.com/py-pdf/fpdf2/blob/master/pyproject.toml>] |
 | PDF | fpdf2 (LGPL-3.0) | `image()` con PNG trasparente |
-| cifratura | cryptography (AESGCM, a busta) | dipendenza diretta; pyHanko è opzionale e non conta |
 | HEIC | pillow-heif | extra opzionale `aco[heic]` [da verificare licenza] |
 | sovrapposizione nei moduli | pypdf | `merge_page` |
 | oscuramento raster | pypdfium2, Pillow, img2pdf | solo coda di oscuramento |
-| chiave master | nessuna libreria: variabile d'ambiente o `segreti.env` (12 § 6) | cifratura facoltativa con `hashlib.scrypt` + AESGCM; niente `keyring` |
+| protezione del file | nessuna libreria: permessi `0600`/`0700` | niente cifratura (decisione J) |
 | generatore di firma (server) | Pillow `ImageFont`, `ImageDraw` | font OFL inclusi nel pacchetto (§ 3.9) |
 | anteprima animata (browser) | opentype.js 2.0.0 (MIT) | solo pagina del profilo; testo → tracciati SVG |
 | firma a mano libera (browser) | signature_pad (MIT, versione 5.x fissata in `static/vendor/` solo se uscita da almeno due settimane: la 5.1.8 è del 27/11/2026, quindi per ora la precedente [da verificare numero]) | mouse, dito, penna |
@@ -168,17 +164,17 @@ Codice nostro: soglia di Otsu, pipeline, riquadro nel template, regola FIR-R17. 
 
 ## 5. Criteri di accettazione
 
-- **FIR-CA01** Dopo il caricamento, `Image.open(...).getexif()` sul PNG decifrato è vuoto.
+- **FIR-CA01** Dopo il caricamento, `Image.open(...).getexif()` sul PNG salvato è vuoto.
 - **FIR-CA02** Su 10 foto di prova (carta bianca e a quadretti, luce varia) lo sfondo risulta trasparente all'occhio dopo al massimo un aggiustamento del cursore; esito registrato in `tests/firma/`.
 - **FIR-CA03** `pipx install aco` (o `uv tool install`) senza extra non installa onnxruntime, rembg né opencv.
-- **FIR-CA04** Il blob cifrato della firma nell'archivio non si apre come immagine e il suo nome non coincide con lo sha256 del PNG in chiaro; senza chiave la generazione di un PDF firmato fallisce con messaggio chiaro e nessun invio parte.
-- **FIR-CA05** Test di rotte: a) nessuna rotta web, API o strumento MCP restituisce byte il cui HMAC coincide con `hmac_png` o uguali al file cifrato; b) le rotte di download dei PDF inviati servono solo la versione rigenerata di FIR-R20 (verifica: nessuna immagine nel riquadro firma, testo «[oscurato]» presente); c) nessuno strumento MCP apre i blob elencati in `firma_autografa.file_cifrato` o nei documenti d'identità (test con accesso al filesystem intercettato).
+- **FIR-CA04** Il file della firma nell'archivio ha permessi `0600`, la riga di `blob` ha `privato = 1` e nessuna rotta o cartella pubblicata lo contiene; senza firma attiva la generazione di un PDF firmato fallisce con messaggio chiaro e nessun invio parte.
+- **FIR-CA05** Test di rotte: a) nessuna rotta web, API o strumento MCP restituisce byte il cui sha256 coincide con `sha256_png`; b) le rotte di download dei PDF inviati servono solo la versione rigenerata di FIR-R20 (verifica: nessuna immagine nel riquadro firma, testo «[oscurato]» presente); c) nessuno strumento MCP apre i blob elencati in `firma_autografa.blob_sha256` o nei documenti d'identità (test con accesso al filesystem intercettato).
 - **FIR-CA06** Il PDF di richiesta, sollecito, riesame e segnalazione contiene l'immagine della firma, riconosciuta **per nome della risorsa** (fpdf2 la registra con un nome noto) o per posizione nel riquadro, non con la conta di `page.images` (un PNG trasparente diventa immagine più maschera SMask); la versione pubblica non contiene quella risorsa e nessuna occorrenza di nome, codice fiscale o numero del documento.
 - **FIR-CA07** Le quattro righe della tabella FIR-R17 sono coperte da test; la quarta restituisce `via_non_valida`.
 - **FIR-CA08** Con PAdES attiva, la verifica pyHanko del PDF risulta integra e l'immagine della firma è dentro l'area coperta.
-- **FIR-CA09** Dopo la revoca il file cifrato non esiste più, `chiave_cifrata` è nulla e un nuovo invio da casella non domicilio senza PAdES è bloccato.
+- **FIR-CA09** Dopo la revoca il file non esiste più nell'archivio, `blob_sha256` è nullo e un nuovo invio da casella non domicilio senza PAdES è bloccato.
 - **FIR-CA10** Ogni PDF firmato ha il suo evento `firma_apposta`, e nessun evento `firma_apposta` compare in `log_pubblico`.
-- **FIR-CA11** Ripristino: da un backup successivo alla revoca la firma revocata non è decifrabile; da un backup precedente, la riapplicazione delle revoche la rende non decifrabile prima di qualunque invio.
+- **FIR-CA11** Ripristino: da un backup successivo alla revoca il file della firma revocata non c'è; da un backup precedente, la riapplicazione delle revoche lo cancella prima di qualunque invio.
 
 ## 6. Decisioni aperte
 
@@ -193,7 +189,6 @@ Codice nostro: soglia di Otsu, pipeline, riquadro nel template, regola FIR-R17. 
 - D.lgs. 33/2013 art. 5 [da verificare]: <https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2013-03-14;33~art5>
 - Pillow ImageOps: <https://pillow.readthedocs.io/en/stable/reference/ImageOps.html>
 - fpdf2: <https://py-pdf.github.io/fpdf2/>
-- cryptography AESGCM: <https://cryptography.io/en/latest/hazmat/primitives/aead/>
 - pypdf merge_page: <https://pypdf.readthedocs.io/en/stable/modules/PageObject.html>
 - pillow-heif: <https://github.com/bigcat88/pillow_heif>
 - pypdfium2: <https://github.com/pypdfium2-team/pypdfium2>
@@ -211,7 +206,7 @@ Codice nostro: soglia di Otsu, pipeline, riquadro nel template, regola FIR-R17. 
 
 Revisione del 1/12/2026 (v0.2), 14 osservazioni (la revisione della v0.3 è nel registro, voce 0.4):
 
-- **Accolte:** cifratura AES-256-GCM a busta al posto di Fernet (D-03, SEC-R06); `hmac_png` al posto di `sha256_png`, nome file casuale, `firma_apposta` evento privato; revoca con cancellazione crittografica (PRIV-R09), limite dichiarato sui PDF già inviati e criterio sul ripristino (FIR-CA11); FIR-R17 dichiarata prevalente su 02 PEC-R08 ed estesa alla segnalazione; prerequisiti su 01, 02, 09 annotati nell'introduzione (non modificati qui); comando unificato in `aco`; cryptography dipendenza diretta; prassi sulla «sottoscrizione» in immagine marcata [da verificare]; art. 20 c. 1-bis riformulato; HEIC con extra `pillow-heif` o messaggio «esporta in JPEG»; numero su rembg sostituito con stima marcata; meccanismo overlay fpdf2 + `merge_page`; test per nome risorsa; test su rotte di download e MCP; catena pypdfium2 → Pillow → img2pdf/fpdf2 con perdita del testo.
+- **Accolte:** cifratura AES-256-GCM a busta al posto di Fernet (D-03, SEC-R06); `hmac_png` al posto di `sha256_png`, nome file casuale, `firma_apposta` evento privato; revoca con cancellazione crittografica (PRIV-R09), limite dichiarato sui PDF già inviati e criterio sul ripristino (FIR-CA11); FIR-R17 dichiarata prevalente su 02 PEC-R08 ed estesa alla segnalazione; prerequisiti su 01, 02, 09 annotati nell'introduzione (non modificati qui); comando unificato in `aco`; cryptography dipendenza diretta; prassi sulla «sottoscrizione» in immagine marcata [da verificare]; art. 20 c. 1-bis riformulato; HEIC con extra `pillow-heif` o messaggio «esporta in JPEG»; numero su rembg sostituito con stima marcata; meccanismo overlay fpdf2 + `merge_page`; test per nome risorsa; test su rotte di download e MCP; catena pypdfium2 → Pillow → img2pdf/fpdf2 con perdita del testo. [superato dalla decisione J del 1/12/2026: nessuna cifratura]
 - **Accolta in parte:** l'osservazione 8 chiedeva di togliere i [da verificare] su art. 5 c. 3 d.lgs. 33/2013 e art. 38 c. 3 DPR 445/2000. La verifica su Normattiva non è stata fatta in questa revisione, quindi i [da verificare] restano: toglierli senza verifica violerebbe la regola sulle affermazioni.
 - **Scartate:** nessuna.
 
@@ -219,3 +214,4 @@ Revisione del 1/12/2026 (v0.2), 14 osservazioni (la revisione della v0.3 è nel 
 
 - **0.4 (1/12/2026).** Intestazione allineata; FIR-R27: domicilio digitale iscritto, non PEC qualsiasi [da verificare con revisione legale]; stima del codice aggiornata; signature_pad: niente 5.1.8 (meno di due settimane); 02 PEC-R08 allineata a FIR-R17 (prerequisito a).
 - **0.3 (1/12/2026).** Decisioni di Fabio del 1/12/2026: § 3.9 generatore di firma «a penna» (FIR-R26..R32: font OFL verificati, resa con Pillow, anteprima animata con opentype.js, firma a mano libera con signature_pad, avvertenza legale); FIR-R09 senza `keyring` (decisione C) e con la firma nell'archivio cifrato con nome = sha256 del cifrato, allineata a 12 LOC-R20 e 01 RICH-R21 (decisione F: tolta l'incoerenza con `privato/firme/`); FIR-CA04, CA05 aggiornati; colonne `origine`, `font`, `seme` in FIR-R10 (da riportare in 01 `firma_autografa`).
+- **0.5 (1/12/2026).** Decisione J di Fabio («easy life»): niente cifratura della firma e dei documenti d'identità. FIR-R09/R10 (blob privato `0600`, colonne `blob_sha256` e `sha256_png` al posto di `hmac_png`, `file_cifrato`, `chiave_cifrata`, `nonce`, `id_chiave_master`), FIR-R11/R12/R18, FIR-R23/R24 (cancellazione del file al posto della cancellazione crittografica), § 4 senza `cryptography` né chiave master, FIR-CA01/04/05/09 riscritti.
