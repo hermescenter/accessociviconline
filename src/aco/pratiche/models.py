@@ -381,6 +381,9 @@ class MessaggioPec(models.Model):
     smtp_esito = models.TextField(null=True, blank=True)
     prossimo_tentativo_il = models.DateTimeField(null=True, blank=True)
     richiede_revisione = models.BooleanField(default=False)
+    # 05 LLM-R24b: prenotazione nella coda di classificazione (MCP), 15 minuti
+    prenotato_da = models.TextField(null=True, blank=True)
+    prenotato_fino_a = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "messaggio_pec"
@@ -518,3 +521,94 @@ class SlotInvio(models.Model):
             models.Index(fields=["ente", "giorno"], name="ix_slot_ente_giorno"),
             models.Index(fields=["pec_norm", "giorno"], name="ix_slot_pec_giorno"),
         ]
+
+
+# ---------------------------------------------------------------- 5.10 LLM, interpretazioni e revisione (M4)
+
+TIPI_INTERPRETAZIONE = ["documenti", "link", "chiarimenti", "diniego", "diniego_parziale", "differimento",
+                        "controinteressati", "incompetenza", "ricevuta_protocollo", "richiesta_pagamento",
+                        "risposta_automatica", "altro"]  # 05 § 3 (più ampio dell'elenco di 01, che segue 05)
+
+
+class ChiamataLlm(models.Model):
+    """Una chiamata (o l'esito delle regole deterministiche, 05 LLM-R36) con input e output nell'archivio."""
+    fornitore = models.TextField()
+    tipo_fornitore = models.TextField()
+    modello = models.TextField()
+    versione_istruzioni = models.TextField()
+    input_blob = _blob("input_blob", null=False)
+    output_blob = _blob("output_blob")
+    esito = models.TextField()
+    token_input = models.IntegerField(null=True, blank=True)
+    token_output = models.IntegerField(null=True, blank=True)
+    durata_ms = models.IntegerField(null=True, blank=True)
+    eseguita_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "chiamata_llm"
+        constraints = [
+            _in("tipo_fornitore", ["openai_compatibile", "cli", "llm", "regole", "mcp"], "chiamata_llm_tipo"),
+            _in("esito", ["ok", "schema_non_valido", "timeout", "errore"], "chiamata_llm_esito"),
+        ]
+
+
+class Interpretazione(models.Model):
+    messaggio = _fk(MessaggioPec, related_name="interpretazioni")
+    chiamata = _fk(ChiamataLlm, null=True)
+    autore = _fk("aco_core.Utente", null=True)
+    tipo = models.TextField()
+    dati = models.JSONField()
+    confidenza = models.FloatField(null=True, blank=True)
+    applicata = models.BooleanField(default=False)
+    creata_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "interpretazione"
+        constraints = [
+            _in("tipo", TIPI_INTERPRETAZIONE, "interpretazione_tipo"),
+            models.CheckConstraint(condition=Q(chiamata__isnull=False) | Q(autore__isnull=False),
+                                   name="interpretazione_autore"),
+            models.UniqueConstraint(fields=["messaggio"], condition=Q(applicata=True),
+                                    name="ux_interpretazione_applicata"),
+        ]
+
+
+_REVISIONE_TIPI = ["interpretazione", "ricevuta_orfana", "messaggio_non_collegato", "firma_non_valida",
+            "pec_anomalia", "scadenza", "campagna_sospesa", "segnalazione_anac"]
+
+
+class Revisione(models.Model):
+    TIPI = _REVISIONE_TIPI
+    tipo = models.TextField()
+    pratica = _fk(Pratica, null=True, related_name="revisioni")
+    messaggio = _fk(MessaggioPec, null=True)
+    campagna = _fk(Campagna, null=True)
+    motivo = models.TextField()
+    stato = models.TextField(default="aperta")
+    assegnata_a = _fk("aco_core.Utente", null=True, db_column="assegnata_a")
+    decisione = models.TextField(null=True, blank=True)
+    aperta_il = models.DateTimeField()
+    chiusa_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "revisione"
+        constraints = [_in("tipo", _REVISIONE_TIPI, "revisione_tipo"), _in("stato", ["aperta", "presa", "chiusa"], "revisione_stato")]
+        indexes = [models.Index(fields=["tipo", "aperta_il"], condition=~Q(stato="chiusa"), name="ix_revisione_aperte")]
+
+
+# ---------------------------------------------------------------- 5.12 API (M4)
+
+class ApiToken(models.Model):
+    """Solo lo sha256 del token (07 API-R17); niente ruolo amministratore ai token (API-R22)."""
+    utente = _fk("aco_core.Utente", related_name="token")
+    nome = models.TextField()
+    prefisso = models.TextField(unique=True)
+    hash = models.TextField(unique=True)
+    ambiti = models.JSONField()
+    creato_il = models.DateTimeField()
+    scade_il = models.DateTimeField(null=True, blank=True)
+    revocato_il = models.DateTimeField(null=True, blank=True)
+    ultimo_uso_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "api_token"

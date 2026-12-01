@@ -34,7 +34,7 @@ dependencies = [
 [project.optional-dependencies]
 # Extra: spec 11 § 4
 server = ["sentry-sdk>=2,<4"]
-llm = ["openai>=1.40,<4"]
+llm = ["llm>=0.23,<1"]  # libreria «llm» (Apache-2.0): schemi JSON dalla 0.23; plugin per i fornitori (05 § 2)
 telegram = []
 ocr = ["ocrmypdf>=16", "pytesseract>=0.3", "rapidocr>=1", "onnxruntime>=1.18", "opencv-python-headless>=4.10", "pillow-heif>=0.18"]
 visione = ["onnxruntime>=1.18", "opencv-python-headless>=4.10"]

@@ -3,24 +3,17 @@
  "rinviati": {
   "motivo": "fuori da M1 (spec index § 5)",
   "tabelle": [
-   "api_token",
    "approvazione",
-   "chiamata_llm",
    "collegamento_telegram",
    "consegna_webhook",
    "impostazione",
-   "interpretazione",
    "notifica",
-   "revisione",
    "ricerca",
    "segnalazione_anac",
    "segnalazione_pratica",
    "webhook"
   ],
-  "indici": [
-   "ix_revisione_aperte",
-   "ux_interpretazione_applicata"
-  ]
+  "indici": []
  },
  "tabelle": [
   "blob",
@@ -45,7 +38,11 @@
   "slot_invio",
   "template",
   "template_versione",
-  "utente"
+  "utente",
+  "api_token",
+  "chiamata_llm",
+  "interpretazione",
+  "revisione"
  ],
  "indici": [
   "firma_attiva_unica",
@@ -67,7 +64,9 @@
   "ix_slot_ente_giorno",
   "ix_slot_pec_giorno",
   "ux_campagna_riga_ente_ok",
-  "ux_evento_idem"
+  "ux_evento_idem",
+  "ux_interpretazione_applicata",
+  "ix_revisione_aperte"
  ],
  "viste": [
   "v_pratica_ritardo"
@@ -99,11 +98,17 @@
    "sito_url",
    "pec_tipo",
    "fonte"
+  ],
+  "messaggio_pec": [
+   "prenotato_da",
+   "prenotato_fino_a"
   ]
  },
  "indici_vincoli": [
   "evento_blob_sha256_8a57a182",
   "evento_ente_id_8b636aca",
-  "evento_utente_id_f930f1de"
+  "evento_utente_id_f930f1de",
+  "sqlite_autoindex_api_token_1",
+  "sqlite_autoindex_api_token_2"
  ]
 }
