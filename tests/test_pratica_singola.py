@@ -7,6 +7,7 @@ consegna del riesame (S2) -> silenzio del RPCT -> escalation. Più via_non_valid
 accesso semplice con potere sostitutivo, posta estranea (PEC-R23b) e rigioca (01 CA-06).
 """
 import io
+from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from email import message_from_bytes, policy
 
@@ -115,7 +116,8 @@ def test_ciclo_completo_fino_al_silenzio_del_rpct(pronto):
     s = {x["tipo"]: x["scade_il"] for x in termini.riepilogo(p)}
     assert s == {"risposta_ente": "2027-04-01", "sollecito": "2027-03-26"}  # 27/3 è sabato: anticipato
     # giorno 25: sollecito automatico, con firma, senza slot (WF-R30)
-    assert termini.controlla(_ore(date(2027, 3, 25))) == {"solleciti": 0, "s1": 0, "s2": 0, "s_ps": 0}
+    assert termini.controlla(_ore(date(2027, 3, 25))) == {"solleciti": 0, "s1": 0, "s2": 0, "s_ps": 0,
+                                                         "errori": 0}
     assert termini.controlla(_ore(date(2027, 3, 26)))["solleciti"] == 1
     assert termini.controlla(_ore(date(2027, 3, 26)))["solleciti"] == 0  # idempotente
     sol = MessaggioPec.objects.get(pratica=p, tipo="sollecito")
@@ -226,12 +228,14 @@ def test_posta_estranea_impostazione_spenta_di_default(gestore, settings):
     assert archivio.percorso(m.eml_blob_id).exists()
 
 
-def test_posta_estranea_cancellata_dopo_24h_se_attiva(gestore, settings, monkeypatch):
+def test_posta_estranea_cancellata_dopo_24h_se_attiva(gestore, settings, monkeypatch,
+                                                     django_capture_on_commit_callbacks):
     g = gestore
     monkeypatch.setattr(settings.CONF, "cancella_posta_estranea", True)
     m = _estraneo(g, ORA_TEST)
     assert minimizza.esegui(ORA_TEST + timedelta(hours=23))["cancellati"] == 0
-    assert minimizza.esegui(ORA_TEST + timedelta(hours=25))["cancellati"] >= 1
+    with django_capture_on_commit_callbacks(execute=True):
+        assert minimizza.esegui(ORA_TEST + timedelta(hours=25))["cancellati"] >= 1
     m.refresh_from_db()
     # restano mittente, data e sha256; il file no
     assert m.da == "newsletter@pec.fornitore.example" and m.ricevuto_il == ORA_TEST and len(m.eml_blob_id) == 64
@@ -239,6 +243,22 @@ def test_posta_estranea_cancellata_dopo_24h_se_attiva(gestore, settings, monkeyp
     assert Blob.objects.get(sha256=m.eml_blob_id).cancellato_il is not None
     assert archivio.verifica()["errori"] == 0
     assert minimizza.esegui(ORA_TEST + timedelta(hours=26))["cancellati"] == 0  # idempotente
+    assert not minimizza.estranei(ORA_TEST + timedelta(hours=26)).exists()
+
+
+def test_posta_estranea_con_file_condiviso_non_torna_ogni_ora(gestore, settings, monkeypatch):
+    g = gestore
+    monkeypatch.setattr(settings.CONF, "cancella_posta_estranea", True)
+    m = _estraneo(g, ORA_TEST)
+    altro = MessaggioPec.objects.get(id=m.id)
+    altro.pk, altro.imap_uid, altro.message_id = None, (m.imap_uid or 0) + 1000, f"copia-{m.message_id}"
+    altro.chiave_entrata = f"copia-{m.chiave_entrata}"
+    altro.ricevuto_il, altro.postacert_blob_id = ORA_TEST + timedelta(days=5), None
+    altro.save()  # stesso .eml (es. lo stesso messaggio in due cartelle): non si cancella
+    ora = ORA_TEST + timedelta(hours=25)
+    assert minimizza.esegui(ora)["cancellati"] == (1 if m.postacert_blob_id else 0)
+    assert archivio.percorso(m.eml_blob_id).exists()
+    assert not minimizza.estranei(ora).filter(id=m.id).exists()
 
 
 @pytest.mark.django_db
@@ -275,6 +295,9 @@ def test_cli_crea_anteprima_approva_mostra(pronto, capsys):
     assert main(["pratica", "approva", codice, "--sha256", "f" * 64]) == 1
     capsys.readouterr()
     assert main(["pratica", "approva", codice, "--sha256", ant["sha256"], "--accoda"]) == 0
+    assert not Path(ant["pdf"]).exists()  # l'anteprima con il documento d'identità si cancella
+    with pytest.raises(SystemExit):
+        main(["pratica", "chiudi", codice, "--esito", "acolta"])  # refuso: rifiutato
     assert Pratica.objects.get(codice=codice).stato == "in_coda"
     capsys.readouterr()
     assert main(["pratica", "mostra", codice]) == 0
@@ -283,3 +306,88 @@ def test_cli_crea_anteprima_approva_mostra(pronto, capsys):
     capsys.readouterr()
     assert main(["eventi", "rigioca"]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
+
+
+def _consegnata(g, tipo="generalizzato"):
+    p = _nuova(g, tipo)
+    ant = seguiti.anteprima(p, oggi=date(2027, 3, 1))
+    seguiti.approva(p, ant.blob.sha256, attore="utente:1")
+    m = seguiti.accoda(p, ora=ORA_TEST)
+    invio.invia_casella(g.casella, ora=ORA_TEST)
+    ricezione.elabora(g.casella, _ric(g, m, "avvenuta-consegna", datetime(2027, 3, 2, 10, 31)))
+    p.refresh_from_db()
+    assert p.stato == "in_attesa_risposta"
+    return p
+
+
+def _aperta(p, tipo):
+    return Scadenza.objects.get(pratica=p, tipo=tipo, stato="aperta")
+
+
+def test_sospensione_controinteressati_t13_t14(pronto):
+    """WF-R24: T13 sposta S1 (stima 10+5), T14 la ricalcola con la fine vera; il sollecito segue S1."""
+    from aco.pratiche import transizioni as tr
+
+    g = pronto
+    p = _consegnata(g)
+    assert _aperta(p, "risposta_ente").scade_il == date(2027, 4, 1)
+    tr.transita(p, "da_classificare", "test")
+    tr.transita(p, "sospesa_controinteressati", "classificazione_controinteressati",
+                dettagli={"sospensione_inizio": "2027-03-20"})
+    s1 = _aperta(p, "risposta_ente")
+    assert (s1.scade_il, s1.stima, s1.giorni_sospensione) == (date(2027, 4, 16), True, 15)
+    assert _aperta(p, "sollecito").scade_il == date(2027, 4, 9)  # 11/4 domenica: anticipato
+    # al giorno 25 originale la pratica è sospesa: niente sollecito, ma non si perde
+    assert termini.controlla(_ore(date(2027, 3, 26)))["solleciti"] == 0
+    tr.transita(p, "in_attesa_risposta", "ripresa_termine", dettagli={"sospensione_fine": "2027-03-28"})
+    s1 = _aperta(p, "risposta_ente")
+    assert (s1.scade_il, s1.stima, s1.giorni_sospensione) == (date(2027, 4, 9), False, 8)
+    assert _aperta(p, "sollecito").scade_il == date(2027, 4, 2)  # 4/4 domenica: anticipato
+    assert termini.controlla(_ore(date(2027, 4, 2)))["solleciti"] == 1
+    assert termini.controlla(_ore(date(2027, 4, 9)))["s1"] == 0  # S1 9/4 non ancora superata
+    assert termini.controlla(_ore(date(2027, 4, 10)))["s1"] == 1
+    assert rigioca()["ok"]
+
+
+def test_errore_su_una_pratica_non_blocca_le_scadenze(pronto, monkeypatch):
+    g = pronto
+    p1, p2 = _consegnata(g), _consegnata(g, "semplice")
+    vero = seguiti.prepara
+
+    def prepara(p, *a, **k):
+        if p.id == p1.id:
+            raise pdf_mod.ViaNonValida("documento d'identità scaduto")
+        return vero(p, *a, **k)
+
+    monkeypatch.setattr(seguiti, "prepara", prepara)
+    conta = termini.controlla(_ore(date(2027, 3, 26)))
+    assert (conta["errori"], conta["solleciti"]) == (1, 1)
+    termini.controlla(_ore(date(2027, 3, 26)))  # anomalia una sola volta, scadenza ancora aperta
+    assert Evento.objects.filter(pratica_id=p1.id, tipo="pec.anomalia",
+                                 dati__codice="SOLLECITO-NON-PREPARATO").count() == 1
+    assert _aperta(p1, "sollecito") and not MessaggioPec.objects.filter(pratica=p1, tipo="sollecito").exists()
+    conta = termini.controlla(_ore(date(2027, 4, 2)))
+    assert conta["s1"] == 2  # le S1 di entrambe vanno avanti
+
+
+def test_potere_sostitutivo_non_parte_due_volte(pronto):
+    g = pronto
+    p = _consegnata(g, "semplice")
+    seguiti.potere_sostitutivo(p, attore="utente:1", ora=_ore(date(2027, 4, 2)))
+    with pytest.raises(seguiti.NonAmmesso, match="già in corso"):
+        seguiti.potere_sostitutivo(p, attore="utente:1", ora=_ore(date(2027, 4, 2)))
+    assert MessaggioPec.objects.filter(pratica=p, tipo="istanza_potere_sostitutivo").count() == 1
+
+
+def test_prepara_atomica(pronto, monkeypatch):
+    g = pronto
+    p = _consegnata(g)
+
+    def rotto(*a, **k):
+        raise RuntimeError("coda non scrivibile")
+
+    monkeypatch.setattr(invio, "prepara", rotto)
+    n = Evento.objects.filter(pratica_id=p.id, tipo="pdf.generato").count()
+    with pytest.raises(RuntimeError):
+        seguiti.prepara(p, "sollecito", ora=_ore(date(2027, 3, 26)))
+    assert Evento.objects.filter(pratica_id=p.id, tipo="pdf.generato").count() == n

@@ -60,7 +60,7 @@ TRANSIZIONI: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("T33", ("in_coda",), "errore_invio"),
     ("ANN", _PRIMA_DELL_INVIO, "annullata"),  # PRA-R01
     # Accesso semplice (PRA-R05): dopo il silenzio il potere sostitutivo, non il riesame.
-    # Le transizioni non sono nella tabella di 03 [da verificare con la revisione legale].
+    # Nella tabella di 03 dalla versione 0.5 [da verificare con la revisione legale].
     ("PS1", ("in_attesa_risposta", "sollecitata", "riesame_da_decidere"), "potere_sostitutivo"),
     ("PS2", ("potere_sostitutivo",), "escalation_da_decidere"),
 )
@@ -135,6 +135,9 @@ def transita(pratica, nuovo_stato: str, causa: str, *, attore: str = "sistema", 
             macchina.send(ev)
         except TransitionNotAllowed as e:
             raise TransizioneNonAmmessa(f"{pratica.codice}: {da} -> {nuovo_stato}: {e}") from e
+        dettagli = dict(dettagli or {})
+        if nuovo_stato == "sospesa_controinteressati":  # T13: inizio della sospensione (WF-R24)
+            dettagli.setdefault("sospensione_inizio", timezone.localdate().isoformat())
         if nuovo_stato == "da_classificare":
             pratica.stato_precedente = da  # T10/T31
         if nuovo_stato == "chiusa":
@@ -146,10 +149,13 @@ def transita(pratica, nuovo_stato: str, causa: str, *, attore: str = "sistema", 
         campagna = pratica.campagna
         eventi.scrivi("pratica.stato_cambiato", attore=attore,
                       dati={"da": da, "a": nuovo_stato, "causa": causa, "transizione": ev.upper(),
-                            **(dettagli or {})},
+                            **dettagli},
                       pratica_id=pratica.id, campagna_id=pratica.campagna_id, ente_id=pratica.ente_id,
                       pubblico=bool(campagna and campagna.pubblica))
         pratica.save()
+        if "sospesa_controinteressati" in (da, nuovo_stato):  # T13/T14 ricalcolano S1 (WF-R24)
+            from aco.pratiche import termini
+            termini.alla_transizione(pratica, da, nuovo_stato, dettagli)
     return pratica
 
 

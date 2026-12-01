@@ -122,8 +122,17 @@ def al_seguito_consegnato(pratica, tipo: str, consegna: datetime):
 
 
 def sospendi(pratica, inizio: date, fine: date | None = None):
-    """T13/T14 con WF-R24: ricalcola S1 dalla S1 originale (senza slittamento)."""
-    s1 = Scadenza.objects.filter(pratica=pratica, tipo="risposta_ente", stato="aperta").latest("id")
+    """T13/T14 con WF-R24: ricalcola S1 dalla S1 originale (senza slittamento).
+
+    Alla ripresa (T14) si richiama con la ``fine`` vera: la riga stimata viene sostituita.
+    Il sollecito non ancora partito si sposta a 5 giorni prima della nuova S1 (proposta,
+    da confermare da Fabio). Senza S1 aperta (pratica mai consegnata) non fa nulla.
+    """
+    from aco.pratiche import seguiti
+
+    s1 = Scadenza.objects.filter(pratica=pratica, tipo="risposta_ente", stato="aperta").order_by("-id").first()
+    if s1 is None:
+        return None
     originale = s1.data_inizio + timedelta(days=s1.giorni)
     nuova, giorni, stima = con_sospensione(originale, inizio, fine)
     with transaction.atomic():
@@ -132,7 +141,34 @@ def sospendi(pratica, inizio: date, fine: date | None = None):
         n = _crea(pratica, "risposta_ente", s1.data_inizio, s1.giorni, regola="G0+30+sospensione, WF-R24",
                   scade_il=nuova, stima=stima, sospensione=giorni)
         Scadenza.objects.filter(id=s1.id).update(sostituita_da=n)
+        if sollecito_abilitato(pratica) and not seguiti.sollecito_inviato(pratica):
+            _sostituisci(pratica, ("sollecito",))
+            anticipo = GIORNI["risposta_ente"] - GIORNI["sollecito"]
+            _crea(pratica, "sollecito", s1.data_inizio, GIORNI["sollecito"] + giorni,
+                  regola="S1 sospesa - 5, anticipato al feriale",
+                  scade_il=anticipa_feriale(nuova - timedelta(days=anticipo)))
     return n
+
+
+def _inizio_sospensione(pratica) -> date | None:
+    from aco.core.models import Evento
+
+    ev = (Evento.objects.filter(pratica_id=pratica.id, tipo="pratica.stato_cambiato",
+                                dati__a="sospesa_controinteressati").order_by("-id").first())
+    v = ev and ev.dati.get("sospensione_inizio")
+    return date.fromisoformat(v) if v else None
+
+
+def alla_transizione(pratica, da: str, a: str, dettagli: dict):
+    """Chiamata da ``transita`` dentro la sua transazione: T13 sospende, T14 ricalcola con la fine vera."""
+    fine = dettagli.get("sospensione_fine")
+    fine = date.fromisoformat(fine) if fine else None
+    if a == "sospesa_controinteressati":
+        sospendi(pratica, date.fromisoformat(dettagli["sospensione_inizio"]), fine)
+    elif da == "sospesa_controinteressati" and a == "in_attesa_risposta":
+        inizio = _inizio_sospensione(pratica)
+        if inizio:
+            sospendi(pratica, inizio, fine or giorno(datetime.now(timezone.utc)))
 
 
 def _promemoria_tar(pratica, da: date):
@@ -158,15 +194,28 @@ def controlla(ora: datetime | None = None) -> dict:
 
     ora = ora or datetime.now(timezone.utc)
     oggi = giorno(ora)
-    conta = {"solleciti": 0, "s1": 0, "s2": 0, "s_ps": 0}
+    conta = {"solleciti": 0, "s1": 0, "s2": 0, "s_ps": 0, "errori": 0}
     aperte = Scadenza.objects.select_related("pratica").filter(stato="aperta").order_by("scade_il", "id")
     for s in aperte.filter(tipo="sollecito", scade_il__lte=oggi):
         p = s.pratica
+        if p.stato in ("sospesa_controinteressati", "da_classificare"):
+            continue  # resta aperta: alla ripresa la sposta sospendi(), dopo T11 riparte
         if p.stato != "in_attesa_risposta" or not seguiti.sollecito_dovuto(p):
             Scadenza.objects.filter(id=s.id).update(stato="annullata")  # WF-R31
             continue
-        seguiti.prepara(p, "sollecito", ora=ora)
-        Scadenza.objects.filter(id=s.id).update(stato="rispettata")
+        try:
+            with transaction.atomic():
+                seguiti.prepara(p, "sollecito", ora=ora)
+                Scadenza.objects.filter(id=s.id).update(stato="rispettata")
+        except Exception as e:  # una pratica in errore non blocca le scadenze delle altre
+            log.warning("Sollecito non preparato per %s: %s", p.codice, e)
+            with transaction.atomic():
+                eventi.scrivi("pec.anomalia", dati={"codice": "SOLLECITO-NON-PREPARATO", "dettaglio": str(e)[:500],
+                                                     "scadenza_id": s.id},
+                              pratica_id=p.id, ente_id=p.ente_id, campagna_id=p.campagna_id,
+                              riferimento=f"SOLLECITO-NON-PREPARATO:{s.id}")
+            conta["errori"] += 1
+            continue
         conta["solleciti"] += 1
     for s in aperte.filter(tipo="risposta_ente", scade_il__lt=oggi):
         p = s.pratica
