@@ -1,11 +1,9 @@
 # Aggiornamenti di sviluppo nel gruppo Telegram (bot @AccessoCivicoOnlineBot).
 # Segreti: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
 name: telegram
+# Commit e issue NON si notificano uno per uno: ci pensa la sintesi AI
+# (strumenti/sintesi_telegram.py, due volte al giorno). Qui restano solo i rilasci.
 on:
-  push:
-    branches: [main]
-  issues:
-    types: [opened, closed, reopened]
   release:
     types: [published]
 permissions:
