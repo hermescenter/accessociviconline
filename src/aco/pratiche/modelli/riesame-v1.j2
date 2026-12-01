@@ -1,0 +1,21 @@
+{% import "_intestazione.j2" as i %}{{ i.destinatario(ente, "Responsabile della prevenzione della corruzione e della trasparenza (RPCT)", pec) }}
+
+**Oggetto: richiesta di riesame ai sensi dell'art. 5, comma 7, del d.lgs. 33/2013 — pratica {{ codice }}**
+
+{{ i.generalita(r, casella) }}
+
+premesso che
+
+- in data {{ g0 }} è stata consegnata a codesta amministrazione, via PEC, la richiesta di accesso civico generalizzato in oggetto;
+{% if motivo == "silenzio" %}- alla data odierna, decorso il termine di 30 giorni scaduto il {{ s1 }}, non è pervenuto alcun provvedimento espresso;
+{% else %}- con comunicazione del {{ v.data_diniego or "[data]" }} l'amministrazione ha {{ v.descrizione_diniego or "negato, in tutto o in parte, l'accesso" }};
+{% endif %}
+## CHIEDE
+
+al Responsabile della prevenzione della corruzione e della trasparenza il **riesame** della richiesta, ai sensi dell'art. 5, comma 7, del d.lgs. 33/2013, con decisione motivata entro 20 giorni dalla ricezione della presente.
+{% if v.argomenti %}
+{{ v.argomenti }}
+{% endif %}
+Si allega la richiesta originaria.
+
+Allegati: {{ allegati_testo }}.

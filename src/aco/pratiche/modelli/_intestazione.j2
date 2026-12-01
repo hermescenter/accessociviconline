@@ -1,0 +1,10 @@
+{# Blocchi comuni: destinatario e generalità del richiedente (modello-richiesta.md) #}
+{% macro destinatario(ente, ufficio, pec) -%}
+**Al** {{ ufficio or "Responsabile dell'ufficio competente" }}
+**di** {{ ente.denominazione }} — PEC: {{ pec }}
+{%- endmacro %}
+{% macro generalita(r, casella) -%}
+Il/la sottoscritto/a **{{ r.nome_completo }}**{% if r.luogo_nascita %}, nato/a a {{ r.luogo_nascita }}{% endif %}{% if r.data_nascita %} il {{ r.data_nascita }}{% endif %}, codice fiscale {{ r.codice_fiscale }}{% if r.residenza %}, residente in {{ r.residenza }}{% endif %},
+{%- if r.ente_rappresentato %} in qualità di {{ r.rapporto }} di **{{ r.ente_rappresentato.denominazione }}**, C.F./P.IVA {{ r.ente_rappresentato.codice_fiscale }}{% if r.ente_rappresentato.sede %}, con sede in {{ r.ente_rappresentato.sede }}{% endif %},{% endif %}
+domicilio digitale per ogni comunicazione: **{{ casella.indirizzo }}**,
+{%- endmacro %}

@@ -15,7 +15,7 @@ from huey.contrib.djhuey import db_periodic_task
 
 log = logging.getLogger(__name__)
 
-LAVORI = ("indicepa_settimanale", "pec_invia", "pec_leggi", "pec_anomalie")
+LAVORI = ("indicepa_settimanale", "pec_invia", "pec_leggi", "pec_anomalie", "scadenze", "pec_minimizza")
 
 
 def _config_lavori() -> dict:
@@ -62,10 +62,12 @@ def esegui_pec(nome: str):
     if not attivo(nome):
         log.info("Job %s disattivato", nome)
         return None
-    from aco.pec import anomalie, invio, ricezione
+    from aco.pec import anomalie, invio, minimizza, ricezione
+    from aco.pratiche import termini
 
     return {"pec_invia": invio.invia_tutte, "pec_leggi": ricezione.leggi_tutte,
-            "pec_anomalie": anomalie.controlla}[nome]()
+            "pec_anomalie": anomalie.controlla, "scadenze": termini.controlla,
+            "pec_minimizza": minimizza.esegui}[nome]()
 
 
 @db_periodic_task(crontab(minute="*"))
@@ -81,3 +83,15 @@ def pec_leggi():
 @db_periodic_task(crontab(minute="*/15"))  # regole a tempo (PEC-R60)
 def pec_anomalie():
     return esegui_pec("pec_anomalie")
+
+
+# ---------------------------------------------------------------- M3: termini e minimizzazione
+
+@db_periodic_task(crontab(minute="*/15"))  # 03 WF-R28: scadenze, sollecito, S1/S2/S_ps
+def scadenze():
+    return esegui_pec("scadenze")
+
+
+@db_periodic_task(crontab(minute="23"))  # 02 PEC-R23b: agisce solo se cancella_posta_estranea è attiva
+def pec_minimizza():
+    return esegui_pec("pec_minimizza")

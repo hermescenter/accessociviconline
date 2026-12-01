@@ -5,7 +5,7 @@ description: "Profilo utente, uso di più caselle PEC, documenti per tipo di rap
 
 # 10. Profilo, documenti e parti mancanti
 
-**Versione 0.4 (1/12/2026), bozza rivista.** Questa sezione copre le lacune trovate nella revisione delle sezioni 01-09. Le tabelle seguono le convenzioni di [01 § 1](01-dominio-dati.md#1-convenzioni) e fanno parte dello stesso schema. Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio D-nn]** (elenco in [index § 6](index.md#6-decisioni-aperte-per-fabio)).
+**Versione 0.5 (1/12/2026), bozza rivista; § 4 attuato in M3.** Questa sezione copre le lacune trovate nella revisione delle sezioni 01-09. Le tabelle seguono le convenzioni di [01 § 1](01-dominio-dati.md#1-convenzioni) e fanno parte dello stesso schema. Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio D-nn]** (elenco in [index § 6](index.md#6-decisioni-aperte-per-fabio)).
 
 ## 1. Profilo utente
 
@@ -199,6 +199,7 @@ CREATE TABLE statistica_campagna (
 
 ## Registro delle revisioni
 
+- **0.5 (1/12/2026).** § 4 attuato (M3): PDF unico con fpdf2 da template Jinja2 versionati nel pacchetto (`aco/pratiche/modelli/<tipo>-v<n>.j2`, registrati in `template_versione` con il corpo come blob; un file cambiato senza nuova versione blocca la generazione, TPL-R01), parti nell'ordine di PDF-R01 unite con pypdf, elenco degli allegati con il numero di pagina nella prima parte, piè di pagina con codice pratica, modello e sha256 del testo; lo sha256 del PDF sta nella pratica (`pdf_blob`) e negli eventi `pdf.generato` e `pratica.stato_cambiato` (T01). Anteprima = file inviato (criterio 3, provato). Font del testo: Titillium Web (OFL, incluso). Manca: coda `bozze_legali` per testo libero (PDF-R02), parte 2 (moduli degli enti), limite di dimensione.
 - **0.4 (1/12/2026).** Ruoli solo `utente`/`amministratore` scritti nelle regole (PRF-R03, PDF-R02, INV-R01/R02, MAP-R01 all'amministratore, MOD-R02) e criterio 8 (decisione E, D-11); CAS-R05, PDF-R01, PDF-R03 rimandano a 14 FIR-R17; INV-R02 con slot «1 ogni N giorni» (decisione D); HEIC come 14 FIR-R01; RICH-R21; RAP-R03 senza python-magic. La 0.3 conteneva già ACC-R02 e la nota sui ruoli (decisione E).
 - **0.3 (1/12/2026).** PRF-R04: tre modi per la firma (foto, generata, disegnata) e avvertenza legale, dal generatore di 14 § 3.9 (decisione B); firma nell'archivio cifrato, niente `privato/` (decisione F). [superato dalla decisione J del 1/12/2026: nessuna cifratura]
 - **0.2 (1/12/2026).** Allineata a 11-14: § 1bis profilo e firma, PDF-R03 con firma in immagine, token MCP, criteri 9-10.

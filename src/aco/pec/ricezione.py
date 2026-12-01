@@ -17,6 +17,7 @@ from aco.pec import firma as firma_mod
 from aco.pec import trasporto
 from aco.pec.caselle import cambia_stato
 from aco.pec.sbusta import chiavi_risposta, mittente, normalizza_msgid, sbusta
+from aco.pratiche import seguiti
 from aco.pratiche import transizioni as tr
 from aco.pratiche.models import CasellaPec, MessaggioPec, Pratica, RicevutaPec, SlotInvio
 
@@ -118,7 +119,11 @@ def _ricevuta(casella, b, blob, firma, ora, uid) -> str:
                 riferimento=f"{a}:{ident}")
     if anomalie:
         _revisione(p)
-    if not cambia or m.tipo != "richiesta" or p is None:
+    if not cambia or p is None:
+        return "registrata"
+    if m.tipo != "richiesta":
+        if nuovo == "consegnato":  # riesame (T21, S2) e potere sostitutivo (PS1, S_ps)
+            seguiti.alla_consegna(m, dc)
         return "registrata"
     # Effetti sulla pratica (03 T04, T05, T06, T32)
     p.refresh_from_db()
@@ -128,8 +133,10 @@ def _ricevuta(casella, b, blob, firma, ora, uid) -> str:
         if p.stato in ("inviata", "accettata"):
             tr.transita(p, "consegnata", "pec_consegna", data_consegna=dc)
             tr.transita(p, "in_attesa_risposta", "pec_consegna")
+            seguiti.alla_consegna(m, dc)  # G0, S1, Ssoll (WF-R04)
         elif p.stato == "errore_invio":
             tr.transita(p, "in_attesa_risposta", "pec_consegna_tardiva", data_consegna=dc)  # T32
+            seguiti.alla_consegna(m, dc)
             _evento("pec.anomalia", p, ora, {"codice": "RICEVUTA-TARDIVA", "messaggio_id": m.id},
                     riferimento=f"tardiva:{ident}")
     elif nuovo in ("non_accettato", "mancata_consegna", "virus"):

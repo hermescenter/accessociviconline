@@ -1,0 +1,269 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""PDF unico (10 § 4, 14 § 3.5): testo da template Jinja2 versionati, impaginazione fpdf2,
+allegati (documento d'identità, delega) uniti con pypdf, riquadro firma con l'immagine.
+
+Codice di colla: Jinja2 compone il testo, fpdf2 impagina (markdown semplice: **grassetto**),
+pypdf unisce le parti. Il PDF generato si archivia come blob privato; l'anteprima è lo
+stesso file che parte (PDF-R02).
+"""
+import hashlib
+import io
+from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+from django.conf import settings
+from django.db import transaction
+from fpdf import FPDF
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from pypdf import PdfReader, PdfWriter
+
+from aco import firme
+from aco.core import archivio, eventi
+from aco.pratiche.models import DocumentoRichiedente, Rappresentanza, Template, TemplateVersione
+
+MODELLI = Path(__file__).parent / "modelli"
+VERSIONI = {  # tipo di template -> versione corrente del file in modelli/ (TPL-R01: mai modificare, aggiungere)
+    "richiesta_generalizzato": 1, "richiesta_semplice": 1, "sollecito": 1, "riesame": 1,
+    "istanza_potere_sostitutivo": 1,
+}
+DOCUMENTI_IDENTITA = ("carta_identita", "passaporto", "patente")
+FONT_TESTO = firme.CARTELLA_FONT / "TitilliumWeb-Regular.ttf"
+FONT_GRASSETTO = firme.CARTELLA_FONT / "TitilliumWeb-Bold.ttf"
+_env = Environment(loader=FileSystemLoader(MODELLI), undefined=StrictUndefined, keep_trailing_newline=True,
+                   trim_blocks=False, autoescape=False)
+
+
+class ViaNonValida(Exception):
+    """14 FIR-R17 / 02 PEC-R08: casella non domicilio digitale senza firma e documento valido."""
+
+
+@dataclass
+class Via:
+    firmatario: object                  # persona fisica che sottoscrive
+    rappresentato: object | None        # persona giuridica, se c'è
+    firma: object | None
+    documento: object | None            # DocumentoRichiedente da allegare (art. 65 CAD)
+    delega: object | None               # blob della delega o visura
+    regola: str
+    avvisi: list = field(default_factory=list)
+
+
+# ---------------------------------------------------------------- template versionati
+
+def template_versione(tipo: str) -> TemplateVersione:
+    """Registra in ``template_versione`` il file del pacchetto (corpo come blob), approvato come base."""
+    n = VERSIONI[tipo]
+    corpo = (MODELLI / f"{tipo}-v{n}.j2").read_bytes() + b"\n" + (MODELLI / "_intestazione.j2").read_bytes()
+    t, _ = Template.objects.get_or_create(codice=f"base-{tipo}", defaults={"tipo": tipo})
+    tv = TemplateVersione.objects.filter(template=t, versione=n).first()
+    if tv is None:
+        blob = archivio.salva(corpo, tipo_mime="text/plain", nome_origine=f"{tipo}-v{n}.j2")
+        tv = TemplateVersione.objects.create(template=t, versione=n, corpo_blob=blob,
+                                             schema_variabili={"documenti": "lista", "periodo": "testo",
+                                                               "finalita": "testo", "ufficio": "testo"},
+                                             approvato_il=datetime.now(timezone.utc))
+    elif tv.corpo_blob_id != hashlib.sha256(corpo).hexdigest():
+        raise RuntimeError(f"il modello {tipo}-v{n} è cambiato senza nuova versione (TPL-R01)")
+    return tv
+
+
+# ---------------------------------------------------------------- via di invio (FIR-R17)
+
+def via(pratica, oggi: date | None = None) -> Via:
+    oggi = oggi or date.today()
+    r = pratica.richiedente
+    rappresentato, delega = None, None
+    if r.tipo == "persona_giuridica":
+        rap = (Rappresentanza.objects.filter(persona_giuridica=r, valido_dal__lte=oggi)
+               .exclude(valido_al__lt=oggi).select_related("persona_fisica").first())
+        if rap is None:
+            raise ViaNonValida("persona giuridica senza persona fisica collegata (RAP-R04)")
+        rappresentato, r, delega = r, rap.persona_fisica, rap.documento_blob
+    firma = firme.attiva(r)
+    doc = (DocumentoRichiedente.objects.filter(richiedente=r, tipo__in=DOCUMENTI_IDENTITA)
+           .exclude(scade_il__lt=oggi).order_by("-caricato_il").first())
+    if pratica.casella.e_domicilio_digitale:
+        return Via(r, rappresentato, firma, None, delega, "c-bis: domicilio digitale")
+    if firma and doc:
+        return Via(r, rappresentato, firma, doc, delega, "c: firma in immagine e documento d'identità")
+    manca = " e ".join(x for x, ok in (("firma", firma), ("documento d'identità valido", doc)) if not ok)
+    raise ViaNonValida(f"via_non_valida: casella non domicilio digitale, manca {manca} (14 FIR-R17)")
+
+
+# ---------------------------------------------------------------- testo
+
+def _persona(r) -> dict:
+    d = r.dati_personali or {}
+    return {"nome_completo": r.denominazione, "codice_fiscale": r.codice_fiscale,
+            "luogo_nascita": d.get("luogo_nascita"), "data_nascita": d.get("data_nascita"),
+            "residenza": d.get("residenza"), "sede": d.get("sede") or d.get("residenza"), "luogo": d.get("luogo")}
+
+
+def contesto(pratica, v: Via, **extra) -> dict:
+    r = _persona(v.firmatario)
+    if v.rappresentato is not None:
+        r["ente_rappresentato"] = {**_persona(v.rappresentato), "denominazione": v.rappresentato.denominazione}
+        r["rapporto"] = "legale rappresentante" if not v.delega else "delegato"
+    else:
+        r["ente_rappresentato"] = None
+    var = {"documenti": [], "periodo": None, "finalita": None, "ufficio": None, "norma": None,
+           "argomenti": None, "data_diniego": None, "descrizione_diniego": None, **(pratica.variabili or {})}
+    return {"codice": pratica.codice, "ente": pratica.ente, "pec": extra.pop("pec", pratica.pec_destinatario),
+            "casella": pratica.casella, "r": r, "v": var, "g0": None, "s1": None, "motivo": None, **extra}
+
+
+def rendi(tipo: str, ctx: dict) -> str:
+    return _env.get_template(f"{tipo}-v{VERSIONI[tipo]}.j2").render(**ctx).strip() + "\n"
+
+
+# ---------------------------------------------------------------- impaginazione
+
+class _Pdf(FPDF):
+    piede = ""
+
+    def footer(self):
+        self.set_y(-12)
+        self.set_font("testo", size=7)
+        self.set_text_color(90)
+        self.multi_cell(0, 3, f"{self.piede} · pagina {self.page_no()}/{{nb}}", align="C")
+
+
+def _nuovo(piede: str) -> _Pdf:
+    pdf = _Pdf(format="A4")
+    pdf.piede = piede
+    pdf.set_creator("Accesso Civico Online")
+    pdf.set_margins(22, 20, 22)
+    pdf.set_auto_page_break(True, margin=20)
+    pdf.add_font("testo", "", str(FONT_TESTO))
+    pdf.add_font("testo", "B", str(FONT_GRASSETTO))
+    return pdf
+
+
+def _riquadro_firma(pdf: _Pdf, v: Via, luogo: str, quando: date, casella) -> str | None:
+    """FIR-R13/R14/R15: in fondo, mai spezzato; restituisce lo sha256 della firma apposta."""
+    altezza = 45
+    if pdf.get_y() + altezza > pdf.h - pdf.b_margin:
+        pdf.add_page()
+    pdf.ln(6)
+    x = pdf.w - pdf.r_margin - 70
+    pdf.set_font("testo", size=10)
+    pdf.cell(0, 5, f"{luogo + ', ' if luogo else ''}{quando.strftime('%d/%m/%Y')}", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(x)
+    pdf.cell(70, 5, "Firma", align="C", new_x="LMARGIN", new_y="NEXT")
+    apposta = None
+    if v.firma is not None:
+        png = archivio.leggi(v.firma.blob_id)  # in memoria, mai su disco in chiaro (FIR-R13)
+        info = pdf.image(io.BytesIO(png), x=x + 10, y=pdf.get_y(), w=50, keep_aspect_ratio=True, h=25)
+        pdf.set_y(pdf.get_y() + min(25, info.rendered_height) + 1)
+        apposta = v.firma.sha256_png
+    elif casella.e_domicilio_digitale:
+        pdf.set_x(x - 30)
+        pdf.multi_cell(100, 4, f"Firmato elettronicamente da {v.firmatario.denominazione}, trasmesso dal "
+                               f"domicilio digitale {casella.indirizzo}", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(x)
+    pdf.cell(70, 5, v.firmatario.denominazione, align="C", new_x="LMARGIN", new_y="NEXT")
+    return apposta
+
+
+def _corpo(pdf: _Pdf, testo: str):
+    pdf.set_font("testo", size=10.5)
+    for blocco in testo.split("\n\n"):
+        blocco = blocco.strip("\n")
+        if not blocco:
+            continue
+        if blocco.startswith("## "):
+            pdf.set_font("testo", "B", 11.5)
+            pdf.multi_cell(0, 7, blocco[3:], align="C", new_x="LMARGIN", new_y="NEXT")
+            pdf.set_font("testo", size=10.5)
+        else:
+            pdf.multi_cell(0, 5.2, blocco, markdown=True, new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(2.5)
+
+
+def _parte_pdf(titolo: str, dati: bytes, mime: str, piede: str) -> bytes:
+    """Allegato come PDF: un'immagine diventa una pagina A4 con il titolo; un PDF resta com'è."""
+    if mime == "application/pdf":
+        return dati
+    pdf = _nuovo(piede)
+    pdf.add_page()
+    pdf.set_font("testo", "B", 11)
+    pdf.cell(0, 8, titolo, new_x="LMARGIN", new_y="NEXT")
+    pdf.image(io.BytesIO(dati), x=pdf.l_margin, w=pdf.epw, h=pdf.eph - 20, keep_aspect_ratio=True)
+    return bytes(pdf.output())
+
+
+def _pagine(dati: bytes) -> int:
+    return len(PdfReader(io.BytesIO(dati)).pages)
+
+
+@dataclass
+class Generato:
+    blob: object
+    sha256_testo: str
+    template: TemplateVersione
+    firma_sha256: str | None
+    pagine: int
+
+
+def genera(pratica, tipo: str, *, oggi: date | None = None, **extra) -> Generato:
+    """Compone il PDF unico (PDF-R01): 1) testo con riquadro firma; 3) documento d'identità; 4) delega."""
+    oggi = oggi or date.today()
+    v = via(pratica, oggi)
+    tv = template_versione(tipo)
+    allegati = []
+    if v.documento is not None:
+        b = v.documento.blob
+        allegati.append(("Copia del documento d'identità del richiedente", archivio.leggi(b.sha256), b.tipo_mime))
+    if v.delega is not None:
+        allegati.append(("Atto di delega o visura", archivio.leggi(v.delega.sha256), v.delega.tipo_mime))
+    allegati += extra.pop("allegati", [])
+    luogo = (v.firmatario.dati_personali or {}).get("luogo") or settings.CONF.luogo_firma
+    ctx = contesto(pratica, v, **extra)
+
+    def principale(elenco: str):
+        ctx["allegati_testo"] = elenco
+        testo = rendi(tipo, ctx)
+        sha_testo = hashlib.sha256(testo.encode("utf-8")).hexdigest()
+        pdf = _nuovo(f"Pratica {pratica.codice} · modello {tipo} v{tv.versione} · impronta del testo sha256 "
+                     f"{sha_testo} · Accesso Civico Online")
+        pdf.set_title(f"{pratica.codice} — {tipo.replace('_', ' ')}")
+        pdf.add_page()
+        _corpo(pdf, testo)
+        firma = _riquadro_firma(pdf, v, luogo, oggi, pratica.casella)
+        return bytes(pdf.output()), sha_testo, firma
+
+    piede = f"Pratica {pratica.codice} · allegato"
+    parti = [_parte_pdf(t, d, m, piede) for t, d, m in allegati]
+
+    def elenco(n_principale):
+        if not parti:
+            return "nessuno"
+        pagina, voci = n_principale + 1, []
+        for (t, _, _), p in zip(allegati, parti):
+            voci.append(f"{t.lower()} (pagina {pagina})")
+            pagina += _pagine(p)
+        return "; ".join(voci)
+
+    corpo, sha_testo, firma = principale(elenco(1))
+    n = _pagine(corpo)
+    corpo, sha_testo, firma = principale(elenco(n))  # seconda passata con i numeri di pagina giusti
+    w = PdfWriter()
+    for p in [corpo, *parti]:
+        w.append(PdfReader(io.BytesIO(p)))
+    w.add_metadata({"/Title": f"{pratica.codice} {tipo}", "/Creator": "Accesso Civico Online"})
+    out = io.BytesIO()
+    w.write(out)
+    dati = out.getvalue()
+    with transaction.atomic():
+        blob = archivio.salva(dati, tipo_mime="application/pdf", nome_origine=f"{pratica.codice}-{tipo}.pdf",
+                              privato=True, contiene_dati_personali=True)
+        comuni = dict(pratica_id=pratica.id, ente_id=pratica.ente_id, campagna_id=pratica.campagna_id)
+        eventi.scrivi("pdf.generato", dati={"tipo": tipo, "sha256": blob.sha256, "sha256_testo": sha_testo,
+                                            "template": f"{tv.template.codice} v{tv.versione}",
+                                            "via": v.regola, "allegati": len(parti)}, **comuni)
+        if firma:  # FIR-R12: evento privato
+            eventi.scrivi("firma.apposta", dati={"firma_id": v.firma.id, "sha256_png": firma,
+                                                 "sha256_pdf": blob.sha256, "origine": v.firma.origine,
+                                                 "tipo": tipo}, **comuni)
+    return Generato(blob, sha_testo, tv, firma, _pagine(dati))

@@ -8,7 +8,7 @@ import argparse
 import os
 import sys
 
-SOTTOCOMANDI = {"init", "serve", "enti", "archivio", "backup", "stato", "pec"}
+SOTTOCOMANDI = {"init", "serve", "enti", "archivio", "backup", "stato", "pec", "pratica", "firma", "scadenze", "eventi"}
 
 
 def _django():
@@ -51,6 +51,9 @@ def _parser() -> argparse.ArgumentParser:
     psub.add_parser("anomalie", help="regole a tempo: A-24H, A-ACC-30M, invii interrotti")
     pr = psub.add_parser("riprendi", help="riporta attiva una casella sospesa (02 § 4.2)")
     pr.add_argument("casella", help="id o indirizzo della casella")
+    from aco.cli import pratica
+
+    pratica.aggiungi_parser(sub)
     return p
 
 
@@ -85,6 +88,10 @@ def main(argv: list[str] | None = None) -> int:
         return comandi.archivio_verifica()
     if args.comando == "pec":
         return comandi.pec(args)
+    if args.comando in ("pratica", "firma", "scadenze", "eventi"):
+        from aco.cli import pratica
+
+        return pratica.esegui(args)
     if args.comando == "backup":
         comandi.backup(args.destinazione)
         return 0

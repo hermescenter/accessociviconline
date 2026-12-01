@@ -1,0 +1,21 @@
+{% import "_intestazione.j2" as i %}{{ i.destinatario(ente, v.ufficio or "Responsabile della prevenzione della corruzione e della trasparenza", pec) }}
+
+**Oggetto: richiesta di accesso civico semplice ai sensi dell'art. 5, comma 1, del d.lgs. 33/2013 — pratica {{ codice }}**
+
+{{ i.generalita(r, casella) }}
+
+considerata l'omessa pubblicazione, nella sezione «Amministrazione trasparente», dei documenti / informazioni / dati di seguito indicati, oggetto di pubblicazione obbligatoria,
+
+## CHIEDE
+
+la pubblicazione di:
+
+{% for d in v.documenti %}{{ loop.index }}. {{ d }}{% if v.norma %} ({{ v.norma }}){% endif %}
+{% endfor %}
+e la comunicazione dell'avvenuta pubblicazione, con il relativo collegamento, all'indirizzo PEC sopra indicato.
+
+Si ricorda che il procedimento deve concludersi entro 30 giorni (art. 5, comma 6) e che, in caso di ritardo o mancata risposta, è possibile ricorrere al titolare del potere sostitutivo (art. 2, comma 9-bis, l. 241/1990).
+
+Il/la sottoscritto/a dichiara di essere informato/a che i dati personali saranno trattati ai soli fini del procedimento.
+
+Allegati: {{ allegati_testo }}.

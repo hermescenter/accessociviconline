@@ -1,0 +1,13 @@
+{% import "_intestazione.j2" as i %}{{ i.destinatario(ente, v.ufficio, pec) }}
+
+**Oggetto: sollecito — richiesta di accesso civico, pratica {{ codice }}**
+
+{{ i.generalita(r, casella) }}
+
+ricorda che la richiesta di accesso civico in oggetto è stata consegnata a codesta amministrazione il {{ g0 }} (ricevuta di avvenuta consegna PEC) e che il termine di 30 giorni per la conclusione del procedimento (art. 5, comma 6, d.lgs. 33/2013) scade il **{{ s1 }}**.
+
+Non avendo ricevuto finora riscontro, si chiede cortesemente di dare seguito alla richiesta entro il termine. Se i documenti sono già pubblicati, è sufficiente indicarne il link.
+
+Il presente sollecito non modifica i termini di legge.
+
+Allegati: {{ allegati_testo }}.

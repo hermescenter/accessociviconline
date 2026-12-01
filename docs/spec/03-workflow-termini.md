@@ -5,7 +5,7 @@ description: "Macchina a stati della pratica di accesso civico e calcolo dei ter
 
 # 03. Workflow della pratica e calcolo dei termini
 
-**Versione 0.2 (1/12/2026), bozza.** Dettaglia i §§ 4.2 e 10.2 della [specifica funzionale](../specifica.md) e il § 5 dell'[analisi legale](../legale/analisi.md). Le regole giuridiche marcate **[da verificare]** vanno confermate dalla revisione legale sul testo vigente (Normattiva) prima del rilascio; nel codice sono **parametri di configurazione**, non costanti.
+**Versione 0.4 (1/12/2026), bozza; attuata in M3 (vedi § 14).** Dettaglia i §§ 4.2 e 10.2 della [specifica funzionale](../specifica.md) e il § 5 dell'[analisi legale](../legale/analisi.md). Le regole giuridiche marcate **[da verificare]** vanno confermate dalla revisione legale sul testo vigente (Normattiva) prima del rilascio; nel codice sono **parametri di configurazione**, non costanti.
 
 ## 1. Principi
 
@@ -69,7 +69,7 @@ bozza ──approva──▶ approvata ──accoda──▶ in_coda ──slot 
                                                                    │
                          ┌──── non accettazione / mancata consegna / 24h senza ricevute
                          ▼                                         │ ricevuta accettazione
-                    errore_invio ──correzione PEC + ≥7 giorni──▶ in_coda
+                    errore_invio ──correzione PEC + ≥7 giorni──▶ in_coda   (anche in_coda ──errore SMTP definitivo, T33──▶ errore_invio)
                          │ (abbandono)                              ▼
                          └──▶ chiusa[non_consegnabile]          accettata
                                                                    │ ricevuta consegna (G0, S1)
@@ -141,6 +141,7 @@ Colonne: **evento** (tipo registrato in `evento.tipo`), **da** → **a**, **guar
 | T30 | `ritiro` | qualunque stato aperto | chiusa | utente | esito `ritirata`; se già consegnata, invia comunicazione di ritiro (facoltativa) |
 | T31 | `riapertura` | chiusa | da_classificare | arriva un messaggio dall'ente dopo la chiusura | esito precedente conservato negli eventi; `stato_precedente = chiusa`: uscite ammesse solo `chiusa` (nuovo esito) o `riesame_da_decidere` |
 | T32 | `pec_consegna_tardiva` | errore_invio | in_attesa_risposta | ricevuta di consegna valida arrivata dopo T07 | G0 = data daticert; ricalcola S1, Ssoll; anomalia «ricevuta tardiva» |
+| T33 | `errore_smtp_definitivo` | in_coda | errore_invio | il server SMTP rifiuta il messaggio in modo definitivo (5xx) o i ritentativi 4xx sono esauriti (02 PEC-R18), prima di ogni ricevuta | revisione umana; slot `non_partito`, consumato (D-07); nessun ritentativo automatico (WF-R33). Decisione di Fabio del 1/12/2026 |
 
 ¹ Alcuni gestori consegnano la ricevuta di consegna prima di quella di accettazione: l'ordine di arrivo non è garantito. T05 vale anche da `inviata`.
 
@@ -297,6 +298,19 @@ Non applicato o rinviato: la tensione riformulazione/slot non si risolve qui per
 ### 0.3 (1/12/2026) — allineamento fra sezioni
 
 `evento` non più ridefinita (fonte: 01 § 7); slot per ente su `slot_invio` (01); doppia approvazione e RPCT in copia nella macchina a stati della segnalazione (WF-R44); corrispondenza fra tipo LLM ed eventi (WF-R45); riesame in blocco nelle campagne (WF-R09, proposta D-05); elenco unico di stati ed esiti dichiarato come fonte per 01. Resta [da verificare] la sospensione dei termini per i controinteressati.
+
+### 0.4 (1/12/2026) — M3 e decisione T33
+
+Nuova transizione **T33** `in_coda → errore_invio` per l'errore SMTP definitivo (decisione di Fabio del 1/12/2026), nella tabella di § 5 e nel trigger `trg_pratica_transizione` (migrazione `0004_m3_firma_t33`). § 14 con lo stato dell'attuazione.
+
+## 14. Attuazione (M3, 1/12/2026)
+
+- Tabella delle transizioni unica in `aco/pratiche/transizioni.py` (T01-T33, PS1-PS2), trigger generato da lì.
+- Calendario `aco/pratiche/termini.py`: `holidays.Italy()` + domeniche, sabato configurabile (`termini_sabato_festivo`, predefinito no), giorno in Europe/Rome; test sulle righe di § 6.3 (CA-01) e sul 4 ottobre (CA-13).
+- Alla ricevuta di consegna: S1 (G0+30) e Ssoll (G0+25 anticipato al feriale precedente). Job huey `scadenze` ogni 15 minuti: sollecito (T19 all'invio SMTP), S1 superata → `riesame_da_decidere` con `esito_parziale = silenzio` e promemoria TAR non slittato (WF-R23), S2 superata → `escalation_da_decidere` (T24), S_ps superata → `escalation_da_decidere` (PS2). Evento `scadenza.superata` idempotente con riferimento `tipo@data` (CA-05).
+- Riesame singolo o **in blocco per i silenzi** (D-05), con evento `pratica.approvazione` per ogni pratica; T21 alla consegna del riesame, S2 = G0r+20. Accesso semplice: istanza al titolare del potere sostitutivo, PS1 alla consegna, S_ps = 15 giorni.
+- Sospensione per controinteressati (WF-R24) e Garante (T22): funzioni pronte (`termini.sospendi`, `con_sospensione`), senza comando: arrivano con la classificazione manuale.
+- Non ancora: classificazione manuale delle risposte (T11-T18) da CLI o web, T22, difensore civico, CA-02 (hypothesis), CA-09 (Graphviz), CA-10.
 
 ## Allineamento alle decisioni del 1/12/2026
 

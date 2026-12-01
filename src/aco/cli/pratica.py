@@ -1,0 +1,243 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Comandi di M3: «aco pratica», «aco firma», «aco scadenze», «aco eventi» (09 CLI, 12 § 5).
+
+Colla fra argparse e i servizi di aco.pratiche e aco.firme: nessuna regola qui.
+"""
+import json
+from pathlib import Path
+
+from django.conf import settings
+
+
+def _stampa(x):
+    print(json.dumps(x, ensure_ascii=False, indent=2, default=str))
+
+
+def _anteprime() -> Path:
+    d = settings.DATI / "anteprime"  # cartella dati, mai /tmp (FIR-R07)
+    d.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return d
+
+
+def _pratica(codice):
+    from aco.pratiche.models import Pratica
+
+    p = Pratica.objects.filter(codice=codice.upper()).first()
+    if p is None:
+        raise SystemExit(f"Pratica non trovata: {codice}")
+    return p
+
+
+def _richiedente(rif):
+    from aco.pratiche.models import Richiedente
+
+    q = Richiedente.objects.filter(id=int(rif)) if str(rif).isdigit() else Richiedente.objects.filter(
+        codice_fiscale__iexact=rif)
+    r = q.first()
+    if r is None:
+        raise SystemExit(f"Richiedente non trovato: {rif}")
+    return r
+
+
+def aggiungi_parser(sub):
+    pr = sub.add_parser("pratica", help="pratica singola: crea, anteprima, approva, invia, riesame (M3)")
+    ps = pr.add_subparsers(dest="azione", required=True)
+    c = ps.add_parser("crea", help="nuova pratica in bozza")
+    c.add_argument("--casella", required=True, help="id o indirizzo della casella PEC (il richiedente è il suo)")
+    c.add_argument("--ente", required=True, help="codice IPA del destinatario")
+    c.add_argument("--documento", action="append", required=True, help="documento richiesto (ripetibile)")
+    c.add_argument("--periodo")
+    c.add_argument("--finalita")
+    c.add_argument("--ufficio")
+    c.add_argument("--pec", help="PEC del destinatario (predefinita: PEC istituzionale IndicePA)")
+    c.add_argument("--semplice", action="store_true", help="accesso civico semplice (art. 5 c. 1)")
+    a = ps.add_parser("anteprima", help="genera il PDF che partirà e ne stampa lo sha256 (PDF-R02)")
+    a.add_argument("codice")
+    a.add_argument("--out", help="dove copiare il PDF (predefinito: <dati>/anteprime/)")
+    ap = ps.add_parser("approva", help="approva lo sha256 dell'anteprima (T01)")
+    ap.add_argument("codice")
+    ap.add_argument("--sha256", required=True)
+    ap.add_argument("--accoda", action="store_true", help="mette subito in coda (T02)")
+    i = ps.add_parser("invia", help="mette in coda la pratica approvata; parte con il job pec_invia")
+    i.add_argument("codice")
+    m = ps.add_parser("mostra", help="stato, scadenze e messaggi")
+    m.add_argument("codice")
+    r = ps.add_parser("riesame", help="richiesta di riesame al RPCT (approvazione umana, WF-R05)")
+    r.add_argument("codice", nargs="?")
+    r.add_argument("--silenzi", action="store_true", help="in blocco per tutte le mancate risposte (D-05)")
+    r.add_argument("--campagna", help="con --silenzi: solo questa campagna")
+    r.add_argument("--conferma", action="store_true", help="senza: mostra solo cosa farebbe")
+    s = ps.add_parser("potere-sostitutivo", help="istanza al titolare del potere sostitutivo (accesso semplice)")
+    s.add_argument("codice")
+    s.add_argument("--pec", help="PEC del titolare, se nota")
+    s.add_argument("--conferma", action="store_true")
+    ch = ps.add_parser("chiudi", help="chiusura manuale con esito (T29)")
+    ch.add_argument("codice")
+    ch.add_argument("--esito", required=True)
+
+    f = sub.add_parser("firma", help="firma autografa in immagine (spec 14)")
+    fs = f.add_subparsers(dest="azione", required=True)
+    fo = fs.add_parser("foto", help="dalla foto della firma su carta")
+    fo.add_argument("richiedente", help="id o codice fiscale")
+    fo.add_argument("file")
+    fo.add_argument("--soglia", type=int, default=0, help="correzione della soglia, da -30 a +30 (FIR-R07)")
+    fg = fs.add_parser("genera", help="generata «a penna» dal nome con un font OFL (FIR-R26)")
+    fg.add_argument("richiedente")
+    fg.add_argument("--font", default="mrs-saint-delafield")
+    fg.add_argument("--seme", type=int)
+    for x in (fo, fg):
+        x.add_argument("--colore", choices=("blu", "nero"), default="blu")
+        x.add_argument("--conferma", action="store_true", help="senza: solo anteprima in <dati>/anteprime/")
+    fr = fs.add_parser("revoca", help="revoca la firma attiva e ne cancella il file (FIR-R24)")
+    fr.add_argument("richiedente")
+
+    sub.add_parser("scadenze", help="controlla le scadenze adesso (lo fa anche il job ogni 15 minuti)")
+    ev = sub.add_parser("eventi", help="registro degli eventi")
+    evs = ev.add_subparsers(dest="azione", required=True)
+    evs.add_parser("rigioca", help="ricostruisce gli stati dagli eventi e li confronta (01 CA-06)")
+
+
+def esegui(args) -> int:
+    if args.comando == "firma":
+        return firma(args)
+    if args.comando == "scadenze":
+        from aco.pratiche import termini
+
+        _stampa(termini.controlla())
+        return 0
+    if args.comando == "eventi":
+        from aco.core.rigioca import rigioca
+
+        esito = rigioca()
+        _stampa(esito)
+        return 0 if esito["ok"] else 1
+    return pratica(args)
+
+
+def pratica(args) -> int:
+    from django.utils import timezone
+
+    from aco.cli.comandi import _casella
+    from aco.enti.models import Ente
+    from aco.pratiche import pdf as pdf_mod
+    from aco.pratiche import seguiti, termini
+    from aco.pratiche import transizioni as tr
+    from aco.pratiche.models import Pratica
+    from aco.pratiche.servizi import crea_pratica
+
+    attore = "utente:cli"
+    try:
+        if args.azione == "crea":
+            casella = _casella(args.casella)
+            ente = Ente.objects.filter(codice_ipa=args.ente).first()
+            if ente is None:
+                raise SystemExit(f"Ente non trovato: {args.ente} (aco enti aggiorna)")
+            pec = args.pec or ente.pec_istituzionale
+            if not pec:
+                raise SystemExit(f"{ente.codice_ipa}: nessuna PEC in IndicePA, indicala con --pec")
+            tipo = "semplice" if args.semplice else "generalizzato"
+            tv = pdf_mod.template_versione(seguiti.TIPO_TEMPLATE[tipo])
+            p = crea_pratica(ente=ente, richiedente=casella.richiedente, casella=casella, template_versione=tv,
+                             tipo_accesso=tipo, oggetto=f"Richiesta di accesso civico {tipo}",
+                             variabili={"documenti": args.documento, "periodo": args.periodo,
+                                        "finalita": args.finalita, "ufficio": args.ufficio},
+                             pec_destinatario=pec, attore=attore,
+                             motivo_instradamento="manuale" if args.pec else "pec IndicePA")
+            print(p.codice)
+            return 0
+        p = _pratica(args.codice) if getattr(args, "codice", None) else None
+        if args.azione == "anteprima":
+            g = seguiti.anteprima(p)
+            from aco.core import archivio
+
+            out = Path(args.out) if args.out else _anteprime() / f"{p.codice}.pdf"
+            out.write_bytes(archivio.leggi(g.blob.sha256))
+            _stampa({"pdf": str(out), "sha256": g.blob.sha256, "pagine": g.pagine, "firma": bool(g.firma_sha256),
+                     "approva": f"aco pratica approva {p.codice} --sha256 {g.blob.sha256}"})
+            return 0
+        if args.azione == "approva":
+            seguiti.approva(p, args.sha256, attore=attore)
+            if args.accoda:
+                seguiti.accoda(p)
+            p.refresh_from_db()
+            print(f"{p.codice}: {p.stato}")
+            return 0
+        if args.azione == "invia":
+            m = seguiti.accoda(p)
+            print(f"{p.codice}: in coda (messaggio {m.id}); parte con «aco pec invia» o con il job pec_invia")
+            return 0
+        if args.azione == "mostra":
+            _stampa({"codice": p.codice, "stato": p.stato, "esito": p.esito, "esito_parziale": p.esito_parziale,
+                     "ente": p.ente.codice_ipa, "pec": p.pec_destinatario, "pdf_sha256": p.pdf_blob_id,
+                     "consegna": p.data_consegna, "scadenze": termini.riepilogo(p),
+                     "messaggi": list(p.messaggi.order_by("id").values("id", "direzione", "tipo", "stato_pec", "a"))})
+            return 0
+        if args.azione == "riesame":
+            if args.silenzi:
+                q = Pratica.objects.filter(stato="riesame_da_decidere", esito_parziale="silenzio",
+                                           tipo_accesso="generalizzato")
+                if args.campagna:
+                    q = q.filter(campagna__codice=args.campagna)
+                if not args.conferma:
+                    _stampa({"da_confermare": [x.codice for x in q], "totale": q.count(),
+                             "conferma": "ripeti con --conferma"})
+                    return 0
+                _stampa(seguiti.riesame_in_blocco(list(q), attore=attore))
+                return 0
+            if not p:
+                raise SystemExit("indica il codice della pratica o --silenzi")
+            if not args.conferma:
+                print(f"{p.codice}: riesame verso {seguiti.destinatario_rpct(p)[0]}; ripeti con --conferma")
+                return 0
+            m = seguiti.riesame(p, attore=attore)
+            print(f"{p.codice}: riesame in coda (messaggio {m.id})")
+            return 0
+        if args.azione == "potere-sostitutivo":
+            if not args.conferma:
+                print(f"{p.codice}: istanza al titolare del potere sostitutivo; ripeti con --conferma")
+                return 0
+            m = seguiti.potere_sostitutivo(p, attore=attore, destinatario=args.pec)
+            print(f"{p.codice}: istanza in coda (messaggio {m.id})")
+            return 0
+        if args.azione == "chiudi":
+            tr.transita(p, "chiusa", "chiusura_manuale", attore=attore, esito=args.esito, chiusa_il=timezone.now())
+            print(f"{p.codice}: chiusa ({args.esito})")
+            return 0
+    except (seguiti.NonAmmesso, pdf_mod.ViaNonValida, tr.TransizioneNonAmmessa) as e:
+        print(f"Errore: {e}")
+        return 1
+    return 1
+
+
+def firma(args) -> int:
+    from aco import firme
+
+    r = _richiedente(args.richiedente)
+    if args.azione == "revoca":
+        print(f"Firme revocate: {firme.revoca(r)}")
+        return 0
+    try:
+        if args.azione == "foto":
+            ris, extra = firme.da_foto(Path(args.file).read_bytes(), args.colore, args.soglia), {}
+            origine = "foto"
+        else:
+            ris, seme = firme.genera(r.denominazione, args.font, args.seme, args.colore)
+            extra, origine = {"font": args.font, "seme": seme}, "generata"
+    except firme.FirmaNonValida as e:
+        print(f"Errore: {e}")
+        return 1
+    if origine == "generata":
+        print(firme.AVVERTENZA_GENERATA)  # FIR-R27, sempre prima della conferma
+    for a in ris.avvisi:
+        print(f"Avviso: {a}")
+    if not args.conferma:
+        out = _anteprime() / f"firma-{r.id}.png"
+        out.write_bytes(ris.png)
+        print(f"Anteprima: {out}. Per salvarla ripeti con --conferma"
+              + (f" --seme {extra['seme']}" if origine == "generata" else ""))
+        return 0
+    f = firme.conferma(r, ris, origine=origine, colore=args.colore, **extra)
+    for vecchia in _anteprime().glob(f"firma-{r.id}.png"):
+        vecchia.unlink()  # FIR-R07: l'anteprima si cancella alla conferma
+    print(f"Firma {f.id} confermata ({origine})")
+    return 0

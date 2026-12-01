@@ -1,0 +1,25 @@
+{% import "_intestazione.j2" as i %}{{ i.destinatario(ente, v.ufficio, pec) }}
+
+**Oggetto: richiesta di accesso civico generalizzato ai sensi dell'art. 5, comma 2, del d.lgs. 33/2013 — pratica {{ codice }}**
+
+{{ i.generalita(r, casella) }}
+
+## CHIEDE
+
+di accedere ai seguenti documenti / dati, detenuti da codesta amministrazione:
+
+{% for d in v.documenti %}{{ loop.index }}. {{ d }}
+{% endfor %}
+{% if v.periodo %}Arco temporale: {{ v.periodo }}.
+{% endif %}
+**Modalità**: copia in formato elettronico all'indirizzo PEC sopra indicato. **Se i documenti sono già pubblicati, è sufficiente indicarne il link.** Si invita inoltre codesta amministrazione, se lo ritiene, a **pubblicare i documenti sul proprio sito** e comunicarne il link, così da renderli disponibili a tutti.
+
+**Carico stimato**: {{ v.documenti|length }} {{ "documento già esistente" if v.documenti|length == 1 else "documenti già esistenti" }}, nessuna elaborazione richiesta. Il/la sottoscritto/a è disponibile a ridefinire l'oggetto della richiesta, se necessario, secondo il dialogo cooperativo previsto dalla Circolare FOIA n. 2/2017.
+{% if v.finalita %}
+**Finalità (facoltativa)**: {{ v.finalita }}.
+{% endif %}
+Si ricorda che il procedimento deve concludersi con provvedimento espresso e motivato entro 30 giorni dalla presentazione dell'istanza (art. 5, comma 6), sospesi in caso di comunicazione ai controinteressati (art. 5, comma 5), e che, in caso di diniego totale o parziale o di mancata risposta entro il termine, è possibile chiedere il riesame al Responsabile della prevenzione della corruzione e della trasparenza (art. 5, comma 7).
+
+Il/la sottoscritto/a dichiara di essere informato/a che i dati personali saranno trattati ai soli fini del procedimento.
+
+Allegati: {{ allegati_testo }}.

@@ -5,7 +5,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 
 # Specifica tecnica
 
-**Versione 0.4 (1/12/2026), bozza per revisione.** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.5 (1/12/2026), bozza per revisione; M1 e M2 implementati, M3 in corso (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -117,6 +117,20 @@ Ordine di costruzione (ogni passo si chiude con i suoi criteri di accettazione p
 - collaudo con due caselle PEC reali (`aco pec collaudo`, PEC-R74) e criterio «100 messaggi fra caselle proprie» dal vivo (provato solo con i server finti);
 - fascio delle CA dei gestori (`ca-pec.pem` / `config/ca-pec.yaml`) e indice AgID (PEC-R41/R42): senza, ogni firma vera risulta `non_verificata` e va in revisione;
 - IMAP IDLE, minimizzazione dei messaggi non correlati (PEC-R23b), metriche (PEC-R18g, § 10.2), anomalie per dominio e per campagna, PEC-R08 (`via_non_valida`, con il PDF di M3), scadenze alla consegna (M3).
+
+**Stato di M3 (1/12/2026): pratica singola end-to-end implementata e provata con il gestore PEC finto; procedura guidata, classificazione manuale e prova con enti reali da fare.** 249 test pytest (32 nuovi). Fatto:
+- **PDF unico** (10 § 4) con fpdf2 da template Jinja2 versionati (`aco/pratiche/modelli/`: richiesta generalizzata e semplice dal [modello di richiesta](../legale/modello-richiesta.md), sollecito, riesame, istanza al titolare del potere sostitutivo), registrati in `template_versione`; codice pratica e sha256 del testo nel piè di pagina, sha256 del PDF nella pratica e negli eventi; destinatario, oggetto, termini (30 giorni, controinteressati, riesame) e avvertenze; documento d'identità allegato quando serve (art. 65 CAD, 14 FIR-R17) e delega per la persona giuridica; anteprima = file inviato; approvazione sullo sha256 (T01).
+- **Firma** (14): foto ripulita con Pillow e generatore «a penna» con 4 font OFL inclusi, riquadro in fondo ai PDF, eventi privati `firma.apposta`, revoca con cancellazione del file; `via_non_valida` prima dell'invio.
+- **Scadenze** (03 § 6, § 14): calendario con `holidays` (domeniche e festività nazionali, 4 ottobre compreso; sabato configurabile), S1 e sollecito alla consegna, job huey `scadenze` ogni 15 minuti con sollecito al giorno 25, riesame da decidere a S1 per silenzio, riesame singolo o in blocco per i silenzi (D-05) con S2, potere sostitutivo per l'accesso semplice con S_ps, promemoria TAR prudente; funzioni per sospensione dei controinteressati e Garante.
+- **Decisioni di Fabio del 1/12/2026**: errore SMTP definitivo → `errore_invio` (03 T33, migrazione `0004`); posta estranea cancellata dopo 24 h solo se si attiva `cancella_posta_estranea` (spenta di default, job `pec_minimizza`).
+- **CLI**: `aco pratica crea|anteprima|approva|invia|mostra|riesame [--silenzi]|potere-sostitutivo|chiudi`, `aco firma foto|genera|revoca`, `aco scadenze`, `aco eventi rigioca` (01 CA-06, provato su 1.000 pratiche senza factory_boy).
+
+Manca per chiudere M3:
+- procedura guidata `aco init` (PEC, anagrafica, documenti, firma) e comandi per richiedenti, documenti e caselle (oggi solo da shell/admin);
+- classificazione **manuale** delle risposte (T11-T18, T22 Garante, T13/T14 controinteressati) da CLI;
+- ZIP della pratica (10 § 10), pagina web della firma (anteprima animata, firma disegnata), coda `bozze_legali`;
+- criterio «10 richieste reali a 10 enti»: serve il collaudo con caselle reali (le due caselle che Fabio fornirà) e il suo via libera agli invii;
+- CA-02 (hypothesis), CA-09 (Graphviz), CA-10 di 03.
 
 MCP nell'MVP: entra in sola lettura perché costa poco (un modulo ≤ 400 righe che chiama le funzioni dell'API, 13 MCP-R03); se il montaggio nell'app Django ASGI [da verificare] o il peso delle dipendenze (11 § 8, punto 3) lo rendono costoso, slitta subito dopo l'MVP senza bloccarlo.
 
