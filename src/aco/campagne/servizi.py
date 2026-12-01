@@ -320,6 +320,18 @@ def prova_a_secco(c: Campagna, *, attore: str = "sistema", oggi: date | None = N
     return rapporto
 
 
+def anteprima_pdf(c: Campagna, codice_ipa: str, *, oggi: date | None = None) -> pdf_mod.Generato:
+    """PDF che partirebbe per un ente della campagna, con codice ``ACO-PROVA``: niente blob, eventi, slot."""
+    r = (c.righe.select_related("ente").filter(ente__codice_ipa__iexact=codice_ipa, esito_validazione="ok")
+         .first())
+    if r is None:
+        raise CampagnaNonAmmessa(f"ente {codice_ipa} non fra le righe valide della campagna")
+    finta = SimpleNamespace(id=None, codice="ACO-PROVA", ente=r.ente, ente_id=r.ente_id, campagna_id=c.id,
+                            pec_destinatario=r.ente.pec_istituzionale, richiedente=c.richiedente,
+                            casella=c.casella, variabili=r.variabili)
+    return pdf_mod.genera(finta, c.template_versione.template.tipo, oggi=oggi, salva=False)
+
+
 def ultima_prova(c: Campagna) -> Evento | None:
     return Evento.objects.filter(campagna_id=c.id, tipo="campagna.prova_a_secco").order_by("-id").first()
 

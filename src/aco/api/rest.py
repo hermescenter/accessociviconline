@@ -277,6 +277,26 @@ def prova(request, codice: str):
     return {k: v for k, v in r.items() if k != "pratiche"} | {"esempi": r["pratiche"][:5]}
 
 
+@priv.get("/campagne/{codice}/prova/{codice_ipa}.pdf")
+def prova_pdf(request, codice: str, codice_ipa: str):
+    """PDF della richiesta che partirebbe all'ente (codice ``ACO-PROVA``); nessun invio, nessuno slot."""
+    from django.http import HttpResponse
+
+    from aco.pratiche.pdf import ViaNonValida
+
+    S = _servizi()
+    try:
+        g = S.anteprima_pdf(L.campagna_privata(request.utente, codice), codice_ipa)
+    except S.CampagnaNonAmmessa as e:
+        raise HttpError(404, str(e)) from e
+    except ViaNonValida as e:
+        raise HttpError(409, str(e)) from e
+    resp = HttpResponse(g.dati, content_type="application/pdf")
+    resp["X-Sha256-Testo"] = g.sha256_testo
+    resp["Content-Disposition"] = f'inline; filename="prova-{codice}-{codice_ipa}.pdf"'
+    return resp
+
+
 @priv.post("/campagne/{codice}/approvazione", response=dict)
 def approvazione(request, codice: str):
     L.campagna_privata(request.utente, codice)

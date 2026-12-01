@@ -204,10 +204,12 @@ class Generato:
     template: TemplateVersione
     firma_sha256: str | None
     pagine: int
+    dati: bytes | None = None  # solo con ``salva=False`` (anteprima della prova a secco)
 
 
-def genera(pratica, tipo: str, *, oggi: date | None = None, **extra) -> Generato:
-    """Compone il PDF unico (PDF-R01): 1) testo con riquadro firma; 3) documento d'identità; 4) delega."""
+def genera(pratica, tipo: str, *, oggi: date | None = None, salva: bool = True, **extra) -> Generato:
+    """Compone il PDF unico (PDF-R01): 1) testo con riquadro firma; 3) documento d'identità; 4) delega.
+    ``salva=False``: stesso PDF, ma niente blob né eventi (anteprima della prova a secco, CAM-R11)."""
     oggi = oggi or date.today()
     v = via(pratica, oggi)
     tv = template_versione(tipo)
@@ -255,6 +257,8 @@ def genera(pratica, tipo: str, *, oggi: date | None = None, **extra) -> Generato
     out = io.BytesIO()
     w.write(out)
     dati = out.getvalue()
+    if not salva:
+        return Generato(None, sha_testo, tv, firma, _pagine(dati), dati)
     with transaction.atomic():
         blob = archivio.salva(dati, tipo_mime="application/pdf", nome_origine=f"{pratica.codice}-{tipo}.pdf",
                               privato=True, contiene_dati_personali=True)

@@ -63,6 +63,8 @@ Oppure da filtri su IndicePA, con documenti comuni a tutti gli enti:
 POST /api/v1/campagne/spesaict-cloud-2027/prova
 ```
 
+Il PDF che partirebbe a un ente (codice `ACO-PROVA`, non archiviato): `GET /api/v1/campagne/spesaict-cloud-2027/prova/c_h501.pdf`. Client Python e guida passo passo: [Programmare una campagna via API](campagna-via-api.md).
+
 4. **Approvazione: solo da persona.** `POST …/approvazione` con un token risponde **403**; si approva dalla CLI locale (`aco campagna approva spesaict-cloud-2027`) o, quando ci sarà, dalla sessione web. La prova vale 7 giorni e solo per le righe e il template su cui è stata fatta.
 
 5. Avvio: `POST …/attivazione` porta la campagna `approvata` in `in_invio`. Non invia nulla: lo scheduler (job `campagne_giro` ogni 5 minuti, solo lun-ven 9-12) mette in coda le pratiche con la rampa (50, 200, 500 al giorno), 1 richiesta ogni N giorni per ente e i limiti della casella. Una campagna `sospesa` riprende solo con `{"nota": "…"}`.

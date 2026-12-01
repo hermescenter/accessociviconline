@@ -400,3 +400,42 @@ def test_cento_enti_via_api_con_rampa(base):
     prova = _api("post", "/campagne/cento/prova", t).json()
     giorni = {x["data_prevista"] for x in prova["calendario"]}
     assert prova["esito"] == "ok" and len(giorni) == 3  # 50 + 50 + 20
+
+
+# ---------------------------------------------------------------- M6: client e anteprima PDF della prova
+
+def test_client_campagna_fino_ai_pdf_della_prova(base):
+    """M6: il client crea campagna, righe, prova a secco e scarica il PDF per ente; nulla di inviato."""
+    import io
+
+    import httpx
+    from pypdf import PdfReader
+
+    from aco.client import Client as AcoClient, ErroreApi
+
+    t = tok.crea(base.u, "osservatorio")
+
+    def gira(req: httpx.Request) -> httpx.Response:  # httpx -> client di test di Django (stessa transazione)
+        h = {f"HTTP_{k.upper().replace('-', '_')}": v for k, v in req.headers.items()
+             if k.lower() not in ("content-type", "content-length", "host")}
+        r = Client().generic(req.method, req.url.raw_path.decode(), data=req.content,
+                             content_type=req.headers.get("content-type", ""), **h)
+        return httpx.Response(r.status_code, content=r.content, headers={"content-type": r["Content-Type"]})
+
+    tr_ = httpx.MockTransport(gira)
+    with AcoClient("http://127.0.0.1", t, transport=tr_) as aco:
+        aco.crea_campagna("oss-1", "Prova osservatorio", casella="ricerca@pec.esempio.it")
+        r = aco.carica_enti("oss-1", csv="codice_ipa,documenti\nc_000,Registro degli accessi 2025\n"
+                                         "c_001,Registro degli accessi 2025\nc_zzz,x\n")
+        assert r["righe_accettate"] == 2 and r["scartate"][0]["motivo"] == "ente_sconosciuto"
+        rap = aco.prova("oss-1")
+        assert rap["esito"] == "ok" and rap["righe_ok"] == 2
+        pdf = aco.prova_pdf("oss-1", "c_001")
+        testo = "".join(p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages)
+        assert "Comune 1" in testo and "Registro degli accessi 2025" in testo and "ACO-PROVA" in testo
+        with pytest.raises(ErroreApi) as e:
+            aco.prova_pdf("oss-1", "c_zzz")
+        assert e.value.status == 404
+        assert aco.campagna("oss-1")["stato"] == "prova_a_secco"
+        assert list(aco.pratiche(campagna="oss-1")) == []
+    assert not SlotInvio.objects.exists() and not Evento.objects.filter(tipo="pdf.generato").exists()
