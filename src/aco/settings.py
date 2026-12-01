@@ -20,6 +20,7 @@ INSTALLED_APPS = [
     "huey.contrib.djhuey",
     "aco.core",
     "aco.enti",
+    "aco.pratiche",
     "aco.cli",
     "aco.lavori",
 ]

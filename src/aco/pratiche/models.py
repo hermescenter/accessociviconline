@@ -1,0 +1,508 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Tabelle di dominio di 01 § 5.1-5.9 e § 6 (richiedenti, caselle PEC, recapiti, template,
+campagne, pratiche, messaggi e ricevute PEC, scadenze, documenti ricevuti, slot di invio).
+
+Lo schema SQL di 01 è la fonte di verità: nomi di tabelle e colonne uguali (db_table,
+db_column), enum come CHECK, indici con i nomi di 01. Le FK non hanno l'indice automatico
+di Django (db_index=False): gli indici sono solo quelli di 01. I trigger stanno nella
+migrazione 0002 (RunSQL), generati in parte da ``transizioni.py``.
+Fuori da qui, per ora: 01 § 5.10-5.12 (LLM, ANAC, API/Telegram) e le tabelle di 10,
+che arrivano con le milestone che le usano (index § 5).
+"""
+from django.db import models
+from django.db.models import ExpressionWrapper, Q
+from django.db.models.expressions import RawSQL
+
+from aco.pratiche.transizioni import ESITI, STATI
+
+P = models.PROTECT
+
+
+def _fk(modello, *, null=False, related_name="+", **kw):
+    return models.ForeignKey(modello, on_delete=P, null=null, blank=null, db_index=False,
+                             related_name=related_name, **kw)
+
+
+def _blob(colonna: str, *, null=True):
+    return _fk("aco_core.Blob", null=null, db_column=colonna)
+
+
+def _in(campo: str, valori, nome: str, *, null=False) -> models.CheckConstraint:
+    q = Q(**{f"{campo}__in": list(valori)})
+    if null:
+        q |= Q(**{f"{campo}__isnull": True})
+    return models.CheckConstraint(condition=q, name=nome)
+
+
+# ---------------------------------------------------------------- 5.1 utenti e richiedenti
+
+class RuoloUtente(models.Model):
+    utente = _fk("aco_core.Utente", related_name="ruoli")
+    ruolo = models.TextField()
+
+    class Meta:
+        db_table = "ruolo_utente"
+        constraints = [
+            _in("ruolo", ["utente", "amministratore"], "ruolo_utente_ruolo"),
+            models.UniqueConstraint(fields=["utente", "ruolo"], name="ux_ruolo_utente"),
+        ]
+
+
+_RICHIEDENTE_TIPI = ["persona_fisica", "persona_giuridica"]
+
+class Richiedente(models.Model):
+    TIPI = _RICHIEDENTE_TIPI
+    utente = _fk("aco_core.Utente", related_name="richiedenti")
+    tipo = models.TextField()
+    denominazione = models.TextField()
+    codice_fiscale = models.TextField(unique=True)  # in chiaro (decisione J, UTE-R01)
+    dati_personali = models.JSONField(null=True, blank=True)
+    nome_pubblico = models.TextField(null=True, blank=True)
+    creato_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "richiedente"
+        constraints = [_in("tipo", _RICHIEDENTE_TIPI, "richiedente_tipo")]
+
+
+class Rappresentanza(models.Model):
+    persona_fisica = _fk(Richiedente, related_name="rappresenta")
+    persona_giuridica = _fk(Richiedente, related_name="rappresentanti")
+    rapporto = models.TextField()
+    documento_blob = _blob("documento_blob")
+    valido_dal = models.DateField()
+    valido_al = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = "rappresentanza"
+        constraints = [
+            _in("rapporto", ["legale_rappresentante", "delegato", "socio", "dipendente"],
+                "rappresentanza_rapporto"),
+            models.CheckConstraint(condition=~Q(persona_fisica=models.F("persona_giuridica")),
+                                   name="rappresentanza_distinti"),
+        ]
+
+
+class DocumentoRichiedente(models.Model):
+    richiedente = _fk(Richiedente, related_name="documenti")
+    tipo = models.TextField()
+    blob = _blob("blob_sha256", null=False)
+    scade_il = models.DateField(null=True, blank=True)
+    caricato_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "documento_richiedente"
+        constraints = [_in("tipo", ["carta_identita", "passaporto", "patente", "delega", "visura"],
+                           "documento_richiedente_tipo")]
+
+
+class FirmaAutografa(models.Model):
+    """RICH-R20..R23 (14 FIR-R10)."""
+    richiedente = _fk(Richiedente, related_name="firme")
+    blob = _blob("blob_sha256")
+    sha256_png = models.TextField()
+    colore = models.TextField(default="blu")
+    soglia = models.IntegerField()
+    creata_il = models.DateTimeField()
+    confermata_il = models.DateTimeField(null=True, blank=True)
+    revocata_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "firma_autografa"
+        constraints = [
+            _in("colore", ["nero", "blu"], "firma_colore"),
+            models.UniqueConstraint(fields=["richiedente"], condition=Q(revocata_il__isnull=True),
+                                    name="firma_attiva_unica"),
+        ]
+
+
+# ---------------------------------------------------------------- 5.2 caselle PEC
+
+_CASELLAPEC_TLS = ["ssl", "starttls"]
+
+class CasellaPec(models.Model):
+    """Casella configurata come un normale programma di posta (decisioni H e I)."""
+    TLS = _CASELLAPEC_TLS
+    richiedente = _fk(Richiedente, related_name="caselle")
+    indirizzo = models.TextField(unique=True, db_collation="NOCASE")
+    smtp_host = models.TextField()
+    smtp_porta = models.IntegerField(default=465)
+    smtp_tls = models.TextField(default="ssl")
+    imap_host = models.TextField()
+    imap_porta = models.IntegerField(default=993)
+    imap_tls = models.TextField(default="ssl")
+    utente = models.TextField()
+    smtp_utente = models.TextField(null=True, blank=True)
+    imap_utente = models.TextField(null=True, blank=True)
+    password = models.TextField()  # in chiaro, protetta dai permessi di dati.db (decisione J)
+    preset = models.TextField(null=True, blank=True)
+    cartelle = models.JSONField(null=True, blank=True)
+    e_domicilio_digitale = models.BooleanField(default=False)
+    max_per_minuto = models.IntegerField(null=True, blank=True)
+    max_per_ora = models.IntegerField(null=True, blank=True)
+    max_per_giorno = models.IntegerField(default=100)
+    pausa_fino_a = models.DateTimeField(null=True, blank=True)
+    limite_dimensione_mb = models.IntegerField(default=30)
+    tipo_ricevuta = models.TextField(default="completa")
+    stato = models.TextField(default="attiva")
+    motivo_sospensione = models.TextField(null=True, blank=True)
+    ultimo_imap_uid = models.IntegerField(null=True, blank=True)
+    ultimo_imap_uidvalidity = models.IntegerField(null=True, blank=True)
+    verificata_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "casella_pec"
+        constraints = [
+            _in("smtp_tls", _CASELLAPEC_TLS, "casella_smtp_tls"),
+            _in("imap_tls", _CASELLAPEC_TLS, "casella_imap_tls"),
+            models.CheckConstraint(condition=Q(max_per_minuto__isnull=True) | Q(max_per_minuto__gt=0),
+                                   name="casella_max_minuto"),
+            models.CheckConstraint(condition=Q(max_per_ora__isnull=True) | Q(max_per_ora__gt=0),
+                                   name="casella_max_ora"),
+            models.CheckConstraint(condition=Q(max_per_giorno__gt=0), name="casella_max_giorno"),
+            _in("tipo_ricevuta", ["completa", "breve", "sintetica"], "casella_tipo_ricevuta"),
+            _in("stato", ["attiva", "sospesa", "dismessa"], "casella_stato"),
+            _in("motivo_sospensione", ["credenziali", "errori_smtp", "limite_fornitore", "manuale"],
+                "casella_motivo_sospensione", null=True),
+        ]
+
+
+# ---------------------------------------------------------------- 5.3 recapiti degli enti
+
+_ENTERECAPITO_RUOLI = ["ufficio_accesso_civico", "ufficio_indicato_at", "urp", "rpct", "protocollo",
+    "titolare_potere_sostitutivo", "difensore_civico"]
+
+class EnteRecapito(models.Model):
+    RUOLI = _ENTERECAPITO_RUOLI
+    ente = _fk("aco_enti.Ente", related_name="recapiti")
+    ruolo = models.TextField()
+    nome = models.TextField(null=True, blank=True)
+    pec = models.TextField(null=True, blank=True, db_collation="NOCASE")
+    email = models.TextField(null=True, blank=True)
+    fonte_url = models.TextField(null=True, blank=True)
+    fonte_blob = _blob("fonte_blob")
+    modulo_blob = _blob("modulo_blob")
+    osservato_il = models.DateTimeField()
+    valido = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "ente_recapito"
+        constraints = [_in("ruolo", _ENTERECAPITO_RUOLI, "ente_recapito_ruolo")]
+        indexes = [models.Index(fields=["ente", "ruolo", "valido"], name="ix_ente_recapito")]
+
+
+# ---------------------------------------------------------------- 5.4 template
+
+_TEMPLATE_TIPI = ["richiesta_generalizzato", "richiesta_semplice", "sollecito", "riesame",
+    "istanza_potere_sostitutivo", "riformulazione", "segnalazione_anac"]
+
+class Template(models.Model):
+    TIPI = _TEMPLATE_TIPI
+    codice = models.TextField(unique=True)
+    tipo = models.TextField()
+
+    class Meta:
+        db_table = "template"
+        constraints = [_in("tipo", _TEMPLATE_TIPI, "template_tipo")]
+
+
+class TemplateVersione(models.Model):
+    template = _fk(Template, related_name="versioni")
+    versione = models.IntegerField()
+    corpo_blob = _blob("corpo_blob", null=False)
+    schema_variabili = models.JSONField()
+    max_documenti = models.IntegerField(default=5)
+    approvato_da = _fk("aco_core.Utente", null=True, db_column="approvato_da")
+    approvato_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "template_versione"
+        constraints = [
+            models.CheckConstraint(condition=Q(versione__gt=0), name="template_versione_positiva"),
+            models.CheckConstraint(condition=Q(max_documenti__gte=1, max_documenti__lte=5),
+                                   name="template_max_documenti"),
+            models.UniqueConstraint(fields=["template", "versione"], name="ux_template_versione"),
+        ]
+
+
+# ---------------------------------------------------------------- 5.5 campagne
+
+_CAMPAGNA_STATI = ["bozza", "prova_a_secco", "approvata", "in_invio", "sospesa", "completata", "archiviata"]
+
+class Campagna(models.Model):
+    STATI = _CAMPAGNA_STATI
+    codice = models.TextField(unique=True)
+    ident_esterno = models.TextField(unique=True, null=True, blank=True)
+    titolo = models.TextField()
+    descrizione = models.TextField(null=True, blank=True)
+    pubblica = models.BooleanField()
+    stato = models.TextField(default="bozza")
+    creata_da = _fk("aco_core.Utente", db_column="creata_da", related_name="campagne")
+    richiedente = _fk(Richiedente)
+    casella = _fk(CasellaPec)
+    template_versione = _fk(TemplateVersione)
+    limiti = models.JSONField()
+    telegram_canale = models.TextField(null=True, blank=True)
+    report_url = models.TextField(null=True, blank=True)
+    creata_il = models.DateTimeField()
+    approvata_il = models.DateTimeField(null=True, blank=True)
+    motivo_sospensione = models.TextField(null=True, blank=True)
+
+    class Meta:
+        db_table = "campagna"
+        constraints = [
+            # GLOB come in 01 (REGEXP in SQLite esiste solo dentro Django)
+            models.CheckConstraint(condition=ExpressionWrapper(
+                RawSQL("codice NOT GLOB '*[^a-z0-9-]*' AND length(codice) BETWEEN 3 AND 60", []),
+                output_field=models.BooleanField()), name="campagna_codice"),
+            _in("stato", _CAMPAGNA_STATI, "campagna_stato"),
+        ]
+
+
+_CAMPAGNARIGA_ESITI = ["ok", "ente_sconosciuto", "variabili_non_valide", "duplicata", "ente_inattivo", "ente_senza_pec"]
+
+class CampagnaRiga(models.Model):
+    ESITI = _CAMPAGNARIGA_ESITI
+    campagna = _fk(Campagna, related_name="righe")
+    numero_riga = models.IntegerField()
+    ente = _fk("aco_enti.Ente", null=True)
+    codice_ipa_origine = models.TextField()
+    variabili = models.JSONField()
+    esito_validazione = models.TextField()
+    pratica = models.OneToOneField("Pratica", on_delete=P, null=True, blank=True, related_name="riga")
+
+    class Meta:
+        db_table = "campagna_riga"
+        constraints = [
+            _in("esito_validazione", _CAMPAGNARIGA_ESITI, "campagna_riga_esito"),
+            models.UniqueConstraint(fields=["campagna", "numero_riga"], name="ux_campagna_riga_numero"),
+            models.UniqueConstraint(fields=["campagna", "ente"], condition=Q(esito_validazione="ok"),
+                                    name="ux_campagna_riga_ente_ok"),
+        ]
+        indexes = [models.Index(fields=["campagna", "ente"], name="ix_campagna_riga_ente")]
+
+
+# ---------------------------------------------------------------- 5.6 pratiche
+
+_STATI_CON_CONSEGNA = ["consegnata", "in_attesa_risposta", "sospesa_controinteressati", "sollecitata",
+                       "riesame_da_decidere", "riesame_inviato", "potere_sostitutivo", "difensore_civico",
+                       "escalation_da_decidere"]
+
+
+
+class Pratica(models.Model):
+    """Due assi: stato ed esito (03 § 3). Lo stato cambia solo con transizioni.transita (PRA-R01)."""
+    codice = models.TextField(unique=True)
+    campagna = _fk(Campagna, null=True, related_name="pratiche")
+    ente = _fk("aco_enti.Ente", related_name="pratiche")
+    richiedente = _fk(Richiedente, related_name="pratiche")
+    casella = _fk(CasellaPec)
+    template_versione = _fk(TemplateVersione)
+    tipo_accesso = models.TextField()
+    oggetto = models.TextField()
+    variabili = models.JSONField()
+    recapito = _fk(EnteRecapito, null=True)
+    pec_destinatario = models.TextField(db_collation="NOCASE")
+    motivo_instradamento = models.TextField()
+    pdf_blob = _blob("pdf_blob")
+    stato = models.TextField(default="bozza")
+    esito = models.TextField(null=True, blank=True)
+    esito_parziale = models.TextField(null=True, blank=True)
+    stato_precedente = models.TextField(null=True, blank=True)
+    richiede_revisione = models.BooleanField(default=False)
+    data_consegna = models.DateTimeField(null=True, blank=True)
+    creata_il = models.DateTimeField()
+    chiusa_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "pratica"
+        constraints = [
+            _in("tipo_accesso", ["generalizzato", "semplice"], "pratica_tipo_accesso"),
+            _in("stato", STATI, "pratica_stato"),
+            _in("esito", ESITI, "pratica_esito", null=True),
+            models.CheckConstraint(
+                condition=(Q(stato="chiusa", esito__isnull=False, chiusa_il__isnull=False)
+                           | (~Q(stato="chiusa") & (Q(esito__isnull=True) | Q(chiusa_il__isnull=True)))),
+                name="pratica_chiusa_con_esito"),
+            models.CheckConstraint(condition=~Q(stato__in=_STATI_CON_CONSEGNA) | Q(data_consegna__isnull=False),
+                                   name="pratica_consegna_nota"),
+        ]
+        indexes = [
+            models.Index(fields=["campagna", "stato"], name="ix_pratica_campagna_stato"),
+            models.Index(fields=["ente", "creata_il"], name="ix_pratica_ente"),
+            models.Index(fields=["richiede_revisione"], condition=Q(richiede_revisione=True),
+                         name="ix_pratica_revisione"),
+        ]
+
+    def __str__(self):
+        return self.codice
+
+
+# ---------------------------------------------------------------- 5.7 messaggi e ricevute PEC
+
+_MESSAGGIOPEC_TIPI = ["richiesta", "sollecito", "riesame", "istanza_potere_sostitutivo", "riformulazione",
+                      "segnalazione_anac", "risposta_ente", "posta_ordinaria", "non_riconosciuto"]
+_MESSAGGIOPEC_STATI_PEC = ["in_coda", "inviato", "accettato", "non_accettato", "consegnato",
+                           "preavviso_mancata_consegna", "mancata_consegna", "virus", "senza_ricevuta_24h",
+                           "ricevuto"]
+_MESSAGGIOPEC_FIRME = ["valida", "non_valida", "assente", "non_verificata"]
+
+
+class MessaggioPec(models.Model):
+    TIPI = _MESSAGGIOPEC_TIPI
+    STATI_PEC = _MESSAGGIOPEC_STATI_PEC
+    FIRME = _MESSAGGIOPEC_FIRME
+    pratica = _fk(Pratica, null=True, related_name="messaggi")
+    casella = _fk(CasellaPec, related_name="messaggi")
+    direzione = models.TextField()
+    tipo = models.TextField()
+    message_id = models.TextField(null=True, blank=True)
+    chiave_entrata = models.TextField(null=True, blank=True)
+    tentativo = models.IntegerField(default=1)
+    da = models.TextField(db_collation="NOCASE")
+    a = models.TextField(db_collation="NOCASE")
+    oggetto = models.TextField()
+    eml_blob = _blob("eml_blob")
+    postacert_blob = _blob("postacert_blob")
+    stato_pec = models.TextField()
+    firma_gestore = models.TextField(null=True, blank=True)
+    inviato_il = models.DateTimeField(null=True, blank=True)
+    ricevuto_il = models.DateTimeField(null=True, blank=True)
+    imap_uid = models.IntegerField(null=True, blank=True)
+
+    class Meta:
+        db_table = "messaggio_pec"
+        constraints = [
+            _in("direzione", ["uscita", "entrata"], "messaggio_direzione"),
+            _in("tipo", _MESSAGGIOPEC_TIPI, "messaggio_tipo"),
+            _in("stato_pec", _MESSAGGIOPEC_STATI_PEC, "messaggio_stato_pec"),
+            _in("firma_gestore", _MESSAGGIOPEC_FIRME, "messaggio_firma", null=True),
+            models.CheckConstraint(condition=Q(direzione="uscita", message_id__isnull=False)
+                                   | Q(direzione="entrata", chiave_entrata__isnull=False),
+                                   name="messaggio_chiave"),
+            models.UniqueConstraint(fields=["casella", "direzione", "message_id"], name="ux_messaggio_message_id"),
+            models.UniqueConstraint(fields=["casella", "chiave_entrata"], name="ux_messaggio_chiave_entrata"),
+        ]
+        indexes = [
+            models.Index(fields=["pratica", "direzione", "tipo"], name="ix_messaggio_pratica"),
+            models.Index(fields=["stato_pec", "inviato_il"], condition=Q(direzione="uscita"),
+                         name="ix_messaggio_attesa"),
+        ]
+
+
+_RICEVUTAPEC_TIPI = ["accettazione", "non-accettazione", "presa-in-carico", "avvenuta-consegna",
+    "errore-consegna", "preavviso-errore-consegna", "rilevazione-virus"]
+
+class RicevutaPec(models.Model):
+    TIPI = _RICEVUTAPEC_TIPI
+    messaggio = _fk(MessaggioPec, null=True, related_name="ricevute")
+    casella = _fk(CasellaPec)
+    tipo = models.TextField()
+    riferimento_message_id = models.TextField()
+    identificativo_pec = models.TextField()
+    gestore_emittente = models.TextField(null=True, blank=True)
+    data_certificata = models.DateTimeField()
+    consegna = models.TextField(null=True, blank=True, db_collation="NOCASE")
+    errore = models.TextField(null=True, blank=True)
+    errore_esteso = models.TextField(null=True, blank=True)
+    tipo_ricevuta = models.TextField(null=True, blank=True)
+    eml_blob = _blob("eml_blob", null=False)
+    daticert_blob = _blob("daticert_blob", null=False)
+    firma_gestore = models.TextField()
+    ricevuta_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "ricevuta_pec"
+        constraints = [
+            _in("tipo", _RICEVUTAPEC_TIPI, "ricevuta_tipo"),
+            _in("tipo_ricevuta", ["completa", "breve", "sintetica"], "ricevuta_tipo_ricevuta", null=True),
+            _in("firma_gestore", MessaggioPec.FIRME, "ricevuta_firma"),
+            models.UniqueConstraint(fields=["casella", "identificativo_pec", "tipo"], name="ux_ricevuta_pec"),
+        ]
+        indexes = [models.Index(fields=["riferimento_message_id"], name="ix_ricevuta_rif")]
+
+
+# ---------------------------------------------------------------- 5.8 scadenze
+
+_SCADENZA_TIPI = ["risposta_ente", "sollecito", "riesame_rpct", "potere_sostitutivo", "ricorso_tar",
+    "difensore_civico", "controllo_registro_accessi"]
+
+class Scadenza(models.Model):
+    TIPI = _SCADENZA_TIPI
+    pratica = _fk(Pratica, related_name="scadenze")
+    tipo = models.TextField()
+    chi_agisce = models.TextField()
+    data_inizio = models.DateField()
+    giorni = models.IntegerField()
+    giorni_sospensione = models.IntegerField(default=0)
+    scade_il = models.DateField()
+    regola = models.TextField()
+    stima = models.BooleanField(default=False)
+    stato = models.TextField(default="aperta")
+    sostituita_da = _fk("self", null=True, db_column="sostituita_da")
+
+    class Meta:
+        db_table = "scadenza"
+        constraints = [
+            _in("tipo", _SCADENZA_TIPI, "scadenza_tipo"),
+            _in("chi_agisce", ["ente", "rpct", "utente", "sistema"], "scadenza_chi"),
+            _in("stato", ["aperta", "rispettata", "superata", "annullata", "sostituita"], "scadenza_stato"),
+        ]
+        indexes = [models.Index(fields=["scade_il"], condition=Q(stato="aperta"), name="ix_scadenza_aperte")]
+
+
+class Festivita(models.Model):
+    data = models.DateField(primary_key=True)
+    nome = models.TextField()
+    ambito = models.TextField(default="nazionale")
+
+    class Meta:
+        db_table = "festivita"
+
+
+# ---------------------------------------------------------------- 5.9 documenti ricevuti
+
+class DocumentoRicevuto(models.Model):
+    """Allegati e link delle risposte (DOC-R01)."""
+    pratica = _fk(Pratica, related_name="documenti")
+    messaggio = _fk(MessaggioPec, null=True, related_name="allegati")
+    tipo = models.TextField()
+    blob = _blob("blob_sha256")
+    url = models.TextField(null=True, blank=True)
+    nome_file = models.TextField(null=True, blank=True)
+    oscuramento = models.TextField(default="da_fare")
+    blob_oscurato = _blob("blob_oscurato")
+    pubblico = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "documento_ricevuto"
+        constraints = [
+            _in("tipo", ["allegato", "link"], "documento_tipo"),
+            _in("oscuramento", ["da_fare", "non_serve", "fatto", "non_pubblicabile"], "documento_oscuramento"),
+            models.CheckConstraint(condition=Q(tipo="allegato", blob__isnull=False)
+                                   | Q(tipo="link", url__isnull=False), name="documento_contenuto"),
+            models.CheckConstraint(condition=Q(pubblico=False) | Q(oscuramento__in=["non_serve", "fatto"]),
+                                   name="documento_pubblico_oscurato"),
+        ]
+        indexes = [models.Index(fields=["pratica"], name="ix_documento_pratica")]
+
+
+# ---------------------------------------------------------------- 6 slot di invio
+
+class SlotInvio(models.Model):
+    """Vincolo cardine: 1 richiesta ogni N giorni per ente (LIM-R01..R05), nei trigger."""
+    ente = _fk("aco_enti.Ente", related_name="slot")
+    giorno = models.DateField()
+    pratica = _fk(Pratica, related_name="slot")
+    pec_norm = models.TextField()
+    messaggio = models.OneToOneField(MessaggioPec, on_delete=P, null=True, blank=True, related_name="slot")
+    stato = models.TextField(default="prenotato")
+    prenotato_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "slot_invio"
+        constraints = [_in("stato", ["prenotato", "usato", "non_partito", "fallito_consegna"], "slot_stato")]
+        indexes = [
+            models.Index(fields=["ente", "giorno"], name="ix_slot_ente_giorno"),
+            models.Index(fields=["pec_norm", "giorno"], name="ix_slot_pec_giorno"),
+        ]
