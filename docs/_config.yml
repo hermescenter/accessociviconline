@@ -1,4 +1,13 @@
 title: Accesso Civico Online
-description: Richieste di accesso civico generalizzato via PEC, singole e in campagne, trasparenti e rispettose degli enti
-theme: jekyll-theme-cayman
-lang: it
+description: "Piattaforma libera per le richieste di accesso civico generalizzato (FOIA) via PEC, singole e in campagne: termini di legge, solleciti, riesame, dashboard e open data, con limiti di invio che rispettano gli enti."
+url: https://hermescenter.github.io
+baseurl: /accessociviconline
+lang: it_IT
+telegram: https://t.me/+AxGZs3Ul8OYxMWI0
+repo: https://github.com/hermescenter/accessociviconline
+plugins:
+  - jekyll-sitemap
+exclude: [mockup/README.md]
+defaults:
+  - scope: {path: ""}
+    values: {layout: default}

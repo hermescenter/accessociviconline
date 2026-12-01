@@ -1,4 +1,5 @@
 ---
+description: "Modello del PDF di richiesta di accesso civico generalizzato inviato via PEC da Accesso Civico Online, basato sul modulo che URP e RPCT conoscono."
 title: Modello di richiesta
 ---
 

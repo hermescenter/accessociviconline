@@ -32,4 +32,4 @@ Nasce dalle esigenze del progetto [analisi-spesa-ict](https://github.com/mxmap-i
 
 ## Licenza
 
-Codice: EUPL-1.2 (proposta, vedi DECISIONI.md). Documentazione e dati: CC BY 4.0.
+Codice: **AGPL-3.0** ([LICENSE](LICENSE)). Documentazione e dati: CC BY 4.0.

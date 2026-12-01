@@ -1,0 +1,15 @@
+# Accesso Civico Online
+
+> Piattaforma libera (AGPL-3.0) per gestire richieste di accesso civico generalizzato (FOIA italiano, art. 5 c. 2 d.lgs. 33/2013) via PEC, singole o in campagne: termini di legge, solleciti, riesame dell'RPCT, segnalazioni ad ANAC, interpretazione delle risposte con LLM, dashboard, open data, API e bot Telegram. Stato: progettazione (v0.1, dicembre 2026); nessuna richiesta inviata. Limite: al massimo una richiesta a settimana per ente.
+
+## Documenti
+- [Specifica funzionale](https://hermescenter.github.io/accessociviconline/specifica.html): attori, oggetti, stati PEC, workflow legale, LLM, API, architettura (Python + SQLite)
+- [Analisi legale](https://hermescenter.github.io/accessociviconline/legale/analisi.html): richieste massive, Circolare FOIA 2/2017, Linee guida ANAC 1309/2016, giurisprudenza
+- [Politica di invio](https://hermescenter.github.io/accessociviconline/limiti-di-invio.html): limiti per ente e per tempo
+- [Modello di richiesta](https://hermescenter.github.io/accessociviconline/legale/modello-richiesta.html): testo del PDF inviato
+- [Roadmap](https://hermescenter.github.io/accessociviconline/roadmap.html)
+- [Prototipo interfacce](https://hermescenter.github.io/accessociviconline/mockup/): dati fittizi
+
+## Contatti
+- [Repository](https://github.com/hermescenter/accessociviconline)
+- [Chat Telegram](https://t.me/+AxGZs3Ul8OYxMWI0)

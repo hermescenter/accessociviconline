@@ -1,0 +1,30 @@
+---
+title: Accesso Civico Online
+description: "Piattaforma libera per le richieste di accesso civico generalizzato (FOIA) via PEC, singole e in campagne: termini di legge, solleciti, riesame dell'RPCT, dashboard e open data, con al massimo una richiesta a settimana per ente."
+---
+<main id="contenuto">
+<section class="aco-hero"><div class="container"><div class="row align-items-center"><div class="col-lg-8">
+<span class="aco-stato">In progettazione · v0.1</span>
+<h1 class="mt-3">Il diritto di sapere, una PEC alla volta.</h1>
+<p>Accesso Civico Online gestisce le richieste di accesso civico generalizzato via PEC: dalla singola istanza alle campagne su migliaia di enti, con i termini di legge, i solleciti, il riesame dell'RPCT e tutto tracciato in modo trasparente.</p>
+<div class="d-flex flex-wrap gap-2 mt-4"><a class="btn btn-light" href="{{ '/specifica.html' | relative_url }}">Leggi la specifica</a><a class="btn btn-outline-light" href="{{ '/mockup/' | relative_url }}">Guarda il prototipo</a><a class="btn btn-outline-light" href="{{ site.telegram }}">Entra nella chat</a></div>
+</div><div class="col-lg-4 d-none d-lg-block text-center"><img src="{{ '/assets/logo.svg' | relative_url }}" alt="" width="220" height="220" style="filter:drop-shadow(0 10px 30px rgba(0,0,0,.25))"></div></div></div></section>
+
+<section class="aco-sezione"><div class="container"><h2 class="h3 mb-4">Cosa fa</h2><div class="row g-3">
+{% assign f = "✉|Solo PEC|Invio, ricevute di accettazione e consegna, sbustamento e verifica delle firme, allarmi sulle anomalie.;⏱|Termini di legge|30 giorni, sollecito, riesame all'RPCT entro 20 giorni, segnalazione ad ANAC: ogni scadenza calcolata e ricordata.;🗂|Campagne|Da una richiesta a decine di migliaia: caricamento da elenco, prova a secco, calendario, sospensione automatica.;🤖|Risposte comprese|Un modello linguistico, remoto o locale, classifica documenti, chiarimenti e dinieghi; i casi critici li rivede una persona.;🏛|L'ufficio giusto|Per ogni ente: ufficio per l'accesso civico, URP, modulo preferito, registro degli accessi. Open data e dashboard.;🔎|Trasparenza|Campagne pubbliche con log, documenti scaricabili, API e bot Telegram." | split: ";" %}
+{% for x in f %}{% assign c = x | split: "|" %}<div class="col-12 col-md-6 col-lg-4"><div class="aco-card"><div class="aco-icona" aria-hidden="true">{{ c[0] }}</div><h3>{{ c[1] }}</h3><p class="mb-0">{{ c[2] }}</p></div></div>{% endfor %}
+</div></div></section>
+
+<section class="aco-sezione aco-grigio"><div class="container"><div class="row g-4 align-items-center"><div class="col-lg-6">
+<h2 class="h3">Rispetto per gli enti, per scelta</h2>
+<p>Ogni ente riceve <b>al massimo una richiesta a settimana</b> dalla piattaforma, con pochi documenti individuati e la stima del carico. Chiediamo sempre, quando possibile, di <b>pubblicare il documento</b> e indicarne il link: è la risposta più semplice per l'ente e utile a tutti.</p>
+<a href="{{ '/limiti-di-invio.html' | relative_url }}">Leggi la politica di invio →</a></div>
+<div class="col-lg-6"><div class="aco-card"><h3>Perché non è una «richiesta massiva»</h3><p class="mb-2">Il limite delle linee guida ANAC e della Circolare FOIA 2/2017 riguarda il <b>carico sul singolo ente</b>. Una richiesta piccola e precisa a ciascun ente resta una richiesta ordinaria, anche se gli enti sono migliaia.</p><a href="{{ '/legale/analisi.html' | relative_url }}">Analisi legale →</a></div></div></div></div></section>
+
+<section class="aco-sezione"><div class="container"><h2 class="h3 mb-4">Documenti per la revisione</h2><div class="row g-3">
+{% assign dd = "Specifica funzionale|/specifica.html|Attori, stati PEC, workflow legale, LLM, API, notifiche.;Analisi legale|/legale/analisi.html|Norme, circolari e giurisprudenza sul FOIA su larga scala.;Politica di invio|/limiti-di-invio.html|I limiti pubblici e non negoziabili.;Modello di richiesta|/legale/modello-richiesta.html|Il PDF unico che riceve l'ente.;Roadmap|/roadmap.html|Fasi e criteri di uscita.;Prototipo|/mockup/|Le schermate, con dati fittizi." | split: ";" %}
+{% for x in dd %}{% assign c = x | split: "|" %}<div class="col-12 col-md-6 col-lg-4"><a class="aco-card d-block text-decoration-none" href="{{ c[1] | relative_url }}"><h3>{{ c[0] }} →</h3><p class="mb-0 text-body">{{ c[2] }}</p></a></div>{% endfor %}
+</div>
+<p class="mt-4 mb-0">Partecipa: <a href="{{ site.telegram }}">chat Telegram</a> · <a href="{{ site.repo }}/issues">issue su GitHub</a> · codice sotto licenza <a href="{{ site.repo }}/blob/main/LICENSE">AGPL-3.0</a>.</p>
+</div></section>
+</main>

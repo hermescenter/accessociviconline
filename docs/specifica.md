@@ -1,4 +1,5 @@
 ---
+description: "Specifica funzionale di Accesso Civico Online: attori, richiedenti, caselle PEC, stati delle ricevute, workflow legale dell'accesso civico generalizzato, segnalazioni ANAC, LLM configurabili, API, Python e SQLite."
 title: Specifica funzionale
 ---
 
@@ -103,20 +104,53 @@ Prodotti: **open data** (CSV/JSON, CC BY) e **dashboard** della mappatura (quant
 - **Privata** (token, ruoli): creare campagne e pratiche, caricare elenchi, approvare, leggere code di revisione, webhook sugli eventi.
 - OpenAPI 3.1 pubblicata; formato degli eventi stabile per l'integrazione con altri progetti.
 
-## 10. Architettura proposta
+## 10. Architettura
 
-| componente | scelta proposta (da valutare) |
+| componente | scelta |
 |---|---|
-| backend e API | Python (FastAPI) + PostgreSQL |
-| code e scheduler | worker con coda su PostgreSQL (niente servizi esterni obbligatori) |
-| PEC | IMAP/SMTP del gestore; parser della busta e verifica S/MIME |
+| linguaggio | **Python** (deciso) |
+| base dati | **SQLite autocontenuto** (deciso): un file per istanza, modalità WAL, nessun server di database; backup = copia del file + archivio |
+| backend e API | Python (FastAPI o simile), OpenAPI 3.1 |
+| code e scheduler | tabelle di coda nello stesso SQLite, un processo worker; nessun servizio esterno obbligatorio |
+| PEC | IMAP/SMTP del gestore; parser della busta (`daticert.xml`) e verifica S/MIME |
 | PDF | template HTML → PDF (WeasyPrint), firma digitale opzionale (PAdES) |
-| LLM | interfaccia astratta: modello remoto o locale |
-| archivio | file content-addressed (sha256), append-only |
-| frontend | web app; pagine pubbliche statiche rigenerate |
-| Telegram | bot API, un bot pubblico per istanza + bot personale |
+| archivio | file content-addressed (sha256), append-only, accanto al file SQLite |
+| frontend | web app server-rendered; pagine pubbliche statiche rigenerate |
+| Telegram | Bot API: un bot pubblico per istanza (campagne pubbliche) + notifiche personali |
 
-Componenti riusabili da valutare prima di scrivere codice: librerie Python per PEC (parsing `daticert.xml`), esperienze FOIA esistenti (es. piattaforme tipo Alaveteli/FragDenStaat per i workflow), strumenti IndicePA.
+### 10.1 Modelli linguistici: fornitori configurabili
+
+L'interpretazione delle risposte (§ 5) passa da un'interfaccia unica `interpreta(messaggio) → JSON` con **fornitori intercambiabili**, scelti per istanza e, se serve, per campagna:
+
+| tipo di fornitore | esempi | note |
+|---|---|---|
+| **API compatibile OpenAI** (`/v1/chat/completions`) | qualunque servizio che espone questa interfaccia, inclusi gateway e router | `base_url`, `api_key`, `model` in configurazione |
+| **modello locale** | server locali che espongono la stessa interfaccia (es. Ollama, llama.cpp server, vLLM) | nessun dato esce dalla macchina; scelta consigliata per risposte con dati personali |
+| **abbonamento via riga di comando** | strumenti CLI degli assistenti in abbonamento, invocati in modalità non interattiva con il prompt e il messaggio su stdin, output JSON | usa i token inclusi nell'abbonamento dell'operatore; coda lenta, adatta a volumi bassi e alla revisione |
+
+Per ogni chiamata si registrano fornitore, modello, versione delle istruzioni, hash dell'input e output (riproducibilità e confronto tra fornitori). Ordine di ripiego configurabile (es. locale → API → CLI). Un campione di risposte è classificato da due fornitori per misurare l'accordo.
+
+Esempio di configurazione:
+
+```yaml
+llm:
+  ordine: [locale, api, abbonamento]
+  locale:      {tipo: openai_compatibile, base_url: "http://127.0.0.1:11434/v1", model: "qwen2.5:14b"}
+  api:         {tipo: openai_compatibile, base_url: "https://api.esempio.ai/v1", api_key_env: ACO_LLM_KEY, model: "modello-x"}
+  abbonamento: {tipo: cli, comando: ["assistente-cli", "-p", "--output-format", "json"], timeout_s: 180}
+  revisione_umana_sotto_confidenza: 0.8
+```
+
+### 10.2 Segnalazioni ad ANAC
+
+La segnalazione ad ANAC è l'ultimo passo del workflow (§ 4.2) e **non parte mai in automatico**:
+
+1. **Quando si propone**: (a) silenzio dell'ente **e** del RPCT dopo il riesame; (b) diniego confermato dal RPCT senza motivazione sui criteri dell'art. 5-bis; (c) inadempienze di sistema emerse nella pratica: ufficio per l'accesso civico non indicato, registro degli accessi assente, dati obbligatori non pubblicati (art. 45 d.lgs. 33/2013, vigilanza ANAC sulla trasparenza).
+2. **Contenuto**: fatti, cronologia con le ricevute PEC (sha256), richiesta, risposte, riesame, inadempienze riscontrate, richiesta di intervento; **RPCT dell'ente in copia**.
+3. **Invio**: via PEC al protocollo ANAC (o al canale indicato da ANAC per le segnalazioni), dalla casella del richiedente.
+4. **Approvazione**: operatore + revisore legale; ogni segnalazione ha il suo template versionato.
+5. **Aggregazione**: per le campagne, le inadempienze di sistema dello stesso tipo possono confluire in **una segnalazione cumulativa** con l'elenco degli enti, invece di migliaia di segnalazioni singole (meno carico anche per ANAC).
+6. **Misure**: segnalazioni inviate, risposte di ANAC, esiti, tempi.
 
 ## 11. Requisiti non funzionali
 

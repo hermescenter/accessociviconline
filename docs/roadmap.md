@@ -1,4 +1,5 @@
 ---
+description: "Roadmap di Accesso Civico Online: dalla mappatura degli enti al nucleo PEC, alle campagne pubbliche su decine di migliaia di enti."
 title: Roadmap
 ---
 

@@ -1,0 +1,24 @@
+:root{--aco:#0066CC;--aco-scuro:#004d99;--aco-chiaro:#e6f0fa}
+body{font-family:"Titillium Web",system-ui,sans-serif;background:#fff}
+.aco-slim{background:var(--aco-scuro);color:#fff;font-size:.85rem;padding:.35rem 0}.aco-slim a{color:#fff}
+.aco-brand{padding:1rem .75rem}.aco-brand img{flex:none}
+.aco-nome{display:block;font-weight:700;font-size:1.35rem;color:var(--aco);line-height:1.1}
+.aco-motto{display:block;font-size:.9rem;color:#5c6f82}
+.aco-nav{background:var(--aco)}.aco-nav ul{display:flex;gap:.25rem;margin:0;padding:.4rem 0;list-style:none;overflow-x:auto;scrollbar-width:none}
+.aco-nav a{display:block;white-space:nowrap;color:#fff;text-decoration:none;padding:.4rem .7rem;border-radius:4px;font-weight:600;font-size:.95rem}
+.aco-nav a:hover,.aco-nav a[aria-current]{background:rgba(255,255,255,.18)}
+.aco-hero{background:linear-gradient(135deg,var(--aco) 0%,var(--aco-scuro) 100%);color:#fff;padding:2.5rem 0 3rem}
+.aco-hero h1{color:#fff;font-size:2rem;font-weight:700}.aco-hero p{font-size:1.15rem;color:#e6f0fa}
+.aco-hero .btn-light{color:var(--aco);font-weight:700}
+.aco-stato{display:inline-block;background:#fff3cd;color:#664d03;border-radius:4px;padding:.25rem .6rem;font-size:.85rem;font-weight:600}
+.aco-card{border:1px solid #dfe5eb;border-radius:8px;padding:1.25rem;height:100%;background:#fff}
+.aco-card h3{font-size:1.1rem;color:var(--aco)}
+.aco-icona{width:40px;height:40px;border-radius:8px;background:var(--aco-chiaro);color:var(--aco);display:flex;align-items:center;justify-content:center;font-size:1.3rem;margin-bottom:.6rem}
+.aco-sezione{padding:2.5rem 0}.aco-grigio{background:#f5f7fa}
+.aco-testo h1{color:var(--aco);font-size:1.9rem}.aco-testo h2{font-size:1.4rem;margin-top:2rem;color:#17324d}.aco-testo h3{font-size:1.15rem;margin-top:1.4rem}
+.aco-testo table{display:block;overflow-x:auto;width:100%;border-collapse:collapse;margin:1rem 0;font-size:.95rem}
+.aco-testo th,.aco-testo td{border-bottom:1px solid #dfe5eb;padding:.45rem .6rem;vertical-align:top}.aco-testo th{background:#f5f7fa}
+.aco-testo blockquote{border-left:4px solid var(--aco);background:var(--aco-chiaro);padding:.75rem 1rem;margin:1rem 0}
+.aco-testo pre{background:#17324d;color:#fff;padding:1rem;border-radius:6px;overflow-x:auto}
+.aco-foot{background:#17324d;color:#fff}.aco-foot a{color:#fff}
+@media(min-width:992px){.aco-hero{padding:4rem 0 4.5rem}.aco-hero h1{font-size:2.8rem}}
