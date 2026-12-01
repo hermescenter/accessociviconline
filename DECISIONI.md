@@ -40,6 +40,7 @@
 - **2026-12-01 — Open data «accesso civico» come fonte arricchita** (Fabio): contatti e moduli degli enti arrivano dall'open data prodotto dal crawler del monitoraggio trasparenza di analisi-spesa-ict (#87, [specifica](https://analisi-spesa-ict.mxmap.it/progetto/opendata-accesso-civico/)); dipendenza dichiarata e facoltativa, ripiego su IndicePA; nessun crawler degli enti qui all'MVP (spec 06 § 6).
 
 - **2026-12-01 — Oscuramento sui dati noti del mittente** (proposta per Fabio, da sua indicazione): dizionario di varianti dal profilo + corrispondenza approssimata (RapidFuzz) + redazione vera (PyMuPDF); scansioni e foto con OCR a due motori (Tesseract, RapidOCR), riquadri e appiattimento; controllo finale indipendente che blocca la pubblicazione; modelli piccoli solo come extra facoltativi. Da decidere: modalità paranoica di default, extra con PyTorch. Spec 15 v0.2.
+- **2026-12-01 — Ente cessato: solo data di cessazione** (Fabio): per gli enti non più in IndicePA si tiene solo `ente.cessato_il` (NULL = presente); il campo `attivo` è tolto. Perché: la data dice anche quando l'ente è sparito. Spec 01 § 5.3, 06 ENT-R03.
 
 ## Aperte (proposte)
 

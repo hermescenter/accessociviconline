@@ -2,9 +2,9 @@
 """Modello dati degli enti (spec 01 § 5.3, fonte di verità; spec 06 § 2).
 
 Nomi e vincoli seguono lo schema SQL di 01. Due campi in più rispetto a 01, richiesti da 06:
-``fonte`` (indicepa/inipec/manuale) e ``cessato_il`` (data della cessazione, ENT-R03).
-01 usa ``attivo``, 06 usa ``cessato_il``: si tengono entrambi coerenti
-(cessato_il valorizzato <=> attivo=0) finché Fabio non sceglie [da decidere].
+``fonte`` (indicepa/inipec/manuale) e ``cessato_il``.
+Ente cessato: solo la data di cessazione (decisione di Fabio, 1/12/2026). ``cessato_il IS NULL``
+vuol dire ente in IndicePA; non c'è un campo ``attivo``.
 """
 from django.db import models
 from django.db.models import F, Func, Q, Value
@@ -49,7 +49,6 @@ class Ente(models.Model):
     )
     ente_locale_o_regione = models.BooleanField(default=False)
     url_amministrazione_trasparente = models.TextField(null=True, blank=True)
-    attivo = models.BooleanField(default=True)
     aggiornato_da_ipa_il = models.DateTimeField(default=timezone.now)
     # Campi in più (06 § 2)
     sito_url = models.TextField(blank=True, default="")
@@ -65,15 +64,12 @@ class Ente(models.Model):
         ]
         constraints = [
             models.CheckConstraint(condition=Q(ente_locale_o_regione__in=[0, 1]), name="ente_locale_bool"),
-            models.CheckConstraint(condition=Q(attivo__in=[0, 1]), name="ente_attivo_bool"),
-            models.CheckConstraint(condition=Q(attivo=True, cessato_il__isnull=True)
-                                   | Q(attivo=False, cessato_il__isnull=False), name="ente_attivo_coerente"),
         ]
 
     @property
     def instradabile(self) -> bool:
         """G5 (ENT-R05b): solo il domicilio digitale principale di tipo PEC."""
-        return bool(self.pec_istituzionale) and self.pec_tipo.lower() == "pec" and self.attivo
+        return bool(self.pec_istituzionale) and self.pec_tipo.lower() == "pec" and self.cessato_il is None
 
     def __str__(self):
         return f"{self.codice_ipa} {self.denominazione}"

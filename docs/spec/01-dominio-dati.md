@@ -28,7 +28,7 @@ Decisioni fisse che questa sezione rispetta:
 | JSON | `TEXT CHECK (json_valid(x))`; si interroga con `json_extract` |
 | hash | `TEXT` di 64 caratteri esadecimali minuscoli: `CHECK (length(x)=64 AND x NOT GLOB '*[^0-9a-f]*')` |
 | denaro | non serve: l'accesso civico via PEC è gratuito. Una richiesta di pagamento dell'ente si registra come evento (E11), con l'importo in centesimi nel `dati` dell'evento |
-| cancellazione | nessuna `DELETE` sulle tabelle di dominio. Si usa `stato`/`attivo`. Unica eccezione: i dati personali per obbligo GDPR (§ 9) |
+| cancellazione | nessuna `DELETE` sulle tabelle di dominio. Si usa `stato`/`attivo` (per `ente`: `cessato_il`). Unica eccezione: i dati personali per obbligo GDPR (§ 9) |
 
 **Codici stabili** (esempi):
 
@@ -256,7 +256,7 @@ CREATE TABLE ente (
   dominio_pec     TEXT GENERATED ALWAYS AS (lower(substr(pec_istituzionale, instr(pec_istituzionale,'@')+1))) STORED,
   ente_locale_o_regione INTEGER NOT NULL DEFAULT 0 CHECK (ente_locale_o_regione IN (0,1)), -- per il difensore civico
   url_amministrazione_trasparente TEXT,
-  attivo          INTEGER NOT NULL DEFAULT 1 CHECK (attivo IN (0,1)),   -- 0 se sparito da IndicePA; 06 usa cessato_il: il codice tiene entrambi, coerenti [decisione di Fabio]
+  cessato_il      TEXT,                     -- data in cui l'ente è sparito da IndicePA; NULL = presente (decisione di Fabio 1/12/2026: niente campo attivo)
   aggiornato_da_ipa_il TEXT NOT NULL
 );
 CREATE INDEX ix_ente_dominio_pec ON ente(dominio_pec);
@@ -1014,3 +1014,5 @@ CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE 
 **Revisione 1/12/2026 (decisioni G e J, «easy life»).** Tolta ogni cifratura: `blob.cifrato` → `blob.privato`; `richiedente` con `codice_fiscale` e `dati_personali` in chiaro (niente chiave master né `hmac.key`); `firma_autografa` senza `chiave_cifrata`, `nonce`, `id_chiave_master`, con `blob_sha256` e `sha256_png`; GDPR-R01 e RICH-R21/R23 riscritti; `cryptography` tolto dalle librerie di questa sezione (resta in 02 solo per la verifica S/MIME). ANAC-R01 senza 2FA (decisione G).
 
 **Revisione 1/12/2026 (decisioni H e I di Fabio, 1/12/2026).** `casella_pec`: tolti `gestore` e `segreto_rif`; aggiunti host, porta, TLS di SMTP e IMAP, `utente`/`password` (più `smtp_utente`/`imap_utente` facoltativi), `preset` facoltativo, limiti `max_per_minuto`/`max_per_ora`/`max_per_giorno` al posto di `limite_invii_giorno`, `pausa_fino_a`. I conteggi per i limiti si fanno su `messaggio_pec.smtp_iniziato_il` (02 PEC-R05), senza tabella di contatori.
+
+**Revisione 1/12/2026 (ente cessato).** Decisione di Fabio: `ente.attivo` tolto, resta solo `cessato_il` (NULL = ente presente in IndicePA), coerente con 06 ENT-R03.

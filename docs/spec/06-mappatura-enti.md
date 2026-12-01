@@ -28,7 +28,7 @@ description: "Import di IndicePA, crawler rispettoso della sezione Accesso civic
 
 - **ENT-R01** Il comando `manage.py importa_indicepa` scarica i file open data, salva l'originale nell'archivio content-addressed (sha256) e registra fonte, URL, data, sha256 nella tabella `import_fonte`.
 - **ENT-R02** Upsert idempotente per `codice_ipa` (chiave naturale degli enti IPA; la chiave primaria interna è un `id` surrogato, vedi modello dati). Rieseguire lo stesso file non cambia nulla (nessuna riga di storico nuova).
-- **ENT-R03** Ogni cambio di campo rilevante (PEC, denominazione, sito, categoria) genera una riga in `ente_storico` (campo, vecchio, nuovo, import_id). Gli enti spariti da IndicePA vengono marcati `cessato_il`, mai cancellati.
+- **ENT-R03** Ogni cambio di campo rilevante (PEC, denominazione, sito, categoria) genera una riga in `ente_storico` (campo, vecchio, nuovo, import_id). Gli enti spariti da IndicePA vengono marcati `cessato_il`, mai cancellati. È l'unico indicatore: non esiste un campo `attivo`, un ente è presente se `cessato_il IS NULL` (decisione di Fabio, 1/12/2026: la data dice anche quando l'ente è sparito); se ricompare, `cessato_il` torna NULL e il cambio va in `ente_storico`.
 - **ENT-R03b** Guardia contro file difettosi: se in un import sparisce più del 2 % degli enti attivi (parametro `ipa_max_spariti`, valore proposto), l'import si annulla per intero (transazione), nessun ente viene cessato e l'amministratore riceve un avviso. Se IndicePA pubblica un dataset degli enti cessati [da verificare], le cessazioni si prendono da lì e la sola scomparsa dal file non basta. Test: file troncato al 50 % → nessun `cessato_il` scritto, `import_fonte.esito=annullato`.
 - **ENT-R04** Le UO con PEC propria si importano in `unita_organizzativa` (ente, codice UO, nome, PEC). Servono a riconoscere l'URP o l'ufficio accesso civico per nome (§ 4).
 - **ENT-R04b** Le aree organizzative omogenee (AOO) si importano in `aoo` (ente, codice AOO, nome, PEC). Il protocollo informatico è organizzato per AOO, ognuna con la sua casella: un ente con più AOO (ASL, università, ministeri) non va instradato su una PEC qualunque (regola G4b, § 4).
@@ -204,3 +204,5 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 - **ENT-R61.** Gli strumenti MCP pubblici espongono la ricerca degli enti e delle PEC in sola lettura (13 § 6.1).
 
 **Ruoli (decisione E del 1/12/2026).** Esistono solo `utente` e `amministratore` (01 § 2, 07 § 5.2). Dove questa sezione nomina `operatore` si legge **proprietario della campagna** (chi l'ha creata) o, fuori dalle campagne, il titolare della pratica; dove nomina `revisore_legale` si legge **proprietario della campagna** (approvazione di template, riesami e segnalazione ANAC).
+
+**Revisione 1/12/2026 (ente cessato).** Decisione di Fabio: per gli enti non più in IndicePA si tiene solo `cessato_il` (ENT-R03); tolto `ente.attivo` da 01 § 5.3 e dal codice (migrazione `aco_enti 0002`).

@@ -57,7 +57,7 @@ def test_storico_e_cessazione():
     s = EnteStorico.objects.get(campo="pec_istituzionale")
     assert (s.valore_prima, s.valore_dopo) == ("protocollo@pec.esempio.it", "nuova@pec.esempio.it")
     asl = Ente.objects.get(codice_ipa="asl_x04")
-    assert asl.cessato_il is not None and not asl.attivo and not asl.instradabile
+    assert asl.cessato_il is not None and not asl.instradabile
     importa(str(FILE))  # ricompare: riattivato
     assert Ente.objects.get(codice_ipa="asl_x04").cessato_il is None
 
@@ -175,10 +175,13 @@ def test_schema_ente_come_spec_01():
     from django.db import connection
 
     with connection.cursor() as c:
-        colonne = {col.name for col in connection.introspection.get_table_description(c, "ente")}
-        indici = connection.introspection.get_constraints(c, "ente")
+        # PRAGMA invece di get_table_description: l'introspezione di Django (5.2) spezza male
+        # il CHECK finale «IN (0, 1)» quando c'è una colonna con COLLATE
+        colonne = {r[1] for r in c.execute("PRAGMA table_xinfo(ente)").fetchall()}
+        indici = {r[1] for r in c.execute("PRAGMA index_list(ente)").fetchall()}
     assert {"codice_fiscale", "categoria_ipa", "comune_istat", "pec_istituzionale", "dominio_pec",
-            "url_amministrazione_trasparente", "attivo", "aggiornato_da_ipa_il"} <= colonne
+            "url_amministrazione_trasparente", "cessato_il", "aggiornato_da_ipa_il"} <= colonne
+    assert "attivo" not in colonne  # decisione di Fabio 1/12/2026: solo cessato_il
     assert {"ix_ente_dominio_pec", "ix_ente_regione"} <= set(indici)
     e = Ente.objects.create(codice_ipa="c_y", denominazione="Y", pec_istituzionale="Prot@PEC.Esempio.IT")
     e.refresh_from_db()

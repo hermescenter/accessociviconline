@@ -179,7 +179,7 @@ def _applica(righe: list[dict], imp: ImportFonte) -> None:
     ora = timezone.now()
     # Tutti gli enti con quel codice, di qualunque fonte: codice_ipa è unico su tutta la tabella
     esistenti = {e.codice_ipa: e for e in Ente.objects.all()}
-    n_attivi = sum(1 for e in esistenti.values() if e.fonte == "indicepa" and e.attivo)
+    n_attivi = sum(1 for e in esistenti.values() if e.fonte == "indicepa" and e.cessato_il is None)
     visti = set()
     for v in righe:
         cod = v.pop("codice_ipa")
@@ -190,14 +190,14 @@ def _applica(righe: list[dict], imp: ImportFonte) -> None:
             continue
         # Un ente manuale/INI-PEC che compare in IndicePA passa a fonte indicepa (IPA è la fonte primaria)
         cambi = [(c, getattr(e, c) or "", v[c]) for c in CAMPI_STORICI if (getattr(e, c) or "") != v[c]]
-        riattivato = not e.attivo
+        riattivato = e.cessato_il is not None
         for c, prima, dopo in cambi:
             EnteStorico.objects.create(ente=e, campo=c, valore_prima=prima, valore_dopo=dopo, import_fonte=imp)
             setattr(e, c, dopo)
         if riattivato:
             EnteStorico.objects.create(ente=e, campo="cessato_il", valore_prima=e.cessato_il.isoformat(),
                                        valore_dopo=None, import_fonte=imp)
-            e.cessato_il, e.attivo = None, True
+            e.cessato_il = None
         if e.fonte != "indicepa":
             EnteStorico.objects.create(ente=e, campo="fonte", valore_prima=e.fonte, valore_dopo="indicepa",
                                        import_fonte=imp)
@@ -206,11 +206,11 @@ def _applica(righe: list[dict], imp: ImportFonte) -> None:
         e.aggiornato_da_ipa_il = ora
         e.save()
     da_ipa = [e for e in esistenti.values() if e.fonte == "indicepa" and e.codice_ipa not in visti]
-    spariti = [e for e in da_ipa if e.attivo]
+    spariti = [e for e in da_ipa if e.cessato_il is None]
     if n_attivi and len(spariti) / n_attivi > max_spariti():  # ENT-R03b
         raise _Annullato(f"spariti {len(spariti)} enti su {n_attivi}: import annullato")
     for e in spariti:  # mai cancellati
-        e.cessato_il, e.attivo = ora, False
-        e.save(update_fields=["cessato_il", "attivo"])
+        e.cessato_il = ora
+        e.save(update_fields=["cessato_il"])
         EnteStorico.objects.create(ente=e, campo="cessato_il", valore_prima=None,
                                    valore_dopo=ora.isoformat(), import_fonte=imp)

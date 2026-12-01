@@ -110,7 +110,6 @@ Ordine di costruzione (ogni passo si chiude con i suoi criteri di accettazione p
 - CA-01 completo (dipende dalle tabelle mancanti); verifica dell'installazione pulita su Windows e macOS (solo Linux provato; il blocco di `serve` usa `msvcrt` su Windows, non provato);
 - `config/campi_ipa.yaml` con lo sha256 di un file IndicePA reale (ENT-R04c) e URL del CSV [da verificare]; avviso all'amministratore per import annullato solo nel log (notifiche in M2);
 - cartella predefinita per Windows/macOS (`%LOCALAPPDATA%`, `~/Library/Application Support`) da decidere con 12 § 4;
-- 01 usa `ente.attivo`, 06 usa `cessato_il`: il codice li tiene entrambi, coerenti per vincolo [decisione di Fabio].
 
 MCP nell'MVP: entra in sola lettura perché costa poco (un modulo ≤ 400 righe che chiama le funzioni dell'API, 13 MCP-R03); se il montaggio nell'app Django ASGI [da verificare] o il peso delle dipendenze (11 § 8, punto 3) lo rendono costoso, slitta subito dopo l'MVP senza bloccarlo.
 
