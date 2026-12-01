@@ -1,0 +1,39 @@
+{% extends "web/base.html" %}{% block titolo %}Firma{% endblock %}
+{% block contenuto %}
+{% include "web/guidata/_testa.html" %}
+<h2>Firma</h2>
+<p>La firma va nel riquadro in fondo a ogni PDF. Due vie: una foto della tua firma su carta bianca, oppure una firma generata dal computer.</p>
+{% if attiva %}<p class="alert alert-success">Hai già una firma confermata ({{ attiva.origine }}). Confermandone una nuova, la precedente si cancella.</p>{% endif %}
+{% if anteprima %}
+<section aria-labelledby="titolo-anteprima" class="mb-4">
+  <h3 id="titolo-anteprima">Anteprima</h3>
+  {% if anteprima.origine == "generata" %}<p class="alert alert-warning">{{ avvertenza }}</p>{% endif %}
+  <img class="firma-animata" alt="Anteprima della firma" src="{% url 'web:anteprima_firma' %}?origine={{ anteprima.origine }}&amp;colore={{ anteprima.colore }}{% if anteprima.font %}&amp;font={{ anteprima.font }}&amp;seme={{ anteprima.seme }}{% endif %}">
+  {% for a in avvisi %}<p class="text-warning">Avviso: {{ a }}</p>{% endfor %}
+  <form method="post" class="mt-2">{% csrf_token %}
+    <input type="hidden" name="origine" value="{{ anteprima.origine }}"><input type="hidden" name="colore" value="{{ anteprima.colore }}">
+    {% if anteprima.font %}<input type="hidden" name="font" value="{{ anteprima.font }}"><input type="hidden" name="seme" value="{{ anteprima.seme }}">{% endif %}
+    <button class="btn btn-primary" name="azione" value="conferma">Conferma questa firma</button>
+    {% if anteprima.origine == "generata" %}<button class="btn btn-outline-primary" name="azione" value="genera" onclick="this.form.seme.value=''">Un'altra variante</button>{% endif %}
+  </form>
+</section>
+{% endif %}
+<div class="row">
+  <div class="col-12 col-md-6 mb-4">
+    <h3>Foto della firma</h3>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      {% with form=foto %}{% include "web/_form.html" %}{% endwith %}
+      <input type="hidden" name="origine" value="foto">
+      <button class="btn btn-outline-primary" name="azione" value="carica_foto">Carica e mostra</button>
+    </form>
+  </div>
+  <div class="col-12 col-md-6 mb-4">
+    <h3>Firma generata</h3>
+    <form method="post">{% csrf_token %}
+      {% with form=generata %}{% include "web/_form.html" %}{% endwith %}
+      <input type="hidden" name="origine" value="generata">
+      <button class="btn btn-outline-primary" name="azione" value="genera">Genera e mostra</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

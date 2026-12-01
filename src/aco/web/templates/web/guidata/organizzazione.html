@@ -1,0 +1,12 @@
+{% extends "web/base.html" %}{% block titolo %}Organizzazione{% endblock %}
+{% block contenuto %}
+{% include "web/guidata/_testa.html" %}
+<h2>Persona giuridica (facoltativa)</h2>
+<p>Se chiedi a nome di un'associazione, un'impresa o una testata, collegala qui e indica il tuo rapporto. Le richieste la citeranno; serve la delega se non sei il legale rappresentante.</p>
+{% if collegate %}<p>Già collegate: {% for c in collegate %}{{ c.persona_giuridica.denominazione }} ({{ c.rapporto }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" style="max-width:36rem">{% csrf_token %}
+{% include "web/_form.html" %}
+<button class="btn btn-primary">Collega e continua</button>
+</form>
+<form method="post" class="mt-2">{% csrf_token %}<button class="btn btn-link" name="salta" value="1">Chiedo solo come persona fisica: salta</button></form>
+{% endblock %}

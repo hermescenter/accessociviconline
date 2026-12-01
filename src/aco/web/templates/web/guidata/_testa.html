@@ -1,0 +1,4 @@
+<h1>Primo avvio</h1>
+<ol class="passi" aria-label="Passi della procedura">
+{% for k, nome, fatto in passi %}<li class="{% if k == passo %}attivo{% elif fatto %}fatto{% endif %}"{% if k == passo %} aria-current="step"{% endif %}>{% if user.is_authenticated %}<a href="{% url 'web:guidata' k %}" style="color:inherit">{{ forloop.counter }}. {{ nome }}</a>{% else %}{{ forloop.counter }}. {{ nome }}{% endif %}</li>{% endfor %}
+</ol>

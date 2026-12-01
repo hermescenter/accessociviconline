@@ -1,0 +1,10 @@
+{% extends "web/base.html" %}{% block titolo %}Anagrafica{% endblock %}
+{% block contenuto %}
+{% include "web/guidata/_testa.html" %}
+<h2>Anagrafica</h2>
+<p>Questi dati finiscono nelle richieste</p>
+<form method="post" enctype="multipart/form-data" style="max-width:36rem">{% csrf_token %}
+{% include "web/_form.html" %}
+<button class="btn btn-primary"> servono all'ente per identificarti (art. 5 d.lgs. 33/2013).:Salva e continua</button>
+</form>
+{% endblock %}

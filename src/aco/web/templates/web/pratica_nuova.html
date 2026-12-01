@@ -1,0 +1,6 @@
+{% extends "web/base.html" %}{% block titolo %}Nuova richiesta{% endblock %}
+{% block contenuto %}
+<h1>Nuova richiesta</h1>
+<p>Si crea in bozza: dopo vedi l'anteprima del PDF e confermi l'invio.</p>
+<form method="post" style="max-width:36rem">{% csrf_token %}{% include "web/_form.html" %}<button class="btn btn-primary">Crea la bozza</button></form>
+{% endblock %}

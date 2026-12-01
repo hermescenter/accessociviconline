@@ -12,7 +12,6 @@ candidate; i messaggi «da smistare» con candidati restano (servono alla revisi
 import logging
 from datetime import datetime, timedelta, timezone
 
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 
@@ -25,7 +24,9 @@ ATTESA = timedelta(hours=24)
 
 
 def attiva() -> bool:
-    return bool(settings.CONF.cancella_posta_estranea)
+    from aco.core.impostazioni import interruttore
+
+    return interruttore("cancella_posta_estranea")  # spenta di default; anche dall'interfaccia (M5)
 
 
 def _con_candidati(m) -> bool:

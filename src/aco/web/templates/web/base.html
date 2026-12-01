@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titolo %}Accesso Civico Online{% endblock %} · Accesso Civico Online</title>
+<link rel="stylesheet" href="{{ css_url }}">
+<style>
+  body{font-family:"Titillium Web",system-ui,sans-serif;background:#fff;color:#1a1a1a}
+  main{max-width:960px;margin:0 auto;padding:1rem}
+  .tabella-scorre{overflow-x:auto}
+  .firma-animata{background:#fff;border:1px solid #ccc;max-width:100%;animation:scrivi 1.8s ease-out both}
+  @keyframes scrivi{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+  @media (prefers-reduced-motion: reduce){.firma-animata{animation:none}}
+  .passi{display:flex;flex-wrap:wrap;gap:.25rem;list-style:none;padding:0}
+  .passi li{padding:.2rem .6rem;border-radius:1rem;background:#eef;font-size:.9rem}
+  .passi li.attivo{background:#06c;color:#fff}.passi li.fatto{background:#cfe8d6}
+  pre.testo{white-space:pre-wrap;background:#f6f6f6;padding:.75rem;max-height:30rem;overflow:auto}
+</style>
+</head>
+<body>
+<a class="visually-hidden-focusable" href="#contenuto">Vai al contenuto</a>
+<header class="it-header-wrapper">
+  <div class="it-header-center-wrapper" style="background:#06c;color:#fff;padding:.75rem 1rem">
+    <div class="d-flex flex-wrap align-items-center justify-content-between" style="max-width:960px;margin:0 auto">
+      <a href="{% if user.is_authenticated %}{% url 'web:cruscotto' %}{% else %}{% url 'web:accesso' %}{% endif %}" style="color:#fff;text-decoration:none;font-size:1.3rem;font-weight:600">Accesso Civico Online</a>
+      {% if user.is_authenticated %}
+      <nav aria-label="Menu principale">
+        <ul class="d-flex flex-wrap gap-3 list-unstyled m-0">
+          <li><a style="color:#fff" href="{% url 'web:pratiche' %}">Pratiche</a></li>
+          <li><a style="color:#fff" href="{% url 'web:campagne' %}">Campagne</a></li>
+          <li><a style="color:#fff" href="{% url 'web:revisioni' %}">Da rivedere</a></li>
+          <li><a style="color:#fff" href="{% url 'web:impostazioni' %}">Impostazioni</a></li>
+          <li><form method="post" action="{% url 'web:uscita' %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-light py-0">Esci</button></form></li>
+        </ul>
+      </nav>
+      {% elif server %}
+      <nav aria-label="Menu pubblico"><a style="color:#fff" href="{% url 'web:pub_campagne' %}">Campagne pubbliche</a> · <a style="color:#fff" href="{% url 'web:pub_registro' %}">Registro</a></nav>
+      {% endif %}
+    </div>
+  </div>
+</header>
+<main id="contenuto">
+  {% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %}" role="alert">{{ m }}</div>{% endfor %}
+  {% block contenuto %}{% endblock %}
+</main>
+<footer class="it-footer" style="border-top:1px solid #ddd;padding:1rem;text-align:center;font-size:.9rem">
+  Accesso Civico Online · AGPL-3.0 · <a href="{{ sorgente }}">Codice sorgente</a>{% if modalita == "locale" %} · modalità locale{% endif %}
+</footer>
+</body>
+</html>

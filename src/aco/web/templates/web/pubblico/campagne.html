@@ -1,0 +1,5 @@
+{% extends "web/base.html" %}{% block titolo %}Campagne pubbliche{% endblock %}
+{% block contenuto %}
+<h1>Campagne pubbliche</h1>
+<ul>{% for c in campagne %}<li><a href="{% url 'web:pub_campagna' c.codice %}">{{ c.titolo }}</a> · {{ c.stato }}</li>{% empty %}<li>Nessuna campagna pubblica.</li>{% endfor %}</ul>
+{% endblock %}

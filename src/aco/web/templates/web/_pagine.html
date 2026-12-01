@@ -1,0 +1,3 @@
+{% if pagina.has_other_pages %}<nav aria-label="Pagine"><p>Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}
+{% if pagina.has_previous %}<a href="?pagina={{ pagina.previous_page_number }}">precedente</a>{% endif %}
+{% if pagina.has_next %}<a href="?pagina={{ pagina.next_page_number }}">successiva</a>{% endif %}</p></nav>{% endif %}

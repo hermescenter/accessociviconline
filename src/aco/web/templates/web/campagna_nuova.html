@@ -1,0 +1,6 @@
+{% extends "web/base.html" %}{% block titolo %}Nuova campagna{% endblock %}
+{% block contenuto %}
+<h1>Nuova campagna</h1>
+<p>Si crea in bozza. Poi carichi gli enti, fai la prova a secco (obbligatoria, non invia nulla) e approvi.</p>
+<form method="post" style="max-width:36rem">{% csrf_token %}{% include "web/_form.html" %}<button class="btn btn-primary">Crea</button></form>
+{% endblock %}

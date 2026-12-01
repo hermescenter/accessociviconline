@@ -1,0 +1,6 @@
+{% extends "web/base.html" %}{% block titolo %}Campagne{% endblock %}
+{% block contenuto %}
+<h1>Le tue campagne</h1>
+<p><a class="btn btn-primary" href="{% url 'web:campagna_nuova' %}">Nuova campagna</a></p>
+<ul>{% for c in campagne %}<li><a href="{% url 'web:campagna' c.codice %}">{{ c.titolo }}</a> · {{ c.stato }}{% if c.pubblica %} · pubblica{% endif %}</li>{% empty %}<li>Nessuna campagna.</li>{% endfor %}</ul>
+{% endblock %}

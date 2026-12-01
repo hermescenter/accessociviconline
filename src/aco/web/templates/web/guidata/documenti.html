@@ -1,0 +1,10 @@
+{% extends "web/base.html" %}{% block titolo %}Documento d'identità{% endblock %}
+{% block contenuto %}
+{% include "web/guidata/_testa.html" %}
+<h2>Documento d'identità</h2>
+<p>Va allegato alle richieste quando la casella non è il tuo domicilio digitale (art. 65 CAD). Resta in un file privato nella cartella dati.</p>
+<form method="post" enctype="multipart/form-data" style="max-width:36rem">{% csrf_token %}
+{% include "web/_form.html" %}
+<button class="btn btn-primary">Salva e continua</button>{% if documenti %}<p class="mt-3">Già caricati: {% for d in documenti %}{{ d.get_tipo_display|default:d.tipo }} (scade il {{ d.scade_il|date:"d/m/Y" }}){% if not forloop.last %}, {% endif %}{% endfor %}. <a href="{% url "web:guidata" "firma" %}">Salta</a></p>{% endif %}
+</form>
+{% endblock %}

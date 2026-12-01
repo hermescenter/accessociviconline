@@ -1,0 +1,10 @@
+{% extends "web/base.html" %}{% block titolo %}Crea il tuo account{% endblock %}
+{% block contenuto %}
+{% include "web/guidata/_testa.html" %}
+<h2>Crea il tuo account</h2>
+<p>Sei la prima persona su questa installazione</p>
+<form method="post" enctype="multipart/form-data" style="max-width:36rem">{% csrf_token %}
+{% include "web/_form.html" %}
+<button class="btn btn-primary"> diventi amministratore. Niente secondo fattore: proteggi il computer o il server.:Crea e continua</button>
+</form>
+{% endblock %}

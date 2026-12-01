@@ -1,0 +1,12 @@
+{% extends "web/base.html" %}{% block titolo %}{{ c.titolo }}{% endblock %}
+{% block contenuto %}
+<h1>{{ c.titolo }}</h1>
+{% if c.descrizione %}<p>{{ c.descrizione }}</p>{% endif %}
+<p>Stato {{ c.stato }} · {{ stat.pratiche }} pratiche · limite: 1 richiesta ogni {{ c.limiti.giorni_fra_richieste_per_ente }} giorni per ente.</p>
+<div class="row"><div class="col-12 col-md-6"><table class="table table-sm"><caption>Per stato</caption><tbody>{% for k, n in stat.per_stato.items %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="col-12 col-md-6"><table class="table table-sm"><caption>Per esito</caption><tbody>{% for k, n in stat.per_esito.items %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% empty %}<tr><td>Nessun esito.</td></tr>{% endfor %}</tbody></table></div></div>
+<h2 class="h4">Pratiche</h2>
+<div class="tabella-scorre"><table class="table table-sm"><thead><tr><th scope="col">Pratica</th><th scope="col">Ente</th><th scope="col">Stato</th><th scope="col">Esito</th></tr></thead>
+<tbody>{% for p in pagina %}<tr><td><a href="{% url 'web:pub_pratica' p.codice %}">{{ p.codice }}</a></td><td>{{ p.ente.denominazione }}</td><td>{{ p.stato }}</td><td>{{ p.esito|default:"" }}</td></tr>{% endfor %}</tbody></table></div>
+{% include "web/_pagine.html" %}
+{% endblock %}

@@ -1,0 +1,335 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Pagine private (08 § 8): cruscotto, pratiche, campagne, coda di revisione, impostazioni.
+
+Ogni azione chiama gli stessi servizi di CLI e API; le azioni che inviano o approvano chiedono conferma.
+"""
+from datetime import date, timedelta
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Count
+from django.http import Http404, HttpResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
+
+from aco.api import letture as L
+from aco.campagne import servizi as S
+from aco.core import archivio, impostazioni
+from aco.core.models import Evento
+from aco.enti.models import Ente
+from aco.pec import caselle as caselle_mod
+from aco.pratiche import pdf as pdf_mod
+from aco.pratiche import seguiti, termini
+from aco.pratiche import transizioni as tr
+from aco.pratiche.models import CasellaPec, Interpretazione, MessaggioPec, Pratica, Revisione, Scadenza
+from aco.pratiche.servizi import crea_pratica
+from aco.risposte import interpreta, registro
+from aco.web import moduli
+from aco.web.guidata import persona, prossimo
+from aco.web.utenti import e_amministratore, utente
+
+
+def _attore(request) -> str:
+    return f"utente:{utente(request).id}"
+
+
+def _ambito(request):
+    """Pratiche visibili: proprie e delle proprie campagne; l'amministratore le vede tutte (OPS-R07)."""
+    return Pratica.objects.all() if e_amministratore(request) else L._ambito_pratiche(utente(request))
+
+
+def _pratica(request, codice) -> Pratica:
+    p = _ambito(request).select_related("ente", "campagna", "richiedente", "casella").filter(codice=codice).first()
+    if p is None:
+        raise Http404
+    return p
+
+
+def _campagna(request, codice):
+    try:
+        return L.campagna_privata(utente(request), codice)
+    except L.NonTrovato:
+        raise Http404
+
+
+def _pagina(request, qs, n=50):
+    return Paginator(qs, n).get_page(request.GET.get("pagina"))
+
+
+# ---------------------------------------------------------------- cruscotto (OPS-R08)
+
+@login_required
+def cruscotto(request):
+    u = utente(request)
+    passo = prossimo(u)
+    if passo:
+        messages.info(request, "Completa la procedura guidata per poter inviare richieste.")
+    pratiche = _ambito(request)
+    oggi = date.today()
+    n = impostazioni.valore("giorni_fra_richieste_per_ente", 7)
+    return render(request, "web/cruscotto.html", {
+        "passo": passo,
+        "per_stato": pratiche.values("stato").annotate(n=Count("id")).order_by("stato"),
+        "scadenze": Scadenza.objects.filter(pratica__in=pratiche, stato="aperta", chi_agisce="richiedente",
+                                            scade_il__lte=oggi + timedelta(days=7)).select_related("pratica")
+                    .order_by("scade_il")[:20],
+        "revisioni": L.revisioni(u).values("tipo").annotate(n=Count("id")),
+        "caselle": CasellaPec.objects.filter(richiedente__utente=u),
+        "giorni": n,
+        "enti_recenti": pratiche.filter(data_consegna__date__gte=oggi - timedelta(days=n)).values("ente").distinct().count(),
+    })
+
+
+# ---------------------------------------------------------------- pratiche
+
+@login_required
+def pratiche(request):
+    q = _ambito(request).select_related("ente", "campagna").order_by("-id")
+    if request.GET.get("stato"):
+        q = q.filter(stato=request.GET["stato"])
+    if request.GET.get("campagna"):
+        q = q.filter(campagna__codice=request.GET["campagna"])
+    return render(request, "web/pratiche.html", {"pagina": _pagina(request, q), "filtro": request.GET})
+
+
+@login_required
+def pratica_nuova(request):
+    u = utente(request)
+    r = persona(u)
+    caselle = CasellaPec.objects.filter(richiedente__utente=u)
+    if r is None or not caselle.exists():
+        messages.error(request, "Prima completa anagrafica e casella PEC nella procedura guidata.")
+        return redirect("web:guidata", passo=prossimo(u) or "fine")
+    form = moduli.Pratica(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        ente = Ente.objects.filter(codice_ipa=d["ente"].strip()).first()
+        pec = d["pec"] or (ente.pec_istituzionale if ente else None)
+        if ente is None:
+            form.add_error("ente", "ente non trovato in IndicePA (aco enti aggiorna)")
+        elif not pec:
+            form.add_error("pec", "l'ente non ha PEC in IndicePA: indicala")
+        else:
+            tv = pdf_mod.template_versione(seguiti.TIPO_TEMPLATE[d["tipo"]])
+            p = crea_pratica(ente=ente, richiedente=r, casella=caselle.first(), template_versione=tv,
+                             tipo_accesso=d["tipo"], oggetto=f"Richiesta di accesso civico {d['tipo']}",
+                             variabili={"documenti": [x.strip() for x in d["documenti"].splitlines() if x.strip()],
+                                        "periodo": d["periodo"], "finalita": d["finalita"], "ufficio": ""},
+                             pec_destinatario=pec, attore=_attore(request),
+                             motivo_instradamento="manuale" if d["pec"] else "pec IndicePA")
+            return redirect("web:pratica", codice=p.codice)
+    return render(request, "web/pratica_nuova.html", {"form": form})
+
+
+@login_required
+def pratica(request, codice):
+    p = _pratica(request, codice)
+    return render(request, "web/pratica.html", {
+        "p": p, "eventi": Evento.objects.filter(pratica_id=p.id).order_by("id"),
+        "messaggi": p.messaggi.order_by("id"), "scadenze": termini.riepilogo(p),
+        "revisioni": p.revisioni.exclude(stato="chiusa")})
+
+
+@login_required
+@require_POST
+def pratica_anteprima(request, codice):
+    p = _pratica(request, codice)
+    try:
+        g = seguiti.anteprima(p)
+    except (seguiti.NonAmmesso, pdf_mod.ViaNonValida) as e:
+        messages.error(request, str(e))
+        return redirect("web:pratica", codice=codice)
+    messages.info(request, f"Anteprima pronta ({g.pagine} pagine): è il file che partirà. Controllalo, poi conferma.")
+    return redirect("web:pratica", codice=codice)
+
+
+@login_required
+def pratica_pdf(request, codice):
+    """PDF della pratica (anteprima o inviato), solo al titolare: contiene firma e documento."""
+    p = _pratica(request, codice)
+    if not p.pdf_blob_id:
+        raise Http404
+    r = HttpResponse(archivio.leggi(p.pdf_blob_id), content_type="application/pdf")
+    r["Content-Disposition"] = f'inline; filename="{p.codice}.pdf"'
+    r["Cache-Control"] = "no-store"
+    return r
+
+
+@login_required
+@require_POST
+def pratica_invia(request, codice):
+    """Approvazione sullo sha256 mostrato (T01) e accodamento (T02), solo con la casella di conferma spuntata."""
+    p = _pratica(request, codice)
+    if request.POST.get("conferma") != "si":
+        messages.error(request, "Spunta la conferma per inviare.")
+        return redirect("web:pratica", codice=codice)
+    try:
+        if p.stato == "bozza":
+            seguiti.approva(p, request.POST.get("sha256", ""), attore=_attore(request))
+        seguiti.accoda(p)
+    except (seguiti.NonAmmesso, pdf_mod.ViaNonValida, tr.TransizioneNonAmmessa) as e:
+        messages.error(request, str(e))
+        return redirect("web:pratica", codice=codice)
+    messages.success(request, "Richiesta in coda: parte con il prossimo giro di invio, nella finestra 9-12.")
+    return redirect("web:pratica", codice=codice)
+
+
+# ---------------------------------------------------------------- campagne (04)
+
+@login_required
+def campagne(request):
+    return render(request, "web/campagne.html", {"campagne": L.campagne_private(utente(request))})
+
+
+@login_required
+def campagna_nuova(request):
+    u = utente(request)
+    r = persona(u)
+    caselle = CasellaPec.objects.filter(richiedente__utente=u)
+    form = moduli.Campagna(request.POST or None, caselle=caselle)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        limiti = {k: d[k] for k in ("giorni_fra_richieste_per_ente", "invii_giorno_campagna") if d.get(k)}
+        try:
+            c = S.crea(utente=u, codice=d["codice"], titolo=d["titolo"], descrizione=d["descrizione"] or None,
+                       richiedente=d["casella"].richiedente, casella=d["casella"], pubblica=d["pubblica"],
+                       tipo=d["tipo"], limiti=limiti)
+            return redirect("web:campagna", codice=c.codice)
+        except S.CampagnaNonAmmessa as e:
+            form.add_error(None, str(e))
+        except Exception as e:  # codice già usato (UNIQUE)
+            if "UNIQUE" not in str(e):
+                raise
+            form.add_error("codice", "codice già usato")
+    return render(request, "web/campagna_nuova.html", {"form": form, "persona": r})
+
+
+@login_required
+def campagna(request, codice):
+    c = _campagna(request, codice)
+    prova = S.ultima_prova(c)
+    return render(request, "web/campagna.html", {
+        "c": c, "righe": _pagina(request, c.righe.select_related("ente", "pratica").order_by("numero_riga")),
+        "form_righe": moduli.Righe(), "prova": prova.dati if prova else None,
+        "per_stato": c.pratiche.values("stato").annotate(n=Count("id")).order_by("stato"),
+        "per_esito": c.pratiche.exclude(esito=None).values("esito").annotate(n=Count("id")).order_by("esito"),
+        "silenzi": c.pratiche.filter(stato="riesame_da_decidere", esito_parziale="silenzio",
+                                     tipo_accesso="generalizzato").select_related("ente"),
+    })
+
+
+@login_required
+@require_POST
+def campagna_azione(request, codice, azione):
+    c = _campagna(request, codice)
+    u, attore = utente(request), _attore(request)
+    try:
+        if azione == "righe":
+            form = moduli.Righe(request.POST, request.FILES)
+            form.is_valid()
+            testo = form.cleaned_data.get("csv") or ""
+            if form.cleaned_data.get("file"):
+                testo = form.cleaned_data["file"].read().decode("utf-8-sig")
+            comuni = {"documenti": [form.cleaned_data["documento_comune"]]} if form.cleaned_data.get("documento_comune") else None
+            rap = S.carica_righe(c, S.righe_da_csv(testo), variabili_comuni=comuni, attore=attore)
+            messages.success(request, f"Righe accettate: {rap['righe_accettate']}, scartate: {len(rap['scartate'])}.")
+            for s in rap["scartate"][:20]:
+                messages.warning(request, f"Riga {s['riga']} ({s['codice_ipa']}): {s['motivo']}")
+        elif azione == "prova":
+            rap = S.prova_a_secco(c, attore=attore)
+            (messages.success if rap.get("esito") == "ok" else messages.error)(
+                request, f"Prova a secco: {rap.get('esito')}. Nessun invio, nessuno slot prenotato.")
+        elif azione == "approva":
+            if request.POST.get("conferma") != "si":
+                raise S.CampagnaNonAmmessa("spunta la conferma per approvare")
+            S.approva(c, u, mezzo="web")
+            messages.success(request, "Campagna approvata.")
+        elif azione == "avvia":
+            S.avvia(c, attore=attore, nota=request.POST.get("nota") or None)
+            messages.success(request, "Campagna in invio: lo scheduler mette in coda rispettando i limiti.")
+        elif azione == "sospendi":
+            S.sospendi(c, request.POST.get("motivo") or "sospesa a mano", attore=attore)
+            messages.success(request, "Campagna sospesa: nessun nuovo invio; i seguiti continuano.")
+        elif azione == "riesame":
+            if request.POST.get("conferma") != "si":
+                raise S.CampagnaNonAmmessa("spunta la conferma per il riesame in blocco")
+            ids = request.POST.getlist("pratica")
+            q = c.pratiche.filter(stato="riesame_da_decidere", esito_parziale="silenzio", tipo_accesso="generalizzato")
+            if ids:
+                q = q.filter(codice__in=ids)
+            esito = seguiti.riesame_in_blocco(list(q), attore=attore)
+            messages.success(request, f"Riesame in blocco: {len(esito['accodati'])} in coda, "
+                                      f"{len(esito['esclusi'])} esclusi.")
+        else:
+            raise Http404
+    except (S.CampagnaNonAmmessa, PermissionError, seguiti.NonAmmesso) as e:
+        messages.error(request, str(e))
+    return redirect("web:campagna", codice=codice)
+
+
+# ---------------------------------------------------------------- coda di revisione (05, 08 § 8.1)
+
+@login_required
+def revisioni(request):
+    u = utente(request)
+    msg = registro.da_classificare(u).select_related("pratica", "pratica__ente").order_by("id")
+    return render(request, "web/revisioni.html", {"pagina": _pagina(request, msg, 20),
+                                                  "altre": L.revisioni(u).exclude(tipo="interpretazione")})
+
+
+@login_required
+def revisione(request, messaggio_id):
+    u = utente(request)
+    m = registro._visibili(u).select_related("pratica", "pratica__ente").filter(id=messaggio_id).first()
+    if m is None:
+        raise Http404
+    proposta = m.interpretazioni.order_by("-id").first()
+    form = moduli.Classifica(request.POST or None, initial={"tipo": proposta.tipo if proposta else "altro"})
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        corregge = not proposta or d["tipo"] != proposta.tipo
+        if corregge and not d["sintesi"]:
+            form.add_error("sintesi", "scrivi il motivo della correzione (OPS-R03)")
+        else:
+            try:
+                dati = {"tipo": d["tipo"], **({"sintesi": d["sintesi"]} if d["sintesi"] else {})} if corregge else None
+                interpreta.conferma(m, u, dati=dati)
+                messages.success(request, "Classificazione registrata.")
+                return redirect("web:revisioni")
+            except ValueError as e:
+                form.add_error(None, str(e))
+    testo, sha = registro.input_di(m)
+    return render(request, "web/revisione.html", {"m": m, "proposta": proposta, "form": form, "testo": testo,
+                                                  "sha": sha})
+
+
+# ---------------------------------------------------------------- impostazioni
+
+@login_required
+def impostazioni_vista(request):
+    u = utente(request)
+    amm = e_amministratore(request)
+    form = moduli.Impostazioni(request.POST or None, initial={
+        "giorni_fra_richieste_per_ente": impostazioni.valore("giorni_fra_richieste_per_ente", 7),
+        "cancella_posta_estranea": impostazioni.interruttore("cancella_posta_estranea")})
+    if request.method == "POST" and "prova" in request.POST:
+        c = CasellaPec.objects.filter(richiedente__utente=u, id=request.POST.get("prova")).first()
+        if c is None:
+            raise Http404
+        e = caselle_mod.prova(c)
+        (messages.success if e["ok"] else messages.error)(request, f"{c.indirizzo}: SMTP {e['smtp']}, IMAP {e['imap']}")
+        return redirect("web:impostazioni")
+    if request.method == "POST":
+        if not amm:
+            raise Http404  # parametri d'istanza: solo l'amministratore
+        if form.is_valid():
+            for nome in ("giorni_fra_richieste_per_ente", "cancella_posta_estranea"):
+                impostazioni.imposta(nome, form.cleaned_data[nome], attore=_attore(request))
+            messages.success(request, "Impostazioni salvate.")
+            return redirect("web:impostazioni")
+    return render(request, "web/impostazioni.html", {
+        "form": form, "amministratore": amm, "caselle": CasellaPec.objects.filter(richiedente__utente=u),
+        "posta_da_config": impostazioni.da_configurazione("cancella_posta_estranea"),
+        "conf": settings.CONF})

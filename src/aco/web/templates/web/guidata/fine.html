@@ -1,0 +1,6 @@
+{% extends "web/base.html" %}{% block titolo %}Pronto{% endblock %}
+{% block contenuto %}
+{% include "web/guidata/_testa.html" %}
+<h2>Tutto pronto</h2>
+<p>Puoi tornare a ogni passo dall'elenco qui sopra. Ora puoi <a href="{% url 'web:pratica_nuova' %}">preparare una richiesta</a> o <a href="{% url 'web:campagna_nuova' %}">una campagna</a>. Nulla parte senza la tua conferma sull'anteprima.</p>
+{% endblock %}

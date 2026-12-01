@@ -1,0 +1,10 @@
+{% extends "web/base.html" %}{% block titolo %}Limite per ente{% endblock %}
+{% block contenuto %}
+{% include "web/guidata/_testa.html" %}
+<h2>Limite per ente</h2>
+<p>Un solo numero, valido per tutta la piattaforma.</p>
+<form method="post" enctype="multipart/form-data" style="max-width:36rem">{% csrf_token %}
+{% include "web/_form.html" %}
+<button class="btn btn-primary">Salva e termina</button>
+</form>
+{% endblock %}

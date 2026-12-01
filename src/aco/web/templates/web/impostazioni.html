@@ -1,0 +1,17 @@
+{% extends "web/base.html" %}{% block titolo %}Impostazioni{% endblock %}
+{% block contenuto %}
+<h1>Impostazioni</h1>
+<section class="mb-4"><h2 class="h4">Parametri dell'istanza</h2>
+{% if amministratore %}
+<form method="post" style="max-width:36rem">{% csrf_token %}{% include "web/_form.html" %}
+{% if posta_da_config %}<p class="text-warning">La cancellazione della posta estranea è accesa dalla configurazione (ACO_CANCELLA_POSTA_ESTRANEA): da qui non si spegne.</p>{% endif %}
+<button class="btn btn-primary">Salva</button></form>
+{% else %}<p>Solo l'amministratore modifica questi parametri.</p>{% endif %}
+</section>
+<section class="mb-4"><h2 class="h4">Caselle PEC</h2>
+<ul>{% for c in caselle %}<li>{{ c.indirizzo }} · {{ c.stato }} <form method="post" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" name="prova" value="{{ c.id }}">Prova (nessun invio)</button></form></li>{% empty %}<li>Nessuna casella.</li>{% endfor %}</ul>
+<p><a href="{% url 'web:guidata' 'anagrafica' %}">Rivedi la procedura guidata</a> (anagrafica, casella, documenti, firma).</p></section>
+<section><h2 class="h4">Dalla configurazione</h2>
+<p>Si cambiano in <code>config.toml</code> o con le variabili <code>ACO_*</code>.</p>
+<ul><li>Modalità: {{ conf.modalita }}</li><li>Interpretazione con LLM: {{ conf.llm_attivo|yesno:"accesa,spenta" }}</li><li>MCP: {{ conf.mcp_abilitato|yesno:"acceso,spento" }}</li></ul></section>
+{% endblock %}

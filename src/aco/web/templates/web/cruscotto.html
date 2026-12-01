@@ -1,0 +1,18 @@
+{% extends "web/base.html" %}{% block titolo %}Cruscotto{% endblock %}
+{% block contenuto %}
+<h1>Cruscotto</h1>
+{% if passo %}<p class="alert alert-info"><a href="{% url 'web:guidata' passo %}">Continua la procedura guidata</a></p>{% endif %}
+<p><a class="btn btn-primary" href="{% url 'web:pratica_nuova' %}">Nuova richiesta</a> <a class="btn btn-outline-primary" href="{% url 'web:campagna_nuova' %}">Nuova campagna</a></p>
+<div class="row">
+<section class="col-12 col-md-6"><h2 class="h4">Pratiche per stato</h2>
+<ul>{% for s in per_stato %}<li><a href="{% url 'web:pratiche' %}?stato={{ s.stato }}">{{ s.stato }}</a>: {{ s.n }}</li>{% empty %}<li>Nessuna pratica.</li>{% endfor %}</ul></section>
+<section class="col-12 col-md-6"><h2 class="h4">Da rivedere</h2>
+<ul>{% for r in revisioni %}<li>{{ r.tipo }}: {{ r.n }}</li>{% empty %}<li>Nulla da rivedere.</li>{% endfor %}</ul>
+<a href="{% url 'web:revisioni' %}">Apri la coda</a></section>
+</div>
+<section><h2 class="h4">Le tue scadenze nei prossimi 7 giorni</h2>
+<ul>{% for s in scadenze %}<li>{{ s.scade_il|date:"d/m/Y" }}: {{ s.tipo }} · <a href="{% url 'web:pratica' s.pratica.codice %}">{{ s.pratica.codice }}</a></li>{% empty %}<li>Nessuna.</li>{% endfor %}</ul></section>
+<section><h2 class="h4">Caselle PEC</h2>
+<ul>{% for c in caselle %}<li>{{ c.indirizzo }}: {{ c.stato }}{% if c.verificata_il %}, provata il {{ c.verificata_il|date:"d/m/Y" }}{% endif %}</li>{% empty %}<li>Nessuna casella.</li>{% endfor %}</ul></section>
+<p>Limite per ente: 1 richiesta ogni {{ giorni }} giorni. Enti con una consegna negli ultimi {{ giorni }} giorni: {{ enti_recenti }}.</p>
+{% endblock %}

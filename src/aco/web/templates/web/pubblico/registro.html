@@ -1,0 +1,8 @@
+{% extends "web/base.html" %}{% block titolo %}Registro pubblico{% endblock %}
+{% block contenuto %}
+<h1>Registro pubblico</h1>
+<p>Eventi delle campagne pubbliche, in ordine, con l'hash della catena. Gli stessi dati sono in <a href="/api/v1/docs">API</a>.</p>
+<div class="tabella-scorre"><table class="table table-sm"><thead><tr><th scope="col">#</th><th scope="col">Quando</th><th scope="col">Tipo</th><th scope="col">Hash</th></tr></thead>
+<tbody>{% for e in eventi %}<tr><td>{{ e.id }}</td><td>{{ e.avvenuto_il }}</td><td>{{ e.tipo }}</td><td><code>{{ e.hash|slice:":16" }}</code></td></tr>{% empty %}<tr><td colspan="4">Nessun evento.</td></tr>{% endfor %}</tbody></table></div>
+{% include "web/_pagine.html" %}
+{% endblock %}

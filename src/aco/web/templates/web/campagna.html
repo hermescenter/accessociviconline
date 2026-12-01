@@ -1,0 +1,41 @@
+{% extends "web/base.html" %}{% block titolo %}{{ c.titolo }}{% endblock %}
+{% block contenuto %}
+<h1>{{ c.titolo }}</h1>
+<p>Codice <code>{{ c.codice }}</code> · stato <strong>{{ c.stato }}</strong>{% if c.pubblica %} · pubblica{% endif %}{% if c.motivo_sospensione %} · sospesa: {{ c.motivo_sospensione }}{% endif %}</p>
+<p>Limiti: 1 richiesta ogni {{ c.limiti.giorni_fra_richieste_per_ente }} giorni per ente, al massimo {{ c.limiti.invii_giorno_campagna }} invii al giorno, {{ c.limiti.invii_giorno_dominio }} per dominio.</p>
+{% if c.stato == "bozza" or c.stato == "prova_a_secco" %}
+<section class="mb-4"><h2 class="h4">1. Enti</h2>
+<form method="post" enctype="multipart/form-data" action="{% url 'web:campagna_azione' c.codice 'righe' %}">{% csrf_token %}{% with form=form_righe %}{% include "web/_form.html" %}{% endwith %}<button class="btn btn-outline-primary">Carica (sostituisce le righe)</button></form></section>
+<section class="mb-4"><h2 class="h4">2. Prova a secco</h2>
+<form method="post" action="{% url 'web:campagna_azione' c.codice 'prova' %}">{% csrf_token %}<button class="btn btn-outline-primary">Esegui la prova a secco</button></form>
+{% if prova %}<p>Ultima prova: <strong>{{ prova.esito }}</strong>, righe valide {{ prova.righe_ok }}{% if prova.errori %}; errori: {{ prova.errori|join:"; " }}{% endif %}.</p>{% endif %}</section>
+{% endif %}
+{% if c.stato == "prova_a_secco" %}
+<section class="mb-4"><h2 class="h4">3. Approvazione</h2>
+<form method="post" action="{% url 'web:campagna_azione' c.codice 'approva' %}">{% csrf_token %}
+<div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="conferma" value="si" id="ap"><label class="form-check-label" for="ap">Ho controllato la prova a secco e approvo la campagna</label></div>
+<button class="btn btn-primary">Approva</button></form></section>
+{% endif %}
+{% if c.stato == "approvata" or c.stato == "sospesa" %}
+<form method="post" action="{% url 'web:campagna_azione' c.codice 'avvia' %}" class="mb-3">{% csrf_token %}
+{% if c.stato == "sospesa" %}<label for="nota">Nota per la ripresa (obbligatoria)</label> <input id="nota" name="nota" required>{% endif %}
+<button class="btn btn-primary">{% if c.stato == "sospesa" %}Riprendi{% else %}Avvia gli invii{% endif %}</button></form>
+{% endif %}
+{% if c.stato == "in_invio" %}
+<form method="post" action="{% url 'web:campagna_azione' c.codice 'sospendi' %}" class="mb-3">{% csrf_token %}<label for="mot">Motivo</label> <input id="mot" name="motivo"> <button class="btn btn-outline-danger">Sospendi</button></form>
+{% endif %}
+<section class="mb-4"><h2 class="h4">Avanzamento</h2>
+<div class="row"><div class="col-12 col-md-6"><table class="table table-sm"><caption>Pratiche per stato</caption><tbody>{% for s in per_stato %}<tr><th scope="row"><a href="{% url 'web:pratiche' %}?campagna={{ c.codice }}&amp;stato={{ s.stato }}">{{ s.stato }}</a></th><td>{{ s.n }}</td></tr>{% empty %}<tr><td>Nessuna pratica ancora.</td></tr>{% endfor %}</tbody></table></div>
+<div class="col-12 col-md-6"><table class="table table-sm"><caption>Esiti</caption><tbody>{% for s in per_esito %}<tr><th scope="row">{{ s.esito }}</th><td>{{ s.n }}</td></tr>{% empty %}<tr><td>Nessun esito.</td></tr>{% endfor %}</tbody></table></div></div></section>
+{% if silenzi %}
+<section class="mb-4"><h2 class="h4">Riesame in blocco per mancata risposta</h2>
+<form method="post" action="{% url 'web:campagna_azione' c.codice 'riesame' %}">{% csrf_token %}
+<ul class="list-unstyled">{% for p in silenzi %}<li><label><input type="checkbox" name="pratica" value="{{ p.codice }}" checked> {{ p.codice }} · {{ p.ente.denominazione }}</label></li>{% endfor %}</ul>
+<div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="conferma" value="si" id="ri"><label class="form-check-label" for="ri">Invia la richiesta di riesame al RPCT per le {{ silenzi|length }} pratiche selezionate</label></div>
+<button class="btn btn-primary">Riesame in blocco</button></form></section>
+{% endif %}
+<section><h2 class="h4">Righe</h2>
+<div class="tabella-scorre"><table class="table table-sm"><thead><tr><th scope="col">#</th><th scope="col">Ente</th><th scope="col">Validazione</th><th scope="col">Pratica</th></tr></thead>
+<tbody>{% for r in righe %}<tr><td>{{ r.numero_riga }}</td><td>{{ r.codice_ipa_origine }}{% if r.ente %} · {{ r.ente.denominazione }}{% endif %}</td><td>{{ r.esito_validazione }}</td><td>{% if r.pratica %}<a href="{% url 'web:pratica' r.pratica.codice %}">{{ r.pratica.codice }}</a> ({{ r.pratica.stato }}){% endif %}</td></tr>{% empty %}<tr><td colspan="4">Nessuna riga.</td></tr>{% endfor %}</tbody></table></div>
+{% with pagina=righe %}{% include "web/_pagine.html" %}{% endwith %}</section>
+{% endblock %}

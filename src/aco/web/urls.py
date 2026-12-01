@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""URL dell'interfaccia web. Le pagine pubbliche seguono gli URL stabili di 08 § 3 (PUB-R01)."""
+from django.contrib.auth import views as auth
+from django.urls import path
+
+from aco.web import guidata, pubblico, viste
+
+app_name = "web"
+urlpatterns = [
+    path("", viste.cruscotto, name="cruscotto"),
+    path("accesso/", auth.LoginView.as_view(template_name="web/accesso.html"), name="accesso"),
+    path("uscita/", auth.LogoutView.as_view(next_page="web:accesso"), name="uscita"),
+    path("benvenuto/", guidata.inizio, name="benvenuto"),
+    path("benvenuto/firma/anteprima.png", guidata.anteprima_firma, name="anteprima_firma"),
+    path("benvenuto/<slug:passo>/", guidata.passo, name="guidata"),
+    path("io/pratiche/", viste.pratiche, name="pratiche"),
+    path("io/pratiche/nuova/", viste.pratica_nuova, name="pratica_nuova"),
+    path("io/pratiche/<str:codice>/", viste.pratica, name="pratica"),
+    path("io/pratiche/<str:codice>/anteprima/", viste.pratica_anteprima, name="pratica_anteprima"),
+    path("io/pratiche/<str:codice>/pdf/", viste.pratica_pdf, name="pratica_pdf"),
+    path("io/pratiche/<str:codice>/invia/", viste.pratica_invia, name="pratica_invia"),
+    path("io/campagne/", viste.campagne, name="campagne"),
+    path("io/campagne/nuova/", viste.campagna_nuova, name="campagna_nuova"),
+    path("io/campagne/<slug:codice>/", viste.campagna, name="campagna"),
+    path("io/campagne/<slug:codice>/<slug:azione>/", viste.campagna_azione, name="campagna_azione"),
+    path("io/revisioni/", viste.revisioni, name="revisioni"),
+    path("io/revisioni/<int:messaggio_id>/", viste.revisione, name="revisione"),
+    path("io/impostazioni/", viste.impostazioni_vista, name="impostazioni"),
+    # pubbliche, solo in modalità server (PUB-R60)
+    path("campagne/", pubblico.campagne, name="pub_campagne"),
+    path("campagne/<slug:codice>/", pubblico.campagna, name="pub_campagna"),
+    path("pratiche/<str:codice>/", pubblico.pratica, name="pub_pratica"),
+    path("registro/", pubblico.registro, name="pub_registro"),
+]

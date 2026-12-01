@@ -1,0 +1,31 @@
+{% extends "web/base.html" %}{% block titolo %}{{ p.codice }}{% endblock %}
+{% block contenuto %}
+<h1>{{ p.codice }}</h1>
+<dl class="row">
+<dt class="col-sm-3">Ente</dt><dd class="col-sm-9">{{ p.ente.denominazione }} ({{ p.ente.codice_ipa }})</dd>
+<dt class="col-sm-3">PEC destinatario</dt><dd class="col-sm-9">{{ p.pec_destinatario }}</dd>
+<dt class="col-sm-3">Stato</dt><dd class="col-sm-9">{{ p.stato }}{% if p.esito %} · esito {{ p.esito }}{% endif %}{% if p.esito_parziale %} ({{ p.esito_parziale }}){% endif %}</dd>
+<dt class="col-sm-3">Documenti</dt><dd class="col-sm-9">{{ p.variabili.documenti|join:"; " }}</dd>
+{% if p.campagna %}<dt class="col-sm-3">Campagna</dt><dd class="col-sm-9"><a href="{% url 'web:campagna' p.campagna.codice %}">{{ p.campagna.titolo }}</a></dd>{% endif %}
+{% if p.data_consegna %}<dt class="col-sm-3">Consegnata</dt><dd class="col-sm-9">{{ p.data_consegna|date:"d/m/Y H:i" }}</dd>{% endif %}
+</dl>
+{% if p.stato == "bozza" or p.stato == "approvata" %}
+<section class="mb-4 p-3" style="border:1px solid #ccc"><h2 class="h4">Anteprima e invio</h2>
+{% if p.stato == "bozza" %}<form method="post" action="{% url 'web:pratica_anteprima' p.codice %}" class="mb-2">{% csrf_token %}<button class="btn btn-outline-primary">{% if p.pdf_blob_id %}Rigenera{% else %}Genera{% endif %} l'anteprima PDF</button></form>{% endif %}
+{% if p.pdf_blob_id %}
+<p><a href="{% url 'web:pratica_pdf' p.codice %}" target="_blank" rel="noopener">Apri il PDF</a> · sha256 <code>{{ p.pdf_blob_id }}</code></p>
+<form method="post" action="{% url 'web:pratica_invia' p.codice %}">{% csrf_token %}
+<input type="hidden" name="sha256" value="{{ p.pdf_blob_id }}">
+<div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="conferma" value="si" id="conf"><label for="conf" class="form-check-label">Ho letto il PDF: approvo questo file e lo invio a {{ p.pec_destinatario }}</label></div>
+<button class="btn btn-primary">Approva e invia</button></form>
+{% endif %}</section>
+{% endif %}
+<h2 class="h4">Scadenze</h2>
+<ul>{% for s in scadenze %}<li>{{ s.tipo }}: {{ s.scade_il }} ({{ s.stato }}{% if s.stima %}, stima{% endif %}) · {{ s.regola }}</li>{% empty %}<li>Nessuna.</li>{% endfor %}</ul>
+{% if revisioni %}<h2 class="h4">Da rivedere</h2><ul>{% for r in revisioni %}<li>{{ r.tipo }}: {{ r.motivo }}{% if r.messaggio_id %} · <a href="{% url 'web:revisione' r.messaggio_id %}">apri</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
+<h2 class="h4">Messaggi</h2>
+<div class="tabella-scorre"><table class="table table-sm"><thead><tr><th scope="col">Direzione</th><th scope="col">Tipo</th><th scope="col">Oggetto</th><th scope="col">Stato PEC</th><th scope="col">Data</th></tr></thead>
+<tbody>{% for m in messaggi %}<tr><td>{{ m.direzione }}</td><td>{{ m.tipo }}</td><td>{{ m.oggetto }}</td><td>{{ m.stato_pec }}</td><td>{{ m.inviato_il|default:m.ricevuto_il|date:"d/m/Y H:i" }}</td></tr>{% empty %}<tr><td colspan="5">Nessun messaggio.</td></tr>{% endfor %}</tbody></table></div>
+<h2 class="h4">Cronologia</h2>
+<ol>{% for e in eventi %}<li>{{ e.avvenuto_il|date:"d/m/Y H:i" }} · {{ e.tipo }}{% if e.dati.a %} → {{ e.dati.a }}{% endif %}</li>{% empty %}<li>Nessun evento.</li>{% endfor %}</ol>
+{% endblock %}

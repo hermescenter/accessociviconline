@@ -17,4 +17,6 @@ def salute(request):
 
 from aco.api.rest import api  # noqa: E402
 
-urlpatterns = [path("salute", salute), path("api/v1/", api.urls)]
+from django.urls import include  # noqa: E402
+
+urlpatterns = [path("salute", salute), path("api/v1/", api.urls), path("", include("aco.web.urls"))]

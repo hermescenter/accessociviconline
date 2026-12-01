@@ -1,0 +1,10 @@
+{% extends "web/base.html" %}{% block titolo %}Casella PEC{% endblock %}
+{% block contenuto %}
+{% include "web/guidata/_testa.html" %}
+<h2>Casella PEC</h2>
+<p>Si configura come un normale programma di posta. Meglio una casella dedicata alle pratiche (PEC-R09). «Prova» fa solo il login SMTP e IMAP, senza inviare nulla.</p>
+<form method="post" enctype="multipart/form-data" style="max-width:36rem">{% csrf_token %}
+{% include "web/_form.html" %}
+<button class="btn btn-primary">Salva e continua</button><button class="btn btn-outline-primary ms-2" name="prova" value="1">Salva e prova</button>
+</form>
+{% endblock %}
