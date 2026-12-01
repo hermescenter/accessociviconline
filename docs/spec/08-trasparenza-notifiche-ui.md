@@ -133,7 +133,7 @@ CREATE TABLE elemento_revisione (      -- stato mutabile delle code (§ 8)
 
 ## 6. Telegram
 
-Libreria: **python-telegram-bot** (v20+, async, JobQueue) [da verificare: versione corrente], con l'extra `python-telegram-bot[rate-limiter]` (`AIORateLimiter`) per rispettare i limiti e gestire i `RetryAfter`. Processo separato (`servizio bot`, gestito da systemd) che legge `evento` con un cursore (`id > ultimo_id`, salvato nella tabella `cursore`): nessun canale da huey, una sola fonte.
+Libreria: **`httpx` diretto sulla Bot API** (11 § 2, extra `[telegram]`, nessun pacchetto nuovo), con limite di frequenza nostro minimo (coda huey, 1 messaggio/s per chat [da verificare sui limiti della Bot API]). python-telegram-bot scartato perché sovradimensionato (11). Testo precedente, per memoria: python-telegram-bot con `AIORateLimiter` per rispettare i limiti e gestire i `RetryAfter`. Processo separato (`servizio bot`, gestito da systemd) che legge `evento` con un cursore (`id > ultimo_id`, salvato nella tabella `cursore`): nessun canale da huey, una sola fonte.
 
 ### 6.1 Bot pubblico
 
@@ -238,12 +238,12 @@ Server-rendered con Django + template Bootstrap Italia; **htmx** per le azioni s
 |---|---|
 | pagine, auth, admin, ruoli | Django |
 | API, OpenAPI | django-ninja |
-| tabelle paginate e filtri | django-tables2, django-filter |
+| tabelle paginate e filtri | django-tables2, django-filter [da verificare: non sono nel conteggio di 11 § 3; in alternativa `Paginator` di Django] |
 | feed Atom | `django.contrib.syndication` |
 | grafici | Chart.js, serviti in locale (`collectstatic`), versione fissata nel lock |
 | interazioni leggere | htmx [da verificare] |
 | job periodici (riepiloghi, esportazioni) | huey (SqliteHuey, `@periodic_task`) |
-| Telegram | python-telegram-bot con `[rate-limiter]` (`AIORateLimiter`) |
+| Telegram | `httpx` diretto sulla Bot API (11), extra `[telegram]` |
 | validazione di `pubblico_json` | pydantic (`extra="forbid"`) |
 | accessibilità in CI | pa11y-ci con runner axe-core |
 | tema | Bootstrap Italia |
@@ -259,3 +259,12 @@ Server-rendered con Django + template Bootstrap Italia; **htmx** per le azioni s
 ### 0.3 (1/12/2026) — allineamento fra sezioni
 
 Nomi delle tabelle al singolare (convenzione di 01 § 1): `evento` (non più ridefinita qui), `contenuto_pubblico`, `iscrizione_notifica`, `collegamento_telegram`, `consegna_notifica`, `cursore`, `elemento_revisione`; segnalazioni ANAC con doppia approvazione (03 WF-R40) invece di un solo `approvato_da`; ruolo `operatore` con ambito campagna al posto di `operatore_campagna`; Chart.js come unica libreria dei grafici; indicatori da `statistica_campagna` (10 § 8). La coda `bozze_legali` resta senza azioni di massa, tranne il riesame in blocco su template già approvato (03 WF-R09, proposta D-05).
+
+## Allineamento alle decisioni del 1/12/2026
+
+Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
+
+- **PUB-R60.** Le pagine pubbliche, il log pubblico e Telegram esistono solo in **modalità server**; in locale l'interfaccia è privata, su `127.0.0.1` (12 LOC-R31).
+- **PUB-R61.** Le versioni pubbliche dei PDF non contengono mai la firma autografa né i dati personali (14 § 3.7); l'evento `firma_apposta` è privato e non entra in `log_pubblico`.
+- **PUB-R62.** Le stesse informazioni pubbliche sono leggibili via MCP pubblico in sola lettura (13 § 6.1).
+- **UI-R60.** Nel profilo del richiedente c'è la pagina **Firma** (`/io/richiedenti/<id>/firma/`): caricamento della foto, anteprima ritagliata, conferma, revoca (14 § 3.1-3.3, 10 PRF-R04).

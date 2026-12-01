@@ -297,3 +297,13 @@ Non applicato o rinviato: la tensione riformulazione/slot non si risolve qui per
 ### 0.3 (1/12/2026) — allineamento fra sezioni
 
 `evento` non più ridefinita (fonte: 01 § 7); slot settimanale su `slot_invio` (01); doppia approvazione e RPCT in copia nella macchina a stati della segnalazione (WF-R44); corrispondenza fra tipo LLM ed eventi (WF-R45); riesame in blocco nelle campagne (WF-R09, proposta D-05); elenco unico di stati ed esiti dichiarato come fonte per 01. Resta [da verificare] la sospensione dei termini per i controinteressati.
+
+## Allineamento alle decisioni del 1/12/2026
+
+Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
+
+- **WF-R60.** I PDF di richiesta, sollecito, riesame e segnalazione ANAC portano la firma autografa in immagine del richiedente, se presente (14 § 3.5); la transizione di approvazione si riferisce allo sha256 del PDF **con** firma.
+- **WF-R61.** Nessuna transizione che invia o approva (T01, sollecito, riesame, segnalazione ANAC) è eseguibile via MCP (13 § 5); via API locale serve una conferma umana nell'interfaccia (12 LOC-R35).
+- **WF-R62.** Computer spento: al primo avvio le scadenze superate si elaborano una volta sola (12 LOC-R33); i termini di legge non cambiano.
+
+*Accettazione:* CA-WF-60, il PDF del riesame generato con firma attiva contiene l'immagine e l'evento `firma_apposta`.

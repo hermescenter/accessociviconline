@@ -13,6 +13,12 @@
 - **2026-12-01 — Segnalazioni ANAC nella specifica** (Fabio): § 10.2, mai automatiche.
 - **2026-12-01 — Monitoraggio di ufficio accesso civico e registro degli accessi** (Fabio): la misura sistematica va nel monitoraggio della trasparenza (progetto analisi-spesa-ict / transparency monitoring); qui si usa solo per l'instradamento.
 - **2026-12-01 — Grafica ispirata a Bootstrap Italia**, mobile first, logo e immagine social.
+- **2026-12-01 — Costruzione da zero** (Fabio): design nostro, niente fork di froide o Alaveteli; il perché, con considerazioni tecniche e funzionali verificate sul codice, è pubblicato in [Perché da zero](docs/perche-da-zero.md) e in spec 11 § 1.
+- **2026-12-01 — Riuso massimo dei componenti** (Fabio): una libreria esistente per ogni componente (email/IMAP/SMTP, coda, scheduler, macchina a stati, template, PDF, firma, errori/log, festività, web/API, auth, Telegram, LLM, MCP), «non reinventiamo l'acqua calda»; codice nostro solo come colla e logica di dominio italiana. Scelte e regola per aggiungere dipendenze in spec 11.
+- **2026-12-01 — Uso locale leggero** (Fabio): nasce per server ma gira anche sul computer di una persona; poche dipendenze, nessun servizio esterno obbligatorio (niente Redis, DB server, Docker obbligatorio), installazione con un comando (`uv tool`/`pipx`), procedura guidata (PEC, anagrafica, documenti, firma), tutto in una cartella dati; Sentry, Telegram, LLM remoto opzionali e disattivabili. Spec 12. Perché: chi fa richieste da sé non deve gestire un server.
+- **2026-12-01 — Interfaccia MCP** (Fabio): oltre alle API, stesse funzioni e permessi; profilo pubblico in sola lettura, privato autenticato; invio, approvazioni e segnalazioni ANAC **mai** via MCP. Spec 13. Perché: gli assistenti AI possono consultare e preparare, ma ogni atto verso un ente resta una scelta umana.
+- **2026-12-01 — Firma autografa in immagine** (Fabio): nel profilo del richiedente si carica la foto della firma, apposta nei PDF di richiesta, sollecito, riesame e segnalazione; mai pubblica, conservata cifrata. Spec 14.
+- **2026-12-01 — Django + django-ninja confermati** (conseguenza del riuso, spec 11 § 2): risolve la D-02 della spec; versione di Django ancora aperta (D-12).
 
 ## Aperte (proposte)
 

@@ -9,7 +9,9 @@ description: "Processi (web, worker, scheduler, IMAP, bot), struttura del reposi
 
 Decisioni fisse (`DECISIONI.md`, 1/12/2026): Python; SQLite autocontenuto, niente server di database; AGPL-3.0; solo PEC; al massimo 1 richiesta a settimana per ente su tutta la piattaforma; LLM configurabili; segnalazioni ANAC mai automatiche; riuso massimo, poco codice nostro.
 
-**Nota di allineamento.** La specifica funzionale (§ 10) indica «FastAPI o simile»; la [04](04-campagne-scheduler.md) usa già admin Django e huey. Questa sezione fissa la scelta **Django 5.x + django-ninja**: admin, autenticazione, form e migrazioni sono già pronti, quindi meno codice nostro. Il § 10 della specifica funzionale va aggiornato di conseguenza (proposta per Fabio).
+**Nota di allineamento.** La specifica funzionale (§ 10) indica «FastAPI o simile»; la [04](04-campagne-scheduler.md) usa già admin Django e huey. Questa sezione fissa la scelta **Django + django-ninja**: admin, autenticazione, form e migrazioni sono già pronti, quindi meno codice nostro. La scelta è confermata dalla [11](11-componenti-riusati.md) § 2, che ha confrontato Starlette + SQLAlchemy, FastAPI e Litestar (D-02 risolta). Il § 10 della specifica funzionale va aggiornato di conseguenza.
+
+**Due modalità (12).** Questa sezione descrive la **modalità server**. In **modalità locale** (predefinita) un solo processo `accessocivico serve` esegue web, API, MCP, consumer huey e lettura IMAP, ascolta solo su `127.0.0.1` e tiene tutto in una cartella dati (12 LOC-R20, LOC-R30); vedi § 5bis. Il comando è `accessocivico`, con alias `aco` (13); dove qui si legge `python -m aco` si intende `accessocivico`.
 
 ## 1. Architettura dei processi
 
@@ -17,13 +19,13 @@ Un solo server Linux, un solo utente di sistema (`aco`), cinque processi gestiti
 
 | processo | comando | cosa fa | scrive su |
 |---|---|---|---|
-| `aco-web` | `gunicorn aco.wsgi -w 3` | pagine pubbliche, admin, API pubblica e privata | `dati.db` (scritture brevi) |
+| `aco-web` | `accessocivico web` (uvicorn, ASGI; 11 § 2) | pagine pubbliche, admin, API pubblica e privata | `dati.db` (scritture brevi) |
 | `aco-worker` | `python -m aco run_huey -w 2` | consumer huey: invio PEC, generazione PDF, chiamate LLM, webhook, notifiche | `dati.db`, `archivio/` |
 | `aco-scheduler` | incluso in `aco-worker` (task periodici huey) | calendario invii (04 § 6), scadenze, solleciti, allarmi | `dati.db` (`slot_invio`, `pratiche`) + `coda.db` |
 | `aco-imap` | `python -m aco imap-ascolta` | IMAP IDLE sulle caselle PEC, salva ogni messaggio grezzo, accoda il parsing | `archivio/`, `coda.db` |
-| `aco-bot` | `python -m aco telegram` | bot Telegram (python-telegram-bot, polling) | `dati.db` (solo tabella collegamenti) |
+| `aco-bot` | `accessocivico telegram` | bot Telegram (`httpx` sulla Bot API, polling; extra `[telegram]`) | `dati.db` (solo tabella collegamenti) |
 
-**ARC-R01.** Lo scheduler **non** è un processo nostro: sono `@periodic_task` di huey eseguiti dal consumer (`aco-worker`). Esiste una sola istanza del consumer per istanza della piattaforma; un secondo consumer avviato per errore non deve inviare due volte. Il vincolo UNIQUE di LIM-R01 (04) protegge solo lo slot settimanale; non copre solleciti (che non prendono slot, LIM-R04), allarmi, webhook, import IndicePA. Per questo il consumer all'avvio prende un lock di processo esclusivo (`flock` non bloccante su `/var/lib/aco/worker.lock`): se il lock è occupato, il secondo consumer esce con errore. In più i task periodici usano `huey.lock_task`. Test: due consumer avviati insieme, nessun sollecito parte due volte.
+**ARC-R01.** Lo scheduler **non** è un processo nostro: sono `@periodic_task` di huey eseguiti dal consumer (`aco-worker`). Esiste una sola istanza del consumer per istanza della piattaforma; un secondo consumer avviato per errore non deve inviare due volte. Il vincolo UNIQUE di LIM-R01 (04) protegge solo lo slot settimanale; non copre solleciti (che non prendono slot, LIM-R04), allarmi, webhook, import IndicePA. Per questo il consumer all'avvio prende un lock di processo esclusivo (file di blocco nella cartella dati, portabile anche su Windows come 12 LOC-R23 [da verificare: `msvcrt.locking` su Windows, `fcntl.flock` altrove, oppure `huey.lock_task` globale]): se il lock è occupato, il secondo consumer esce con errore. In più i task periodici usano `huey.lock_task`. Test: due consumer avviati insieme, nessun sollecito parte due volte.
 
 **ARC-R02.** Due file SQLite separati: `dati.db` (dominio) e `coda.db` (huey, `SqliteHuey`). Entrambi in WAL. Pragma all'apertura di ogni connessione:
 
@@ -58,7 +60,7 @@ Il «cron» citato in 07 SEC-R15 è questo job, non un crontab di sistema. `aco-
 ### 1.1 Flusso di un invio (esempio)
 
 1. Lo scheduler (ogni 5 minuti, 04 SCH-R01) trova la pratica 812 per il Comune di Latina, controlla la distanza minima di 7 giorni dall'ultimo invio all'ente (04 LIM-02b), riserva lo slot `(ente=c_e472, settimana=2026-W50)` nella stessa transazione, marca la pratica `in_invio` (entrambe le scritture su `dati.db`) e accoda `invia_pec(812)`.
-2. Il worker genera il PDF (WeasyPrint), lo salva nell'archivio, genera il `Message-ID` con `email.utils.make_msgid(domain=...)`, **lo salva** in `messaggi_pec` con stato `in_invio`, poi invia con `smtplib.SMTP_SSL`.
+2. Il worker genera il PDF (fpdf2, con la firma autografa se presente, 14), lo salva nell'archivio, genera il `Message-ID` con `email.utils.make_msgid(domain=...)`, **lo salva** in `messaggi_pec` con stato `in_invio`, poi invia con `smtplib.SMTP_SSL`.
 3. `aco-imap` riceve `ACCETTAZIONE:` e poi `CONSEGNA:`; salva gli `.eml`, accoda `elabora_ricevuta(sha256)`.
 4. Il worker sbusta (`email` + `lxml` su `daticert.xml`), verifica la firma (§ 1.3), collega la ricevuta con `X-Riferimento-Message-ID`, aggiorna lo stato PEC e fissa la scadenza legale dalla data della consegna.
 5. Il worker accoda le notifiche (webhook, Telegram, evento nel log pubblico).
@@ -73,7 +75,7 @@ Il «cron» citato in 07 SEC-R15 è questo job, non un crontab di sistema. `aco-
 
 **ARC-R07.** `aco-imap` non segna nulla come letto prima di aver salvato l'`.eml` nell'archivio e registrato lo sha256. Usa l'UID IMAP e `UIDVALIDITY` salvati in `caselle_stato`; alla ripartenza riprende dall'ultimo UID. Se `UIDVALIDITY` cambia, rilegge tutto: i duplicati si scartano per sha256. Dettagli:
 
-- per non segnare come letto si scarica con `BODY.PEEK[]` (in imapclient `fetch(uids, ['BODY.PEEK[]'])`);
+- per non segnare come letto si scarica con `BODY.PEEK[]` (in imap-tools `fetch(..., mark_seen=False)` [da verificare il nome del parametro]);
 - IDLE osserva una sola cartella, e alcuni gestori mettono ricevute o anomalie in cartelle diverse [da verificare per gestore]: l'elenco delle cartelle è configurabile per casella (`cartelle = ["INBOX", ...]`) e le cartelle oltre la prima si leggono in polling;
 - IDLE si rinnova ogni ≤ 29 minuti (RFC 2177), perché alcuni server lo chiudono prima; in più un polling di riserva ogni 5 minuti su tutte le cartelle.
 
@@ -106,7 +108,7 @@ accessociviconline/
 │   ├── enti/               # import IndicePA, instradamento (06)
 │   ├── campagne/           # campagne, pratiche, scheduler, limiti (04)
 │   ├── pec/                # trasporto, parser busta/daticert, verifica firma, IMAP
-│   ├── documenti/          # PDF (WeasyPrint), firma opzionale (pyHanko), archivio sha256
+│   ├── documenti/          # PDF (fpdf2), firma autografa in immagine (Pillow), PAdES opzionale (pyHanko), archivio sha256
 │   ├── llm/                # fornitori openai/cli, schema, registro chiamate (05)
 │   ├── scadenze/           # calcolo termini legali (holidays)
 │   ├── api/                # django-ninja: pubblica e privata, webhook
@@ -125,26 +127,28 @@ accessociviconline/
 
 | funzione | libreria |
 |---|---|
-| web, admin, ORM, migrazioni | Django 5.x |
+| web, admin, ORM, migrazioni | Django (versione: 11 § 8) |
 | API + OpenAPI 3.1 | django-ninja |
 | coda e periodici | huey (SqliteHuey) |
-| server applicativo / TLS | gunicorn / Caddy |
-| PEC | `smtplib`, `email` (stdlib), `imapclient`, `lxml` |
-| firma ricevute | `openssl` (CLI) |
-| PDF | Jinja2, WeasyPrint; pyHanko opzionale |
+| server applicativo / TLS | uvicorn / Caddy (Caddy solo in modalità server) |
+| PEC | `smtplib`, `email`, `xml.etree` (stdlib), `imap-tools` |
+| firma ricevute | `cryptography`, `asn1crypto`, `pyhanko-certvalidator` (11) |
+| PDF | Jinja2, fpdf2 (con Pillow); pyHanko nell'extra `[firma-digitale]` |
 | festivi | `holidays` |
 | LLM | `openai` (SDK, `base_url`), `subprocess` per le CLI; `jsonschema` |
 | validazione config/CSV | `pydantic`, `pydantic-settings` |
-| Telegram | python-telegram-bot ≥ 20 |
-| log | `structlog` (JSON) |
-| metriche | `prometheus-client` (o `django-prometheus`) |
+| Telegram | `httpx` diretto (extra `[telegram]`) |
+| log | `logging` (stdlib, JSON su file); `structlog` da decidere (11 § 8) |
+| metriche | `prometheus-client`, solo extra `[server]` [proposta] |
 | id evento (ULID) | `python-ulid` |
 | firma webhook | `standardwebhooks` (schema Standard Webhooks) |
-| errori (opzionale) | `sentry-sdk` verso un GlitchTip self-hosted |
-| backup | Litestream (binario esterno), `sqlite3` |
+| errori (opzionale) | `sentry-sdk` verso un GlitchTip self-hosted, extra `[server]`, disattivato per default |
+| MCP | `mcp` (SDK ufficiale) o `fastmcp` (11 § 8, punto 3) |
+| segreti in locale | `keyring` (12 § 6) |
+| backup | Litestream (binario esterno, solo server e facoltativo), `sqlite3` |
 | test | pytest, pytest-django, `freezegun`, `hypothesis` |
 
-Licenze attese, salvo errori di memoria: Django BSD, django-ninja MIT, huey MIT, WeasyPrint BSD, pyHanko MIT, python-telegram-bot LGPL-3.0, Litestream Apache-2.0, holidays MIT, imapclient BSD, structlog MIT/Apache-2.0: tutte compatibili con AGPL-3.0 [da verificare con `pip-licenses`, TST-R12]. Anche la licenza MIT di froide citata nel NOTICE va confermata sul repository [da verificare].
+Licenze verificate su PyPI nella 11 § 2 (1/12/2026); qui le restanti attese: Litestream Apache-2.0, fpdf2 LGPL-3.0, imap-tools Apache-2.0, structlog MIT/Apache-2.0: tutte compatibili con AGPL-3.0 [da verificare con `pip-licenses`, TST-R12]. Anche la licenza MIT di froide citata nel NOTICE va confermata sul repository [da verificare].
 
 ## 3. Configurazione
 
@@ -237,7 +241,7 @@ invio_abilitato = false                  # anche se true, serve doppia approvazi
 
 **DEP-R03.** Unit systemd in `deploy/`: `aco-web.service`, `aco-worker.service`, `aco-imap.service`, `aco-bot.service`, `litestream.service`, più `aco-backup.timer` (giornaliero). Tutte con `User=aco`, `Restart=on-failure`, `ProtectSystem=strict`, `ReadWritePaths=/var/lib/aco`, `NoNewPrivileges=yes`, `PrivateTmp=yes`. Precisazioni: `litestream.service` ha `ReadWritePaths=/var/lib/aco` (scrive WAL e file di stato accanto al database); `aco-backup.service` ha in più `ReadWritePaths=/var/lib/aco/snapshot`; `aco-imap.service` ha `Wants=network-online.target` e `After=network-online.target`; `aco-worker.service` ha `KillSignal=SIGINT` e `TimeoutStopSec=90` (DEP-R05).
 
-**DEP-R04.** Caddy davanti a gunicorn per HTTPS automatico (Let's Encrypt) e per servire i file statici e le pagine pubbliche statiche rigenerate.
+**DEP-R04.** Caddy davanti a uvicorn per HTTPS automatico (Let's Encrypt) e per servire i file statici e le pagine pubbliche statiche rigenerate.
 
 **DEP-R05.** Aggiornamento: `aco backup` → installa nuova versione → `aco migra` → `systemctl restart aco-*`. Prima di fermare il worker: `aco campagna sospendi --tutte` non serve, perché lo stato è nel database e i task sono idempotenti (ARC-R05); basta che non ci sia un invio SMTP in corso. huey chiude subito con SIGTERM e chiude dopo aver finito i task in corso con SIGINT [da verificare sulla documentazione di huey]; systemd manda SIGTERM per default, quindi `aco-worker.service` usa `KillSignal=SIGINT` e `TimeoutStopSec=90`. Test: `systemctl stop` durante un invio finto, lo stato dell'invio risulta registrato. `aco-bot` scrive solo la tabella collegamenti e va fermato prima di `aco migra` (non scrive durante le migrazioni); poi `systemctl restart aco-*` li riavvia tutti.
 
@@ -397,7 +401,7 @@ Accettazione: per ogni evento della tabella legale (E1–E12 della ricerca legal
 
 ## 12. Domande aperte (per Fabio)
 
-1. Confermare Django + django-ninja al posto di «FastAPI o simile» (§ 10 della specifica funzionale).
+1. ~~Confermare Django + django-ninja~~: risolta (11 § 2, D-02). Resta la versione: 5.2 LTS o 6.1 (11 § 8).
 2. Gestore e numero di caselle PEC per il volume nazionale (§ 11).
 3. Uso delle CLI in abbonamento solo per istanze personali o di sviluppo, API o modelli locali in produzione (termini d'uso [da verificare]).
 4. Slot settimanale liberato se l'invio non parte per quota del gestore (§ 11, D-07).
@@ -426,3 +430,21 @@ Accolte con riserva o scartate in parte:
 ## Revisione 0.3 (1/12/2026)
 
 Aggiunto § 1.0 (ARC-R20): elenco unico dei job periodici e un solo consumer con i periodici; Django ≥ 5.1 marcato [da verificare]; slot `non_partito` allineato a 01 (D-07). Il § 10 (Fasi 0-3) resta come dettaglio tecnico; la definizione dell'MVP e l'ordine dei rilasci sono in [index](index.md) § 5 e nella [roadmap](../roadmap.md), che prevalgono.
+
+## Allineamento alle decisioni del 1/12/2026
+
+Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
+
+### § 5bis. Modalità locale (sintesi di 12)
+
+- **DEP-R20.** Installazione con un comando: `uv tool install accessocivico` o `pipx install accessocivico` (11 DEP-R50), senza Docker, Redis, server di database, compilatori o librerie di sistema. Docker resta un'opzione per il server.
+- **DEP-R21.** Primo avvio con `accessocivico init`: casella PEC (prova IMAP/SMTP), anagrafica del richiedente, documenti, foto della firma, poi `accessocivico serve` (12 § 3).
+- **DEP-R22.** Tutto in una cartella dati (12 LOC-R20); backup = copia della cartella a programma fermo o `accessocivico esporta` (12 § 8).
+- **DEP-R23.** Componenti opzionali disattivabili e disattivati per default: Sentry, Telegram, LLM remoto, OCR, PAdES, metriche (extra di 11 § 4).
+- **DEP-R24.** Nessuna porta aperta oltre `127.0.0.1` in locale (12 CA-LOC-31).
+
+*Accettazione:* CA-DEP-20, su una macchina Windows 11 pulita con solo Python 3.12 e uv, dall'installazione al primo PDF di prova (senza invio) servono ≤ 10 minuti [S] e nessun altro programma.
+
+### Registro delle revisioni (0.3)
+
+- **0.3 (1/12/2026).** Allineata a 11-14: uvicorn al posto di gunicorn, imap-tools, fpdf2, verifica firme in Python, Telegram con httpx, extra `[server]` per metriche e Sentry, lock portabile, modalità locale (§ 5bis), comando `accessocivico`. D-02 risolta.

@@ -262,3 +262,11 @@ Precisazioni rispetto alla revisione: il limite del recall è stato portato a 0,
 ## Registro delle revisioni
 
 - **0.3 (1/12/2026).** Aggiunto LLM-R23: il legame fra `tipo` e transizione di stato sta in 03 WF-R45. Le notifiche email citate in LLM-R44 seguono 10 § 9.
+
+## Allineamento alle decisioni del 1/12/2026
+
+Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
+
+- **LLM-R60.** L'LLM è un componente **opzionale** (extra `[llm]`, 11 § 4); senza, tutto si classifica a mano. In locale si può usare un modello locale (Ollama, llama.cpp) o una CLI in abbonamento (12 § 10).
+- **LLM-R61.** Il modulo LLM rifiuta qualunque contenuto con `tipo = firma` o documento d'identità (14 FIR-R11).
+- **LLM-R62.** Un assistente esterno collegato via MCP (13) legge solo ciò che il suo token può leggere e non può inviare né approvare; non sostituisce la coda di revisione di questa sezione.

@@ -194,3 +194,10 @@ Tutte le osservazioni della revisione 0.1 sono state accolte. Due solo in parte.
 ## Revisione 0.3 (1/12/2026)
 
 Libreria dei grafici unica (Chart.js, come 08); rimando a 10 § 6 per le correzioni degli utenti e lo storico delle versioni dei moduli, e a 10 § 7 per l'uso futuro dei moduli degli enti.
+
+## Allineamento alle decisioni del 1/12/2026
+
+Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
+
+- **ENT-R60.** L'import IndicePA funziona anche in locale (comando `accessocivico enti aggiorna`), con lo stesso file e la stessa idempotenza; client HTTP `httpx` (11).
+- **ENT-R61.** Gli strumenti MCP pubblici espongono la ricerca degli enti e delle PEC in sola lettura (13 § 6.1).

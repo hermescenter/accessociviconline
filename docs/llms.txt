@@ -1,9 +1,15 @@
 # Accesso Civico Online
 
-> Piattaforma libera (AGPL-3.0) per gestire richieste di accesso civico generalizzato (FOIA italiano, art. 5 c. 2 d.lgs. 33/2013) via PEC, singole o in campagne: termini di legge, solleciti, riesame dell'RPCT, segnalazioni ad ANAC, interpretazione delle risposte con LLM, dashboard, open data, API e bot Telegram. Stato: progettazione (v0.1, dicembre 2026); nessuna richiesta inviata. Limite: al massimo una richiesta a settimana per ente.
+> Piattaforma libera (AGPL-3.0) per gestire richieste di accesso civico generalizzato (FOIA italiano, art. 5 c. 2 d.lgs. 33/2013) via PEC, singole o in campagne: termini di legge, solleciti, riesame dell'RPCT, segnalazioni ad ANAC, interpretazione delle risposte con LLM, dashboard, open data, API, interfaccia MCP e bot Telegram; gira su server o in locale sul computer di una persona. Stato: progettazione (specifica tecnica v0.4, dicembre 2026); nessuna richiesta inviata. Limite: al massimo una richiesta a settimana per ente.
 
 ## Documenti
 - [Specifica funzionale](https://hermescenter.github.io/accessociviconline/specifica.html): attori, oggetti, stati PEC, workflow legale, LLM, API, architettura (Python + SQLite)
+- [Perché da zero](https://hermescenter.github.io/accessociviconline/perche-da-zero.html): perché non un fork di froide o Alaveteli, considerazioni tecniche e funzionali verificate sul codice
+- [Specifica tecnica](https://hermescenter.github.io/accessociviconline/spec/): indice, requisiti, MVP e decisioni aperte; sezioni 01-14
+- [Componenti riusati](https://hermescenter.github.io/accessociviconline/spec/11-componenti-riusati.html): una libreria per componente, dipendenze ed extra opzionali
+- [Uso locale](https://hermescenter.github.io/accessociviconline/spec/12-locale-desktop.html): installazione con un comando, cartella dati unica, nessun servizio esterno
+- [Interfaccia MCP](https://hermescenter.github.io/accessociviconline/spec/13-mcp.html): pubblico in sola lettura, privato con token; mai invio, approvazioni, segnalazioni
+- [Firma autografa](https://hermescenter.github.io/accessociviconline/spec/14-firma-autografa.html): foto della firma nei PDF, cifrata, mai pubblica
 - [Analisi legale](https://hermescenter.github.io/accessociviconline/legale/analisi.html): richieste massive, Circolare FOIA 2/2017, Linee guida ANAC 1309/2016, giurisprudenza
 - [Politica di invio](https://hermescenter.github.io/accessociviconline/limiti-di-invio.html): limiti per ente e per tempo
 - [Modello di richiesta](https://hermescenter.github.io/accessociviconline/legale/modello-richiesta.html): testo del PDF inviato

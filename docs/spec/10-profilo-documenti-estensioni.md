@@ -32,7 +32,25 @@ CREATE TABLE profilo (
 | `/io/caselle/` | caselle PEC che posso usare e loro stato (§ 2) |
 | `/io/notifiche/` | iscrizioni, Telegram, ore silenziose |
 | `/io/esporta/` | esportazione dei miei dati (§ 10, art. 20 GDPR) |
-| `/io/token/` | token API personali (07 § 5.1) |
+| `/io/token/` | token API e MCP personali (07 § 5.1, 13 MCP-R13) |
+| `/io/richiedenti/<id>/firma/` | firma autografa in immagine: carica, anteprima, conferma, revoca (§ 1bis, 14) |
+
+## 1bis. Profilo del richiedente: dati e firma
+
+Il **richiedente** (01 § 5) ha un profilo che serve a comporre i PDF. Dati, dove stanno e chi li vede:
+
+| dato | dove (01) | cifrato | pubblico | usato in |
+|---|---|---|---|---|
+| nome, cognome, codice fiscale | `richiedente` | sì | mai | PDF, intestazione |
+| denominazione (persona giuridica) | `richiedente` | no | solo se la campagna è pubblica (08) | PDF, pagine pubbliche |
+| domicilio digitale (PEC) | `richiedente` | sì | mai | PEC-R08 |
+| documento d'identità | `documento_richiedente` (§ 3) | sì | mai | allegato al PDF |
+| delega, visura | `documento_richiedente` (§ 3) | sì | mai | allegato al PDF |
+| **firma autografa in immagine** | `firma_autografa` (01 RICH-R20, 14 FIR-R10) | sì | **mai** | richiesta, sollecito, riesame, segnalazione |
+
+- **PRF-R04** Firma: si carica una foto (JPEG/PNG/HEIC [da verificare HEIC senza dipendenze]) della firma su carta bianca; Pillow raddrizza, ritaglia, rende trasparente lo sfondo e colora l'inchiostro (14 § 3.2); l'utente conferma l'anteprima. Una sola firma attiva per richiedente; sostituirla revoca la precedente (14 § 3.8).
+- **PRF-R05** La procedura guidata di primo avvio (12 § 3) chiede la firma dopo anagrafica e documenti; si può saltare e aggiungere dopo.
+- **PRF-R06** La firma non è mai restituita da API o MCP, mai inviata a un LLM, mai nei log (14 FIR-R11).
 
 ## 2. Più caselle PEC
 
@@ -76,13 +94,13 @@ In pratica `socio` e `dipendente` agiscono come delegati: il rapporto resta regi
 ## 4. PDF unico: composizione, anteprima, approvazione
 
 - **PDF-R01** Ordine delle parti del PDF unico, sempre lo stesso:
-  1. richiesta (dal template, [modello di richiesta](../legale/modello-richiesta.md));
+  1. richiesta (dal template, [modello di richiesta](../legale/modello-richiesta.md)), con la firma autografa in immagine se presente;
   2. eventuale modulo dell'ente compilato (solo dalla fase 8, § 7);
   3. documento d'identità della persona fisica (se serve, 02 PEC-R08);
   4. delega o visura (se persona giuridica, § 3).
   Ogni parte inizia su una pagina nuova; la prima pagina riporta l'elenco degli allegati con il numero di pagina. Unione con **pypdf** [da verificare licenza BSD]. Limite: 5 parti e la dimensione massima della casella (02, `limite_mb_messaggio`).
 - **PDF-R02** Pratica singola: l'utente vede l'**anteprima** del PDF (stesso file che partirà), può modificare solo le variabili del template (oggetto, documenti, periodo, finalità) e approva. Ogni modifica genera un nuovo PDF con nuovo sha256; l'approvazione (T01 di 03) riguarda lo sha256 mostrato. Il revisore legale entra solo se il testo esce dal template (testo libero aggiunto): la pratica va nella coda `bozze_legali`.
-- **PDF-R03** Firma: v1 senza firma digitale (vale l'invio dal domicilio digitale o la copia del documento, 02 PEC-R08). La firma PAdES con **pyHanko** è opzionale dalla fase 7, con certificato del richiedente caricato da lui; i dettagli sono fuori dall'MVP.
+- **PDF-R03** Firma: v1 con **firma autografa in immagine** apposta da fpdf2 in fondo alla richiesta, al sollecito, al riesame e alla segnalazione ANAC (14 § 3.5); vale comunque la via di 02 PEC-R08 (domicilio digitale o copia del documento), la firma in immagine si aggiunge e non la sostituisce (14 FIR-R17). Firma digitale PAdES con **pyHanko** nell'extra `[firma-digitale]`, fuori dall'MVP.
 
 ## 5. Invito a pubblicare
 
@@ -173,7 +191,14 @@ CREATE TABLE statistica_campagna (
 6. ZIP di una pratica: ogni sha256 in `manifest.json` corrisponde al file.
 7. Campagna con variabili `cig`: una riga senza `cig` valido secondo lo schema è rifiutata con errore 422.
 8. Account nuovo che crea una campagna pubblica: rifiutata finché un amministratore non approva.
+9. Richiedente con firma attiva: il PDF di richiesta, sollecito, riesame e segnalazione contiene l'immagine; la versione pubblica (08) no; la pagina `/io/richiedenti/<id>/firma/` non è raggiungibile da altri utenti (403).
+10. In modalità locale (12) i passi 1-9 funzionano senza servizi esterni.
 
 ## Registro delle revisioni
 
+- **0.2 (1/12/2026).** Allineata a 11-14: § 1bis profilo e firma, PDF-R03 con firma in immagine, token MCP, criteri 9-10.
 - **0.1 (1/12/2026).** Prima stesura, dalle lacune A1-A6, A8, A10-A12, A15 della revisione delle sezioni 01-09.
+
+## Allineamento alle decisioni del 1/12/2026
+
+Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.

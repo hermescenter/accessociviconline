@@ -1,11 +1,11 @@
 ---
 title: Specifica tecnica
-description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 01-10, glossario, requisiti per sezione, definizione dell'MVP e decisioni aperte per Fabio."
+description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 01-14, glossario, requisiti per sezione, definizione dell'MVP e decisioni aperte per Fabio."
 ---
 
 # Specifica tecnica
 
-**Versione 0.3 (1/12/2026), bozza per revisione.** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.4 (1/12/2026), bozza per revisione.** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -19,10 +19,14 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 | 06 | [Mappatura enti](06-mappatura-enti.md) | IndicePA, crawler di Amministrazione trasparente, instradamento, open data |
 | 07 | [API e sicurezza](07-api-sicurezza.md) | API pubbliche e private, ruoli, webhook, cifratura, audit, GDPR |
 | 08 | [Trasparenza, notifiche, interfaccia](08-trasparenza-notifiche-ui.md) | pagine pubbliche, log pubblico, Telegram, notifiche, code di revisione |
-| 09 | [Architettura e operatività](09-architettura-operativita.md) | processi, job periodici, configurazione, CLI, deploy, backup, test |
+| 09 | [Architettura e operatività](09-architettura-operativita.md) | processi, job periodici, configurazione, CLI, deploy, backup, test; modalità locale § 5bis |
 | 10 | [Profilo, documenti, estensioni](10-profilo-documenti-estensioni.md) | profilo utente, più caselle, documenti per rapporto, PDF unico, invito a pubblicare, statistiche, download, abusi, parametri per ente (CIG) |
+| 11 | [Componenti riusati](11-componenti-riusati.md) | libreria per ogni componente, licenze, dipendenze (65 pacchetti misurati), extra opzionali, regola per aggiungerne |
+| 12 | [Uso locale](12-locale-desktop.md) | installazione con un comando, procedura guidata, cartella dati unica, un processo, segreti nel portachiavi |
+| 13 | [Interfaccia MCP](13-mcp.md) | profilo pubblico in sola lettura e privato con token, stdio e HTTP, divieti |
+| 14 | [Firma autografa](14-firma-autografa.md) | foto della firma, elaborazione con Pillow, conservazione cifrata, apposizione nei PDF, mai pubblica |
 
-Regola di precedenza quando due sezioni sembrano dire cose diverse: lo **schema** è quello di 01 (più le tabelle di 10); **stati, esiti e transizioni** sono quelli di 03; i **numeri dei limiti** sono quelli della [politica di invio](../limiti-di-invio.md). Una differenza trovata è un errore da correggere, non una scelta.
+Regola di precedenza quando due sezioni sembrano dire cose diverse: lo **schema** è quello di 01 (più le tabelle di 10); le **librerie** quelle di 11; la **modalità locale** quella di 12; **MCP** quello di 13; la **firma** quella di 14; **stati, esiti e transizioni** sono quelli di 03; i **numeri dei limiti** sono quelli della [politica di invio](../limiti-di-invio.md). Una differenza trovata è un errore da correggere, non una scelta.
 
 ## 2. Glossario
 
@@ -50,50 +54,56 @@ Regola di precedenza quando due sezioni sembrano dire cose diverse: lo **schema*
 
 ## 3. Requisiti per sezione
 
-Conteggio dei requisiti numerati distinti (`XXX-Rnn`) presenti in ciascun file al 1/12/2026; i criteri di accettazione sono a parte.
+Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio riga o di cella) in ciascun file al 1/12/2026, versione 0.4; i criteri di accettazione sono a parte.
 
-| sezione | prefissi | requisiti |
+| sezione | prefissi principali | requisiti |
 |---|---|---|
-| 01 | UTE, RICH, PRA, LIM, EVT, MIG, GDPR, DATI, DOC… | 64 |
-| 02 | PEC | 57 |
-| 03 | WF | 36 |
-| 04 | CAM, LIM, SCH | 43 |
+| 01 | UTE, RICH, PRA, LIM, EVT, MIG, GDPR, DATI, DOC… | 68 |
+| 02 | PEC | 60 |
+| 03 | WF | 39 |
+| 04 | CAM, LIM, SCH | 45 |
 | 05 | LLM | 48 |
-| 06 | ENT | 33 |
-| 07 | API, SEC, PRIV | 61 |
-| 08 | PUB, LOG, DL, TG, NOT, OPS | 44 |
-| 09 | ARC, CFG, CLI, DEP, BAK, OBS, INT, TST | 55 |
-| 10 | PRF, CAS, RAP, PDF, INV, MAP, MOD, STA, ACC, DLP, EXT | 38 |
-| **totale** | | **479** |
+| 06 | ENT | 35 |
+| 07 | API, SEC, PRIV | 66 |
+| 08 | PUB, LOG, DL, TG, NOT, OPS, UI | 48 |
+| 09 | ARC, CFG, CLI, DEP, BAK, OBS, INT, TST | 60 |
+| 10 | PRF, CAS, RAP, PDF, INV, MAP, MOD, STA, ACC, DLP, EXT | 41 |
+| 11 | DEP (R50 e seguenti) | 13 |
+| 12 | LOC | 45 |
+| 13 | MCP | 30 |
+| 14 | FIR | 25 |
+| **totale** | | **623** |
 
-Il prefisso `LIM` compare in 01 (schema e vincoli) e in 04 (scheduler) con numeri diversi: per citarli si scrive sempre la sezione (`01 LIM-R03`, `04 LIM-R02`).
+Il prefisso `LIM` compare in 01 e in 04, `DEP` in 09 e in 11, con numeri diversi: per citarli si scrive sempre la sezione (`01 LIM-R03`, `11 DEP-R50`).
 
-## 4. Che cosa è stato allineato nella 0.3
+## 4. Che cosa è stato allineato
 
-- «A settimana»: valgono **insieme** settimana ISO e 7 giorni mobili, vince la più restrittiva, finché Fabio non sceglie (01 LIM-R02, D-01).
-- Slot mai liberati né cancellati, nemmeno dopo una non accettazione (`non_partito`, D-07).
-- Errore PEC → stato `errore_invio` (03), mai chiusura automatica; elenco unico di stati ed esiti in 03, ripreso dal `CHECK` di 01.
-- Cifratura unica: AES-256-GCM a busta (07 SEC-R06), al posto di Fernet (D-03).
-- Tabelle `evento` e `slot_invio` definite una sola volta (01); nomi al singolare anche in 08.
-- Ruoli: elenco unico di 01 (`utente`, `operatore`, `revisore_legale`, `amministratore`) con ambito su campagna; niente `operatore_campagna`.
-- Segnalazione ANAC: due approvazioni distinte e RPCT in copia anche nella macchina a stati (03 WF-R40, WF-R44).
-- Job periodici in un solo elenco e in un solo consumer (09 ARC-R20); Chart.js unica libreria dei grafici; Django ≥ 5.1 [da verificare].
-- Nuova sezione 10 per le lacune: profilo, caselle multiple, documenti per rapporto, PDF unico, invito a pubblicare, statistiche aggregate, download, abusi, parametri per ente.
+**Nella 0.4 (decisioni del 1/12/2026):**
+
+- Stack: resta **Django + django-ninja** (11 § 2 ha confrontato Starlette + SQLAlchemy, FastAPI, Litestar): D-02 risolta. Cambiano: uvicorn al posto di gunicorn, **imap-tools** al posto di imapclient, **fpdf2** al posto di WeasyPrint (niente Pango di sistema), verifica delle firme PEC in Python al posto del binario `openssl`, Telegram con `httpx` al posto di python-telegram-bot, niente argon2-cffi, PyNaCl, python-magic (02, 04, 07, 08, 09, 01).
+- Due modalità: locale (predefinita, un processo, `127.0.0.1`) e server (processi separati); comando `accessocivico`, alias `aco` (09 § 5bis, 12).
+- Extra opzionali e disattivati per default: `[server]` (Sentry, metriche, PyMuPDF, Presidio), `[llm]`, `[telegram]`, `[ocr]`, `[firma-digitale]` (11 § 4).
+- MCP: stesse funzioni di servizio e permessi dell'API, divieti espliciti (07 § 4bis, 03 WF-R61, 04 SCH-R71).
+- Firma autografa: tabella `firma_autografa` (01 RICH-R20), profilo del richiedente (10 § 1bis), PDF-R03 riscritto, pagina Firma (08 UI-R60).
+
+**Nella 0.3:** «a settimana» con ISO e 7 giorni mobili insieme (D-01); slot mai liberati (D-07); `errore_invio` mai chiusura automatica; cifratura AES-256-GCM a busta (D-03); tabelle `evento` e `slot_invio` uniche; ruoli unici; doppia approvazione della segnalazione ANAC; job periodici in un solo consumer; nuova sezione 10.
 
 ## 5. MVP: cosa entra nella prima release
 
-**Obiettivo dell'MVP (release 1.0):** una persona o un piccolo gruppo invia richieste vere a enti veri, singole o in campagne **private**, segue ogni pratica fino alla chiusura con i termini di legge, e il primo cliente (analisi-spesa-ict) crea campagne e legge gli esiti via API. Nessuna pagina pubblica, nessun LLM obbligatorio.
+**Obiettivo dell'MVP (release 1.0):** una persona o un piccolo gruppo invia richieste vere a enti veri, singole o in campagne **private**, **dal proprio computer** (modalità locale) o da un server, con la **firma autografa** nei PDF, segue ogni pratica fino alla chiusura con i termini di legge, e il primo cliente (analisi-spesa-ict) crea campagne e legge gli esiti via API. Nessuna pagina pubblica, nessun LLM obbligatorio.
 
 Ordine di costruzione (ogni passo si chiude con i suoi criteri di accettazione prima del successivo):
 
 | passo | contenuto | requisiti principali | si chiude quando |
 |---|---|---|---|
-| **M1. Fondamenta** | progetto Django, schema 01 con migrazioni e trigger, eventi con catena di hash, archivio sha256, import IndicePA, job periodici, backup | 01 CA-01…CA-07, CA-11; 09 ARC-R20, BAK; 06 § 2 | CA-01 verde su database vuoto; import IPA ripetibile |
-| **M2. Nucleo PEC** | una o più caselle, invio SMTP, lettura IMAP, ricevute e `daticert.xml`, verifica firme, anomalie | 02 (tutta); 01 § 5.7 | 100 messaggi fra caselle proprie con tutti gli stati riconosciuti |
-| **M3. Pratica singola** | profilo, richiedenti e documenti per rapporto, autorizzazioni sulle caselle, PDF unico con anteprima e approvazione, slot settimanale, scadenze, sollecito, riesame, classificazione **manuale** delle risposte, ZIP della pratica | 10 §§ 1-4, 10; 01 § 6; 03 T01-T24, T29-T32 | 10 richieste reali a 10 enti, ciclo completo, scadenze uguali al calcolo a mano |
-| **M4. Campagne private e API** | caricamento da file e API, prova a secco, limiti, rampe, sospensioni, variabili per ente (CIG), API privata, token, webhook, riesame in blocco | 04; 07 § 4.2, § 5, § 6; 10 § 11; 03 WF-R09 | analisi-spesa-ict crea una campagna di ≥ 100 enti via API e riceve gli esiti per CIG |
+| **M1. Fondamenta e modalità locale** | pacchetto installabile con `uv tool install`/`pipx`, cartella dati unica, processo unico `accessocivico serve`, schema 01 con migrazioni e trigger, eventi con catena di hash, archivio sha256, segreti nel portachiavi, import IndicePA, job periodici, backup | 01 CA-01…CA-07, CA-11; 09 ARC-R20, § 5bis; 11 DEP-R50; 12 §§ 2, 4-6, 8; 06 § 2 | CA-01 verde su database vuoto; installazione pulita su Linux, Windows e macOS (12) |
+| **M2. Nucleo PEC** | una o più caselle, invio SMTP, lettura IMAP (imap-tools), ricevute e `daticert.xml`, verifica firme, anomalie | 02 (tutta); 01 § 5.7 | 100 messaggi fra caselle proprie con tutti gli stati riconosciuti |
+| **M3. Pratica singola con firma** | procedura guidata `accessocivico init` (PEC, anagrafica, documenti, firma), profilo e richiedenti, **firma autografa in immagine**, PDF unico (fpdf2) con anteprima e approvazione, slot settimanale, scadenze, sollecito, riesame, classificazione **manuale**, ZIP della pratica | 10 §§ 1, 1bis, 2-4, 10; 12 § 3; 14 (tutta, tranne PAdES); 01 § 6; 03 T01-T24, T29-T32 | 10 richieste reali a 10 enti, ciclo completo, firma nei PDF, scadenze uguali al calcolo a mano |
+| **M4. Campagne private, API e MCP in lettura** | caricamento da file e API, prova a secco, limiti, rampe, sospensioni, variabili per ente (CIG), API privata, token, webhook, riesame in blocco; **MCP in sola lettura** (stdio in locale, profilo privato con token), se resta nel modulo sottile di MCP-R03 | 04; 07 § 4.2, § 4bis, § 5, § 6; 10 § 11; 13 §§ 2-6 (solo lettura); 03 WF-R09 | analisi-spesa-ict crea una campagna di ≥ 100 enti via API e riceve gli esiti per CIG; un assistente legge una pratica via MCP e non trova strumenti di invio |
 
-**Fuori dall'MVP** (in ordine, vedi [roadmap](../roadmap.md)): LLM sulle risposte con coda di revisione (05); crawler di AT e dashboard della mappatura (06 § 3, § 5); campagne pubbliche, log pubblico, API pubblica, Telegram, statistiche trasversali (08, 10 § 8); difensore civico, potere sostitutivo, segnalazioni ANAC, firma PAdES; invito a pubblicare (10 § 5); moduli degli enti (10 § 7); scala nazionale.
+MCP nell'MVP: entra in sola lettura perché costa poco (un modulo ≤ 400 righe che chiama le funzioni dell'API, 13 MCP-R03); se il montaggio nell'app Django ASGI [da verificare] o il peso delle dipendenze (11 § 8, punto 3) lo rendono costoso, slitta subito dopo l'MVP senza bloccarlo.
+
+**Fuori dall'MVP** (in ordine, vedi [roadmap](../roadmap.md)): LLM sulle risposte con coda di revisione (05); crawler di AT e dashboard della mappatura (06 § 3, § 5); campagne pubbliche, log pubblico, API e MCP pubblici, Telegram, statistiche trasversali (08, 10 § 8); difensore civico, potere sostitutivo, segnalazioni ANAC, firma PAdES (extra `[firma-digitale]`); invito a pubblicare (10 § 5); moduli degli enti (10 § 7); eseguibile Windows (12 LOC-R06); scala nazionale.
 
 L'instradamento nell'MVP usa solo la PEC di IndicePA e le correzioni manuali (10 § 6); il crawler viene dopo.
 
@@ -102,7 +112,6 @@ L'instradamento nell'MVP usa solo la PEC di IndicePA e le correzioni manuali (10
 | # | decisione | proposta | dove |
 |---|---|---|---|
 | D-01 | «1 a settimana»: settimana ISO, 7 giorni mobili o entrambe? Esempio: venerdì 4/12 e lunedì 7/12 sono settimane diverse ma a 3 giorni | entrambe (la più prudente) | 01 LIM-R02 |
-| D-02 | Django + django-ninja + huey al posto di «FastAPI o simile» | Django: admin, login, migrazioni già pronti | 09 § 12, specifica § 10 |
 | D-03 | schema di cifratura | AES-256-GCM a busta, chiave master in credenziale systemd | 01 GDPR-R01, 07 SEC-R06 |
 | D-04 | invito a pubblicare: solo dopo documenti inviati per PEC, o anche quando l'ente dà un link fuori da AT? | solo dopo documenti per PEC, uno per pratica | 10 § 5 |
 | D-05 | riesame in blocco nelle campagne | sì per silenzio, no per dinieghi motivati | 03 WF-R09 |
@@ -112,5 +121,13 @@ L'instradamento nell'MVP usa solo la PEC di IndicePA e le correzioni manuali (10
 | D-09 | CLI degli assistenti in abbonamento solo per uso personale/sviluppo | sì; in produzione API o modelli locali | 05 § 2.2, 09 § 12 |
 | D-10 | email non PEC per le notifiche (conferme, riepiloghi) | sì, mai verso gli enti | 10 ACC-R05, 04 SCH-R41 |
 | D-11 | chi può creare campagne pubbliche | solo con approvazione di un amministratore | 10 ACC-R02 |
+| D-12 | versione di Django: 5.2 LTS o 6.1 (richiede Python ≥ 3.12) | 5.2 LTS se django-ninja e huey non sono verificati su 6.1 | 11 § 8 |
+| D-13 | MCP nella base o in un extra `[mcp]` (circa 15 pacchetti in meno); SDK `mcp` o `fastmcp` | extra incluso nell'installazione consigliata | 11 § 8, 13 MCP-R05 |
+| D-14 | tetto delle dipendenze della base (70, oggi 65 misurati) | alleggerire: certvalidator e MCP fuori dalla base, `httpx2` client unico | 11 DEP-R52 |
+| D-15 | `structlog` nella base, in `[server]` o niente | solo `logging` stdlib | 11 § 8 |
+| D-16 | limite 1/settimana per ente: in locale vale solo per l'istanza; serve un registro comune facoltativo? | registro comune facoltativo, dopo l'MVP | 04 SCH-R70, 12 § 9 |
+| D-17 | firma in immagine obbligatoria o consigliata; inchiostro nero o blu | consigliata; blu | 14 § 6 |
+| D-18 | MCP: sospensione di una campagna esponibile? ambito `mcp` separato sui token? | no nell'MVP; sì, ambito separato | 13 § 10 |
+| D-19 | nome del comando: `accessocivico` con alias `aco` | sì | 12 LOC-R32, 13 |
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.

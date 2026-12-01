@@ -66,7 +66,7 @@ r_lazio,"{""cig"": [""Z1234567AB"", ""Z7654321BA""], ""anno"": 2024}"
 
 **CAM-R10.** `provata` si raggiunge solo con una prova a secco riuscita. La prova (comando `manage.py prova_campagna <slug>` e bottone in admin) fa **tutto tranne inviare**:
 1. risolve gli enti e le PEC (CAM-R02);
-2. renderizza testo e PDF di ogni pratica (Jinja2 + WeasyPrint), salvandone sha256;
+2. renderizza testo e PDF di ogni pratica (Jinja2 + fpdf2, 11 § 2), salvandone sha256;
 3. esegue lo scheduler in modalità simulata (§ 4-6) e produce il **calendario previsto**: per ogni ente la data di invio stimata, tenendo conto degli slot già occupati da altre campagne;
 4. produce un rapporto: righe scartate e motivo, enti che slittano per il limite settimanale, durata stimata della campagna, carico per dominio PEC con il **collo di bottiglia per dominio** (dominio più carico, giorni necessari a LIM-05), primi 5 PDF di esempio.
 
@@ -246,7 +246,7 @@ La finestra di accettazione è un parametro per casella (default 30 minuti, [da 
 | CSV / YAML | `csv` (standard), `PyYAML` |
 | admin, ruoli, migrazioni | Django |
 | API | django-ninja |
-| backup continuo di SQLite | Litestream (strumento esterno in Go, Apache-2.0) |
+| backup continuo di SQLite | Litestream (strumento esterno in Go, Apache-2.0), solo modalità server e facoltativo |
 
 Licenze: il progetto è **AGPL-3.0**. Le dipendenze elencate hanno licenze compatibili: huey MIT, holidays MIT, pydantic MIT, Django BSD-3, django-ninja MIT [da verificare], PyYAML MIT, Litestream Apache-2.0 (processo separato, non collegato al codice).
 
@@ -283,3 +283,10 @@ Scartato o corretto rispetto alla revisione:
 ### 0.3 (1/12/2026) — allineamento fra sezioni
 
 Schema di `slot_invio` tolto da qui (fonte unica 01 § 6); 7 giorni ora anche nel trigger del database; `non_accettazione` non libera più lo slot (`non_partito`, D-07) e la pratica va in `errore_invio`; SCH-R41 senza `DELETE`; job periodici elencati in 09 § 1.5.
+
+## Allineamento alle decisioni del 1/12/2026
+
+Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
+
+- **SCH-R70.** In modalità locale lo scheduler gira nel processo unico (12 LOC-R30); le esecuzioni periodiche perse a computer spento non si recuperano una per una ma con il giro di recupero di 12 LOC-R33. Il limite di 1 richiesta a settimana per ente vale anche in locale (12 § 9): un'istanza locale non sa degli invii di altre istanze, quindi il vincolo è per istanza [proposta per Fabio: controllo facoltativo su un registro comune].
+- **SCH-R71.** Avviare, approvare o sospendere una campagna non si fa via MCP (13 § 5, MCP-R19); la prova a secco in sola lettura sì.

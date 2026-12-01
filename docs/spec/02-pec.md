@@ -28,9 +28,9 @@ Nota sul nome del file XML: i gestori italiani usano `daticert.xml`; il nome `ce
 |---|---|---|
 | comporre e leggere MIME | `email` (stdlib, `email.policy.default`) | niente parser MIME nostro |
 | invio | `smtplib` (stdlib), `SMTP_SSL` porta 465 o `STARTTLS` 587 | |
-| ricezione | `imapclient` (IDLE, UID, flag) | scelta unica. Criterio scritto: si usa la libreria che (a) espone IDLE, UID FETCH con `BODY.PEEK[]` e `UIDVALIDITY` senza codice nostro, (b) ha un rilascio negli ultimi 12 mesi, (c) passa il test di caduta IDLE di PEC-R73. `imapclient` soddisfa (a) [da verificare (b) e (c)]; `imap-tools` ha `MailBox.idle` [da verificare da quale versione] e si adotta solo se `imapclient` fallisce un criterio |
-| XML | `lxml` | parsing con `resolve_entities=False`, `no_network=True` |
-| firma S/MIME | `openssl cms -verify` via `subprocess` (binario di sistema) | prima scelta: è lo stesso metodo di go-pec; `endesive` come alternativa pura Python [da verificare: verifica di firme `multipart/signed` detached]; `cryptography` espone `pkcs7` per firmare ma non per verificare [da verificare sulla versione corrente], quindi `openssl cms` resta la scelta |
+| ricezione | **`imap-tools`** (IDLE, UID, flag; Apache-2.0, 0 dipendenze, 11 § 2) | scelta unica, al posto di `imapclient` (allineamento con 11). Criterio scritto: si usa la libreria che (a) espone IDLE, UID FETCH con `BODY.PEEK[]` e `UIDVALIDITY` senza codice nostro, (b) ha un rilascio negli ultimi 12 mesi, (c) passa il test di caduta IDLE di PEC-R73. `imapclient` soddisfa (a) [da verificare (b) e (c)]; `imap-tools` ha `MailBox.idle` [da verificare da quale versione] e si adotta solo se `imapclient` fallisce un criterio |
+| XML | `xml.etree` (stdlib, 11 § 2); `lxml` solo se già presente via pyHanko | parsing con `resolve_entities=False`, `no_network=True` |
+| firma S/MIME | `cryptography` + `asn1crypto` + `pyhanko-certvalidator` (11 § 2; nessun binario di sistema, 11 DEP-R50); `openssl cms -verify` solo come controllo incrociato nei test | in origine: è lo stesso metodo di go-pec; `endesive` come alternativa pura Python [da verificare: verifica di firme `multipart/signed` detached]; `cryptography` espone `pkcs7` per firmare ma non per verificare [da verificare sulla versione corrente], quindi `openssl cms` resta la scelta |
 | certificati e catene | `cryptography` (lettura X.509, impronte SHA-1/SHA-256) | |
 | coda dei job | huey (SqliteHuey, `coda.db`), come da stack generale | |
 | festivi e finestra oraria | `holidays` (paese `IT`) | nessuna tabella di festivi nostra; usata da `in_finestra()` (PEC-R20) |
@@ -370,3 +370,13 @@ Accolte tutte le osservazioni della revisione del 1/12/2026, con questi adattame
 ### 0.3 (1/12/2026) — allineamento fra sezioni
 
 Tabella `casella` → `casella_pec` (nome di 01); `invii_ente` → `slot_invio` (01 § 6); PEC-R06b non più opzionale e senza il rimando a un «§ 23» della 04 che non esiste; il CC all'RPCT di una segnalazione ANAC è il secondo messaggio descritto in 03 § 8.3; uso delle caselle da parte di più richiedenti e caselle storiche in 10 § 2.
+
+## Allineamento alle decisioni del 1/12/2026
+
+Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
+
+- **PEC-R90.** Il sottosistema PEC funziona uguale in modalità locale e server (12): stessa casella, stessi limiti, IMAP IDLE con ripiego a polling; al riavvio dopo giorni di computer spento riprende dall'ultimo UID (12 LOC-R33).
+- **PEC-R91.** Le password delle caselle stanno nel portachiavi di sistema in locale, nei segreti del server altrimenti (12 LOC-R40, LOC-R43). La procedura guidata (`accessocivico init`, 12 § 3) prova login IMAP e SMTP prima di salvarle.
+- **PEC-R92.** Nessun invio via MCP (13 § 5). La via valida dell'invio (PEC-R08) si legge insieme a 14 FIR-R17: la firma in immagine si aggiunge, non sostituisce domicilio digitale o documento d'identità.
+
+*Accettazione:* CA-PEC-90, `accessocivico init` con password errata non salva la casella e mostra l'errore del server IMAP.

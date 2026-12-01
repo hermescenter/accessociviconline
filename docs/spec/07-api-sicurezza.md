@@ -20,20 +20,21 @@ Nomi condivisi con le altre spec (non ridefiniti qui): ruoli e tipi di comunicaz
 
 | funzione | libreria | note |
 |---|---|---|
-| web, auth, admin, migrazioni | **Django 5.x** [proposta] | la specifica funzionale dice «FastAPI o simile»: Django dà gratis utenti, sessioni, admin e migrazioni su SQLite |
+| web, auth, admin, migrazioni | **Django** (scelta confermata in 11 § 2; versione in 11 § 8) | rispetto a Starlette/FastAPI/Litestar dà gratis utenti, sessioni, admin, CSRF e migrazioni su SQLite (11 § 2) |
+| MCP | SDK `mcp` (o `fastmcp`, 11 § 2) montato nella stessa app ASGI | **stesse funzioni e permessi** dell'API, vedi § 4bis e [13](13-mcp.md) |
 | API REST + OpenAPI | **django-ninja** | schemi pydantic → OpenAPI generato; le versioni recenti dovrebbero emettere OpenAPI 3.1.0 [da verificare sulla versione che si blocca in `uv.lock`] |
 | limitazione di frequenza | limite nel reverse proxy (Caddy o nginx `limit_req`) per IP; contatori per token in una tabella SQLite con `INSERT … ON CONFLICT DO UPDATE` [proposta] | django-ratelimit richiede una cache condivisa con incremento atomico: se `DatabaseCache`/`FileBasedCache` siano accettate senza avvisi di sistema è [da verificare]; finché non è verificato non si usa |
 | filtri sugli elenchi | `ninja.FilterSchema` | |
 | hash dei token | `hashlib.sha256` + `secrets` (stdlib) | i token API sono casuali a 256 bit: basta SHA-256, non serve un KDF lento |
-| password utenti | hasher di Django (`Argon2PasswordHasher`, pacchetto `argon2-cffi`) | |
+| password utenti | hasher di Django (predefinito PBKDF2; scrypt disponibile) | `argon2-cffi` scartato: estensione C non necessaria (11 § 2) |
 | 2FA | **django-otp** (TOTP) | |
 | firma dei webhook | `hmac` (stdlib) | schema compatibile con *Standard Webhooks* [proposta] |
 | invio dei webhook senza SSRF | client `httpx` con transport dedicato che risolve una volta e si connette all'IP verificato, oppure una libreria esistente [da verificare quale sia mantenuta] | vedi API-R28 |
 | cifratura dei file | **cryptography** (`AESGCM`) | busta: chiave per file cifrata con chiave master |
-| passaggio della password PEC dal web al worker | **PyNaCl** `SealedBox` (o `cryptography` equivalente) | vedi SEC-R04 |
+| passaggio della password PEC dal web al worker | `cryptography` (busta con chiave X25519) | vedi SEC-R04; PyNaCl scartato per non aggiungere una dipendenza; in locale non serve (12 LOC-R43) |
 | segreti | file di credenziali letti dal worker | mai nel database |
-| oscuramento PDF | **PyMuPDF** (`add_redact_annot` + `apply_redactions`) | rimuove davvero il testo, non lo copre; licenza AGPL-3.0, compatibile |
-| riconoscimento dati personali | **Presidio**, solo riconoscitori a pattern (`IT_FISCAL_CODE`, `IT_VAT_CODE`, `IBAN_CODE`, `EMAIL_ADDRESS`, `PHONE_NUMBER`); NER spaCy (`it_core_news_*`) opzionale | che i riconoscitori a pattern girino senza modello spaCy è [da verificare sulla versione corrente]; qualità in italiano [da verificare]. Nessuna regex nostra che duplichi questi riconoscitori |
+| oscuramento PDF (extra `[server]`, solo per le pagine pubbliche) | **PyMuPDF** (`add_redact_annot` + `apply_redactions`) | rimuove davvero il testo, non lo copre; licenza AGPL-3.0, compatibile |
+| riconoscimento dati personali (extra `[server]`) | **Presidio**, solo riconoscitori a pattern (`IT_FISCAL_CODE`, `IT_VAT_CODE`, `IBAN_CODE`, `EMAIL_ADDRESS`, `PHONE_NUMBER`); NER spaCy (`it_core_news_*`) opzionale | che i riconoscitori a pattern girino senza modello spaCy è [da verificare sulla versione corrente]; qualità in italiano [da verificare]. Nessuna regex nostra che duplichi questi riconoscitori |
 | coda dei webhook | **huey** con `SqliteHuey` su `coda.db` | come nel resto della piattaforma |
 | test del contratto API | **schemathesis** su `openapi.json` in CI | |
 
@@ -335,7 +336,7 @@ Caso limite: un comune risponde con la scansione di un contratto con firme autog
 
 ## 11. Domande aperte per Fabio
 
-1. Django + django-ninja al posto di FastAPI (la specifica funzionale lascia aperto)?
+1. ~~Django + django-ninja al posto di FastAPI~~: risolta dalla 11 § 2 (Django + django-ninja, 1/12/2026).
 2. Pubblicare i nomi dei funzionari che firmano le risposte o oscurarli di default?
 3. Durate di conservazione della tabella § 8.3, compresa la durata dei backup (30 giorni proposti).
 4. «Settimana»: settimana ISO, 7 giorni di distanza minima (LIM-02b) o entrambi (04 § 1). Questa spec funziona con qualunque scelta perché espone solo `data_prevista`.
@@ -362,3 +363,25 @@ Da fare in altre spec (non modificate qui): 01 resta la fonte dei ruoli; 08 OPS-
 ### 0.3 (1/12/2026)
 
 Schema di cifratura unico con 01 (Fernet abbandonato); `operatore_campagna` tolto anche dalla 08; API per i parametri per ente (es. CIG) e mappatura risposte→parametri in 10 § 11; registrazione, abusi e termini d'uso in 10 § 9.
+
+## Allineamento alle decisioni del 1/12/2026
+
+Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
+
+### § 4bis. MCP: stesse funzioni e permessi dell'API
+
+- **API-R60.** Ogni strumento o risorsa MCP ([13](13-mcp.md) § 6) chiama la **stessa funzione di servizio** dell'endpoint REST corrispondente, con lo stesso controllo dei permessi (§ 5): nessuna logica duplicata.
+- **API-R61.** Profilo pubblico (`/mcp/pub`) senza token e in sola lettura, come l'API pubblica; profilo privato (`/mcp`, e stdio in locale) con token e ambito `mcp` (13 MCP-R13).
+- **API-R62.** Invio, approvazioni, segnalazioni ANAC e sospensione di campagne **mai** via MCP (13 § 5). In locale anche l'API HTTP richiede per queste azioni una conferma umana nell'interfaccia (12 LOC-R35).
+- **API-R63.** Ogni chiamata MCP finisce nell'audit come le chiamate REST, con `canale = mcp` (13 § 7).
+- **API-R64.** Nessuna risorsa API o MCP restituisce la firma autografa o il documento d'identità (14 FIR-R11).
+
+### § 7bis. Modalità locale
+
+In modalità locale (12) valgono le eccezioni di 12 LOC-R43 (un solo utente, ascolto su `127.0.0.1`, segreti nel portachiavi) e i controlli `Host`/`Origin` di 12 LOC-R36. Tutto il resto di questa sezione vale uguale.
+
+*Accettazione:* CA-API-60, per ogni strumento MCP privato esiste un endpoint REST con lo stesso permesso e un test che lo confronta; CA-API-61, un token senza ambito `mcp` è rifiutato su `/mcp`.
+
+### Registro delle revisioni (0.3)
+
+- **0.3 (1/12/2026).** Allineata a 11-14: librerie (niente argon2-cffi e PyNaCl; PyMuPDF e Presidio nell'extra `[server]`), MCP (§ 4bis), modalità locale (§ 7bis), firma mai esposta.

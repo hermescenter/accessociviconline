@@ -52,8 +52,12 @@ istanza/
   coda.db            # coda dei lavori (huey SqliteHuey), separata per non contendere i lock
   archivio/
     blobs/sha256/ab/cd/abcdef…   # contenuto, mai riscritto
-  segreti/           # fuori dal database: credenziali PEC, chiave di cifratura (permessi 0600)
+  config.toml        # configurazione, mai segreti (12 LOC-R42)
+  log/               # log JSON (11 § 2)
+  segreti/           # solo senza portachiavi di sistema: file cifrato (12 LOC-R41, permessi 0600)
 ```
+
+La stessa cartella vale in modalità locale e server (12 LOC-R20): non esiste una cartella `privato/` separata; firma autografa e documenti d'identità stanno nell'archivio **cifrati** (§ 5.x, 14 FIR-R09). La cartella si sceglie con `--dati` o `ACCESSOCIVICO_DATI`.
 
 **DATI-R01.** All'apertura di ogni connessione a `dati.db`:
 
@@ -902,16 +906,17 @@ Tutti automatizzati in `tests/dati/` con pytest su un database creato dalle migr
 
 | bisogno | libreria | nota |
 |---|---|---|
-| ORM, migrazioni, admin | Django 5.x | proposta della ricerca tecnica; la scelta finale è nella sezione architettura |
+| ORM, migrazioni, admin | Django (versione: 11 § 8, punto 1) | scelta confermata in 11 § 2 |
 | macchina a stati | `python-statemachine` (una sola, vedi PRA-R01) | [da verificare: manutenzione e licenza compatibile con AGPL-3.0] |
 | festività | `holidays` | `holidays.Italy()`; licenza MIT [da verificare] |
 | cifratura | `cryptography` (`AESGCM`, cifratura a busta) | schema unico con 07 SEC-R06 |
-| tipo MIME | `python-magic` | richiede la libreria di sistema libmagic [da verificare la licenza] |
+| tipo MIME | `mimetypes` (stdlib) + firma dei primi byte per PDF/PNG/JPEG/ZIP | `python-magic` scartato: richiede libmagic di sistema e viola 11 DEP-R50 |
 | JSON Schema delle variabili e dell'output LLM | `jsonschema` | |
 | coda | huey (SqliteHuey) su `coda.db` | |
 | ricerca | SQLite FTS5 (incluso) | nessun Elasticsearch |
 | dati di test | `factory_boy`, `pytest-django` | |
-| backup continuo | Litestream (opzionale) | |
+| backup continuo | Litestream (opzionale, solo modalità server) | in locale: copia della cartella a programma fermo (12 § 8) |
+| immagine della firma | Pillow (via fpdf2) | 14 § 4 |
 
 Riferimento di modello: gli enum `Status`/`Resolution` e il modello `Campaign` di **froide** (licenza MIT, © 2011 Stefan Wehrmeyer), citati in `NOTICE`; nessun codice copiato finché non serve.
 
@@ -942,3 +947,41 @@ Scartate o ridimensionate:
 ### 0.3 (1/12/2026) — allineamento fra sezioni
 
 Allineamento con 03, 04, 07, 08 (lacune e incoerenze B1-B5): stati ed esiti della pratica presi dall'elenco unico della 03 (aggiunto `errore_invio`; un errore PEC non chiude più la pratica); tabella delle transizioni solo in 03 § 5; `evento` unico qui, con `ts_evento`, `riferimento`, `utente_id` e indice di idempotenza della 03 (la 03 non lo ridefinisce); `slot_invio` unico qui, con `pec_norm` e stati `non_partito`/`fallito_consegna` (la 04 non lo ridefinisce); slot mai liberati anche dopo non accettazione (D-07); cifratura unica AES-256-GCM a busta al posto di Fernet (D-03); rimando alla nuova sezione 10.
+
+## Allineamento alle decisioni del 1/12/2026
+
+Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
+
+### Tabelle nuove: profilo del richiedente e firma autografa
+
+**RICH-R20.** Il richiedente (persona fisica, o legale rappresentante di una persona giuridica) ha al massimo **una firma attiva**, in immagine, usata nei PDF di richiesta, sollecito, riesame e segnalazione ANAC (14 FIR-R13 e seguenti). Schema completo e requisiti in 14 FIR-R10; qui la forma SQL, unica fonte dello schema:
+
+```sql
+CREATE TABLE firma_autografa (
+  id               INTEGER PRIMARY KEY,
+  richiedente_id   INTEGER NOT NULL REFERENCES richiedente(id),
+  hmac_png         TEXT NOT NULL,              -- HMAC-SHA256 con chiave dell'istanza, mai sha256 del chiaro
+  file_cifrato     TEXT NOT NULL,              -- percorso relativo nella cartella dati, nome casuale
+  chiave_cifrata   BLOB,                       -- chiave AES del file cifrata con la master; NULL dopo la revoca
+  nonce            BLOB NOT NULL,
+  id_chiave_master TEXT NOT NULL,
+  colore           TEXT NOT NULL DEFAULT 'blu' CHECK (colore IN ('nero','blu')),
+  soglia           INTEGER NOT NULL,
+  creata_il        TEXT NOT NULL,
+  confermata_il    TEXT,
+  revocata_il      TEXT                        -- NULL = attiva
+);
+CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE revocata_il IS NULL;
+```
+
+**RICH-R21.** Il file della firma sta in `archivio/` cifrato come ogni file privato (LOC-R20); il percorso `privato/firme/` citato in 14 FIR-R09 va letto così.
+
+**RICH-R22.** La firma non compare mai in API, MCP, pagine pubbliche, log, backup in chiaro, prompt LLM (14 FIR-R11). Ogni PDF firmato registra l'evento **privato** `firma_apposta` (§ 7, 14 FIR-R12).
+
+**RICH-R23.** Cancellazione: revocare la firma azzera `chiave_cifrata` (cancellazione crittografica, 07 PRIV-R09); i PDF già inviati restano nell'archivio come atti della pratica.
+
+*Accettazione:* CA-RICH-20, un secondo `INSERT` di firma attiva per lo stesso richiedente fallisce; CA-RICH-21, dopo la revoca il file non si decifra più; CA-RICH-22, nessun endpoint API o strumento MCP restituisce byte della firma.
+
+### Registro delle revisioni
+
+- **0.2 (1/12/2026).** Cartella dati come 12 LOC-R20; tabella `firma_autografa` (14); `python-magic` sostituito da stdlib; Litestream solo per il server.
