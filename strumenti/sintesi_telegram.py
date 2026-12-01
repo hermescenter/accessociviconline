@@ -11,7 +11,7 @@ Env:  TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, SINTESI_STATO (file stato),
       SINTESI_MOTORE (comando che legge il prompt da stdin; default `claude -p`).
 Se non c'è nulla di nuovo non posta niente.
 """
-import argparse, datetime as dt, html, json, os, shlex, subprocess, sys, urllib.parse, urllib.request
+import argparse, time, datetime as dt, html, json, os, shlex, subprocess, sys, urllib.parse, urllib.request
 
 REPO = "hermescenter/accessociviconline"
 STATO = os.environ.get("SINTESI_STATO", os.path.expanduser("~/.local/share/aco-bot/stato.json"))
@@ -19,8 +19,14 @@ ESCLUDI = ("Merge ",)
 
 
 def gh(path):
-    out = subprocess.run(["gh", "api", "--paginate", "--jq", ".[] | tojson", path],
-                         capture_output=True, text=True, check=True).stdout
+    for tentativo in range(4):  # GitHub a volte risponde 502
+        r = subprocess.run(["gh", "api", "--paginate", "--jq", ".[] | tojson", path], capture_output=True, text=True)
+        if r.returncode == 0:
+            break
+        time.sleep(15 * (tentativo + 1))
+    else:
+        raise SystemExit(f"gh api fallito: {r.stderr[:300]}")
+    out = r.stdout
     return [json.loads(r) for r in out.splitlines() if r.strip()]
 
 
