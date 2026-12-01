@@ -42,12 +42,12 @@
 - **2026-12-01 — Oscuramento sui dati noti del mittente** (proposta per Fabio, da sua indicazione): dizionario di varianti dal profilo + corrispondenza approssimata (RapidFuzz) + redazione vera (PyMuPDF); scansioni e foto con OCR a due motori (Tesseract, RapidOCR), riquadri e appiattimento; controllo finale indipendente che blocca la pubblicazione; modelli piccoli solo come extra facoltativi. Da decidere: modalità paranoica di default, extra con PyTorch. Spec 15 v0.2.
 - **2026-12-01 — Ente cessato: solo data di cessazione** (Fabio): per gli enti non più in IndicePA si tiene solo `ente.cessato_il` (NULL = presente); il campo `attivo` è tolto. Perché: la data dice anche quando l'ente è sparito. Spec 01 § 5.3, 06 ENT-R03.
 - **2026-12-01 — Macchina a stati: python-statemachine 3.2** (verifica tecnica, in attuazione di «Riuso massimo»): licenza MIT, ultima versione 3.2.2 del 14/10/2026; la stessa tabella delle transizioni genera la macchina e il trigger SQLite `trg_pratica_transizione`. Perché: risolve il [da verificare] di 01 PRA-R01 e 11; django-fsm non serve.
+- **2026-12-01 — Riapertura delle pratiche chiuse** (Fabio): una pratica `chiusa` si riapre (`chiusa → da_classificare`, 03 T31) quando l'ente scrive dopo la chiusura. Perché: le risposte tardive dell'ente sono frequenti e vanno classificate nella stessa pratica; l'esito precedente resta negli eventi (`pratica.stato_cambiato`). Spec 01 PRA-R03, PRA-R01b.
 
 ## Aperte (proposte)
 
 | tema | proposta | chi decide |
 |---|---|---|
 | limiti secondari (domini PEC, rampa) | valori della [politica di invio](docs/limiti-di-invio.md) | revisione legale |
-| riapertura di una pratica chiusa (03 T31 contro 01 PRA-R03) | il codice segue 03: `chiusa → da_classificare` ammessa | Fabio |
 | transizioni dell'accesso semplice verso il potere sostitutivo | proposta in 01 PRA-R01b, fuori dalla tabella di 03 | revisione legale |
 | template di base | modulo «tipo» degli enti, derivato da Linee guida ANAC / Circolare 2/2017 | revisione legale |

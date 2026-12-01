@@ -111,7 +111,7 @@ Ordine di costruzione (ogni passo si chiude con i suoi criteri di accettazione p
 - tabelle rinviate con il motivo in `tests/dati/schema_atteso.json` (01 § 5.10-5.12, FTS, tabelle di 10);
 - `config/campi_ipa.yaml` con lo sha256 di un file IndicePA reale (ENT-R04c) e URL del CSV [da verificare]; avviso all'amministratore per import annullato solo nel log (notifiche in M2);
 - cartella predefinita per Windows/macOS (`%LOCALAPPDATA%`, `~/Library/Application Support`) da decidere con 12 § 4;
-- decisioni: riapertura di una pratica chiusa (03 T31 contro 01 PRA-R03), transizioni del potere sostitutivo per l'accesso semplice [da verificare].
+- decisioni: transizioni del potere sostitutivo per l'accesso semplice [da verificare] (la riapertura di una pratica chiusa è decisa: sì, 03 T31, Fabio 1/12/2026).
 
 MCP nell'MVP: entra in sola lettura perché costa poco (un modulo ≤ 400 righe che chiama le funzioni dell'API, 13 MCP-R03); se il montaggio nell'app Django ASGI [da verificare] o il peso delle dipendenze (11 § 8, punto 3) lo rendono costoso, slitta subito dopo l'MVP senza bloccarlo.
 
