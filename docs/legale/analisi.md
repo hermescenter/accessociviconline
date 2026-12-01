@@ -1,0 +1,99 @@
+---
+title: Analisi legale
+---
+
+# Analisi legale: accesso civico generalizzato su larga scala
+
+**Versione 0.1 (1/12/2026), bozza per revisione legale.** Le pronunce marcate *[riferita]* sono note da fonti secondarie e vanno lette nel testo integrale (giustizia-amministrativa.it) prima di citarle in un atto.
+
+## 1. Il diritto
+
+- **Art. 5 c. 2 d.lgs. 33/2013**: chiunque ha diritto di accedere a dati e documenti detenuti dalle pubbliche amministrazioni, ulteriori rispetto a quelli da pubblicare, nel rispetto dei limiti dell'art. 5-bis.
+- **Art. 5 c. 3**: l'istanza **non richiede motivazione** e può essere trasmessa per via telematica secondo l'art. 65 CAD; va all'ufficio che detiene i dati, all'URP o ad altro ufficio indicato in «Amministrazione trasparente».
+- **Art. 5 c. 4**: il rilascio è gratuito, salvo il rimborso del costo di riproduzione su supporti materiali.
+- **Art. 5 c. 6**: il procedimento si conclude con provvedimento **espresso e motivato entro 30 giorni** dalla presentazione, con comunicazione al richiedente e agli eventuali controinteressati (che sospendono il termine fino a 10 giorni, c. 5).
+- **Art. 5 c. 7**: in caso di diniego totale o parziale o di **mancata risposta** entro il termine, il richiedente può presentare **richiesta di riesame al RPCT**, che decide entro **20 giorni** (prorogabili di 10 se sente il Garante privacy per i limiti dell'art. 5-bis c. 2 lett. a).
+- **Art. 5 c. 7-8**: contro la decisione dell'amministrazione o del RPCT, ricorso al **TAR** (art. 116 c.p.a.) o, per regioni ed enti locali, al **difensore civico** competente.
+- **Art. 65 CAD**: l'istanza via PEC è valida se inviata dal domicilio digitale del richiedente o se sottoscritta (firma digitale o autografa con copia del documento d'identità).
+- **Art. 43 c. 1 e c. 5 d.lgs. 33/2013**: il RPCT controlla l'adempimento e segnala i casi di inadempimento; l'art. 5 c. 10 stabilisce che nei casi di accesso civico per omessa pubblicazione il RPCT segnala all'ufficio di disciplina e al vertice politico.
+- **ANAC** vigila sugli obblighi di trasparenza (art. 45) e ha adottato le Linee guida sull'accesso generalizzato (delibera n. 1309/2016). La sua competenza sul singolo diniego di accesso generalizzato è **indiretta**: l'esposto ad ANAC si giustifica quando il diniego o il silenzio rivelano un'inadempienza di sistema (registro degli accessi non pubblicato, ufficio non individuato, mancata risposta seriale, mancata pubblicazione di dati obbligatori). Vedi § 5.
+
+## 2. Il limite: richieste «massive» o «manifestamente irragionevoli»
+
+Fonti di soft law:
+
+- **Linee guida ANAC, delibera 1309/2016, § 4.2** e **Circolare FOIA n. 2/2017 del Ministro per la PA, § 7 lett. d**: l'amministrazione deve consentire l'accesso «anche quando riguarda un numero cospicuo di documenti»; può rifiutare solo la richiesta **manifestamente irragionevole**, cioè che comporta un carico di lavoro tale da interferire con il buon funzionamento dell'amministrazione, valutando:
+  1. l'attività di elaborazione necessaria (es. oscuramento di dati personali);
+  2. le risorse interne, quantificate in ore di lavoro per unità di personale;
+  3. la rilevanza dell'interesse conoscitivo.
+  Il diniego va motivato su questi criteri; prima di decidere l'ente dovrebbe **contattare il richiedente per ridefinire l'oggetto** (dialogo cooperativo).
+- **Richieste multiple**: la circolare applica gli stessi principi a più richieste dello **stesso richiedente** (o di richiedenti riconducibili allo stesso soggetto) **in un periodo limitato**, valutandone l'impatto cumulativo. Una richiesta identica a una già soddisfatta integralmente può restare senza risposta.
+- **Circolare FOIA n. 1/2019**: registro degli accessi, uffici competenti, modalità telematiche (anche PEC), dialogo con il richiedente.
+
+Giurisprudenza (in evoluzione, non univoca):
+
+| pronuncia | principio | stato |
+|---|---|---|
+| Cons. Stato, Ad. Plen., n. 10/2020 | l'accesso generalizzato si applica anche agli atti dei contratti pubblici; limiti dell'art. 5-bis e richiamo alle richieste massive o emulative come abuso | *[riferita]* |
+| Cons. Stato, sez. IV, n. 9470/2024 | richieste massive, eterogenee e senza arco temporale in un unico atto: fine emulativo e abuso del diritto | *[riferita]* |
+| TAR Lazio n. 5801/2023 | divieto di abuso del diritto fondato sul principio solidaristico (art. 2 Cost.) | *[riferita]* |
+| TAR Lombardia, 2017 | istanze massive e strumentali respinte per contrasto con la buona fede | *[riferita]* |
+| TAR Campania, sez. VI, n. 2486/2019 | prima del diniego l'ente deve aprire il dialogo cooperativo | *[riferita]* |
+| TAR Lombardia n. 1939/2021 | spunto per la tendenza a valorizzare l'accesso come diritto individuale | *[riferita]* |
+
+Da fare (ticket «ricerca giurisprudenziale»): testi integrali, massime, eventuali pronunce su **campagne** (stessa richiesta a molti enti diversi, es. giornalismo d'inchiesta, associazioni), pareri del Garante e del Difensore civico.
+
+## 3. Perché una campagna della piattaforma non è una «richiesta massiva»
+
+Il criterio delle fonti è il **carico sul singolo ente**, non il numero totale di enti coinvolti. Diecimila enti che ricevono **una** richiesta piccola ciascuno non subiscono un carico diverso da quello di una richiesta individuale. La piattaforma è costruita perché ogni richiesta, vista dall'ente, sia ordinaria:
+
+1. **Una richiesta, un oggetto, un arco temporale**: documenti individuati (es. «contratto e capitolato del CIG X»), mai «tutti gli atti di…». Contrasta il caso di Cons. Stato 9470/2024.
+2. **Limiti di frequenza per ente** pubblici e conservativi ([Politica di invio](../limiti-di-invio.md)): per default al massimo **1 richiesta aperta** per ente e campagna, **2 richieste aperte** per ente da tutta la piattaforma per lo stesso richiedente, **nessuna nuova richiesta prima di 30 giorni** dalla precedente chiusa. Risponde al criterio delle «richieste multiple in un periodo limitato».
+3. **Stima del carico** dichiarata nella richiesta (numero di documenti, formato già esistente, nessuna elaborazione): applica i criteri 1-2 della circolare a favore dell'ente.
+4. **Preferenza per il link**: si chiede di indicare il link se il documento è già pubblicato (es. Amministrazione trasparente o BDNCP) o di pubblicarlo; è il modo meno oneroso di rispondere.
+5. **Dialogo cooperativo**: ogni risposta che chiede di ridefinire è riconosciuta (LLM + revisione umana) e porta a una riformulazione, non a un sollecito.
+6. **Interesse conoscitivo** dichiarato (facoltativo per legge, ma utile alla valutazione del criterio 3): ricerca, open data, controllo della spesa.
+7. **Identità chiara e unica**: un richiedente identificato, con il rapporto con l'eventuale persona giuridica; niente frammentazione su più richiedenti per aggirare i limiti (sarebbe l'abuso descritto dalla circolare).
+8. **Distribuzione nel tempo**: invii scaglionati per giorno e per orario d'ufficio, mai picchi sullo stesso protocollo.
+9. **Uffici giusti**: la richiesta va all'ufficio indicato dall'ente in Amministrazione trasparente (o al modulo dell'ente), non a caso.
+
+Rischio residuo: un ente può comunque ritenere la richiesta irragionevole. La piattaforma lo registra come esito («diniego per irragionevolezza»), propone la riformulazione e misura quanto spesso accade: se supera una soglia (es. 2 % in una campagna) la campagna si sospende per revisione.
+
+## 4. Requisiti formali dell'istanza via PEC
+
+- invio dalla **PEC del richiedente** (domicilio digitale) **oppure** PDF firmato digitalmente, **oppure** PDF con firma autografa scansionata e copia del documento d'identità (art. 65 CAD): la piattaforma supporta le tre vie e allega sempre la copia del documento della **persona fisica** richiedente;
+- per una persona giuridica: legale rappresentante o delegato, con atto di delega e indicazione del rapporto;
+- un **PDF unico** con identificativo univoco (codice pratica + sha256), data, destinatario, oggetto, termini, avvertenze sulle tutele;
+- nessun dato personale di terzi richiesto; se l'ente individua controinteressati, la piattaforma lo registra (sospensione dei termini fino a 10 giorni).
+
+## 5. Escalation
+
+| passo | quando | destinatario | base |
+|---|---|---|---|
+| sollecito | giorno 25 senza risposta (promemoria non obbligatorio) | ufficio destinatario | buona amministrazione |
+| riesame | giorno 31 senza risposta o con diniego non motivato sui criteri | RPCT | art. 5 c. 7 |
+| ricorso / difensore civico | dopo il riesame negativo o silente (decisione umana) | TAR o difensore civico | art. 5 c. 7-8, art. 116 c.p.a. |
+| segnalazione ANAC | silenzio anche del RPCT, o inadempienze di sistema (registro accessi, ufficio non indicato, dati obbligatori non pubblicati), con l'RPCT in copia | ANAC (protocollo PEC) | art. 45 d.lgs. 33/2013, Linee guida 1309/2016 |
+
+L'esposto ad ANAC **non è automatico**: la piattaforma lo prepara, un umano lo approva. Lo stesso vale per ricorsi e difensore civico.
+
+## 6. Protezione dei dati
+
+- La piattaforma tratta i dati del richiedente (titolare: chi gestisce l'istanza della piattaforma) e i contenuti delle risposte, che possono contenere dati personali di terzi.
+- Nelle campagne pubbliche si pubblicano richieste, stati e documenti **dopo un controllo dei dati personali** (oscuramento automatico + revisione); i documenti d'identità del richiedente non sono mai pubblici.
+- Interpretazione con LLM: fornitore e luogo del trattamento dichiarati; opzione di modello locale.
+
+## 7. Domande aperte per la revisione legale
+
+1. Il limite «2 richieste aperte per ente per richiedente» è sufficiente o va calibrato sulla dimensione dell'ente (comuni < 5.000 abitanti)?
+2. L'esposto ad ANAC per il solo silenzio sull'accesso generalizzato è opportuno, o meglio limitarlo alle inadempienze di sistema?
+3. Pubblicazione dei documenti ricevuti: serve un'informativa all'ente nella richiesta (si propone di sì)?
+4. Campagne con più richiedenti (es. associazione + volontari): come evitare che sembrino frammentazione?
+
+## Fonti
+
+- d.lgs. 33/2013, artt. 5, 5-bis, 43, 45; d.lgs. 82/2005, art. 65; c.p.a. art. 116.
+- [Circolare FOIA n. 2/2017, richieste massive e dinieghi](https://docs.italia.it/italia/funzione-pubblica/foia-circolare2-docs/it/stabile/_docs/dinieghi.html)
+- ANAC, delibera n. 1309/2016, Linee guida sull'accesso civico generalizzato.
+- [Bonomo, Accesso generalizzato e richieste massive (AmbienteDiritto)](https://www.ambientediritto.it/wp-content/uploads/2019/09/ACCESSO-GENERALIZZATO-E-RICHIESTE-MASSIVE_Bonomo.pdf)
+- [Accesso civico e richieste massive: i limiti fissati dal Consiglio di Stato (Salvis Juribus)](https://www.salvisjuribus.it/accesso-civico-richieste-massive-consiglio-stato/)

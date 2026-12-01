@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo interfacce</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#5d6778;--bd:#dde1e7;--acc:#0b5fbd;--ok:#1d7a46;--warn:#a35d00;--ko:#b3261e;--chip:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151a;--card:#1b2028;--fg:#e6e9ee;--mut:#9aa4b2;--bd:#2c3340;--acc:#6aa8ff;--ok:#5cc58a;--warn:#e0a040;--ko:#ff7a70;--chip:#252c37}}
+:root[data-theme="dark"]{--bg:#12151a;--card:#1b2028;--fg:#e6e9ee;--mut:#9aa4b2;--bd:#2c3340;--acc:#6aa8ff;--ok:#5cc58a;--warn:#e0a040;--ko:#ff7a70;--chip:#252c37}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:14px 16px;border-bottom:1px solid var(--bd);background:var(--card);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header b{font-size:17px}.dummy{background:var(--warn);color:#fff;border-radius:4px;padding:2px 8px;font-size:12px}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--bd)}
+nav button{border:1px solid var(--bd);background:var(--chip);color:var(--fg);padding:6px 10px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{max-width:1100px;margin:0 auto;padding:16px}section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.kpi .n{font-size:26px;font-weight:600}.kpi .l{color:var(--mut);font-size:13px}
+h2{font-size:19px;margin:4px 0 12px}h3{font-size:15px;margin:0 0 8px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);vertical-align:top}th{color:var(--mut);font-weight:500}
+.wrap{overflow-x:auto}.mut{color:var(--mut)}.ok{color:var(--ok)}.warn{color:var(--warn)}.ko{color:var(--ko)}
+.chip{display:inline-block;background:var(--chip);border-radius:10px;padding:1px 8px;font-size:12px}
+.bar{display:flex;height:22px;border-radius:4px;overflow:hidden;margin:6px 0}.bar div{height:100%}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:3px 0}
+.tl{border-left:2px solid var(--bd);margin-left:6px;padding-left:14px}.tl div{position:relative;margin-bottom:12px}
+.tl div::before{content:"";position:absolute;left:-21px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.tg{max-width:420px;background:var(--chip);border-radius:12px;padding:10px 12px;margin-bottom:10px;white-space:pre-line;font-size:14px}
+.pdf{background:#fff;color:#111;max-width:640px;padding:28px;border:1px solid var(--bd);font:13px/1.45 Georgia,serif}
+label{display:block;font-size:13px;color:var(--mut);margin-top:8px}input,select{width:100%;padding:6px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><b>Accesso Civico Online</b><span class="dummy">PROTOTIPO · DATI FITTIZI</span><span class="mut">Campagna: «Contratti ICT 2025» (pubblica)</span></header>
+<nav id="nav"></nav>
+<main>
+
+<section id="dash">
+<h2>Dashboard di campagna</h2>
+<div class="grid">
+<div class="card kpi"><div class="n">12.480</div><div class="l">enti in campagna</div></div>
+<div class="card kpi"><div class="n">4.950</div><div class="l">PEC consegnate</div></div>
+<div class="card kpi"><div class="n ok">1.322</div><div class="l">con documenti o link</div></div>
+<div class="card kpi"><div class="n warn">611</div><div class="l">scadenze entro 7 giorni</div></div>
+<div class="card kpi"><div class="n ko">0,9 %</div><div class="l">dinieghi per irragionevolezza (soglia 2 %)</div></div>
+<div class="card kpi"><div class="n">17 gg</div><div class="l">mediana di risposta</div></div>
+</div>
+<div class="card"><h3>Imbuto degli stati</h3>
+<div class="bar" title="stati"><div style="width:40%;background:var(--acc)"></div><div style="width:11%;background:var(--ok)"></div><div style="width:5%;background:var(--warn)"></div><div style="width:3%;background:var(--ko)"></div><div style="width:41%;background:var(--bd)"></div></div>
+<div class="row"><span>in attesa di risposta</span><span>2.860</span></div>
+<div class="row"><span class="ok">documenti forniti</span><span>904</span></div>
+<div class="row"><span class="ok">link a documenti già pubblicati</span><span>418</span></div>
+<div class="row"><span class="warn">richiesta di chiarimenti → riformulate</span><span>133</span></div>
+<div class="row"><span class="warn">solleciti inviati</span><span>402</span></div>
+<div class="row"><span class="warn">riesami al RPCT</span><span>96</span></div>
+<div class="row"><span class="ko">dinieghi (di cui non motivati)</span><span>142 (37)</span></div>
+<div class="row"><span>da inviare (calendario: 500/giorno)</span><span>7.530</span></div>
+</div>
+<div class="two">
+<div class="card"><h3>Anomalie PEC (oggi)</h3>
+<div class="row"><span>mancata consegna: casella piena</span><span class="ko">6</span></div>
+<div class="row"><span>destinatario non PEC</span><span class="ko">3</span></div>
+<div class="row"><span>ricevuta di consegna oltre 24 h</span><span class="warn">11</span></div>
+<div class="row"><span>firma del gestore non valida</span><span>0</span></div>
+<div class="row"><span>PEC IndicePA errata (rimbalzo)</span><span class="ko">4</span></div></div>
+<div class="card"><h3>Limiti applicati</h3>
+<div class="row"><span>richieste aperte per ente</span><span>1</span></div>
+<div class="row"><span>invii/giorno per dominio PEC</span><span>3</span></div>
+<div class="row"><span>invii/giorno campagna</span><span>500</span></div>
+<div class="row"><span>orario</span><span>lun-ven 9-12</span></div>
+<div class="row"><span>sospensione automatica</span><span class="ok">non attiva</span></div></div>
+</div>
+</section>
+
+<section id="pratica">
+<h2>Pratica ACO-2026-004821 · Comune di Valfiorita (fittizio)</h2>
+<div class="two">
+<div class="card"><h3>Dati</h3>
+<div class="row"><span class="mut">oggetto</span><span>contratto e capitolato CIG 9A1B2C3D4E</span></div>
+<div class="row"><span class="mut">destinatario</span><span>Ufficio accesso civico (mappato 12/11)</span></div>
+<div class="row"><span class="mut">richiedente</span><span>Associazione Esempio APS · rapp. Mario Rossi</span></div>
+<div class="row"><span class="mut">PDF</span><span>sha256 3f9a…c21e</span></div>
+<div class="row"><span class="mut">stato</span><span class="chip">riesame RPCT inviato</span></div>
+<div class="row"><span class="mut">prossima scadenza</span><span class="warn">28/12/2026 (riesame, 20 gg)</span></div></div>
+<div class="card"><h3>Ultima risposta (interpretata)</h3>
+<p><span class="chip">diniego</span> <span class="chip">confidenza 0,91</span> <span class="chip">rivisto da operatore</span></p>
+<p>L'ente nega l'accesso citando «tutela degli interessi economici e commerciali» (art. 5-bis c. 2 lett. c) senza indicare il pregiudizio concreto né valutare l'accesso parziale.</p>
+<p class="mut">Azione proposta: riesame al RPCT (diniego non motivato sui criteri). Approvata.</p></div>
+</div>
+<div class="card"><h3>Cronologia</h3><div class="tl">
+<div><b>02/11 09:14</b> inviata · accettazione 09:14 · consegna 09:15</div>
+<div><b>02/11 11:40</b> ricevuta di protocollo n. 18233 <span class="mut">(automatico)</span></div>
+<div><b>27/11 09:05</b> sollecito inviato · consegna 09:06</div>
+<div><b>01/12 16:22</b> diniego ricevuto · PDF allegato 212 kB</div>
+<div><b>02/12 09:10</b> riesame al RPCT inviato · consegna 09:11</div>
+</div></div>
+</section>
+
+<section id="enti">
+<h2>Mappatura degli enti: ufficio, modulo, registro</h2>
+<div class="grid">
+<div class="card kpi"><div class="n">23.104</div><div class="l">enti IndicePA mappati</div></div>
+<div class="card kpi"><div class="n">38 %</div><div class="l">con ufficio accesso civico dichiarato</div></div>
+<div class="card kpi"><div class="n">61 %</div><div class="l">con modulo proprio</div></div>
+<div class="card kpi"><div class="n">22 %</div><div class="l">registro accessi aggiornato nel 2026</div></div>
+</div>
+<div class="card wrap"><table>
+<tr><th>ente (fittizio)</th><th>instradamento</th><th>modulo</th><th>registro accessi</th><th>RPCT</th></tr>
+<tr><td>Comune di Valfiorita</td><td>ufficio accesso civico</td><td>PDF · 2 pagine</td><td class="ok">ott 2026</td><td>indicato</td></tr>
+<tr><td>Comune di Montebasso</td><td>URP</td><td>online (form)</td><td class="warn">2023</td><td>indicato</td></tr>
+<tr><td>ASL Pianura Est</td><td>ufficio accesso civico</td><td>DOCX</td><td class="ok">nov 2026</td><td>indicato</td></tr>
+<tr><td>Unione Colli Alti</td><td>PEC istituzionale (nessuna indicazione)</td><td class="mut">nessuno</td><td class="ko">assente</td><td class="ko">non trovato</td></tr>
+</table></div>
+<p class="mut">Open data: mappatura.csv · mappatura.json · moduli/ (sha256)</p>
+</section>
+
+<section id="campagne">
+<h2>Nuova campagna</h2>
+<div class="two">
+<div class="card"><h3>Impostazioni</h3>
+<label>Nome</label><input value="Contratti ICT 2025">
+<label>Template</label><select><option>richiesta v0.1 (approvata dalla revisione legale)</option></select>
+<label>Richiedente</label><select><option>Associazione Esempio APS — rapp. Mario Rossi (delega allegata)</option></select>
+<label>Casella PEC</label><select><option>richieste@pec.esempio.it (stato: sana)</option></select>
+<label>Visibilità</label><select><option>pubblica (log, documenti, bot Telegram)</option><option>privata</option></select>
+<label>Elenco enti</label><input value="contratti-ict-2025.csv · 12.480 righe · variabili: cig, anno">
+</div>
+<div class="card"><h3>Prova a secco</h3>
+<div class="row"><span>PDF generati</span><span class="ok">12.480 / 12.480</span></div>
+<div class="row"><span>enti con richiesta già aperta (esclusi)</span><span class="warn">37</span></div>
+<div class="row"><span>PEC IndicePA non valide</span><span class="ko">58</span></div>
+<div class="row"><span>instradati a ufficio dedicato / URP / PEC generale</span><span>4.742 / 5.120 / 2.523</span></div>
+<div class="row"><span>calendario</span><span>26 giorni lavorativi</span></div>
+<div class="row"><span>limiti</span><span>default pubblici (non modificabili: campagna pubblica)</span></div>
+<p><button style="padding:8px 12px">Invia ad approvazione</button></p></div>
+</div>
+</section>
+
+<section id="profili">
+<h2>Profilo e richiedenti</h2>
+<div class="two">
+<div class="card"><h3>Richiedente: persona giuridica</h3>
+<div class="row"><span class="mut">denominazione</span><span>Associazione Esempio APS</span></div>
+<div class="row"><span class="mut">CF</span><span>90000000000</span></div>
+<div class="row"><span class="mut">persona fisica</span><span>Mario Rossi, legale rappresentante</span></div>
+<div class="row"><span class="mut">documento d'identità</span><span class="ok">carta d'identità, scade 2031</span></div>
+<div class="row"><span class="mut">atto di nomina / delega</span><span class="ok">verbale assemblea 2025.pdf</span></div></div>
+<div class="card"><h3>Caselle PEC</h3>
+<div class="row"><span>richieste@pec.esempio.it</span><span class="ok">sana · 1,2 % rimbalzi</span></div>
+<div class="row"><span>mario.rossi@pec.esempio.it</span><span class="mut">personale, non usata in campagne</span></div>
+<h3 style="margin-top:12px">Notifiche personali</h3>
+<div class="row"><span>Telegram (@bot privato)</span><span class="ok">attivo: scadenze, revisioni, anomalie</span></div></div>
+</div>
+</section>
+
+<section id="log">
+<h2>Log pubblico della campagna</h2>
+<div class="card wrap"><table>
+<tr><th>ora</th><th>pratica</th><th>evento</th><th>sha256</th></tr>
+<tr><td>02/12 09:11</td><td>ACO-2026-004821</td><td>riesame RPCT consegnato</td><td class="mut">a71c…09fe</td></tr>
+<tr><td>02/12 09:08</td><td>ACO-2026-003377</td><td>link fornito: documenti pubblicati in Amministrazione trasparente</td><td class="mut">5e20…bb13</td></tr>
+<tr><td>02/12 09:02</td><td>ACO-2026-007120</td><td>richiesta inviata e consegnata</td><td class="mut">c4d8…7710</td></tr>
+<tr><td>01/12 17:45</td><td>ACO-2026-001905</td><td>documenti forniti (3 file, oscurati)</td><td class="mut">0b9e…e4a2</td></tr>
+</table></div>
+</section>
+
+<section id="tg">
+<h2>Bot Telegram</h2>
+<div class="two"><div><h3>Pubblico · riepilogo quotidiano</h3>
+<div class="tg">📊 Contratti ICT 2025 — 2/12
+Inviate oggi: 500 (consegnate 497)
+Risposte: 61 · documenti 38 · link 11 · dinieghi 4
+Riesami: 3 · anomalie PEC: 9
+Dashboard: accessocivico.example/c/ict-2025</div>
+<div class="tg">📄 Primo documento dalla Regione Esempio: contratto CIG 7Z…, pubblicato anche sul sito dell'ente.</div></div>
+<div><h3>Personale</h3>
+<div class="tg">⏰ 14 pratiche scadono domani (riesame).
+🧑‍⚖️ 6 risposte da rivedere (dinieghi, confidenza &lt; 0,8).
+⚠️ Casella richieste@pec: 4 rimbalzi su @pec.comune-esempio.it</div></div></div>
+</section>
+
+<section id="pdf">
+<h2>Anteprima del PDF</h2>
+<div class="pdf"><p>Al <b>Ufficio accesso civico</b> del <b>Comune di Valfiorita</b> — PEC: protocollo@pec.comune.valfiorita.example</p>
+<p><b>Oggetto: richiesta di accesso civico generalizzato ai sensi dell'art. 5, comma 2, del d.lgs. 33/2013 — pratica ACO-2026-004821</b></p>
+<p>Il sottoscritto Mario Rossi … in qualità di legale rappresentante di Associazione Esempio APS …</p>
+<p style="text-align:center"><b>CHIEDE</b></p><p>1. contratto stipulato per la procedura CIG 9A1B2C3D4E; 2. capitolato tecnico. Arco temporale: 2025.</p>
+<p>Se i documenti sono già pubblicati, è sufficiente indicarne il link. Si invita a pubblicarli sul sito dell'ente.</p>
+<p>Carico stimato: 2 documenti già esistenti, nessuna elaborazione. Disponibile a ridefinire l'oggetto.</p>
+<p style="font-size:11px;color:#555">Pratica ACO-2026-004821 · modello v0.1 · sha256 3f9a…c21e</p></div>
+</section>
+
+</main>
+<script>
+const S=[["dash","Dashboard"],["pratica","Pratica"],["enti","Mappatura enti"],["campagne","Nuova campagna"],["profili","Profilo"],["log","Log pubblico"],["tg","Telegram"],["pdf","PDF"]];
+const nav=document.getElementById("nav");
+function vai(id){document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===id));nav.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.id===id));try{location.hash=id}catch(e){}}
+S.forEach(([id,t])=>{const b=document.createElement("button");b.textContent=t;b.dataset.id=id;b.onclick=()=>vai(id);nav.appendChild(b)});
+vai((location.hash||"#dash").slice(1)in Object.fromEntries(S)?(location.hash||"#dash").slice(1):"dash");
+</script>
+</body>
+</html>
