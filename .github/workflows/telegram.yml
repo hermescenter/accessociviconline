@@ -1,0 +1,44 @@
+# Aggiornamenti di sviluppo nel gruppo Telegram (bot @AccessoCivicoOnlineBot).
+# Segreti: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+name: telegram
+on:
+  push:
+    branches: [main]
+  issues:
+    types: [opened, closed, reopened]
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  avvisa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Componi e invia
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EVENTO: ${{ toJson(github.event) }}
+          NOME: ${{ github.event_name }}
+        run: |
+          [ -n "$TOKEN" ] && [ -n "$CHAT" ] || { echo "segreti mancanti"; exit 0; }
+          python3 - <<'PY' > testo.txt
+          import json, os, html
+          e = json.loads(os.environ["EVENTO"]); n = os.environ["NOME"]
+          h = html.escape
+          if n == "push":
+              c = e.get("commits", [])
+              if not c: raise SystemExit
+              righe = [f'• <a href="{x["url"]}">{h(x["message"].splitlines()[0][:120])}</a>' for x in c[-8:]]
+              extra = f"\n… e altri {len(c)-8}" if len(c) > 8 else ""
+              print(f"🛠 <b>{len(c)} modifiche</b> su main\n" + "\n".join(righe) + extra)
+          elif n == "issues":
+              i = e["issue"]; a = {"opened": "🆕 Nuova issue", "closed": "✅ Chiusa", "reopened": "🔄 Riaperta"}[e["action"]]
+              print(f'{a} <a href="{i["html_url"]}">#{i["number"]} {h(i["title"])}</a>')
+          elif n == "release":
+              r = e["release"]; print(f'🚀 <b>Rilascio {h(r["tag_name"])}</b>\n<a href="{r["html_url"]}">{h(r.get("name") or "")}</a>')
+          PY
+          [ -s testo.txt ] || exit 0
+          curl -sf "https://api.telegram.org/bot$TOKEN/sendMessage" \
+            --data-urlencode "chat_id=$CHAT" --data-urlencode "text@testo.txt" \
+            -d parse_mode=HTML -d disable_web_page_preview=true > /dev/null
