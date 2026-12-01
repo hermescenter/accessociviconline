@@ -22,3 +22,6 @@ body{font-family:"Titillium Web",system-ui,sans-serif;background:#fff}
 .aco-testo pre{background:#17324d;color:#fff;padding:1rem;border-radius:6px;overflow-x:auto}
 .aco-foot{background:#17324d;color:#fff}.aco-foot a{color:#fff}
 @media(min-width:992px){.aco-hero{padding:4rem 0 4.5rem}.aco-hero h1{font-size:2.8rem}}
+.aco-hero .btn-outline-light{border:2px solid #fff;color:#fff;box-shadow:none}
+.aco-hero .btn-outline-light:hover{background:#fff;color:var(--aco)}
+.aco-hero .btn{padding:.6rem 1.1rem}
