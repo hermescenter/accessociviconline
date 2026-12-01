@@ -52,7 +52,15 @@ class PersonaGiuridica(forms.Form):
 
 
 class Casella(forms.ModelForm):
-    password = forms.CharField(label="Password", widget=forms.PasswordInput(render_value=True))
+    # mai rimandata al browser; vuota = resta quella salvata
+    password = forms.CharField(label="Password", required=False, widget=forms.PasswordInput(render_value=False),
+                               help_text="lascia vuoto per non cambiarla")
+
+    def clean_password(self):
+        pw = self.cleaned_data.get("password")
+        if not pw and not (self.instance and self.instance.pk):
+            raise forms.ValidationError("serve la password della casella")
+        return pw
 
     class Meta:
         model = CasellaPec

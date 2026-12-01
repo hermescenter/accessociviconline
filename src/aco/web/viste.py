@@ -9,6 +9,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
@@ -40,8 +41,11 @@ def _ambito(request):
     return Pratica.objects.all() if e_amministratore(request) else L._ambito_pratiche(utente(request))
 
 
-def _pratica(request, codice) -> Pratica:
-    p = _ambito(request).select_related("ente", "campagna", "richiedente", "casella").filter(codice=codice).first()
+def _pratica(request, codice, *, titolare=False) -> Pratica:
+    """``titolare=True``: solo proprie o delle proprie campagne, anche per l'amministratore (approvare,
+    inviare e scaricare il PDF con firma e documento restano al titolare)."""
+    qs = L._ambito_pratiche(utente(request)) if titolare else _ambito(request)
+    p = qs.select_related("ente", "campagna", "richiedente", "casella").filter(codice=codice).first()
     if p is None:
         raise Http404
     return p
@@ -127,7 +131,7 @@ def pratica_nuova(request):
 def pratica(request, codice):
     p = _pratica(request, codice)
     return render(request, "web/pratica.html", {
-        "p": p, "eventi": Evento.objects.filter(pratica_id=p.id).order_by("id"),
+        "p": p, "titolare": L._ambito_pratiche(utente(request)).filter(id=p.id).exists(), "eventi": Evento.objects.filter(pratica_id=p.id).order_by("id"),
         "messaggi": p.messaggi.order_by("id"), "scadenze": termini.riepilogo(p),
         "revisioni": p.revisioni.exclude(stato="chiusa")})
 
@@ -135,7 +139,7 @@ def pratica(request, codice):
 @login_required
 @require_POST
 def pratica_anteprima(request, codice):
-    p = _pratica(request, codice)
+    p = _pratica(request, codice, titolare=True)
     try:
         g = seguiti.anteprima(p)
     except (seguiti.NonAmmesso, pdf_mod.ViaNonValida) as e:
@@ -148,7 +152,7 @@ def pratica_anteprima(request, codice):
 @login_required
 def pratica_pdf(request, codice):
     """PDF della pratica (anteprima o inviato), solo al titolare: contiene firma e documento."""
-    p = _pratica(request, codice)
+    p = _pratica(request, codice, titolare=True)
     if not p.pdf_blob_id:
         raise Http404
     r = HttpResponse(archivio.leggi(p.pdf_blob_id), content_type="application/pdf")
@@ -161,12 +165,12 @@ def pratica_pdf(request, codice):
 @require_POST
 def pratica_invia(request, codice):
     """Approvazione sullo sha256 mostrato (T01) e accodamento (T02), solo con la casella di conferma spuntata."""
-    p = _pratica(request, codice)
+    p = _pratica(request, codice, titolare=True)
     if request.POST.get("conferma") != "si":
         messages.error(request, "Spunta la conferma per inviare.")
         return redirect("web:pratica", codice=codice)
     try:
-        if p.stato == "bozza":
+        if p.stato == "bozza":  # se accoda fallisce la pratica resta «approvata» e si riprova
             seguiti.approva(p, request.POST.get("sha256", ""), attore=_attore(request))
         seguiti.accoda(p)
     except (seguiti.NonAmmesso, pdf_mod.ViaNonValida, tr.TransizioneNonAmmessa) as e:
@@ -199,9 +203,7 @@ def campagna_nuova(request):
             return redirect("web:campagna", codice=c.codice)
         except S.CampagnaNonAmmessa as e:
             form.add_error(None, str(e))
-        except Exception as e:  # codice già usato (UNIQUE)
-            if "UNIQUE" not in str(e):
-                raise
+        except IntegrityError:  # codice già usato
             form.add_error("codice", "codice già usato")
     return render(request, "web/campagna_nuova.html", {"form": form, "persona": r})
 
@@ -228,10 +230,19 @@ def campagna_azione(request, codice, azione):
     try:
         if azione == "righe":
             form = moduli.Righe(request.POST, request.FILES)
-            form.is_valid()
+            if not form.is_valid():
+                raise S.CampagnaNonAmmessa("modulo non valido: " + "; ".join(
+                    f"{k}: {' '.join(v)}" for k, v in form.errors.items()))
             testo = form.cleaned_data.get("csv") or ""
             if form.cleaned_data.get("file"):
-                testo = form.cleaned_data["file"].read().decode("utf-8-sig")
+                grezzo = form.cleaned_data["file"].read()
+                try:
+                    testo = grezzo.decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    raise S.CampagnaNonAmmessa("il file non è in UTF-8: da Excel salvalo come "
+                                               "«CSV UTF-8 (delimitato da virgole)» e ricaricalo")
+            if not testo.strip():
+                raise S.CampagnaNonAmmessa("nessuna riga: carica un file CSV o incolla il testo")
             comuni = {"documenti": [form.cleaned_data["documento_comune"]]} if form.cleaned_data.get("documento_comune") else None
             rap = S.carica_righe(c, S.righe_da_csv(testo), variabili_comuni=comuni, attore=attore)
             messages.success(request, f"Righe accettate: {rap['righe_accettate']}, scartate: {len(rap['scartate'])}.")
@@ -325,8 +336,12 @@ def impostazioni_vista(request):
         if not amm:
             raise Http404  # parametri d'istanza: solo l'amministratore
         if form.is_valid():
-            for nome in ("giorni_fra_richieste_per_ente", "cancella_posta_estranea"):
-                impostazioni.imposta(nome, form.cleaned_data[nome], attore=_attore(request))
+            nomi = ["giorni_fra_richieste_per_ente"]
+            if not impostazioni.da_configurazione("cancella_posta_estranea"):
+                nomi.append("cancella_posta_estranea")  # accesa da config: si mostra, non si salva nel db
+            with transaction.atomic():
+                for nome in nomi:
+                    impostazioni.imposta(nome, form.cleaned_data[nome], attore=_attore(request))
             messages.success(request, "Impostazioni salvate.")
             return redirect("web:impostazioni")
     return render(request, "web/impostazioni.html", {

@@ -4,7 +4,9 @@
 <h2>Limite per ente</h2>
 <p>Un solo numero, valido per tutta la piattaforma.</p>
 <form method="post" enctype="multipart/form-data" style="max-width:36rem">{% csrf_token %}
-{% include "web/_form.html" %}
+{% if amministratore %}{% include "web/_form.html" %}{% else %}
+<p>{{ form.giorni_fra_richieste_per_ente.help_text }}</p>
+<p>Valore attuale: <strong>{{ giorni }} giorni</strong> fra due richieste allo stesso ente. Lo cambia solo l'amministratore.</p>{% endif %}
 <button class="btn btn-primary">Salva e termina</button>
 </form>
 {% endblock %}

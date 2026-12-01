@@ -21,7 +21,7 @@ from aco.core import archivio, impostazioni
 from aco.pec import caselle
 from aco.pratiche.models import CasellaPec, DocumentoRichiedente, Rappresentanza, Richiedente
 from aco.web import moduli
-from aco.web.utenti import crea_account, nessun_account, utente
+from aco.web.utenti import crea_account, e_amministratore, nessun_account, utente
 
 PASSI = [("anagrafica", "Anagrafica"), ("organizzazione", "Organizzazione"), ("casella", "Casella PEC"),
          ("documenti", "Documento d'identità"), ("firma", "Firma"), ("limiti", "Limite per ente")]
@@ -39,7 +39,8 @@ def stato(u) -> dict:
             "casella": CasellaPec.objects.filter(richiedente__utente=u).exists(),
             "documenti": r is not None and r.documenti.exists(),
             "firma": r is not None and firme.attiva(r) is not None,
-            "limiti": impostazioni.valore("procedura_guidata_completata", 0) == 1}
+            # per utente, non per istanza: ognuno vede la spiegazione del limite per ente
+            "limiti": r is not None and bool((r.dati_personali or {}).get("guidata_completata"))}
 
 
 def prossimo(u) -> str | None:
@@ -55,15 +56,24 @@ def _pagina(request, passo, form=None, **ctx):
 
 
 def inizio(request):
-    """Primo avvio: senza account si crea il primo (amministratore) e si entra subito."""
+    """Primo avvio: senza account si crea il primo (amministratore) e si entra subito.
+
+    Solo in modalità locale e solo da 127.0.0.1/::1: in modalità server il primo account si crea da terminale
+    (``aco createsuperuser``), così un'istanza appena avviata non finisce a chi apre per primo la pagina.
+    """
     if not nessun_account():
         if request.user.is_authenticated:
             return redirect("web:guidata", passo=prossimo(utente(request)) or "fine")
         return redirect("web:accesso")
+    if settings.CONF.modalita == "server" or request.META.get("REMOTE_ADDR") not in ("127.0.0.1", "::1"):
+        return render(request, "web/guidata/da_terminale.html", status=403)
     form = moduli.Account(request.POST or None)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
-        crea_account(d["email"], d["password"], d["nome"], amministratore=True)
+        with transaction.atomic():  # IMMEDIATE: controllo e creazione insieme, niente due amministratori
+            if not nessun_account():
+                return redirect("web:accesso")
+            crea_account(d["email"], d["password"], d["nome"], amministratore=True)
         from django.contrib.auth import authenticate
         login(request, authenticate(request, username=d["email"].lower(), password=d["password"]))
         return redirect("web:guidata", passo="anagrafica")
@@ -124,15 +134,21 @@ def _organizzazione(request, u):
                 codice_fiscale=d["codice_fiscale"],
                 defaults={"utente": u, "tipo": "persona_giuridica", "denominazione": d["denominazione"],
                           "dati_personali": {"sede": d["sede"]}, "creato_il": datetime.now(timezone.utc)})
-            if pg.utente_id != u.id:
-                form.add_error("codice_fiscale", "organizzazione già registrata da un altro utente")
+            if pg.utente_id != u.id:  # messaggio neutro: non dice chi è registrato sull'istanza
+                form.add_error("codice_fiscale", "non puoi collegare questa organizzazione da qui: "
+                                                 "chiedi all'amministratore dell'istanza")
                 return _pagina(request, "organizzazione", form, persona=r)
             blob = None
             if d.get("delega"):
                 blob = archivio.salva(d["delega"].read(), tipo_mime=d["delega"].content_type or "application/pdf",
                                       nome_origine="delega", privato=True, contiene_dati_personali=True)
-            Rappresentanza.objects.create(persona_fisica=r, persona_giuridica=pg, rapporto=d["rapporto"],
-                                          documento_blob=blob, valido_dal=date.today())
+            rap = Rappresentanza.objects.filter(persona_fisica=r, persona_giuridica=pg).first()
+            if rap:  # procedura rivista con la stessa organizzazione: si aggiorna, niente doppioni
+                rap.rapporto, rap.documento_blob = d["rapporto"], blob or rap.documento_blob
+                rap.save(update_fields=["rapporto", "documento_blob"])
+            else:
+                Rappresentanza.objects.create(persona_fisica=r, persona_giuridica=pg, rapporto=d["rapporto"],
+                                              documento_blob=blob, valido_dal=date.today())
         messages.success(request, f"Collegata l'organizzazione {pg.denominazione}.")
         return _avanti(request, u)
     return _pagina(request, "organizzazione", form, persona=r,
@@ -146,6 +162,8 @@ def _casella(request, u):
     esito = None
     if request.method == "POST" and form.is_valid():
         c = form.save(commit=False)
+        if not form.cleaned_data.get("password") and esistente:  # campo vuoto = password invariata
+            c.password = CasellaPec.objects.get(id=esistente.id).password
         c.richiedente_id = c.richiedente_id or r.id
         c.save()
         if "prova" in request.POST:
@@ -174,9 +192,19 @@ def _documenti(request, u):
     return _pagina(request, "documenti", form, documenti=r.documenti.order_by("-caricato_il"))
 
 
+FOTO_DURATA_S = 3600  # FIR-R07: foto non confermate cancellate dopo un'ora
+
+
 def _foto_temp(r) -> Path:
     cartella = Path(settings.DATI) / "anteprime"
     cartella.mkdir(mode=0o700, parents=True, exist_ok=True)
+    limite = datetime.now().timestamp() - FOTO_DURATA_S
+    for f in cartella.glob("firma-*-foto"):
+        try:
+            if f.stat().st_mtime < limite:
+                f.unlink()
+        except OSError:
+            pass
     return cartella / f"firma-{r.id}-foto"
 
 
@@ -243,14 +271,17 @@ def _firma(request, u):
 
 
 def _limiti(request, u):
-    form = moduli.Parametri(request.POST or None, initial={
-        "giorni_fra_richieste_per_ente": impostazioni.valore("giorni_fra_richieste_per_ente", 7)})
-    if request.method == "POST" and form.is_valid():
-        attore = f"utente:{u.id}"
-        impostazioni.imposta("giorni_fra_richieste_per_ente", form.cleaned_data["giorni_fra_richieste_per_ente"],
-                             attore=attore)
-        from aco.core.models import ParametroIstanza
-        ParametroIstanza.objects.update_or_create(nome="procedura_guidata_completata", defaults={
-            "valore": 1, "spiegazione": "procedura guidata del primo avvio completata (M5)"})
+    """Parametro d'istanza: tutti leggono la spiegazione, solo l'amministratore lo cambia."""
+    amm = e_amministratore(request)
+    giorni = impostazioni.valore("giorni_fra_richieste_per_ente", 7)
+    form = moduli.Parametri(request.POST or None if amm else None, initial={"giorni_fra_richieste_per_ente": giorni})
+    if request.method == "POST" and (not amm or form.is_valid()):
+        r = persona(u)
+        with transaction.atomic():
+            if amm:
+                impostazioni.imposta("giorni_fra_richieste_per_ente",
+                                     form.cleaned_data["giorni_fra_richieste_per_ente"], attore=f"utente:{u.id}")
+            Richiedente.objects.filter(id=r.id).update(
+                dati_personali={**(r.dati_personali or {}), "guidata_completata": True})
         return redirect("web:guidata", passo="fine")
-    return _pagina(request, "limiti", form)
+    return _pagina(request, "limiti", form, amministratore=amm, giorni=giorni)

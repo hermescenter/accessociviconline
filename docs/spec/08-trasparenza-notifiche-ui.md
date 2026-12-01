@@ -5,7 +5,7 @@ description: "Pagine pubbliche e dashboard di campagna, log pubblico append-only
 
 # 08 — Trasparenza, notifiche e interfaccia
 
-**Versione 0.3 (2/12/2026, M5; 0.2 e 0.1 del 1/12/2026).** Dettaglia i § 7-8 della [specifica funzionale](../specifica.md). Riferimenti: [04 — Campagne e scheduler](04-campagne-scheduler.md), [05 — LLM](05-llm.md), [analisi legale](../legale/analisi.md) (dati personali), `DECISIONI.md`.
+**Versione 0.4 (2/12/2026, correzioni di M5; 0.3 M5; 0.2 e 0.1 del 1/12/2026).** Dettaglia i § 7-8 della [specifica funzionale](../specifica.md). Riferimenti: [04 — Campagne e scheduler](04-campagne-scheduler.md), [05 — LLM](05-llm.md), [analisi legale](../legale/analisi.md) (dati personali), `DECISIONI.md`.
 
 Prefissi dei requisiti: **PUB-** (pagine pubbliche), **LOG-** (log pubblico), **DL-** (download), **TG-** (Telegram), **NOT-** (notifiche personali), **OPS-** (interfaccia operatori). Ciò che non è verificato è marcato [da verificare].
 
@@ -286,4 +286,16 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 - **Pagine pubbliche** solo in modalità server (PUB-R60, altrimenti 404): `/campagne/`, `/campagne/<codice>/` (conteggi per stato ed esito, pratiche paginate), `/pratiche/<codice>/`, `/registro/`; dati dalle letture dell'API pubblica, privato = 404 (PUB-R02), link al sorgente nel piè di pagina (PUB-R10).
 - **Test** `tests/test_web.py` (13) con il client di Django su ogni pagina principale.
 
-Non ancora fatto: dashboard completa di PUB-R03 (tempi di risposta, regioni, grafici Chart.js), pagina ente e `/limiti/`, log pubblico per campagna con catena (LOG), presa in carico con blocco di 30 minuti (OPS-R02), scorciatoie da tastiera (OPS-R06), code `anomalie_pec`, `bozze_legali`, `pubblicazione`, `mappatura_enti`, firma disegnata (signature_pad, FIR-R31), cursore della soglia e sfondo a scacchi (FIR-R07), pa11y-ci/axe-core in CI e verifica manuale (PUB-R08), `id_pubblico` casuale (oggi l'URL usa il codice della pratica, PUB-R01), commit nel link al sorgente, ALLOWED_HOSTS configurabile per il server.
+Non ancora fatto: dashboard completa di PUB-R03 (tempi di risposta, regioni, grafici Chart.js), pagina ente e `/limiti/`, log pubblico per campagna con catena (LOG), presa in carico con blocco di 30 minuti (OPS-R02), scorciatoie da tastiera (OPS-R06), code `anomalie_pec`, `bozze_legali`, `pubblicazione`, `mappatura_enti`, firma disegnata (signature_pad, FIR-R31), cursore della soglia e sfondo a scacchi (FIR-R07), pa11y-ci/axe-core in CI e verifica manuale (PUB-R08), `id_pubblico` casuale (oggi l'URL usa il codice della pratica, PUB-R01), commit nel link al sorgente.
+
+**0.4 (2/12/2026), correzioni dalle revisioni di M5** (9 test nuovi):
+- primo account dalla pagina `/benvenuto/` solo in modalità locale e da 127.0.0.1/::1, controllo e creazione in un'unica transazione; in modalità server si crea con `aco createsuperuser` (403 con istruzioni);
+- passo «Limite per ente»: tutti leggono la spiegazione, solo l'amministratore cambia il valore (parametro d'istanza); «procedura completata» è per utente (`dati_personali.guidata_completata`), non più per istanza;
+- impostazioni: se `ACO_CANCELLA_POSTA_ESTRANEA` la accende, il salvataggio da web non la scrive nel database (togliendola dalla configurazione torna spenta); i due valori si salvano in una transazione;
+- righe CSV: modulo non valido, file non UTF-8 (es. cp1252 da Excel) o testo vuoto danno un messaggio, non un errore 500;
+- persona giuridica rimandata con la stessa organizzazione: si aggiorna il collegamento, nessun doppione; messaggio neutro se il codice fiscale è di un altro utente;
+- password della casella mai rimandata al browser (`render_value=False`); campo vuoto = password invariata;
+- l'amministratore vede le pratiche di tutti, ma anteprima, PDF, approvazione e invio restano al titolare (o a chi ha creato la campagna);
+- foto della firma non confermate cancellate dopo un'ora (FIR-R07);
+- `ACO_ALLOWED_HOSTS` (nomi separati da virgola) per il dominio in modalità server; codice di campagna duplicato riconosciuto da `IntegrityError`.
+Verificato e non cambiato: il doppio clic su «Approva e invia» è già protetto da `transita` (rilettura dello stato dentro la transazione IMMEDIATE). Resta aperto: SRI o file locali per il CSS (D-20).

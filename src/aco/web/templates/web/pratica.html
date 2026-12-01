@@ -9,7 +9,7 @@
 {% if p.campagna %}<dt class="col-sm-3">Campagna</dt><dd class="col-sm-9"><a href="{% url 'web:campagna' p.campagna.codice %}">{{ p.campagna.titolo }}</a></dd>{% endif %}
 {% if p.data_consegna %}<dt class="col-sm-3">Consegnata</dt><dd class="col-sm-9">{{ p.data_consegna|date:"d/m/Y H:i" }}</dd>{% endif %}
 </dl>
-{% if p.stato == "bozza" or p.stato == "approvata" %}
+{% if titolare and p.stato == "bozza" or titolare and p.stato == "approvata" %}
 <section class="mb-4 p-3" style="border:1px solid #ccc"><h2 class="h4">Anteprima e invio</h2>
 {% if p.stato == "bozza" %}<form method="post" action="{% url 'web:pratica_anteprima' p.codice %}" class="mb-2">{% csrf_token %}<button class="btn btn-outline-primary">{% if p.pdf_blob_id %}Rigenera{% else %}Genera{% endif %} l'anteprima PDF</button></form>{% endif %}
 {% if p.pdf_blob_id %}

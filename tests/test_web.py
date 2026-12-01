@@ -295,3 +295,109 @@ def test_pagine_pubbliche(base, server):
     r = c.get("/registro/")
     assert r.status_code == 200 and "campagna.avviata" in r.content.decode()
     assert "Codice sorgente" in r.content.decode()  # PUB-R10
+
+
+# ---------------------------------------------------------------- correzioni dalle revisioni di M5
+
+def test_primo_account_solo_in_locale_da_127(db, settings, monkeypatch):
+    assert Client(REMOTE_ADDR="10.0.0.5").get("/benvenuto/").status_code == 403
+    monkeypatch.setattr(settings.CONF, "modalita", "server")
+    r = Client().post("/benvenuto/", {"email": "x@esempio.it", "nome": "X", "password": PW})
+    assert r.status_code == 403 and "aco createsuperuser" in r.content.decode()
+    assert not get_user_model().objects.exists()
+
+
+def test_limiti_non_amministratore_sola_lettura_e_completamento_per_utente(base):
+    impostazioni.imposta("giorni_fra_richieste_per_ente", 7, attore="test")
+    amm = _entra(Utente.objects.create(email="amm@esempio.it", nome_visibile="A", creato_il=base.r.creato_il),
+                 amministratore=True)
+    amm.post("/benvenuto/anagrafica/", {"denominazione": "Anna Bianchi", "codice_fiscale": "BNCNNA80A41H501S",
+                                         "residenza": "Roma"})
+    assert amm.post("/benvenuto/limiti/", {"giorni_fra_richieste_per_ente": 10})["Location"] == "/benvenuto/fine/"
+    c = _entra(base.u)
+    r = c.get("/benvenuto/limiti/")  # il secondo utente non lo trova già fatto e legge la spiegazione
+    html = r.content.decode()
+    assert "noia" in html and 'name="giorni_fra_richieste_per_ente"' not in html and "10 giorni" in html
+    n = Evento.objects.filter(tipo="impostazione.cambiata").count()
+    r = c.post("/benvenuto/limiti/", {"giorni_fra_richieste_per_ente": 365})
+    assert r["Location"] == "/benvenuto/fine/"
+    assert impostazioni.valore("giorni_fra_richieste_per_ente", 7) == 10
+    assert Evento.objects.filter(tipo="impostazione.cambiata").count() == n
+    assert c.post("/io/impostazioni/", {"giorni_fra_richieste_per_ente": 365}).status_code == 404
+
+
+def test_posta_estranea_da_config_non_si_salva_nel_db(base, settings, monkeypatch):
+    monkeypatch.setattr(settings.CONF, "cancella_posta_estranea", True)
+    amm = _entra(base.u, amministratore=True)
+    amm.post("/io/impostazioni/", {"giorni_fra_richieste_per_ente": 14, "cancella_posta_estranea": "on"})
+    assert impostazioni.valore("giorni_fra_richieste_per_ente", 7) == 14
+    assert not ParametroIstanza.objects.filter(nome="cancella_posta_estranea").exists()
+    monkeypatch.setattr(settings.CONF, "cancella_posta_estranea", False)
+    assert minimizza.attiva() is False
+
+
+def test_righe_csv_non_utf8_e_modulo_vuoto(base):
+    c = _entra(base.u)
+    camp = _campagna(base)
+    f = io.BytesIO("codice_ipa,oggetto\nc_000,Attività è più\n".encode("cp1252"))
+    f.name = "enti.csv"
+    r = c.post(f"/io/campagne/{camp.codice}/righe/", {"file": f}, follow=True)
+    assert r.status_code == 200 and "UTF-8" in r.content.decode()
+    r = c.post(f"/io/campagne/{camp.codice}/righe/", {}, follow=True)
+    assert r.status_code == 200 and "nessuna riga" in r.content.decode()
+    assert not camp.righe.exists()
+
+
+def test_organizzazione_rimandata_non_duplica(base):
+    c = _entra(base.u)
+    dati = {"denominazione": "Ass. T", "codice_fiscale": "12345678901", "sede": "Roma",
+            "rapporto": "legale_rappresentante"}
+    c.post("/benvenuto/organizzazione/", dati)
+    c.post("/benvenuto/organizzazione/", {**dati, "rapporto": "delegato"})
+    assert base.r.rappresenta.count() == 1 and base.r.rappresenta.get().rapporto == "delegato"
+
+
+def test_password_casella_non_torna_al_browser(base):
+    base.cas.password = "segretissima-pec"
+    base.cas.save()
+    c = _entra(base.u)
+    assert "segretissima-pec" not in c.get("/benvenuto/casella/").content.decode()
+    dati = {"indirizzo": base.cas.indirizzo, "utente": base.cas.utente, "password": "", "smtp_host": "127.0.0.1",
+            "smtp_porta": 465, "smtp_tls": "ssl", "imap_host": "127.0.0.1", "imap_porta": 993, "imap_tls": "ssl",
+            "max_per_giorno": 100}
+    assert c.post("/benvenuto/casella/", dati).status_code == 302
+    base.cas.refresh_from_db()
+    assert base.cas.password == "segretissima-pec"
+
+
+def test_amministratore_vede_ma_non_approva_pratiche_altrui(base):
+    c = _entra(base.u)
+    c.post("/io/pratiche/nuova/", {"ente": "c_000", "tipo": "generalizzato", "documenti": "Contratti"})
+    p = Pratica.objects.get()
+    c.post(f"/io/pratiche/{p.codice}/anteprima/")
+    p.refresh_from_db()
+    amm = _entra(Utente.objects.create(email="amm@esempio.it", nome_visibile="A", creato_il=p.creata_il),
+                 amministratore=True)
+    r = amm.get(f"/io/pratiche/{p.codice}/")
+    assert r.status_code == 200 and "Approva e invia" not in r.content.decode()
+    assert amm.get(f"/io/pratiche/{p.codice}/pdf/").status_code == 404
+    assert amm.post(f"/io/pratiche/{p.codice}/invia/", {"sha256": p.pdf_blob_id, "conferma": "si"}).status_code == 404
+    p.refresh_from_db()
+    assert p.stato == "bozza"
+
+
+def test_firma_generata_altra_variante(base):
+    c = _entra(base.u)
+    semi = set()
+    for _ in range(2):  # «Un'altra variante» = nuova generazione senza seme
+        html = c.post("/benvenuto/firma/", {"azione": "genera", "origine": "generata", "font": "allura"}
+                      ).content.decode()
+        assert "firma-animata" in html
+        semi.add(html.split("seme=")[1].split('"')[0])
+    assert all(s.isdigit() for s in semi)
+
+
+def test_allowed_hosts_da_configurazione(monkeypatch):
+    from aco.core.config import Configurazione
+    monkeypatch.setenv("ACO_ALLOWED_HOSTS", "aco.esempio.it, b.esempio.it")
+    assert Configurazione().allowed_hosts.replace(" ", "").split(",") == ["aco.esempio.it", "b.esempio.it"]

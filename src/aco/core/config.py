@@ -97,6 +97,8 @@ class Configurazione(BaseSettings):
     llm_modello: str = ""  # nome di modello della libreria llm, es. «gpt-4o-mini» o un modello locale
     llm_soglia: float = 0.8  # 05 LLM-R40/R43, in [0,5; 1,0]
     mcp_abilitato: bool = False  # 13 MCP-R05: spento di default, come llm_attivo (decisione di Fabio)
+    # Nomi a dominio accettati (Django ALLOWED_HOSTS), separati da virgola, es. «aco.esempio.it»
+    allowed_hosts: str = ""
     css_url: str = ""  # foglio di stile di Bootstrap Italia; vuoto = CDN (M5); un URL locale per PUB-R09
     luogo_firma: str = ""  # luogo predefinito del riquadro firma (14 FIR-R13)
 

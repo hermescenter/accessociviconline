@@ -14,7 +14,7 @@ elif CONF.modalita == "server":
 else:
     # Modalità locale prima di «aco init» (che la genera in segreti.env)
     SECRET_KEY = "solo-sviluppo-da-sostituire"
-ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+ALLOWED_HOSTS = ["127.0.0.1", "localhost", *[h.strip() for h in CONF.allowed_hosts.split(",") if h.strip()]]
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.auth",  # login semplice dell'interfaccia web (M5), niente 2FA
