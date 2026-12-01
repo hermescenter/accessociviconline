@@ -34,3 +34,16 @@ Nasce dalle esigenze del progetto [analisi-spesa-ict](https://github.com/mxmap-i
 ## Licenza
 
 Codice: **AGPL-3.0** ([LICENSE](LICENSE)). Documentazione e dati: CC BY 4.0.
+
+## Sviluppo
+
+Python 3.12. Dalla radice del repository:
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/pip install -e ".[test]"
+.venv/bin/aco --help
+.venv/bin/pytest
+```
+
+La cartella dati è `$ACO_DATI` oppure `~/.local/share/accessociviconline`. I file temporanei vanno in `.lavoro/` (mai `/tmp`). I test usano `.lavoro/test-dati`.

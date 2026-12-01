@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Job periodici huey (spec 12 LOC-R30/R33), scoperti da djhuey.
+
+Ogni job si spegne da config.toml ([lavori] nome = false) o con
+ACO_LAVORI_DISATTIVATI=nome1,nome2. Un job spento resta registrato ma non fa nulla.
+"""
+import logging
+import os
+import tomllib
+
+from django.conf import settings
+from django.core.management import call_command
+from huey import crontab
+from huey.contrib.djhuey import db_periodic_task
+
+log = logging.getLogger(__name__)
+
+LAVORI = ("indicepa_settimanale",)
+
+
+def _config_lavori() -> dict:
+    percorso = settings.DATI / "config.toml"
+    try:
+        with open(percorso, "rb") as f:
+            return tomllib.load(f).get("lavori", {})
+    except FileNotFoundError:
+        return {}
+    except tomllib.TOMLDecodeError as e:
+        log.warning("%s non è TOML valido (%s): job lasciati attivi", percorso, e)
+        return {}
+
+
+def attivo(nome: str) -> bool:
+    spenti = {x.strip() for x in os.environ.get("ACO_LAVORI_DISATTIVATI", "").split(",") if x.strip()}
+    if nome in spenti or "tutti" in spenti:
+        return False
+    return bool(_config_lavori().get(nome, True))
+
+
+def lavori_attivi() -> list[str]:
+    return [n for n in LAVORI if attivo(n)]
+
+
+def esegui_indicepa() -> bool:
+    if not attivo("indicepa_settimanale"):
+        log.info("Job indicepa_settimanale disattivato")
+        return False
+    call_command("importa_indicepa")
+    return True
+
+
+# Lunedì alle 03:17 ora di Roma (HUEY utc=False), orario di poco carico
+@db_periodic_task(crontab(day_of_week="1", hour="3", minute="17"))
+def indicepa_settimanale():
+    return esegui_indicepa()

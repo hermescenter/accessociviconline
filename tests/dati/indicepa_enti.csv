@@ -1,0 +1,5 @@
+Codice_IPA,Denominazione_ente,Codice_fiscale_ente,Codice_Categoria,Regione,Sigla_provincia,Comune,Sito_istituzionale,Mail1,Tipo_Mail1
+c_x001,Comune di Esempio,00000000001,L6,Lazio,LT,Esempio,www.esempio.it,protocollo@pec.esempio.it,Pec
+c_x002,Comune di Prova,00000000002,L6,Lazio,RM,Prova,www.prova.it,info@prova.it,Altro
+r_x003,Regione Fittizia,00000000003,L4,Lazio,RM,Roma,www.fittizia.it,regione@pec.fittizia.it,Pec
+asl_x04,ASL Immaginaria,00000000004,L7,Lazio,RM,Roma,www.asl.it,asl@pec.asl.it,Pec

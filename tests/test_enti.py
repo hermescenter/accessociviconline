@@ -1,0 +1,186 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Test dell'import IndicePA (spec 06 § 2)."""
+from pathlib import Path
+
+import pytest
+from django.core.management import call_command
+
+from django.conf import settings
+from aco.enti.indicepa import importa
+from aco.enti.models import Ente, EnteStorico
+
+FILE = Path(__file__).parent / "dati" / "indicepa_enti.csv"
+pytestmark = pytest.mark.django_db
+
+
+def _scrivi(tmp, righe):
+    p = settings.DATI.parent / "test-enti" / tmp
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("\n".join(righe) + "\n", encoding="utf-8")
+    return str(p)
+
+
+def test_import_base_e_pec():
+    imp = importa(str(FILE))
+    assert imp.esito == "ok" and imp.righe == 4
+    from aco.core import archivio
+
+    assert archivio.percorso(imp.sha256).exists()
+    assert archivio.Blob.objects.filter(sha256=imp.sha256).exists()
+    e = Ente.objects.get(codice_ipa="c_x001")
+    assert e.pec_istituzionale == "protocollo@pec.esempio.it" and e.instradabile and e.ente_locale_o_regione
+    # Mail1 non PEC: non instradabile (ENT-R05b)
+    assert not Ente.objects.get(codice_ipa="c_x002").instradabile
+    assert not Ente.objects.get(codice_ipa="asl_x04").ente_locale_o_regione
+
+
+def test_idempotente():
+    importa(str(FILE))
+    assert importa(str(FILE)).esito == "invariato"
+    assert importa(str(FILE), forza=True).esito == "ok"
+    assert EnteStorico.objects.count() == 0 and Ente.objects.count() == 4
+
+
+def _soglia(permille):
+    from aco.core.models import ParametroIstanza
+
+    ParametroIstanza.objects.filter(nome="ipa_max_spariti").update(valore=permille)
+
+
+def test_storico_e_cessazione():
+    _soglia(500)
+    importa(str(FILE))
+    righe = FILE.read_text().splitlines()
+    righe[1] = righe[1].replace("protocollo@pec.esempio.it", "nuova@pec.esempio.it")
+    imp = importa(_scrivi("mod.csv", righe[:4]))  # asl_x04 sparito
+    assert imp.esito == "ok"
+    s = EnteStorico.objects.get(campo="pec_istituzionale")
+    assert (s.valore_prima, s.valore_dopo) == ("protocollo@pec.esempio.it", "nuova@pec.esempio.it")
+    asl = Ente.objects.get(codice_ipa="asl_x04")
+    assert asl.cessato_il is not None and not asl.attivo and not asl.instradabile
+    importa(str(FILE))  # ricompare: riattivato
+    assert Ente.objects.get(codice_ipa="asl_x04").cessato_il is None
+
+
+def test_guardia_file_troncato():
+    importa(str(FILE))
+    righe = FILE.read_text().splitlines()
+    imp = importa(_scrivi("tronco.csv", righe[:3]))  # 50 %
+    assert imp.esito == "annullato"
+    assert not Ente.objects.filter(cessato_il__isnull=False).exists()
+
+
+def test_comando():
+    call_command("importa_indicepa", str(FILE))
+    assert Ente.objects.count() == 4
+
+
+def test_csv_illeggibile_esito_errore():
+    """Un CSV a una colonna non resta «in_corso»: esito errore con nota."""
+    from aco.enti.indicepa import ErroreImport
+    from aco.enti.models import ImportFonte
+
+    with pytest.raises(ErroreImport):
+        importa(_scrivi("uno.csv", ["x"]))
+    imp = ImportFonte.objects.get()
+    assert imp.esito == "errore" and "Codice_IPA" in imp.nota
+    importa(str(FILE))  # il fallimento non blocca l'import successivo
+
+
+def test_codice_duplicato_nel_csv():
+    righe = FILE.read_text().splitlines()
+    imp = importa(_scrivi("dup.csv", righe + [righe[1].replace("Comune di Esempio", "Doppione")]))
+    assert imp.esito == "ok" and "ripetuto" in imp.nota
+    assert Ente.objects.get(codice_ipa="c_x001").denominazione == "Comune di Esempio"
+
+
+def test_codice_gia_presente_come_ente_manuale():
+    Ente.objects.create(codice_ipa="c_x001", denominazione="inserito a mano", fonte="manuale")
+    imp = importa(str(FILE))
+    assert imp.esito == "ok" and Ente.objects.count() == 4
+    e = Ente.objects.get(codice_ipa="c_x001")
+    assert e.fonte == "indicepa" and e.denominazione == "Comune di Esempio"
+    assert EnteStorico.objects.filter(ente=e, campo="fonte").exists()
+
+
+def test_errore_esito_qualsiasi_eccezione(monkeypatch):
+    from aco.enti import indicepa
+    from aco.enti.models import ImportFonte
+
+    def rotto(*a):
+        raise RuntimeError("guasto")
+
+    monkeypatch.setattr(indicepa, "_applica", rotto)
+    with pytest.raises(RuntimeError):
+        importa(str(FILE))
+    assert ImportFonte.objects.get().esito == "errore"
+
+
+def test_errore_di_rete_registrato(monkeypatch):
+    import httpx
+
+    from aco.enti import indicepa
+    from aco.enti.models import ImportFonte
+
+    def trasporto(req):
+        return httpx.Response(503)
+
+    vero = httpx.Client
+    monkeypatch.setattr(indicepa.httpx, "Client", lambda **k: vero(transport=httpx.MockTransport(trasporto),
+                                                                    headers=k["headers"]))
+    with pytest.raises(indicepa.ErroreImport):
+        importa("https://esempio.invalid/ipa.csv")
+    imp = ImportFonte.objects.get()
+    assert imp.esito == "errore" and "503" in imp.nota
+
+
+def test_pagina_html_rifiutata(monkeypatch):
+    import httpx
+
+    from aco.enti import indicepa
+
+    vero = httpx.Client
+    risposta = lambda req: httpx.Response(200, html="<html>manutenzione</html>")  # noqa: E731
+    monkeypatch.setattr(indicepa.httpx, "Client",
+                        lambda **k: vero(transport=httpx.MockTransport(risposta)))
+    with pytest.raises(indicepa.ErroreImport, match="HTML"):
+        importa("https://esempio.invalid/ipa.csv")
+    assert not Ente.objects.exists()
+
+
+def test_user_agent_con_url_del_progetto():
+    from aco.enti.indicepa import USER_AGENT
+
+    assert "github.com/hermescenter/accessociviconline" in USER_AGENT
+
+
+def test_import_concorrente_rifiutato():
+    from aco.enti.indicepa import ErroreImport
+    from aco.enti.models import ImportFonte
+
+    ImportFonte.objects.create(fonte="indicepa", url="altro")  # in_corso, recente
+    with pytest.raises(ErroreImport, match="in corso"):
+        importa(str(FILE))
+    assert not Ente.objects.exists()
+
+
+def test_annullato_avvisa_amministratore(caplog):
+    importa(str(FILE))
+    righe = FILE.read_text().splitlines()
+    imp = importa(_scrivi("tronco2.csv", righe[:3]))
+    assert imp.esito == "annullato" and "AVVISO AMMINISTRATORE" in caplog.text
+
+
+def test_schema_ente_come_spec_01():
+    from django.db import connection
+
+    with connection.cursor() as c:
+        colonne = {col.name for col in connection.introspection.get_table_description(c, "ente")}
+        indici = connection.introspection.get_constraints(c, "ente")
+    assert {"codice_fiscale", "categoria_ipa", "comune_istat", "pec_istituzionale", "dominio_pec",
+            "url_amministrazione_trasparente", "attivo", "aggiornato_da_ipa_il"} <= colonne
+    assert {"ix_ente_dominio_pec", "ix_ente_regione"} <= set(indici)
+    e = Ente.objects.create(codice_ipa="c_y", denominazione="Y", pec_istituzionale="Prot@PEC.Esempio.IT")
+    e.refresh_from_db()
+    assert e.dominio_pec == "pec.esempio.it"
+    assert Ente.objects.filter(pec_istituzionale="prot@pec.esempio.it").exists()  # COLLATE NOCASE

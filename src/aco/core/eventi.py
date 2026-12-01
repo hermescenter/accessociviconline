@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Scrittura e verifica della catena di eventi (01 EVT-R01, EVT-R02)."""
+import hashlib
+import json
+from datetime import datetime, timezone
+
+from django.db import transaction
+
+from aco.core.models import Evento
+
+HASH_ZERO = "0" * 64
+
+# Elenco chiuso dei tipi (01 § 7), versionato: aggiungere, mai rinominare
+VERSIONE_TIPI = 1
+TIPI = frozenset({
+    "pratica.creata", "pratica.stato_cambiato",
+    "pec.inviata", "pec.accettata", "pec.consegnata", "pec.errore", "pec.anomalia",
+    "risposta.ricevuta", "risposta.interpretata",
+    "scadenza.creata", "scadenza.superata", "invio.rinviato",
+    "campagna.prova_a_secco", "campagna.approvata", "campagna.sospesa",
+    "campagna.ripresa", "campagna.completata",
+    "segnalazione.proposta", "segnalazione.approvata", "segnalazione.inviata",
+    "archivio.verificato", "casella.illeggibile", "ente.pec_cambiata",
+})
+
+
+def _iso(dt: datetime) -> str:
+    if dt.tzinfo is None:  # l'hash non deve dipendere dal fuso della macchina
+        raise ValueError("avvenuto_il senza fuso orario")
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def calcola_hash(hash_prec: str, campi: dict) -> str:
+    """hash = sha256(hash_prec || '\\n' || json canonico dei campi)."""
+    canonico = json.dumps(campi, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(f"{hash_prec}\n{canonico}".encode("utf-8")).hexdigest()
+
+
+def _campi(ev: Evento) -> dict:
+    return {
+        "id": ev.id, "avvenuto_il": _iso(ev.avvenuto_il), "tipo": ev.tipo,
+        "pratica_id": ev.pratica_id, "campagna_id": ev.campagna_id, "ente_id": ev.ente_id,
+        "attore": ev.attore, "dati": ev.dati, "blob_sha256": ev.blob_id,
+        "pubblico": 1 if ev.pubblico else 0,
+    }
+
+
+def scrivi(tipo: str, *, attore: str = "sistema", dati: dict | None = None,
+           pubblico: bool = False, **altri) -> Evento:
+    """Aggiunge un evento in coda alla catena.
+
+    Va chiamata dentro la transazione della modifica descritta (EVT-R02); con
+    transaction_mode IMMEDIATE l'atomic esterno prende subito il lock di scrittura,
+    così hash_prec e id si leggono senza corse fra web e worker.
+    """
+    if tipo not in TIPI:
+        raise ValueError(f"tipo di evento sconosciuto: {tipo}")
+    avvenuto = altri.pop("avvenuto_il", None) or datetime.now(timezone.utc)
+    _iso(avvenuto)
+    # Il JSON salvato e riletto deve dare lo stesso hash: si normalizza subito (tuple, Decimal...)
+    dati = json.loads(json.dumps(dati or {}, default=str))
+    with transaction.atomic():
+        # Idempotenza (WF-R28): stessa (pratica, tipo, riferimento) -> evento già scritto
+        if altri.get("pratica_id") is not None and altri.get("riferimento") is not None:
+            esistente = Evento.objects.filter(pratica_id=altri["pratica_id"], tipo=tipo,
+                                              riferimento=altri["riferimento"]).first()
+            if esistente is not None:
+                return esistente
+        ultimo = Evento.objects.order_by("-id").values("id", "hash").first()
+        ev = Evento(
+            id=(ultimo["id"] + 1) if ultimo else 1,
+            avvenuto_il=avvenuto, tipo=tipo, attore=attore, dati=dati, pubblico=pubblico,
+            hash_prec=ultimo["hash"] if ultimo else HASH_ZERO, **altri,
+        )
+        ev.hash = calcola_hash(ev.hash_prec, _campi(ev))
+        ev.save(force_insert=True)
+    return ev
+
+
+def verifica_catena() -> list[int]:
+    """Ricalcola la catena; restituisce gli id degli eventi non validi (vuota = integra)."""
+    errori, prec = [], HASH_ZERO
+    for ev in Evento.objects.order_by("id").iterator():
+        if ev.hash_prec != prec or ev.hash != calcola_hash(ev.hash_prec, _campi(ev)):
+            errori.append(ev.id)
+        prec = ev.hash
+    return errori

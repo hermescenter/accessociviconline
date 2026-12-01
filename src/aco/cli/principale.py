@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Comando «aco» (spec 12 § 5, 09 CLI): init, serve, enti aggiorna, backup, stato.
+
+I sottocomandi non riconosciuti passano a django-admin (migrate, shell, ...).
+Codice di colla: argparse, Django, huey e uvicorn fanno il lavoro.
+"""
+import argparse
+import os
+import sys
+
+SOTTOCOMANDI = {"init", "serve", "enti", "archivio", "backup", "stato"}
+
+
+def _django():
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "aco.settings")
+    import django
+
+    django.setup()
+
+
+def _parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="aco", description="Accesso Civico Online")
+    p.add_argument("--dati", help="cartella dati (altrimenti ACO_DATI / ACCESSOCIVICO_DATI, LOC-R22)")
+    sub = p.add_subparsers(dest="comando", required=True)
+    sub.add_parser("init", help="crea la cartella dati, la configurazione d'esempio e applica le migrazioni")
+    s = sub.add_parser("serve", help="processo unico: web ASGI + consumer huey (spec 12 LOC-R30)")
+    s.add_argument("--host", default=None, help="predefinito: host di config.toml / ACO_HOST")
+    s.add_argument("--porta", type=int, default=None, help="predefinito: porta di config.toml / ACO_PORTA")
+    s.add_argument("--worker", type=int, default=2, help="thread del consumer huey")
+    s.add_argument("--senza-coda", action="store_true", help="non avvia il consumer huey")
+    e = sub.add_parser("enti", help="anagrafe degli enti")
+    esub = e.add_subparsers(dest="azione", required=True)
+    ea = esub.add_parser("aggiorna", help="importa IndicePA (06 § 2, ENT-R01)")
+    ea.add_argument("--da-file", dest="da_file", help="CSV IndicePA locale invece dell'URL ACO_IPA_URL")
+    ea.add_argument("--forza", action="store_true", help="importa anche se lo sha256 non è cambiato")
+    a = sub.add_parser("archivio", help="archivio content-addressed")
+    asub = a.add_subparsers(dest="azione", required=True)
+    asub.add_parser("verifica", help="ricalcola gli sha256 dei blob (ARC-R04, CA-11)")
+    b = sub.add_parser("backup", help="copia coerente di dati.db, coda.db e archivio (LOC-R60)")
+    b.add_argument("destinazione", nargs="?", help="cartella di destinazione; predefinita <cartella dati>/backup")
+    sub.add_parser("stato", help="mostra lo stato della cartella dati")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # --dati vale anche per l'inoltro a django-admin
+    if len(argv) >= 2 and argv[0] == "--dati":
+        os.environ["ACO_DATI"] = os.path.expanduser(argv[1])
+        argv = argv[2:]
+    if argv and argv[0] not in SOTTOCOMANDI and not argv[0].startswith("-"):
+        # Inoltro a django-admin per i comandi di amministrazione
+        os.environ.setdefault("DJANGO_SETTINGS_MODULE", "aco.settings")
+        from django.core.management import execute_from_command_line
+
+        execute_from_command_line(["aco", *argv])
+        return 0
+    args = _parser().parse_args(argv)
+    if args.dati:
+        os.environ["ACO_DATI"] = os.path.expanduser(args.dati)
+    _django()
+    from django.conf import settings
+
+    from aco.cli import comandi
+
+    if args.comando == "init":
+        return comandi.init()
+    if args.comando == "serve":
+        return comandi.serve(args.host or settings.CONF.host, args.porta or settings.CONF.porta, args.worker, not args.senza_coda)
+    if args.comando == "enti":
+        return comandi.enti_aggiorna(args.da_file, args.forza)
+    if args.comando == "archivio":
+        return comandi.archivio_verifica()
+    if args.comando == "backup":
+        comandi.backup(args.destinazione)
+        return 0
+    return comandi.stato()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

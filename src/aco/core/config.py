@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Configurazione (spec 12 § 4 e § 6).
+
+Precedenza, dalla più forte: variabili d'ambiente ``ACO_*``, poi ``segreti.env``,
+poi ``config.toml`` nella cartella dati, poi i valori predefiniti.
+Nessuna cifratura e nessun portachiavi (LOC-R40, LOC-R41b): la protezione sono
+i permessi 0600 del file dei segreti, controllati all'avvio su POSIX (LOC-R41).
+"""
+from __future__ import annotations
+
+import os
+import stat
+from pathlib import Path
+from typing import ClassVar
+
+from pydantic import SecretStr
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    TomlConfigSettingsSource,
+)
+
+NOME_SEGRETI = "segreti.env"
+NOME_CONFIG = "config.toml"
+PREDEFINITA = Path.home() / ".local" / "share" / "accessociviconline"
+
+
+class ErroreConfigurazione(RuntimeError):
+    """Configurazione non utilizzabile: il messaggio spiega cosa fare."""
+
+
+def percorso_dati(esplicita: str | os.PathLike | None = None) -> Path:
+    """Cartella dati: argomento, poi ACO_DATI / ACCESSOCIVICO_DATI (LOC-R22).
+
+    «aco --dati X» imposta ACO_DATI prima di caricare Django.
+    """
+    valore = esplicita or os.environ.get("ACO_DATI") or os.environ.get("ACCESSOCIVICO_DATI")
+    return Path(valore).expanduser() if valore else PREDEFINITA
+
+
+def prepara_cartella(cartella: Path) -> Path:
+    """Crea la cartella dati con permessi 0700 se manca (chmod esplicito: l'umask filtra mkdir)."""
+    if not cartella.exists():
+        cartella.mkdir(mode=0o700, parents=True)
+        if os.name == "posix":
+            os.chmod(cartella, 0o700)
+    return cartella
+
+
+def controlla_permessi(file: Path) -> None:
+    """Si ferma se il file dei segreti è leggibile da altri (LOC-R41). Solo POSIX."""
+    if os.name != "posix" or not file.exists():
+        return
+    modo = stat.S_IMODE(file.stat().st_mode)
+    if modo & 0o077:
+        raise ErroreConfigurazione(
+            f"{file} ha permessi {oct(modo)}, troppo larghi: esegui `chmod 600 {file}`"
+        )
+
+
+def crea_segreti(cartella: Path) -> Path:
+    """Crea segreti.env vuoto con permessi 0600, se manca (LOC-R41)."""
+    file = prepara_cartella(cartella) / NOME_SEGRETI
+    if not file.exists():
+        fd = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        os.close(fd)
+    return file
+
+
+class Configurazione(BaseSettings):
+    """Valori di configurazione. I segreti sono SecretStr: non finiscono nei log."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="ACO_", extra="ignore", env_file_encoding="utf-8"
+    )
+
+    file_toml: ClassVar[Path | None] = None
+
+    modalita: str = "locale"  # locale | server (LOC-R31/R32)
+    host: str = "127.0.0.1"
+    porta: int = 8765
+    debug: bool = False
+    busy_timeout_ms: int = 5000
+    secret_key: SecretStr | None = None
+    api_token: SecretStr | None = None
+    telegram_token: SecretStr | None = None
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        toml = TomlConfigSettingsSource(
+            settings_cls, toml_file=cls.file_toml
+        )
+        return (init_settings, env_settings, dotenv_settings, toml)
+
+
+def segreto(nome: str, cartella: Path | None = None) -> str | None:
+    """Legge un segreto qualsiasi per nome di variabile (es. il valore di api_key_env)."""
+    if nome in os.environ:
+        return os.environ[nome]
+    file = (cartella or percorso_dati()) / NOME_SEGRETI
+    controlla_permessi(file)
+    if file.exists():
+        from dotenv import dotenv_values  # python-dotenv, dichiarata in pyproject
+
+        return dotenv_values(file).get(nome)
+    return None
+
+
+def carica(cartella: str | os.PathLike | None = None) -> Configurazione:
+    """Carica la configurazione dalla cartella dati, controllando i permessi."""
+    base = prepara_cartella(percorso_dati(cartella))
+    segreti = base / NOME_SEGRETI
+    controlla_permessi(segreti)
+    toml = base / NOME_CONFIG
+    classe = type("ConfigurazioneCaricata", (Configurazione,), {"file_toml": toml if toml.exists() else None})
+    conf = classe(_env_file=segreti if segreti.exists() else None)
+    conf.__dict__["cartella"] = base
+    return conf
+
+
+def opzioni_sqlite(busy_timeout_ms: int = 5000) -> dict:
+    """OPTIONS per il backend sqlite3 di Django: WAL, attesa sui lock, chiavi esterne."""
+    return {
+        "init_command": (
+            "PRAGMA journal_mode=WAL;"
+            f"PRAGMA busy_timeout={int(busy_timeout_ms)};"
+            "PRAGMA foreign_keys=ON;"
+            "PRAGMA synchronous=NORMAL;"
+        ),
+        "timeout": busy_timeout_ms / 1000,
+        "transaction_mode": "IMMEDIATE",
+    }

@@ -1,0 +1,207 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Implementazione dei sottocomandi di «aco» (richiede Django già configurato)."""
+import os
+import secrets
+import shutil
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+
+from django.conf import settings
+from django.core.management import call_command
+
+from aco import __version__ as VERSIONE
+from aco.core.config import NOME_SEGRETI, crea_segreti
+
+CONFIG_ESEMPIO = """\
+# Configurazione di Accesso Civico Online (spec 12 § 6).
+# Nessun segreto qui: solo i NOMI delle variabili (es. api_key_env).
+modalita = "locale"
+
+[lavori]
+# Job periodici huey; false per spegnerli (anche con ACO_LAVORI_DISATTIVATI=nome1,nome2)
+indicepa_settimanale = true
+"""
+
+SEGRETI_ESEMPIO = """\
+# Segreti (spec 12 LOC-R40): righe CHIAVE=valore; le variabili d'ambiente ACO_* hanno la precedenza.
+"""
+
+
+def _dati() -> Path:
+    return Path(settings.DATI)
+
+
+def migrazioni_pendenti() -> int:
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    esecutore = MigrationExecutor(connection)
+    return len(esecutore.migration_plan(esecutore.loader.graph.leaf_nodes()))
+
+
+def migra() -> None:
+    """Applica le migrazioni; se il database esiste e ce ne sono, prima la copia (LOC-R51)."""
+    db = _dati() / "dati.db"
+    if db.exists() and db.stat().st_size and migrazioni_pendenti():
+        copia = db.with_name(f"dati.db.{VERSIONE}.bak")
+        if copia.exists():
+            copia = db.with_name(f"dati.db.{VERSIONE}.{datetime.now():%Y%m%dT%H%M%S%f}.bak")
+        copia_sqlite(db, copia)
+        print(f"Copia del database prima delle migrazioni: {copia}")
+    call_command("migrate", interactive=False, verbosity=0)
+
+
+def init() -> int:
+    dati = _dati()
+    for sotto in ("", "archivio", "archivio/blobs", "archivio/blobs/sha256", "log"):
+        (dati / sotto).mkdir(mode=0o700, parents=True, exist_ok=True)
+        if os.name == "posix":
+            os.chmod(dati / sotto, 0o700)  # mkdir è filtrato dall'umask e dalle ACL
+    if not (dati / "config.toml").exists():
+        fd = os.open(dati / "config.toml", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(CONFIG_ESEMPIO)
+    segreti = dati / NOME_SEGRETI
+    if not segreti.exists():
+        crea_segreti(dati)
+        # Chiave Django generata qui (LOC-R40): mai un valore fisso
+        with open(segreti, "w", encoding="utf-8") as f:
+            f.write(SEGRETI_ESEMPIO + f"ACO_SECRET_KEY={secrets.token_urlsafe(50)}\n")
+    migra()
+    print(f"Cartella dati pronta: {dati}")
+    return 0
+
+
+@contextmanager
+def blocco_serve():
+    """Un solo «serve» per cartella dati (CA-LOC-21)."""
+    percorso = _dati() / "serve.lock"
+    f = open(percorso, "a+")
+    if os.name == "nt":  # fcntl non esiste su Windows
+        import msvcrt
+
+        blocca = lambda: msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)  # noqa: E731
+        sblocca = lambda: msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)  # noqa: E731
+    else:
+        import fcntl
+
+        blocca = lambda: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)  # noqa: E731
+        sblocca = lambda: fcntl.flock(f, fcntl.LOCK_UN)  # noqa: E731
+    try:
+        f.seek(0)
+        blocca()
+    except OSError:  # BlockingIOError su POSIX, PermissionError su Windows
+        f.close()
+        raise SystemExit(f"Un altro «aco serve» usa già la cartella {_dati()}") from None
+    try:
+        f.seek(0)
+        f.truncate()
+        f.write(str(os.getpid()))
+        f.flush()
+        yield
+    finally:
+        f.seek(0)
+        sblocca()
+        f.close()
+
+
+def avvia_consumer(worker: int = 2):
+    """Consumer huey in thread nello stesso processo; start() non installa segnali."""
+    from huey.contrib.djhuey import HUEY
+
+    consumer = HUEY.create_consumer(workers=worker, worker_type="thread", periodic=True)
+    consumer.start()
+    return consumer
+
+
+def serve(host: str, porta: int, worker: int, coda: bool = True) -> int:
+    import uvicorn
+    from django.core.asgi import get_asgi_application
+
+    with blocco_serve():
+        migra()  # LOC-R51: copia del database prima delle migrazioni
+        consumer = avvia_consumer(worker) if coda else None
+        try:
+            uvicorn.run(get_asgi_application(), host=host, port=porta, log_level="info")
+        finally:
+            if consumer is not None:
+                consumer.stop(graceful=True)
+    return 0
+
+
+def enti_aggiorna(da_file: str | None = None, forza: bool = False) -> int:
+    # Il comando vive nel modulo enti (06 ENT-R01)
+    argomenti = [str(Path(da_file).expanduser().resolve())] if da_file else []
+    call_command("importa_indicepa", *argomenti, forza=forza)
+    return 0
+
+
+def archivio_verifica() -> int:
+    """Codice di uscita 1 se qualche blob manca o è alterato (CA-11)."""
+    from aco.core import archivio
+
+    esito = archivio.verifica()
+    print(f"Blob verificati: {esito['blob']}, errori: {esito['errori']}")
+    for sha in esito["sha_errati"]:
+        print(f"  ALTERATO O MANCANTE: {sha}")
+    return 1 if esito["errori"] else 0
+
+
+def copia_sqlite(origine: Path, destinazione: Path) -> None:
+    """Copia coerente con l'API di backup online di SQLite, anche a programma acceso."""
+    # mode=ro: non crea un database vuoto se l'origine è sparita
+    src = sqlite3.connect(f"{Path(origine).resolve().as_uri()}?mode=ro", uri=True)
+    os.close(os.open(destinazione, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))  # mai leggibile da altri
+    dst = sqlite3.connect(destinazione)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+    os.chmod(destinazione, 0o600)
+
+
+def backup(destinazione: str | None = None) -> Path:
+    dati = _dati()
+    radice = Path(destinazione).expanduser().resolve() if destinazione else dati / "backup"
+    cartella = radice / f"aco-backup-{datetime.now():%Y%m%dT%H%M%S%f}"
+    cartella.mkdir(mode=0o700, parents=True)
+    arch = dati / "archivio"
+    if arch.exists():
+        # Prima l'archivio, poi i database: ogni riga di blob copiata ha già il suo file.
+        # Archivio append-only: i blob non cambiano; tmp contiene scritture a metà.
+        shutil.copytree(arch, cartella / "archivio", dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("tmp"))
+    for nome in ("dati.db", "coda.db"):
+        if (dati / nome).exists():
+            copia_sqlite(dati / nome, cartella / nome)
+    for nome in ("config.toml", "segreti.env"):
+        if (dati / nome).exists():
+            shutil.copy2(dati / nome, cartella / nome)
+            os.chmod(cartella / nome, 0o600)
+    print(f"Backup in {cartella}")
+    print("Attenzione: contiene password PEC e file privati, proteggilo come la cartella dati (LOC-R63).")
+    return cartella
+
+
+def stato() -> int:
+    dati = _dati()
+    print(f"Cartella dati: {dati}")
+    for nome in ("dati.db", "coda.db", "config.toml", "segreti.env"):
+        p = dati / nome
+        print(f"  {nome}: {'presente' if p.exists() else 'assente'}")
+    from django.db import connection
+
+    nome = str(connection.settings_dict["NAME"])
+    in_memoria = nome.startswith("file:") or nome == ":memory:"
+    if in_memoria or Path(nome).exists():  # altrimenti la connessione creerebbe un dati.db vuoto
+        print(f"Migrazioni da applicare: {migrazioni_pendenti()}")
+    blobs = dati / "archivio" / "blobs" / "sha256"
+    n = sum(1 for p in blobs.rglob("*") if p.is_file()) if blobs.exists() else 0
+    print(f"Blob in archivio: {n}")
+    from aco.lavori.tasks import lavori_attivi
+
+    print(f"Job periodici attivi: {', '.join(lavori_attivi()) or 'nessuno'}")
+    return 0

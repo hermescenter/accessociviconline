@@ -256,7 +256,7 @@ CREATE TABLE ente (
   dominio_pec     TEXT GENERATED ALWAYS AS (lower(substr(pec_istituzionale, instr(pec_istituzionale,'@')+1))) STORED,
   ente_locale_o_regione INTEGER NOT NULL DEFAULT 0 CHECK (ente_locale_o_regione IN (0,1)), -- per il difensore civico
   url_amministrazione_trasparente TEXT,
-  attivo          INTEGER NOT NULL DEFAULT 1 CHECK (attivo IN (0,1)),   -- 0 se sparito da IndicePA
+  attivo          INTEGER NOT NULL DEFAULT 1 CHECK (attivo IN (0,1)),   -- 0 se sparito da IndicePA; 06 usa cessato_il: il codice tiene entrambi, coerenti [decisione di Fabio]
   aggiornato_da_ipa_il TEXT NOT NULL
 );
 CREATE INDEX ix_ente_dominio_pec ON ente(dominio_pec);
@@ -840,6 +840,8 @@ BEGIN SELECT RAISE(ABORT, 'EVENTO_APPEND_ONLY'); END;
 **EVT-R01.** Catena di hash: `hash = sha256(hash_prec || '\n' || json canonico di {id, avvenuto_il, tipo, pratica_id, campagna_id, ente_id, attore, dati, blob_sha256, pubblico})`, con JSON canonico = `json.dumps(…, sort_keys=True, separators=(',',':'), ensure_ascii=False)`. Il primo evento ha `hash_prec` = 64 zeri. `hash_prec` si legge **dentro la stessa transazione `BEGIN IMMEDIATE`** che inserisce l'evento, perché scrivono sia il web sia il worker huey (testato in CA-18). La catena include anche gli eventi privati: oggi chi scarica il solo log pubblico **non** può verificarla. Per renderla verificabile serve una delle due: una seconda catena dei soli eventi pubblici, oppure pubblicare gli hash (senza contenuto) degli eventi privati; proposta: la seconda [decisione di Fabio, punto aperto 4].
 
 **EVT-R02.** L'evento si scrive **nella stessa transazione** della modifica che descrive. Nessuna modifica di stato senza evento (verificato da CA-05).
+
+**EVT-R01b.** `ts_evento` e `riferimento` restano fuori dall'hash. `riferimento` governa l'idempotenza (stesso `(pratica_id, tipo, riferimento)` → si restituisce l'evento esistente, WF-R28): lo proteggono solo i trigger append-only, quindi una modifica diretta fatta dopo aver tolto i trigger **non** è rilevata dalla verifica della catena. `avvenuto_il` deve avere il fuso orario (un valore senza fuso è rifiutato) e `dati` si normalizza con un passaggio JSON prima dell'hash.
 
 **EVT-R03.** `pubblico = 1` solo se la pratica appartiene a una campagna pubblica; il trigger `trg_evento_pubblico` lo controlla.
 

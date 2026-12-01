@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+[build-system]
+requires = ["hatchling>=1.25,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "accessociviconline"
+version = "0.1.0.dev0"
+description = "Accesso Civico Online: richieste di accesso civico via PEC, in locale o su server"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "AGPL-3.0-or-later"
+# Base: spec 11 § 3 (versione maggiore bloccata, DEP-R58)
+dependencies = [
+  "django>=5.2,<6",
+  "django-ninja>=1.3,<2",
+  "uvicorn>=0.30,<1",
+  "huey>=2.5,<3",
+  "python-statemachine>=2.3,<3",
+  "imap-tools>=1.7,<2",
+  "jinja2>=3.1,<4",
+  "fpdf2>=2.8,<3",
+  "cryptography>=43,<51",
+  "asn1crypto>=1.5,<2",
+  "pyhanko-certvalidator>=0.26,<1",
+  "holidays>=0.50,<1",
+  "pypdf>=5,<7",
+  "httpx>=0.27,<1",
+  "mcp>=1.2,<3",
+  "pydantic-settings>=2.4,<3",
+  "python-dotenv>=1,<2",
+]
+
+[project.optional-dependencies]
+# Extra: spec 11 § 4
+server = ["sentry-sdk>=2,<4"]
+llm = ["openai>=1.40,<4"]
+telegram = []
+ocr = ["ocrmypdf>=16", "pytesseract>=0.3", "rapidocr>=1", "onnxruntime>=1.18", "opencv-python-headless>=4.10", "pillow-heif>=0.18"]
+visione = ["onnxruntime>=1.18", "opencv-python-headless>=4.10"]
+ner = ["gliner>=0.2"]
+vlm = []
+firma-digitale = ["pyhanko[pkcs11]>=0.25,<1"]
+test = ["pytest>=8,<10", "pytest-django>=4.9,<5"]
+
+[project.scripts]
+aco = "aco.cli.principale:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aco"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "aco.settings"
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+# _ambiente isola la cartella dati prima che pytest-django carichi le impostazioni
+addopts = "-p _ambiente --basetemp=.lavoro/pytest"
