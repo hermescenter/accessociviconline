@@ -100,9 +100,20 @@ def destinatario_rpct(p) -> tuple[str, bool]:
     return p.ente.pec_istituzionale or p.pec_destinatario, False
 
 
+def sollecito_inviato(p) -> bool:
+    return MessaggioPec.objects.filter(pratica=p, direzione="uscita", tipo="sollecito").exists()
+
+
 def sollecito_dovuto(p) -> bool:
-    return (termini.sollecito_abilitato(p) and p.stato == "in_attesa_risposta"
-            and not MessaggioPec.objects.filter(pratica=p, direzione="uscita", tipo="sollecito").exists())
+    return termini.sollecito_abilitato(p) and p.stato == "in_attesa_risposta" and not sollecito_inviato(p)
+
+
+_FALLITI = ("errore_invio", "non_accettato", "mancata_consegna", "virus")
+
+
+def _in_corso(p, tipo) -> bool:
+    return MessaggioPec.objects.filter(pratica=p, direzione="uscita", tipo=tipo).exclude(
+        stato_pec__in=_FALLITI).exists()
 
 
 def prepara(p: Pratica, tipo: str, *, ora: datetime | None = None, destinatario: str | None = None,
@@ -110,21 +121,22 @@ def prepara(p: Pratica, tipo: str, *, ora: datetime | None = None, destinatario:
     """PDF del seguito (con firma, WF-R60) e messaggio in coda. Non consuma lo slot (WF-R30)."""
     ora = _ora(ora)
     blocco = extra.pop("blocco", False)
-    template = {"sollecito": "sollecito", "riesame": "riesame",
-                "istanza_potere_sostitutivo": "istanza_potere_sostitutivo"}[tipo]
-    allegati = []
-    if tipo in ("riesame", "istanza_potere_sostitutivo") and p.pdf_blob_id:
-        allegati.append(("Richiesta originaria", archivio.leggi(p.pdf_blob_id), "application/pdf"))
-    dest = destinatario or p.pec_destinatario
-    g = pdf_mod.genera(p, template, oggi=termini.giorno(ora), pec=dest, allegati=allegati, **_date(p), **extra)
-    m = invio.prepara(p, tipo, CORPO[tipo].format(codice=p.codice), destinatario=dest,
-                      oggetto=OGGETTO[tipo], ora=ora,
-                      allegati=[(f"{p.codice}-{tipo}.pdf", "application/pdf", archivio.leggi(g.blob.sha256))])
-    if attore != "sistema":  # WF-R05/WF-R09: evento di approvazione umana, anche per ogni pratica del blocco
-        eventi.scrivi("pratica.approvazione", attore=attore,
-                      dati={"tipo": tipo, "sha256_pdf": g.blob.sha256, "messaggio_id": m.id, "blocco": blocco},
-                      pratica_id=p.id, ente_id=p.ente_id, campagna_id=p.campagna_id)
-    return m
+    with transaction.atomic():  # PDF, messaggio e approvazione insieme o niente
+        template = {"sollecito": "sollecito", "riesame": "riesame",
+                    "istanza_potere_sostitutivo": "istanza_potere_sostitutivo"}[tipo]
+        allegati = []
+        if tipo in ("riesame", "istanza_potere_sostitutivo") and p.pdf_blob_id:
+            allegati.append(("Richiesta originaria", archivio.leggi(p.pdf_blob_id), "application/pdf"))
+        dest = destinatario or p.pec_destinatario
+        g = pdf_mod.genera(p, template, oggi=termini.giorno(ora), pec=dest, allegati=allegati, **_date(p), **extra)
+        m = invio.prepara(p, tipo, CORPO[tipo].format(codice=p.codice), destinatario=dest,
+                          oggetto=OGGETTO[tipo], ora=ora,
+                          allegati=[(f"{p.codice}-{tipo}.pdf", "application/pdf", archivio.leggi(g.blob.sha256))])
+        if attore != "sistema":  # WF-R05/WF-R09: evento di approvazione umana, anche per ogni pratica del blocco
+            eventi.scrivi("pratica.approvazione", attore=attore,
+                          dati={"tipo": tipo, "sha256_pdf": g.blob.sha256, "messaggio_id": m.id, "blocco": blocco},
+                          pratica_id=p.id, ente_id=p.ente_id, campagna_id=p.campagna_id)
+        return m
 
 
 def riesame(p: Pratica, *, attore: str, ora: datetime | None = None, **extra) -> MessaggioPec:
@@ -134,16 +146,16 @@ def riesame(p: Pratica, *, attore: str, ora: datetime | None = None, **extra) ->
         raise NonAmmesso(f"{p.codice}: riesame solo da riesame_da_decidere (stato {p.stato})")
     if p.tipo_accesso == "semplice":
         raise NonAmmesso(f"{p.codice}: accesso semplice, si usa il potere sostitutivo (WF-R34)")
-    if MessaggioPec.objects.filter(pratica=p, direzione="uscita", tipo="riesame").exclude(
-            stato_pec__in=("errore_invio", "non_accettato", "mancata_consegna", "virus")).exists():
-        raise NonAmmesso(f"{p.codice}: riesame già in corso")
-    dest, mappato = destinatario_rpct(p)
-    motivo = "silenzio" if p.esito_parziale == "silenzio" else "diniego"
-    m = prepara(p, "riesame", ora=ora, destinatario=dest, attore=attore, motivo=motivo, **extra)
-    if not mappato:
-        eventi.scrivi("pec.anomalia", dati={"codice": "RPCT-NON-MAPPATO", "messaggio_id": m.id},
-                      pratica_id=p.id, ente_id=p.ente_id, campagna_id=p.campagna_id,
-                      riferimento=f"RPCT-NON-MAPPATO:{m.id}")
+    with transaction.atomic():  # IMMEDIATE: controllo dei doppioni e accodamento sotto lo stesso lock
+        if _in_corso(p, "riesame"):
+            raise NonAmmesso(f"{p.codice}: riesame già in corso")
+        dest, mappato = destinatario_rpct(p)
+        motivo = "silenzio" if p.esito_parziale == "silenzio" else "diniego"
+        m = prepara(p, "riesame", ora=ora, destinatario=dest, attore=attore, motivo=motivo, **extra)
+        if not mappato:
+            eventi.scrivi("pec.anomalia", dati={"codice": "RPCT-NON-MAPPATO", "messaggio_id": m.id},
+                          pratica_id=p.id, ente_id=p.ente_id, campagna_id=p.campagna_id,
+                          riferimento=f"RPCT-NON-MAPPATO:{m.id}")
     return m
 
 
@@ -174,7 +186,10 @@ def potere_sostitutivo(p: Pratica, *, attore: str, destinatario: str | None = No
         r = EnteRecapito.objects.filter(ente=p.ente, ruolo="potere_sostitutivo", valido=True,
                                         pec__isnull=False).first()
         destinatario = r.pec if r else (p.ente.pec_istituzionale or p.pec_destinatario)
-    return prepara(p, "istanza_potere_sostitutivo", ora=ora, destinatario=destinatario, attore=attore)
+    with transaction.atomic():
+        if _in_corso(p, "istanza_potere_sostitutivo"):
+            raise NonAmmesso(f"{p.codice}: istanza al potere sostitutivo già in corso")
+        return prepara(p, "istanza_potere_sostitutivo", ora=ora, destinatario=destinatario, attore=attore)
 
 
 # ---------------------------------------------------------------- effetti delle ricevute di consegna

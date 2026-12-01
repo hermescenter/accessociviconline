@@ -282,6 +282,22 @@ def test_errori_4xx_ritentano_poi_a_smtp(gestore):
     assert (g.casella.stato, g.casella.motivo_sospensione) == ("sospesa", "errori_smtp")
 
 
+def test_4xx_esauriti_su_richiesta_t33_e_rigioca(gestore):
+    """T33 anche dopo tre 4xx; la storia degli eventi resta coerente (01 CA-06)."""
+    from aco.core.rigioca import rigioca
+
+    g = gestore
+    p, m = _richiesta(g)
+    g.smtp.risposte = ["451 4.3.0 Errore temporaneo del server"] * 3
+    for minuti in (0, 5, 25):
+        invio.invia_casella(g.casella, ora=ORA_TEST + timedelta(minutes=minuti))
+    _ricarica(p, m)
+    assert (m.stato_pec, m.smtp_tentativi, p.stato, p.richiede_revisione) == ("errore_invio", 3, "errore_invio", True)
+    ev = Evento.objects.filter(pratica_id=p.id, tipo="pratica.stato_cambiato").latest("id")
+    assert ev.dati["transizione"] == "T33"
+    assert rigioca()["ok"]
+
+
 def test_errore_5xx_consuma_lo_slot(gestore):
     g = gestore
     p, m = _richiesta(g)

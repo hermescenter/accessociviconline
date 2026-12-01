@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from django.conf import settings
+from django.db import transaction
 
 from aco.core.models import Blob
 
@@ -98,7 +99,8 @@ def cancella(sha: str, motivo: str) -> bool:
     blob = Blob.objects.get(sha256=sha)
     if blob.cancellato_il is not None:
         return False
-    percorso(sha).unlink(missing_ok=True)
+    # il file si toglie solo a transazione confermata: un rollback non lascia righe senza file
+    transaction.on_commit(lambda: percorso(sha).unlink(missing_ok=True))
     blob.cancellato_il = datetime.now(timezone.utc)
     blob.save(update_fields=["cancellato_il"])
     eventi.scrivi("archivio.cancellato", dati={"sha256": sha, "motivo": motivo, "byte": blob.byte})

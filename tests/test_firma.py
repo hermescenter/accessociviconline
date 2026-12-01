@@ -68,7 +68,7 @@ def test_font_con_licenza_accanto():
 
 
 @pytest.mark.django_db
-def test_conferma_e_revoca_cancellano_il_file():
+def test_conferma_e_revoca_cancellano_il_file(django_capture_on_commit_callbacks):
     from datetime import datetime, timezone
 
     from aco.core.models import Utente
@@ -82,7 +82,8 @@ def test_conferma_e_revoca_cancellano_il_file():
     p1 = archivio.percorso(f1.blob_id)
     assert p1.exists() and Blob.objects.get(sha256=f1.blob_id).privato
     ris, seme = firme.genera(r.denominazione, seme=7)
-    f2 = firme.conferma(r, ris, origine="generata", font="mrs-saint-delafield", seme=seme)
+    with django_capture_on_commit_callbacks(execute=True):  # il file si toglie dopo il commit
+        f2 = firme.conferma(r, ris, origine="generata", font="mrs-saint-delafield", seme=seme)
     f1.refresh_from_db()
     assert f1.revocata_il and f1.blob_id is None and f1.sha256_png and not p1.exists()  # FIR-R23
     assert Blob.objects.get(sha256=f1.sha256_png).cancellato_il is not None
@@ -92,3 +93,32 @@ def test_conferma_e_revoca_cancellano_il_file():
     # eventi privati, senza dati personali
     for ev in Evento.objects.filter(tipo__startswith="firma."):
         assert not ev.pubblico and "Anna" not in str(ev.dati)
+
+
+@pytest.mark.django_db
+def test_conferma_fallita_non_cancella_la_firma_precedente(monkeypatch):
+    """Il file della firma revocata si toglie solo a transazione confermata (on_commit)."""
+    from datetime import datetime, timezone
+
+    from django.db import transaction
+
+    from aco.core.models import Utente
+    from aco.pratiche.models import Richiedente
+
+    ora = datetime(2027, 1, 1, tzinfo=timezone.utc)
+    u = Utente.objects.create(email="g@esempio.it", nome_visibile="G", creato_il=ora)
+    r = Richiedente.objects.create(utente=u, tipo="persona_fisica", denominazione="Anna Verdi",
+                                   codice_fiscale="VRDNNA80A41H501X", creato_il=ora)
+    f1 = firme.conferma(r, firme.da_foto(_foto()), origine="foto")
+    p1 = archivio.percorso(f1.blob_id)
+    ris, _ = firme.genera(r.denominazione, seme=3)
+
+    def rotto(*a, **k):
+        raise OSError("disco pieno")
+
+    monkeypatch.setattr(archivio, "salva", rotto)
+    with transaction.atomic():
+        with pytest.raises(OSError):
+            with transaction.atomic():
+                firme.conferma(r, ris, origine="generata", font="mrs-saint-delafield", seme=3)
+    assert p1.exists() and firme.attiva(r) == f1

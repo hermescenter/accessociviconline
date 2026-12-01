@@ -73,7 +73,8 @@ def aggiungi_parser(sub):
     s.add_argument("--conferma", action="store_true")
     ch = ps.add_parser("chiudi", help="chiusura manuale con esito (T29)")
     ch.add_argument("codice")
-    ch.add_argument("--esito", required=True)
+    from aco.pratiche.transizioni import ESITI
+    ch.add_argument("--esito", required=True, choices=ESITI)
 
     f = sub.add_parser("firma", help="firma autografa in immagine (spec 14)")
     fs = f.add_subparsers(dest="azione", required=True)
@@ -151,12 +152,16 @@ def pratica(args) -> int:
             from aco.core import archivio
 
             out = Path(args.out) if args.out else _anteprime() / f"{p.codice}.pdf"
+            if args.out and settings.DATI.resolve() not in out.resolve().parents:
+                print(f"Avviso: {out} è fuori dalla cartella dati e contiene dati personali (anche il documento "
+                      "d'identità); non verrà cancellato all'approvazione")
             out.write_bytes(archivio.leggi(g.blob.sha256))
             _stampa({"pdf": str(out), "sha256": g.blob.sha256, "pagine": g.pagine, "firma": bool(g.firma_sha256),
                      "approva": f"aco pratica approva {p.codice} --sha256 {g.blob.sha256}"})
             return 0
         if args.azione == "approva":
             seguiti.approva(p, args.sha256, attore=attore)
+            (_anteprime() / f"{p.codice}.pdf").unlink(missing_ok=True)  # come la firma (FIR-R07)
             if args.accoda:
                 seguiti.accoda(p)
             p.refresh_from_db()

@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 
 from aco.core import archivio
 from aco.core.models import Evento
@@ -39,9 +40,19 @@ def _blob_condiviso(sha: str, m) -> bool:
             or RicevutaPec.objects.filter(eml_blob_id=sha).exists())
 
 
+def _da_cancellare(campo: str) -> Q:
+    """Il file del ``campo`` esiste ancora e non è usato da altri messaggi o ricevute."""
+    sha = OuterRef(f"{campo}_id")
+    altri = MessaggioPec.objects.exclude(id=OuterRef("id"))
+    return (Q(**{f"{campo}__isnull": False, f"{campo}__cancellato_il__isnull": True})
+            & ~Exists(altri.filter(eml_blob_id=sha)) & ~Exists(altri.filter(postacert_blob_id=sha))
+            & ~Exists(RicevutaPec.objects.filter(eml_blob_id=sha)))
+
+
 def estranei(ora: datetime):
+    """Solo i messaggi con almeno un file ancora cancellabile: quelli con file condivisi non tornano ogni ora."""
     return (MessaggioPec.objects.filter(direzione="entrata", pratica__isnull=True, ricevuto_il__lte=ora - ATTESA)
-            .filter(eml_blob__cancellato_il__isnull=True).order_by("id"))
+            .filter(_da_cancellare("eml_blob") | _da_cancellare("postacert_blob")).order_by("id"))
 
 
 def esegui(ora: datetime | None = None) -> dict:
