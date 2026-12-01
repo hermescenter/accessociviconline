@@ -59,7 +59,7 @@ def test_percorso_dati(monkeypatch):
     monkeypatch.delenv("ACO_DATI", raising=False)
     monkeypatch.setenv("ACCESSOCIVICO_DATI", "/x/y")
     assert c.percorso_dati() == Path("/x/y")
-    assert str(c.percorso_dati("/a")) == "/a"
+    assert c.percorso_dati("/a") == Path("/a")
 
 
 @pytest.mark.django_db
@@ -80,9 +80,9 @@ def test_modalita_server_senza_chiave_si_ferma(tmp_path):
     import subprocess
     import sys
 
-    env = {"ACO_DATI": str(tmp_path / "d"), "ACO_MODALITA": "server", "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-           # Windows: senza SYSTEMROOT asyncio/_overlapped non si carica (WinError 10106)
-           **{k: os.environ[k] for k in ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP") if k in os.environ},
-           "PYTHONPATH": str(Path(__file__).resolve().parent.parent / "src")}
+    # Ambiente del sistema (Windows vuole SYSTEMROOT, USERPROFILE…) senza le variabili del programma
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ACO_", "ACCESSOCIVICO_", "DJANGO_"))}
+    env.update({"ACO_DATI": str(tmp_path / "d"), "ACO_MODALITA": "server",
+                "PYTHONPATH": str(Path(__file__).resolve().parent.parent / "src")})
     r = subprocess.run([sys.executable, "-c", "import aco.settings"], env=env, capture_output=True, text=True)
     assert r.returncode != 0 and "ACO_SECRET_KEY mancante" in r.stderr
