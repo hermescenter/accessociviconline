@@ -1,0 +1,364 @@
+---
+title: "Specifica tecnica 07 — API, sicurezza e privacy"
+description: "API pubbliche e private (risorse, endpoint, token, ruoli, webhook, OpenAPI), gestione dei segreti PEC, cifratura dei documenti d'identità, audit append-only, GDPR: basi giuridiche, oscuramento prima della pubblicazione, conservazione."
+---
+
+# 07 — API, sicurezza e privacy
+
+**Versione 0.2 (1/12/2026), bozza per revisione.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
+
+Convenzioni:
+- i requisiti hanno un codice: `API-Rnn` (API), `SEC-Rnn` (sicurezza), `PRIV-Rnn` (privacy);
+- **[proposta]** = scelta tecnica proposta, da confermare con Fabio;
+- **[da verificare]** = fatto non ancora controllato su fonte primaria.
+
+Decisioni fisse che questa sezione rispetta: Python; **solo SQLite**; AGPL-3.0; solo PEC; massimo 1 richiesta a settimana per ente su tutta la piattaforma; **segnalazioni ANAC mai automatiche**; riuso massimo di librerie; primo cliente via API: `analisi-spesa-ict`.
+
+Nomi condivisi con le altre spec (non ridefiniti qui): ruoli e tipi di comunicazione da [01-dominio-dati](01-dominio-dati.md) (`ruolo_utente`, tipo `segnalazione_anac`); formato del codice pratica da 01 (`ACO-2026-7K3Q9M`); stati della campagna da [04-campagne-scheduler](04-campagne-scheduler.md) CAM-R06.
+
+## 1. Librerie (riuso, poco codice nostro)
+
+| funzione | libreria | note |
+|---|---|---|
+| web, auth, admin, migrazioni | **Django 5.x** [proposta] | la specifica funzionale dice «FastAPI o simile»: Django dà gratis utenti, sessioni, admin e migrazioni su SQLite |
+| API REST + OpenAPI | **django-ninja** | schemi pydantic → OpenAPI generato; le versioni recenti dovrebbero emettere OpenAPI 3.1.0 [da verificare sulla versione che si blocca in `uv.lock`] |
+| limitazione di frequenza | limite nel reverse proxy (Caddy o nginx `limit_req`) per IP; contatori per token in una tabella SQLite con `INSERT … ON CONFLICT DO UPDATE` [proposta] | django-ratelimit richiede una cache condivisa con incremento atomico: se `DatabaseCache`/`FileBasedCache` siano accettate senza avvisi di sistema è [da verificare]; finché non è verificato non si usa |
+| filtri sugli elenchi | `ninja.FilterSchema` | |
+| hash dei token | `hashlib.sha256` + `secrets` (stdlib) | i token API sono casuali a 256 bit: basta SHA-256, non serve un KDF lento |
+| password utenti | hasher di Django (`Argon2PasswordHasher`, pacchetto `argon2-cffi`) | |
+| 2FA | **django-otp** (TOTP) | |
+| firma dei webhook | `hmac` (stdlib) | schema compatibile con *Standard Webhooks* [proposta] |
+| invio dei webhook senza SSRF | client `httpx` con transport dedicato che risolve una volta e si connette all'IP verificato, oppure una libreria esistente [da verificare quale sia mantenuta] | vedi API-R28 |
+| cifratura dei file | **cryptography** (`AESGCM`) | busta: chiave per file cifrata con chiave master |
+| passaggio della password PEC dal web al worker | **PyNaCl** `SealedBox` (o `cryptography` equivalente) | vedi SEC-R04 |
+| segreti | file di credenziali letti dal worker | mai nel database |
+| oscuramento PDF | **PyMuPDF** (`add_redact_annot` + `apply_redactions`) | rimuove davvero il testo, non lo copre; licenza AGPL-3.0, compatibile |
+| riconoscimento dati personali | **Presidio**, solo riconoscitori a pattern (`IT_FISCAL_CODE`, `IT_VAT_CODE`, `IBAN_CODE`, `EMAIL_ADDRESS`, `PHONE_NUMBER`); NER spaCy (`it_core_news_*`) opzionale | che i riconoscitori a pattern girino senza modello spaCy è [da verificare sulla versione corrente]; qualità in italiano [da verificare]. Nessuna regex nostra che duplichi questi riconoscitori |
+| coda dei webhook | **huey** con `SqliteHuey` su `coda.db` | come nel resto della piattaforma |
+| test del contratto API | **schemathesis** su `openapi.json` in CI | |
+
+## 2. API: principi
+
+- **API-R01** Base URL versionata: `/api/v1/`. Un cambio incompatibile crea `/api/v2/`; `v1` resta attiva almeno 6 mesi con le intestazioni `Deprecation` (RFC 9745) e `Sunset` (RFC 8594).
+- **API-R02** Due superfici, **schema unico per tutta la piattaforma** (la 04 CAM-R01, che cita `/api/privata/campagne`, va allineata a `/api/v1/campagne`):
+  - **pubblica** `/api/v1/pub/…`: solo lettura, senza autenticazione, solo dati di **campagne pubbliche** già oscurati;
+  - **privata** `/api/v1/…`: token, ruoli, lettura e scrittura.
+- **API-R03** Formato JSON UTF-8, date in ISO 8601 con fuso (`2026-12-01T10:15:00+01:00`); date legali (scadenze) come `YYYY-MM-DD`.
+- **API-R04** Identificatori: stringhe stabili, mai l'id interno SQLite. Campagna: `slug` (es. `contratti-cloud-2026`); pratica: codice pratica nel formato di 01 (es. `ACO-2026-7K3Q9M`); ente: codice IPA (es. `c_e472`).
+- **API-R05** Paginazione a cursore: `?limit=100&cursor=<opaco>`, `limit` massimo 1000. La risposta contiene `next_cursor` (null alla fine). Ordine stabile per `(creato_il, id)`.
+- **API-R06** Errori secondo RFC 9457 (`application/problem+json`). Esempio (approvazione senza prova recente, vedi § 4.2):
+  ```json
+  {"type": "https://accessocivico.example/errori/prova-scaduta",
+   "title": "Prova a secco mancante o scaduta",
+   "status": 409,
+   "detail": "L'ultima prova della campagna è del 2026-11-20: ne serve una degli ultimi 7 giorni",
+   "campagna": "contratti-cloud-2026"}
+  ```
+- **API-R07** Idempotenza: ogni `POST` privato accetta `Idempotency-Key` (UUID). Stessa chiave e stesso corpo entro 24 h → stessa risposta, nessun duplicato. Stessa chiave e corpo diverso → `422`. Le chiavi si salvano in tabella `idempotenza(chiave, token_id, hash_corpo, risposta, scade_il)`.
+- **API-R08** Concorrenza ottimistica sulle modifiche: `ETag` in lettura, `If-Match` obbligatorio su `PATCH`; se non coincide → `412`.
+- **API-R09** OpenAPI pubblicata a `/api/v1/openapi.json`, documentazione navigabile a `/api/v1/docs`. Il file si versiona anche in git (`docs/api/openapi-v1.json`); la CI fallisce se il file generato differisce da quello committato senza aggiornare il registro delle modifiche.
+
+## 3. Risorse
+
+| risorsa | campi principali | pubblica | privata |
+|---|---|---|---|
+| `campagna` | slug, titolo, oggetto, template (id+versione), richiedente (solo nome organizzazione in pubblico), visibilità, stato (CAM-R06), conteggi | sì, se `pubblica` | sì |
+| `pratica` | codice, campagna, ente, stato, esito, `data_prevista`, `scadenza_ente`, `in_ritardo` (calcolato), date PEC, parametri (es. CIG) | sì, oscurata | sì |
+| `evento` | id progressivo, tipo, pratica, data, dati, sha256 dell'oggetto collegato | sì | sì |
+| `documento` | sha256, nome, tipo MIME, dimensione, provenienza (inviato / ricevuto), stato di oscuramento | solo versione oscurata e approvata | originale solo con ruolo adatto |
+| `messaggio_pec` | message-id, tipo ricevuta, `daticert` estratto, esito verifica firma, sha256 dell'`.eml` | metadati sì, `.eml` no | sì |
+| `ente` | codice IPA, denominazione, categoria, PEC, mappatura accesso civico (spec 06) | sì | sì |
+| `revisione` | elemento in coda di revisione umana (risposta da classificare, oscuramento, bozza riesame, bozza `segnalazione_anac`) | no | sì |
+| `statistiche` | per campagna: imbuto stati, esiti, tempi | sì | sì |
+| `webhook` | url, eventi, segreto (solo alla creazione), stato | no | sì |
+| `token` | prefisso, nome, ruoli, campagne, scadenza, ultimo uso | no | sì (solo amministratore) |
+
+I dati del **richiedente** (CF, residenza, documenti) non sono mai una risorsa dell'API pubblica, né leggibili con token.
+
+## 4. Endpoint
+
+### 4.1 Pubblici (nessuna autenticazione)
+
+| metodo | percorso | descrizione |
+|---|---|---|
+| GET | `/api/v1/pub/campagne` | elenco delle campagne pubbliche |
+| GET | `/api/v1/pub/campagne/{slug}` | dettaglio |
+| GET | `/api/v1/pub/campagne/{slug}/pratiche?stato=&esito=&ente=&in_ritardo=` | pratiche della campagna |
+| GET | `/api/v1/pub/pratiche/{codice}` | dettaglio di una pratica pubblica |
+| GET | `/api/v1/pub/campagne/{slug}/eventi?dopo=<id>` | log pubblico append-only |
+| GET | `/api/v1/pub/campagne/{slug}/eventi.jsonl` | export completo del log (una riga per evento) |
+| GET | `/api/v1/pub/documenti/{sha256}` | file oscurato e approvato (410 se ritirato, PRIV-R08) |
+| GET | `/api/v1/pub/enti/{codice_ipa}` | ente e mappatura accesso civico |
+| GET | `/api/v1/pub/campagne/{slug}/statistiche` | numeri per la dashboard |
+
+- **API-R10** Le risposte pubbliche hanno `Cache-Control: public, max-age=300` e `ETag`; il log eventi supporta `If-None-Match`.
+- **API-R11** Limite di frequenza pubblico: 60 richieste/minuto per IP, 429 con `Retry-After`. Gli export `.jsonl` contano come 10 richieste. Vale la regola sull'IP del client di API-R29.
+- **API-R12** Una pratica di campagna privata, o non ancora approvata per la pubblicazione, risponde **404** (non 403), per non rivelare che esiste.
+
+### 4.2 Privati (token)
+
+Ruoli da 01 (`ruolo_utente`), vedi § 5.2.
+
+| metodo | percorso | ruolo minimo | descrizione |
+|---|---|---|---|
+| GET | `/api/v1/campagne` | utente | campagne visibili al token |
+| POST | `/api/v1/campagne` | operatore | crea campagna in stato `bozza` |
+| PATCH | `/api/v1/campagne/{slug}` | operatore | modifica finché in `bozza` o `provata` (una modifica riporta a `bozza`) |
+| POST | `/api/v1/campagne/{slug}/enti` | operatore | carica elenco enti (JSON o CSV, max 50.000 righe) |
+| POST | `/api/v1/campagne/{slug}/prova` | operatore | prova a secco (04 CAM-R12): calendario previsto, nessun invio; `bozza → provata` |
+| POST | `/api/v1/campagne/{slug}/approvazione` | revisore_legale (solo sessione web con 2FA, non token) | approva template e richiedente; `provata → approvata`; **409** se manca una prova degli ultimi 7 giorni |
+| POST | `/api/v1/campagne/{slug}/attivazione` | operatore | `approvata → attiva`, o `sospesa → attiva`; non invia nulla: è lo scheduler a inviare |
+| POST | `/api/v1/campagne/{slug}/sospensione` | operatore | `attiva → sospesa`: ferma invii e solleciti |
+| POST | `/api/v1/campagne/{slug}/annullamento` | operatore | `→ annullata` da qualunque stato prima di `conclusa` |
+| GET | `/api/v1/pratiche?campagna=&stato=&aggiornate_dopo=` | utente | elenco, con filtro incrementale |
+| GET | `/api/v1/pratiche/{codice}` | utente | dettaglio completo (non oscurato) |
+| GET | `/api/v1/pratiche/{codice}/documenti/{sha256}` | utente | originale ricevuto |
+| GET | `/api/v1/pratiche/{codice}/messaggi` | utente | messaggi PEC e ricevute |
+| GET | `/api/v1/revisioni?tipo=` | operatore | coda di revisione |
+| POST | `/api/v1/revisioni/{id}/decisione` | operatore (o revisore_legale per `riesame` e `segnalazione_anac`) | approva / respinge / corregge |
+| GET/POST/DELETE | `/api/v1/webhook` | operatore | gestione webhook |
+| GET | `/api/v1/eventi?dopo=<id>` | utente | flusso eventi completo (alternativa ai webhook) |
+| POST/DELETE | `/api/v1/token` | amministratore (sessione web con 2FA) | emissione e revoca |
+
+Non esiste alcun parametro di «invio immediato»: l'unico che invia è lo scheduler (04 SCH-R01), con i suoi orari e la sua rampa.
+
+- **API-R13** Il caricamento enti valida ogni riga e risponde con il riepilogo: righe accettate, righe scartate con motivo (codice IPA inesistente, PEC mancante). Non si scarta in silenzio. **Stesso ente su più righe** (es. tre CIG dello stesso comune): le righe si **accorpano in una sola pratica** con più parametri, quindi in un'unica richiesta all'ente, fino al massimo di parametri per richiesta fissato dal template; le eccedenti diventano pratiche successive, una per settimana [proposta]. La risposta riporta per ogni ente quante pratiche ne derivano e la data prevista dell'ultima.
+- **API-R14** Il limite di **1 richiesta a settimana per ente** non si verifica nell'API ma nel database (`UNIQUE` sulla tabella degli invii) e nello scheduler (04 § 1, LIM-02 e LIM-02b). L'API **non fallisce mai** per il limite: pianifica sempre e restituisce per ogni pratica `data_prevista` (`YYYY-MM-DD`), calcolata dallo scheduler con le stesse regole che userà per inviare. Non si espone la sola settimana ISO: se vale anche LIM-02b (7 giorni di distanza minima, [da confermare] in 04 § 1), un invio di venerdì in W49 rende impossibile il lunedì di W50, e «prossima settimana utile W50» sarebbe falso. La data è indicativa (04 CAM-R12) e non rivela se l'ente è occupato da un'altra campagna.
+- **API-R15** Nessun endpoint invia una segnalazione ANAC. Esiste solo la decisione su una `revisione` di tipo `segnalazione_anac` (stesso nome di 01), che richiede due approvazioni di persone diverse (operatore + revisore_legale, 01 ANAC-R01..03, 03 WF-R40) e **sessione web con 2FA**: con un token API, `POST /api/v1/revisioni/{id}/decisione` su tipo `segnalazione_anac` risponde **403**. Così nessuno script, compreso un cliente API, può farla partire.
+
+Esempio: `analisi-spesa-ict` crea una campagna e carica gli enti.
+
+```http
+POST /api/v1/campagne HTTP/1.1
+Authorization: Bearer aco_live_7Qm2…
+Idempotency-Key: 3f1c0d6e-1a8e-4f4e-9a52-6b8f0c2e7a10
+Content-Type: application/json
+
+{"slug": "contratti-cloud-2026", "titolo": "Contratti cloud 2026",
+ "template": {"id": "foia-contratto-cig", "versione": 3},
+ "richiedente": "rich_00012", "visibilita": "pubblica",
+ "parametri_ente": ["cig", "oggetto_gara"]}
+```
+
+```http
+POST /api/v1/campagne/contratti-cloud-2026/enti
+Content-Type: text/csv
+
+codice_ipa,cig,oggetto_gara
+c_e472,9A1B2C3D4E,Servizi cloud IaaS
+c_e472,7C6B5A4D3E,Backup in cloud
+c_h501,8F7E6D5C4B,Migrazione al Polo Strategico Nazionale
+```
+
+Risposta `200` (date illustrative):
+
+```json
+{"righe_accettate": 3, "scartate": [],
+ "enti": {"c_e472": {"pratiche": 1, "righe_accorpate": 2, "ultima_data_prevista": "2026-12-14"},
+          "c_h501": {"pratiche": 1, "righe_accorpate": 1, "ultima_data_prevista": "2026-12-14"}}}
+```
+
+Poi la campagna passa per `prova` → `approvazione` (persona con 2FA) → `attivazione`. `analisi-spesa-ict` legge gli esiti ogni notte con `GET /api/v1/pratiche?campagna=contratti-cloud-2026&aggiornate_dopo=2026-12-01T00:00:00Z` oppure riceve i webhook.
+
+## 5. Autenticazione e ruoli
+
+### 5.1 Token
+
+- **API-R16** Formato: `aco_<ambiente>_<prefisso8>_<segreto43>` (es. `aco_live_k3J9xQ2a_…`), segreto da `secrets.token_urlsafe(32)`. Il prefisso serve a riconoscere il token nei log e con gli scanner di segreti; il segreto non si logga mai.
+- **API-R17** Nel database si salva solo `sha256(token)`, il prefisso, il nome, i ruoli, l'elenco delle campagne consentite (o «tutte»), la scadenza, `ultimo_uso`, `ultimo_ip`. Il token in chiaro si mostra **una volta** alla creazione.
+- **API-R18** Scadenza obbligatoria, massimo 365 giorni; avviso Telegram/email all'intestatario 14 giorni prima. Rotazione: si emette il nuovo token, il vecchio resta valido fino a revoca o scadenza.
+- **API-R19** Trasporto: `Authorization: Bearer`, solo HTTPS (HSTS). Token in query string → 400 e il token viene **revocato** automaticamente (è finito nei log), con avviso immediato all'intestatario (Telegram/email) che indica prefisso e ora. Il token va tolto anche dai log del reverse proxy: il formato di log di Caddy/nginx non registra la query string sui percorsi `/api/` (o la maschera), oltre al `logging.Filter` di SEC-R05.
+- **API-R20** Confronto in tempo costante (`hmac.compare_digest`) sull'hash.
+- **API-R21** Limite di frequenza privato: 600 richieste/minuto per token (contatore in SQLite, § 1); 5 tentativi falliti/minuto per IP → blocco 15 minuti (nel reverse proxy o nello stesso contatore). IP secondo API-R29.
+- **API-R29** IP del client: si usa `X-Forwarded-For` **solo** se la connessione arriva da un proxy fidato in elenco (configurazione); altrimenti l'IP della connessione. Gli indirizzi IPv6 si raggruppano per **/64** nei limiti di frequenza e nei blocchi, altrimenti basta cambiare indirizzo nella propria rete per aggirarli.
+
+### 5.2 Ruoli
+
+Elenco unico dei ruoli: quello di **01** (`ruolo_utente`: `utente`, `operatore`, `revisore_legale`, `amministratore`), con ambito su una campagna o su tutta l'istanza (`campagna_id` NULL). Questa spec e la 08 lo richiamano senza ridefinirlo. Un ruolo `operatore` con ambito su una campagna sostituisce l'`operatore_campagna` della 08 OPS-R07 (allineata nella 08, revisione 0.3).
+
+| ruolo | può | non può |
+|---|---|---|
+| `utente` | leggere campagne e pratiche nel proprio ambito, documenti originali, eventi; gestire anagrafica e documenti **del proprio** richiedente (solo da sessione web) | scrivere sulle campagne; vedere altri richiedenti |
+| `operatore` | creare, caricare, provare, attivare, sospendere, annullare campagne; decidere su revisioni di classificazione e oscuramento; webhook; prima firma di `segnalazione_anac` (solo web con 2FA) | approvare template; seconda firma ANAC |
+| `revisore_legale` | approvare campagne e template, riesami, seconda firma di `segnalazione_anac` | gestire token |
+| `amministratore` | utenti, token, caselle PEC, configurazione | leggere i documenti d'identità senza motivo registrato (SEC-R09) |
+
+- **API-R22** Un token per sistema esterno ha al massimo `utente` + `operatore`. `revisore_legale` e `amministratore` non si danno ai token (solo a utenti con 2FA).
+- **API-R23** Il controllo dei permessi è in un'unica funzione `puo(attore, azione, oggetto)`, testata con una tabella di casi (matrice ruoli di 01 × azioni di § 4.2) in CI.
+
+## 6. Webhook
+
+- **API-R24** Eventi sottoscrivibili (nomi stabili, mai rinominati):
+  `pratica.creata`, `pratica.pianificata`, `pec.accettata`, `pec.non_accettata`, `pec.consegnata`, `pec.mancata_consegna`, `risposta.ricevuta`, `risposta.classificata`, `pratica.scaduta` (termine ente superato), `pratica.chiusa`, `revisione.richiesta`, `campagna.sospesa`.
+- **API-R25** Corpo:
+  ```json
+  {"id": "evt_000184233", "tipo": "pec.consegnata", "versione": 1,
+   "creato_il": "2026-12-09T09:02:11+01:00",
+   "campagna": "contratti-cloud-2026", "pratica": "ACO-2026-7K3Q9M", "ente": "c_e472",
+   "dati": {"consegna_il": "2026-12-09T09:01:57+01:00", "scadenza_ente": "2027-01-08",
+            "ricevuta_sha256": "9f2c…"}}
+  ```
+  Il webhook porta solo identificatori e metadati: **mai** dati del richiedente né contenuti non oscurati. Il cliente li legge con l'API.
+- **API-R26** Firma: intestazioni `webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64(HMAC-SHA256(segreto, id.timestamp.corpo))>`. Il ricevente rifiuta timestamp più vecchi di 5 minuti.
+- **API-R27** Consegna «almeno una volta» tramite huey: timeout 10 s, nuovi tentativi a 1 min, 5 min, 30 min, 2 h, 6 h, 24 h; dopo 6 fallimenti il webhook passa a `disattivato` e l'operatore riceve una notifica. Il cliente deve deduplicare su `id`. Ordine non garantito: si usa `GET /eventi?dopo=` per ricostruire.
+- **API-R28** URL di destinazione solo `https://`; nessun redirect seguito. Contro SSRF e DNS rebinding, a ogni invio: si risolve il nome **una sola volta**, si verificano **tutti** gli IP ottenuti e ci si connette **a quell'IP** mantenendo SNI e `Host` del nome originale (transport httpx dedicato o libreria esistente, § 1). Indirizzi rifiutati: IPv4 privati, loopback, link-local, `0.0.0.0/8`, CGNAT `100.64.0.0/10`; IPv6 `::1`, `::`, `fc00::/7`, `fe80::/10`, IPv4-mapped `::ffff:0:0/96` (si verifica l'IPv4 contenuto). Test: un nome che alla prima risoluzione dà un IP pubblico e alla seconda `127.0.0.1` non produce mai una connessione a `127.0.0.1`.
+
+## 7. Sicurezza
+
+### 7.1 Segreti PEC
+
+- **SEC-R01** Le credenziali IMAP/SMTP delle caselle PEC **non stanno in SQLite**. Nel database c'è solo un riferimento (`segreto_ref = "pec/rich_00012"`); il valore sta in uno store di file del worker (directory 0700, proprietario l'utente Unix del worker, file 0600), letto **al momento dell'uso** e non all'avvio; in sviluppo, variabile d'ambiente `ACO_SEGRETO_PEC_RICH_00012`. Non si usa `LoadCredential=` di systemd per queste password, perché si legge solo all'avvio dell'unità e una password nuova richiederebbe un riavvio del worker.
+- **SEC-R02** Solo il processo worker PEC **legge** quei segreti. Il processo web non può leggerli (unità systemd distinte, utenti Unix distinti): ha solo la chiave **pubblica** del worker (SEC-R04).
+- **SEC-R03** Connessioni solo TLS con verifica del certificato (`ssl.create_default_context()`); `STARTTLS` fallito → errore, mai ripiego in chiaro.
+- **SEC-R04** Il richiedente che usa la **propria** casella PEC inserisce la password da interfaccia web. Il web la cifra subito con la chiave pubblica del worker (sealed box, § 1) e mette il testo cifrato in una coda huey; non la scrive in chiaro da nessuna parte. Il worker decifra con la propria chiave privata e salva nel proprio store (SEC-R01). Se il richiedente cambia la password, la casella passa a `credenziali_non_valide` al primo errore di login e la piattaforma sospende gli invii di quella casella (nessun nuovo tentativo a raffica che possa bloccare l'account).
+- **SEC-R05** Log: mai password, token, corpo completo delle PEC. Un filtro `logging.Filter` maschera pattern noti (`aco_live_…`, `password=`); per il reverse proxy vale API-R19.
+
+### 7.2 Documenti d'identità e dati del richiedente
+
+- **SEC-R06** Documenti d'identità, deleghe, visure: cifrati a riposo con **AES-256-GCM** (`cryptography.hazmat.primitives.ciphers.aead.AESGCM`), chiave casuale per file; la chiave del file è cifrata con la **chiave master** (busta). È lo **schema unico** del progetto: anche i campi `*_cifrato` di 01 usano AES-256-GCM con una chiave per richiedente, cifrata con la stessa chiave master (01 GDPR-R01, D-03). In SQLite: `sha256_cifrato`, `chiave_cifrata`, `nonce`, `id_chiave_master`; al posto dello sha256 del chiaro, un HMAC con chiave dell'istanza (per deduplicare senza permettere di confermare un documento noto).
+- **SEC-R07** Questi file stanno in un archivio **separato** (`archivio-riservato/`), non in quello content-addressed pubblicabile. Motivo: il nome per sha256 del chiaro permetterebbe di confermare un documento noto; nell'archivio riservato il nome è lo sha256 del cifrato.
+- **SEC-R08** Chiave master fuori dal database e fuori dai backup dei dati (credenziale systemd: qui `LoadCredential=` va bene, perché cambia solo con una rotazione pianificata). Rotazione: nuova chiave master, ricifratura delle sole chiavi dei file (non dei file), `id_chiave_master` aggiornato. Perdere la chiave master = perdere i documenti: va conservata offline in due copie [proposta: procedura scritta per l'amministratore].
+- **SEC-R09** Il documento si decifra solo in memoria, solo dal worker che compone il PDF da inviare, o su richiesta esplicita dell'`utente` titolare del richiedente stesso. Ogni decifratura scrive una riga di audit con motivo (`invio pratica ACO-2026-7K3Q9M`).
+- **SEC-R10** CF e dati anagrafici del richiedente: in SQLite in chiaro, ma leggibili solo dall'`utente` titolare (sessione web) e dall'`amministratore`; non esposti in nessun endpoint con token. Cifratura a livello di colonna [proposta da valutare: complica la ricerca, beneficio limitato se il file SQLite è protetto].
+- **SEC-R11** Il PDF inviato all'ente contiene la copia del documento (art. 65 CAD, via firma autografa). Quel PDF è quindi riservato: nella pubblicazione si pubblica **una versione senza l'allegato documento**, generata dallo stesso template con il segnaposto «[documento d'identità allegato all'invio, non pubblicato]». Si pubblicano lo sha256 di questa versione e lo sha256 della ricevuta PEC di consegna; **non** lo sha256 del PDF effettivamente inviato (permetterebbe di confermare un file riservato a chi lo possiede, come in SEC-R07). Se serve un legame verificabile, si pubblica un HMAC del PDF inviato con chiave dell'istanza [proposta].
+
+### 7.3 Audit
+
+- **SEC-R12** Tabella `audit` append-only: `id`, `quando`, `attore` (utente o token con prefisso), `ip_troncato` (/24 per IPv4, /48 per IPv6), `azione`, `oggetto`, `motivo`, `esito`, `hash_precedente`, `hash`. `hash = sha256(hash_precedente || riga_canonica_json)`: catena verificabile. L'IP completo **non** sta in `audit` ma in una tabella separata `audit_ip(audit_id, ip, scade_il)`, fuori dalla catena, che il job `aco conservazione` cancella dopo 90 giorni.
+- **SEC-R13** Append-only imposto in SQLite con trigger:
+  ```sql
+  CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit
+  BEGIN SELECT RAISE(ABORT, 'audit append-only'); END;
+  CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit
+  BEGIN SELECT RAISE(ABORT, 'audit append-only'); END;
+  ```
+  La stessa regola vale per la tabella degli eventi pubblici. Non vale per `audit_ip`.
+- **SEC-R14** Si registrano: login (anche falliti), emissione/revoca token, ogni scrittura via API, ogni decisione di revisione, ogni decifratura di documento, ogni pubblicazione e ritiro di un documento, ogni modifica di caselle PEC e configurazione LLM.
+- **SEC-R15** Ogni giorno il cron scrive l'ultimo `hash` della catena in `stato/audit-AAAA-MM-GG.txt` e lo pubblica nel log pubblico come evento `audit.ancora`: chi ha copia del log può accorgersi di una riscrittura.
+- **SEC-R16** Comando `aco verifica-audit` ricalcola la catena; in CI e nel cron notturno. Esito non valido → allarme all'amministratore.
+
+### 7.4 Applicazione web
+
+- **SEC-R17** Protezioni di Django attive: CSRF, `SECURE_*`, cookie `Secure`/`HttpOnly`/`SameSite=Lax`, CSP restrittiva (`django-csp`).
+- **SEC-R18** 2FA TOTP (django-otp) obbligatoria per i ruoli `operatore`, `revisore_legale` e `amministratore`, e per ogni `utente` che ha caricato documenti d'identità [proposta]. La regola vale una sola volta per tutte le spec: la 08 OPS-R07 va allineata a questa.
+- **SEC-R19** Gli allegati ricevuti dagli enti sono dati non fidati: si servono con `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, mai inline come HTML. Il parsing (PDF, office) gira nel worker con limiti di tempo e memoria.
+- **SEC-R20** Testo delle risposte passato all'LLM: trattato come dati, mai come istruzioni. L'output dell'LLM non può innescare azioni verso l'esterno: produce solo classificazioni e bozze in coda di revisione (coerente con API-R15).
+- **SEC-R21** Dipendenze bloccate (`uv.lock` o `requirements.txt` con hash), `pip-audit` in CI.
+
+## 8. Privacy e GDPR
+
+### 8.1 Ruoli e basi giuridiche
+
+Titolare: chi gestisce l'istanza della piattaforma (analisi legale § 6). Le basi giuridiche sotto sono **[proposta, da verificare con il revisore legale]**.
+
+| trattamento | interessati | base giuridica proposta | note |
+|---|---|---|---|
+| account utente | utenti | art. 6.1.b GDPR (servizio richiesto) | |
+| anagrafica e documento del richiedente, invio PEC | richiedente (persona fisica, o rappresentante) | art. 6.1.b (esecuzione del servizio); il documento serve per l'art. 65 CAD | conservare solo il necessario |
+| pubblicazione di richieste e risposte nelle campagne pubbliche | dati di terzi eventualmente presenti nelle risposte (funzionari, controinteressati) | art. 6.1.f (interesse legittimo alla trasparenza), con **bilanciamento documentato (LIA)** in `docs/legale/` | l'art. 85 GDPR non è una base giuridica: rinvia al diritto nazionale (artt. 136 e seguenti del Codice privacy, giornalismo ed espressione accademica o letteraria). Che la piattaforma vi rientri è solo un'ipotesi [da verificare] |
+| nome dei funzionari firmatari delle risposte | dipendenti pubblici | art. 6.1.f, con LIA | riferimento: Linee guida del Garante sulla trasparenza nella PA (2014, delibera n. 243) [da verificare: numero e data]. Default: oscurati, salvo RPCT già pubblicato in Amministrazione trasparente |
+| interpretazione con LLM | come sopra | stesso trattamento; il fornitore LLM esterno è responsabile ex art. 28 | trasferimento extra-UE: vedi PRIV-R03 |
+| log tecnici (IP) | utenti e pubblico | art. 6.1.f (sicurezza) | 90 giorni |
+
+- **PRIV-R01** Registro dei trattamenti (art. 30) mantenuto in `docs/legale/registro-trattamenti.md`, aggiornato a ogni nuovo trattamento.
+- **PRIV-R02** Informativa (artt. 13-14) pubblicata e accettata alla creazione del richiedente. Nella richiesta all'ente compare la frase che le risposte possono essere pubblicate dopo oscuramento (domanda aperta 3 dell'analisi legale). L'informativa riporta anche il limite di PRIV-R09 sui backup.
+- **PRIV-R03** Fornitori LLM: per ogni fornitore configurato si registrano sede del trattamento, contratto ex art. 28 e **base del trasferimento** secondo il capo V GDPR (decisione di adeguatezza, EU-US Data Privacy Framework con il fornitore certificato, o clausole contrattuali tipo). Se una base non c'è, il fornitore **non si può configurare** sulle campagne con dati personali. Configurazione per campagna `llm.solo_locale: true` impone modelli locali quando le risposte possono contenere dati personali. Default proposto: risposte con allegati → solo locale [proposta].
+- **PRIV-R04** Le CLI in abbonamento (spec 10.1) non si usano su dati personali in produzione: i termini d'uso per uso automatizzato lato server [da verificare].
+
+### 8.2 Oscuramento prima della pubblicazione
+
+Flusso per ogni documento ricevuto in una campagna pubblica:
+
+1. **Estrazione** del testo (PyMuPDF; OCR con `ocrmypdf` se il PDF è una scansione).
+2. **Rilevazione** automatica: riconoscitori a pattern di Presidio (codice fiscale, partita IVA, IBAN, email, telefoni), nomi propri (NER spaCy opzionale), dati del richiedente noti (il suo CF e indirizzo cercati esplicitamente).
+3. **Proposta** di oscuramento: rettangoli sulle aree trovate.
+4. **Revisione umana** obbligatoria (coda `revisione` tipo `oscuramento`): il revisore vede originale e proposta, aggiunge o toglie aree.
+5. **Applicazione** con `apply_redactions()` di PyMuPDF (il testo sotto viene eliminato) + rimozione metadati (`doc.set_metadata({})`, `scrub()`).
+6. **Controllo** automatico: si ri-estrae il testo dal PDF oscurato e si verifica che nessuna stringa marcata sia ancora presente. Se c'è → blocco e nuova revisione.
+7. **Pubblicazione**: il file oscurato entra nell'archivio pubblico con il suo sha256 e un evento `documento.pubblicato` che lega sha256 originale (non scaricabile) e sha256 oscurato.
+
+- **PRIV-R05** Nulla si pubblica senza i passi 4 e 6. Lo stato di default di ogni documento è `non_pubblicato`.
+- **PRIV-R06** Formati non gestibili (fogli di calcolo, archivi ZIP, immagini senza OCR affidabile): non pubblicati automaticamente; il revisore può convertirli in PDF e farli ripassare dal flusso, o pubblicare solo i metadati.
+- **PRIV-R07** Testo delle email (corpo della PEC di risposta): stesso flusso, su testo.
+- **PRIV-R08** Ritiro: un amministratore può ritirare un documento pubblicato (evento `documento.ritirato` con sha256 e motivo obbligatorio, senza dati personali). È un'**eccezione dichiarata** alla regola dell'archivio append-only: il blob ritirato si **cancella fisicamente** dall'archivio pubblico; l'API pubblica risponde 410 Gone; il file è escluso dagli export notturni successivi (08 DL-R02). La pagina pubblica del documento dice che le copie già scaricate (export precedenti, mirror di terzi) non si possono richiamare.
+
+Caso limite: un comune risponde con la scansione di un contratto con firme autografe e numero di cellulare del funzionario. L'OCR trova il numero; la firma è un'immagine → la regola «aree di firma» propone l'oscuramento, ma è il revisore a confermarla. Soglie [proposta]: area di firma = riquadro nel 25 % inferiore della pagina con meno di 20 caratteri di testo estratto e almeno un'immagine o un tracciato vettoriale. Se la confidenza media dell'OCR sulla pagina (Tesseract, scala 0-100) è sotto 70, la pagina si marca «da controllare a vista» e la revisione non si può chiudere senza averla aperta.
+
+### 8.3 Conservazione
+
+| dato | durata proposta [proposta] | motivo |
+|---|---|---|
+| documenti d'identità del richiedente | finché il richiedente è attivo + 12 mesi dall'ultimo invio, poi cancellazione della **chiave** del file (cancellazione crittografica) | servono solo per gli invii |
+| anagrafica del richiedente | durata delle pratiche + 10 anni [da verificare: termini di prescrizione rilevanti] | difesa in giudizio (ricorsi TAR, contestazioni) |
+| `.eml` delle PEC e ricevute | come sopra | prova di invio e consegna |
+| documenti ricevuti, originali | come sopra | prova; mai pubblici |
+| documenti oscurati pubblicati | illimitata, salvo ritiro (PRIV-R08) | trasparenza; contenuto pubblico per natura |
+| log tecnici con IP | 90 giorni | sicurezza |
+| audit | illimitata, con IP già troncato nella riga (/24 IPv4, /48 IPv6) | IP completo in `audit_ip`, cancellato dopo 90 giorni (SEC-R12) |
+| chiamate LLM (input/output) | 12 mesi, poi solo hash e classificazione | riproducibilità |
+| backup (Litestream, snapshot: 04 SCH-R63, 01 DATI-R03) | 30 giorni [proposta] | ripristino; è il limite massimo della cancellazione effettiva (PRIV-R09) |
+
+- **PRIV-R09** Conflitto fra archivio append-only e diritto alla cancellazione: si risolve con la **cancellazione crittografica** (si distrugge la chiave del file, il blob cifrato resta ma è illeggibile) per i dati riservati, e con il ritiro (PRIV-R08) per i pubblicati. Limite: `chiave_cifrata` sta in SQLite, quindi repliche e snapshot conservano la chiave finché non scadono. La cancellazione è **effettiva solo alla scadenza dei backup** (massimo 30 giorni [proposta]) e l'informativa lo dice. Alternativa da valutare [proposta]: chiavi dei file in uno store separato, non replicato, con il suo backup a scadenza breve.
+- **PRIV-R10** Diritti dell'interessato (accesso, rettifica, cancellazione, opposizione): richiesta all'email del titolare; l'amministratore usa il comando `aco interessato esporta|cancella <cf>` che produce un JSON di tutto ciò che riguarda quel CF e un rapporto di cosa è stato cancellato o perché è trattenuto (es. pratica con termine di ricorso aperto).
+- **PRIV-R11** Job notturno `aco conservazione` applica la tabella (compresa la cancellazione da `audit_ip`) e scrive l'esito in audit. È idempotente.
+
+## 9. Casi limite
+
+| caso | comportamento atteso |
+|---|---|
+| token revocato durante una richiesta lunga (upload CSV) | la richiesta in corso termina; le successive → 401 |
+| due `POST /attivazione` concorrenti sulla stessa campagna | il secondo trova lo stato già `attiva` → 409; nessun invio doppio (gli invii li fa solo lo scheduler, con il vincolo `UNIQUE` sugli slot) |
+| `POST /approvazione` con l'ultima prova di 8 giorni prima | 409 (API-R06); serve una nuova `POST /prova` |
+| `Idempotency-Key` riusata dopo 24 h | trattata come chiave nuova |
+| richiesta di rendere privata una campagna pubblica | **vietata** (409): il log pubblico è append-only e una campagna pubblica non può allentare le garanzie (`limiti-di-invio.md`). Si può solo sospendere, annullare o concludere; il log resta pubblico |
+| webhook verso `https://10.0.0.5/` o `https://[fd00::1]/` | rifiutato alla creazione (400) |
+| webhook valido il cui DNS poi punta a 127.0.0.1 | invio bloccato, tentativo registrato come fallito (API-R28) |
+| caricamento di un ente già contattato in settimana da **un'altra** campagna o da un altro utente | pianificata alla prima data utile, restituita come `data_prevista`; nessun dettaglio dell'altra campagna rivelato al token, nessun 409 |
+| stesso ente su più righe della stessa campagna (più CIG dello stesso comune) | righe accorpate in una pratica (API-R13); la risposta dice quante pratiche e fino a quale data |
+| cliente chiede `GET /pratiche/{codice}` di un'altra campagna fuori ambito | 404 |
+| chiave master mancante all'avvio del worker | il worker non parte (errore esplicito); il web parte ma gli invii restano in coda |
+| documento con dati personali sfuggiti dopo la pubblicazione | ritiro (PRIV-R08), nuovo flusso di oscuramento, evento in audit; valutazione di data breach (artt. 33-34) a cura del titolare |
+
+## 10. Criteri di accettazione
+
+1. `schemathesis run /api/v1/openapi.json` passa senza errori 5xx e senza violazioni di schema.
+2. Test della matrice ruoli × azioni (API-R23, ruoli di 01): ogni cella attesa «nega» restituisce 403/404, ogni «consente» 2xx.
+3. Nessuna chiamata con token può portare una revisione di tipo `segnalazione_anac` allo stato `approvata`: `POST /api/v1/revisioni/{id}/decisione` con token → 403 (test dedicato, API-R15).
+4. Fixture con un documento d'identità di prova noto e una stringa marcatore (`MARCATORE-ACO-7Q2`) nel suo contenuto e nella password PEC di prova: dopo un invio di prova, né lo sha256 del documento in chiaro né la stringa marcatore né un token in chiaro compaiono nel dump di `dati.db`, nel file `-wal`, in `coda.db` e nei log (`grep -c` = 0).
+5. Test di caricamento di 50.000 enti in una campagna: riepilogo restituito in meno di 60 s [valore da verificare con test di carico], nessuna riga scartata senza motivo.
+6. Webhook: con un ricevente che risponde 500 per 3 volte e poi 200, l'evento arriva una volta con lo stesso `id` e firma valida; con un ricevente sempre in errore, il webhook è `disattivato` dopo 6 tentativi. Test di DNS rebinding e di indirizzi IPv6 vietati (API-R28).
+7. `UPDATE audit …` e `DELETE FROM audit …` falliscono; `aco verifica-audit` rileva una riga alterata a mano su una copia del file; `aco conservazione` cancella le righe scadute di `audit_ip` senza rompere la catena.
+8. Oscuramento: su un corpus di test di 20 PDF con dati personali noti, dopo il flusso nessuna stringa marcata è estraibile dal PDF pubblicato (controllo del passo 6); un PDF con sola copertura grafica (senza `apply_redactions`) è rilevato come non conforme.
+9. Cancellazione crittografica: dopo `aco interessato cancella`, il documento d'identità non è più decifrabile e l'audit riporta l'operazione. Lo stesso test si ripete su un backup ripristinato più vecchio di 30 giorni (non decifrabile) e si documenta che su un backup più recente lo è ancora (PRIV-R09).
+10. La pagina pubblica di una pratica non contiene mai CF, residenza o documento del richiedente (test su HTML e JSON).
+11. Con un client che invia `X-Forwarded-For` falso senza passare dal proxy fidato, il limite si applica al suo IP reale; 70 richieste da indirizzi diversi dello stesso /64 IPv6 ricevono 429 (API-R29).
+
+## 11. Domande aperte per Fabio
+
+1. Django + django-ninja al posto di FastAPI (la specifica funzionale lascia aperto)?
+2. Pubblicare i nomi dei funzionari che firmano le risposte o oscurarli di default?
+3. Durate di conservazione della tabella § 8.3, compresa la durata dei backup (30 giorni proposti).
+4. «Settimana»: settimana ISO, 7 giorni di distanza minima (LIM-02b) o entrambi (04 § 1). Questa spec funziona con qualunque scelta perché espone solo `data_prevista`.
+5. Più righe dello stesso ente in una campagna: accorparle in un'unica richiesta (proposta) o tenerle separate e diluirle su più settimane?
+
+## Revisione
+
+Revisione del 1/12/2026 (coerenza con le spec 01, 04, 08 e con `limiti-di-invio.md`). Correzioni applicate in questo file: ruoli presi da 01; 2FA unica (SEC-R18); schema `/api/v1/` confermato; stati e endpoint della campagna come in 04 (prova, approvazione con 409 se la prova ha più di 7 giorni, attivazione, annullamento); codice pratica nel formato di 01; `data_prevista` al posto della settimana ISO; tolto l'invio immediato; IP completo in `audit_ip` fuori dalla catena; ritiro come eccezione dichiarata all'append-only; limite dei backup sulla cancellazione crittografica; passaggio della password PEC con sealed box e lettura al volo; divieto di rendere privata una campagna pubblica; SSRF con risoluzione unica e IPv6; RFC 9745 per `Deprecation`; limiti di frequenza senza dipendere da django-ratelimit non verificato; IP dietro proxy e /64 IPv6; Presidio a pattern al posto delle regex nostre; versione OpenAPI tolta dal titolo finché non verificata; base giuridica 6.1.f con LIA e art. 85/136 come ipotesi; capo V per i fornitori LLM; niente sha256 pubblico del PDF inviato; avviso e mascheramento nel proxy per i token in query string; criteri 4 e 9 resi testabili, soglie di firma e OCR come [proposta]; nome `segnalazione_anac`; caso dello stesso ente su più righe.
+
+Nessuna osservazione della revisione è stata scartata come infondata. Due precisazioni:
+- il punto «ANAC: nessun problema» era già coerente: si è cambiato solo il nome del tipo;
+- per Presidio, OpenAPI 3.1, django-ratelimit e le Linee guida del Garante non sono state fatte ricerche sulle fonti: restano [da verificare].
+
+Da fare in altre spec (non modificate qui): 01 resta la fonte dei ruoli; 08 OPS-R07 va allineata (togliere `operatore_campagna`, usare ruolo con ambito campagna; 2FA come SEC-R18); 04 CAM-R01 va portata a `/api/v1/campagne`; 04 CAM-R06 cita un ruolo `approva` che non esiste in 01 e va allineato all'approvazione del `revisore_legale` qui descritta.
+
+## Registro delle revisioni
+
+| versione | data | modifica |
+|---|---|---|
+| 0.1 | 1/12/2026 | prima stesura |
+| 0.2 | 1/12/2026 | revisione di coerenza con 01, 04, 08: ruoli, stati e percorsi unificati, `data_prevista`, audit IP separato, ritiro e backup, SSRF, basi giuridiche (vedi «Revisione») |
+
+
+### 0.3 (1/12/2026)
+
+Schema di cifratura unico con 01 (Fernet abbandonato); `operatore_campagna` tolto anche dalla 08; API per i parametri per ente (es. CIG) e mappatura risposte→parametri in 10 § 11; registrazione, abusi e termini d'uso in 10 § 9.

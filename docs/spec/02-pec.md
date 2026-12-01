@@ -1,0 +1,372 @@
+---
+title: "Specifica tecnica 02: sottosistema PEC"
+description: "Caselle PEC, invio SMTP, ricezione IMAP (IDLE e polling), sbustamento, riconoscimento delle ricevute, verifica delle firme, correlazione alla pratica, anomalie, metriche e test con caselle di prova."
+---
+
+# 02. Sottosistema PEC
+
+**Versione 0.1 (1/12/2026), bozza per revisione.** Dipende da: [specifica funzionale](../specifica.md) § 3, § 4.1; [politica di invio](../limiti-di-invio.md); [analisi legale](../legale/analisi.md) § 4.
+
+Questa sezione dice come la piattaforma invia, riceve e interpreta i messaggi PEC. Non decide *cosa* inviare né *quando* (lo fanno il workflow della pratica e lo scheduler): riceve un messaggio pronto, lo spedisce e restituisce eventi («accettato», «consegnato il 3/3/2027 alle 10:14:02», «mancata consegna»).
+
+Convenzioni: **DEVE** = obbligatorio; **DOVREBBE** = consigliato, si può derogare motivando nel codice. `[da verificare]` = fatto non ancora controllato su fonte primaria: chi implementa non lo dà per buono e scrive un test che lo isoli.
+
+## 1. Fonti tecniche
+
+| fonte | uso |
+|---|---|
+| DPR 68/2005 e DM 2/11/2005 (regole tecniche) | formato di buste e ricevute, tempi (12 h / 24 h) |
+| RFC 6109 (informativa, 2011) | intestazioni `X-*`, struttura MIME, XML, verifica § 4.5 |
+| Note integrative AgID alle regole tecniche v12.0 | dettagli dei gestori [da verificare quali punti ci toccano] |
+| ETSI EN 319 532 / Policy IT REM v2.0 (AgID, 14/5/2024) | evoluzione verso REM/SERCQ: solo come motivo per l'astrazione del trasporto (§ 3) |
+
+Nota sul nome del file XML: i gestori italiani usano `daticert.xml`; il nome `certdata.xml` attribuito alla RFC 6109 [da verificare sul testo della RFC]. Il parser DEVE accettare entrambi i nomi (PEC-R31), qualunque sia l'esito della verifica.
+
+## 2. Librerie (riuso, poco codice nostro)
+
+| bisogno | libreria | note |
+|---|---|---|
+| comporre e leggere MIME | `email` (stdlib, `email.policy.default`) | niente parser MIME nostro |
+| invio | `smtplib` (stdlib), `SMTP_SSL` porta 465 o `STARTTLS` 587 | |
+| ricezione | `imapclient` (IDLE, UID, flag) | scelta unica. Criterio scritto: si usa la libreria che (a) espone IDLE, UID FETCH con `BODY.PEEK[]` e `UIDVALIDITY` senza codice nostro, (b) ha un rilascio negli ultimi 12 mesi, (c) passa il test di caduta IDLE di PEC-R73. `imapclient` soddisfa (a) [da verificare (b) e (c)]; `imap-tools` ha `MailBox.idle` [da verificare da quale versione] e si adotta solo se `imapclient` fallisce un criterio |
+| XML | `lxml` | parsing con `resolve_entities=False`, `no_network=True` |
+| firma S/MIME | `openssl cms -verify` via `subprocess` (binario di sistema) | prima scelta: è lo stesso metodo di go-pec; `endesive` come alternativa pura Python [da verificare: verifica di firme `multipart/signed` detached]; `cryptography` espone `pkcs7` per firmare ma non per verificare [da verificare sulla versione corrente], quindi `openssl cms` resta la scelta |
+| certificati e catene | `cryptography` (lettura X.509, impronte SHA-1/SHA-256) | |
+| coda dei job | huey (SqliteHuey, `coda.db`), come da stack generale | |
+| festivi e finestra oraria | `holidays` (paese `IT`) | nessuna tabella di festivi nostra; usata da `in_finestra()` (PEC-R20) |
+| segreti | file fuori dal database o variabili d'ambiente (specifica § 11) | |
+| caselle finte nei test | `aiosmtpd` (SMTP) + server IMAP di test (`greenmail` in container oppure `dovecot`) [da verificare: quale è più leggero in CI] | |
+
+Riferimento di progetto (non dipendenza): **go-pec** di danzipie (`ParsePec`, verifica con OpenSSL). Lo si legge per confrontare i casi coperti. Non esiste, a quanto ci risulta, una libreria Python matura per la PEC [da verificare su PyPI/GitHub con «pec», «daticert», «postacert» prima di scrivere il modulo `sbusta`]: se ne esiste una mantenuta e con licenza compatibile con AGPL-3.0, si usa quella.
+
+## 3. Architettura
+
+Quattro componenti, ognuno un modulo Python piccolo:
+
+```
+pec/
+  trasporto.py   # interfaccia Trasporto + TrasportoPEC (SMTP/IMAP)
+  ricezione.py   # worker IMAP: IDLE o polling, scarica, archivia, accoda
+  sbusta.py      # funzione pura: bytes .eml -> Busta (tipo, daticert, parti)
+  firma.py       # verifica S/MIME + elenco gestori
+  correla.py     # Busta -> messaggio inviato / pratica
+  anomalie.py    # regole a tempo (24 h, rimbalzi ripetuti, ...)
+```
+
+- **PEC-R01** Il trasporto DEVE essere un'interfaccia astratta `Trasporto` con almeno `invia(messaggio) -> EsitoInvio` e `ricevi() -> Iterator[bytes]`. `TrasportoPEC` è l'unica implementazione iniziale. Una futura `TrasportoREM` (eIDAS, ETSI EN 319 532) si aggiunge senza toccare workflow e database. La data di passaggio obbligatorio a REM non è nota [da verificare].
+- **PEC-R02** `sbusta.py` DEVE essere una **funzione pura** (input: bytes; output: struttura dati; nessun accesso a rete o database). È il modulo più testato.
+- **PEC-R03** Invio e ricezione girano come job huey o come processo dedicato gestito da systemd, mai dentro una richiesta web.
+
+## 4. Caselle
+
+Ogni casella appartiene a un **richiedente** (specifica § 3): l'invio dalla PEC del richiedente è una delle vie valide dell'art. 65 CAD (analisi legale § 4).
+
+### 4.1 Dati di una casella (tabella `casella_pec`, schema in 01 § 5.2; chi la usa: 10 § 2)
+
+| campo | esempio | note |
+|---|---|---|
+| `id` | 7 | |
+| `richiedente_id` | 3 | |
+| `indirizzo` | `mario.rossi@pec.it` | univoco |
+| `gestore` | `aruba` | chiave in `config/gestori.yaml` |
+| `smtp_host`, `smtp_porta`, `smtp_tls` | `smtps.pec.aruba.it`, 465, `ssl` | i valori del gestore vanno presi dalla sua documentazione [da verificare per ciascuno] |
+| `imap_host`, `imap_porta` | `imaps.pec.aruba.it`, 993 | |
+| `segreto_ref` | `env:PEC_7_PASSWORD` o `file:/etc/aco/pec/7` | **mai** la password nel database |
+| `limite_giornaliero` | 200 | dal gestore o dal contratto; default prudente 100 |
+| `limite_dimensione_mb` | 30 | fissato dal gestore o dalle regole tecniche, non dalla RFC 6109; valori per offerta [da verificare per gestore] |
+| `tipo_ricevuta` | `completa` | vedi PEC-R14 |
+| `cartelle` | `{"in": "INBOX"}` | alcuni gestori mettono le ricevute in cartelle diverse [da verificare] |
+| `stato_salute` | `ok` / `degradata` / `sospesa` | calcolato (§ 9) |
+| `ultimo_uid_visto`, `uidvalidity` | 18234, 1700000000 | per la ricezione idempotente |
+| `e_domicilio_digitale` | 1 | vero se l'indirizzo è il domicilio digitale del richiedente iscritto in INAD (art. 65 CAD); vedi PEC-R08 |
+
+- **PEC-R04** I segreti DEVONO stare fuori da SQLite; il campo contiene solo un riferimento. Una casella senza segreto leggibile va in `sospesa` all'avvio, con allarme.
+- **PEC-R05** Prima di ogni invio lo scheduler DEVE controllare il contatore giornaliero della casella (`invii_casella(casella_id, giorno, n)`). Raggiunto il limite, il messaggio resta in coda fino al giorno dopo. Le ricevute in arrivo non contano, salvo gestori che le contano (es. Legalmail massivo conta invii + ricevute) [da verificare per gestore]: il flag `conta_ricevute` in `config/gestori.yaml` lo gestisce.
+- **PEC-R06** Il limite per casella è **in aggiunta** ai limiti della [politica di invio](../limiti-di-invio.md) (1 richiesta a settimana per ente su tutta la piattaforma, ≤ 3 al giorno per dominio PEC destinatario, ≤ 500 al giorno per campagna). Il vincolo settimanale per ente è applicato nel database con `UNIQUE(ente_id, settimana_iso)` e il trigger dei 7 giorni nella tabella `slot_invio` (01 § 6); il sottosistema PEC non lo reimplementa ma DEVE rifiutare un invio di tipo `richiesta` che non abbia la riga corrispondente (difesa in profondità).
+- **PEC-R07** Comando `aco pec prova-casella <id>`: login SMTP e IMAP, elenco cartelle, nessun invio. Esito registrato in `evento`.
+- **PEC-R08** Se `e_domicilio_digitale = 0`, l'invio da quella casella non basta da solo come via valida dell'art. 65 CAD: il messaggio DEVE contenere il PDF della richiesta firmato digitalmente oppure la copia del documento d'identità. Il trasporto rifiuta un messaggio di tipo `richiesta`, `sollecito` o `riesame` che non li contiene (errore `via_non_valida`).
+- **PEC-R09** Si raccomanda al richiedente una **casella dedicata** alle pratiche, non il domicilio digitale personale: la piattaforma legge la casella intera (§ 6) e una casella dedicata riduce i dati estranei trattati.
+- **PEC-R06b** Valgono entrambe le letture di «a settimana» (01 LIM-R02; scelta finale di Fabio, D-01): la difesa in profondità di PEC-R06 DEVE controllare anche la finestra mobile di 7 giorni: rifiuto se esiste un invio `richiesta` allo stesso ente con `inviato_il` negli ultimi 7 giorni. Il vincolo vale per ente su **tutta la piattaforma**: due richiedenti diversi che scrivono allo stesso ente nella stessa settimana non partono entrambi; il secondo slitta alla settimana successiva.
+
+Esempio di dimensionamento (da spiegare a Fabio, decisione sua): una campagna su ~23.000 enti con 1 richiesta a settimana per ente, distribuita su 5 giorni lavorativi, fa ~4.600 invii al giorno. Con la politica attuale (≤ 500/giorno per campagna) la campagna dura ~46 giorni lavorativi e serve almeno una casella con limite ≥ 500 al giorno, oppure 3 caselle da 200 (valide solo se ciascuna è domicilio digitale di un richiedente o se i messaggi portano firma o documento d'identità, PEC-R08). Il limite di 200/giorno di Poste è riferito da utenti di un forum [da verificare nel manuale operativo Poste].
+
+## 5. Invio
+
+### 5.1 Composizione
+
+- **PEC-R10** Il messaggio si compone con `email.message.EmailMessage` (policy `default`, UTF-8). Parti: testo semplice; PDF unico della richiesta; eventuale copia del documento d'identità (analisi legale § 4). Niente HTML, niente immagini incorporate.
+- **PEC-R11** Il `Message-ID` lo genera la piattaforma con `email.utils.make_msgid(domain=<dominio_istanza>)` e lo salva **prima** dell'invio nella tabella `messaggio_pec` (`stato = in_invio`). È la chiave di correlazione principale (§ 8).
+- **PEC-R12** L'oggetto DEVE contenere il codice della pratica fra parentesi quadre, es. `Istanza di accesso civico generalizzato [ACO-2027-000123]`. Formato del codice: `ACO-AAAA-NNNNNN`. Serve a correlare le **risposte** dell'ente, che non portano `X-Riferimento-Message-ID`.
+- **PEC-R13** Intestazioni aggiunte: `Reply-To` uguale al mittente; `X-ACO-Pratica: ACO-2027-000123` (non standard: può essere rimossa dal gestore, quindi solo indizio secondario).
+- **PEC-R14** `X-TipoRicevuta: completa` di default: la ricevuta completa contiene la richiesta con gli allegati ed è la prova più forte. Se la dimensione × destinatari supera il limite della casella si usa `breve` e lo si annota nell'evento.
+- **PEC-R15** **Un solo destinatario per messaggio**, senza eccezioni (niente To multipli, niente Cc/Bcc). La segnalazione ANAC che deve raggiungere anche l'RPCT si fa con **due messaggi distinti** (uno ad ANAC, uno all'RPCT), entrambi manuali e approvati (specifica § 10.2). Così ogni ricevuta di consegna si riferisce a un solo messaggio e a un solo destinatario, e PEC-R53 resta valida.
+- **PEC-R15b** Un messaggio di tipo `segnalazione` parte **solo** dal comando manuale `aco pec invia-segnalazione` eseguito da un umano: il database lo impone con `CHECK (tipo <> 'segnalazione' OR approvato_da IS NOT NULL)` (§ 11) e il trasporto rifiuta una `segnalazione` che non arriva da quel comando (errore `segnalazione_non_manuale`), anche se `approvato_da` è valorizzato.
+- **PEC-R16** Il messaggio si serializza **una sola volta**: `dati = msg.as_bytes(policy=email.policy.SMTP)`. Prima dell'invio quei bytes si salvano in archivio content-addressed (`archivio/blobs/sha256/…`) e il loro sha256 va in `messaggio_pec.sha256_inviato`. Si spediscono esattamente quei bytes (PEC-R17).
+
+### 5.2 Spedizione
+
+- **PEC-R17** `smtplib.SMTP_SSL` (o `STARTTLS`), `login`, `smtp.sendmail(mittente, [destinatario], dati)` con i bytes salvati in PEC-R16 (**non** `send_message`, che riserializza: toglie Bcc e può cambiare fine riga e folding), `quit`; timeout 60 s. Un **lotto** è l'insieme degli invii accodati per la stessa casella in uno stesso giro dello scheduler; una connessione per lotto, al massimo 20 messaggi per connessione (oltre, nuova connessione).
+- **PEC-R18** Esiti del dialogo SMTP:
+  - `250` → `stato = inviato`, `inviato_il = now()`.
+  - errore 4xx o di rete → nuovo tentativo con attesa 5, 15, 45 minuti; un tentativo che cadrebbe fuori finestra (PEC-R20) slitta all'inizio della prossima finestra valida, senza superare i limiti; dopo 3 fallimenti `stato = errore_invio` e anomalia `A-SMTP`.
+  - errore 5xx → `errore_invio` subito, nessun nuovo tentativo automatico, anomalia.
+- **PEC-R19** Idempotenza: se il processo muore dopo il `250` ma prima di scrivere `inviato`, al riavvio un messaggio in `in_invio` da più di 10 minuti **non** si reinvia automaticamente: si attende 30 minuti la ricevuta di accettazione con quel Message-ID; se arriva, si recupera lo stato; se non arriva, va in revisione umana (`richiede_revisione = 1`). Un doppio invio allo stesso ente è peggio di un ritardo.
+- **PEC-R19b** Caso diverso da PEC-R19: il processo ha registrato il `250` (`stato = inviato`) ma la ricevuta di accettazione non arriva. Nessun reinvio: vale l'anomalia `A-ACC-30M` e, dopo 24 h, `A-24H` con revisione umana.
+- **PEC-R20** La finestra di invio è definita da **una sola funzione** `in_finestra(dt) -> bool`, in un modulo comune usato sia dallo scheduler (spec 04, criterio 6) sia dal trasporto. Regola (LIM-07): lun-ven 9-12 ora italiana, esclusi i festivi (`holidays`, IT), i giorni prima dei festivi e il periodo 5-25 agosto. Il trasporto rifiuta un invio fuori finestra se il messaggio è di tipo `richiesta` e non porta il flag `forza_orario` (solo admin). Esempio: un 4xx alle 11:50 di un martedì feriale, con nuovo tentativo previsto alle 12:35, slitta al mercoledì alle 9:00 (se il mercoledì è valido per `in_finestra`).
+
+## 6. Ricezione
+
+- **PEC-R21** Un worker per casella, gestito da systemd (`aco-pec-ricevi@<id>.service`). Usa **IMAP IDLE** se il server lo annuncia in `CAPABILITY`; altrimenti **polling** ogni 2 minuti. Anche con IDLE, ogni 29 minuti si rinnova IDLE e ogni 15 minuti si fa un controllo completo per UID (alcuni server lasciano cadere IDLE in silenzio).
+- **PEC-R22** Si scaricano i messaggi per **UID** maggiore di `ultimo_uid_visto`, con `BODY.PEEK[]` (non cambia il flag `\Seen`). Se `UIDVALIDITY` cambia, si riscarica tutta la cartella e si deduplica per sha256.
+- **PEC-R23** Per ogni messaggio, in quest'ordine:
+  1. calcolo sha256 dei bytes grezzi; salvataggio nell'archivio content-addressed (se il blob esiste già non è un errore né un segnale di duplicato: l'archivio è content-addressed e riscrivere lo stesso blob è innocuo);
+  2. riga in `messaggio_in` (`sha256`, `casella_id`, `uidvalidity`, `uid`, `ricevuto_il`, `stato_elaborazione = da_elaborare`). Il **duplicato si decide qui**, in SQLite: `UNIQUE(casella_id, uidvalidity, uid)` e indice su `sha256`; se la riga esiste già, si salta il messaggio (nient'altro da fare);
+  3. aggiornamento di `ultimo_uid_visto` nella stessa transazione;
+  4. accodamento del job `elabora(sha256)`.
+- **PEC-R23b** Minimizzazione (GDPR art. 5 c. 1 lett. c): la casella può contenere posta estranea alle pratiche. Si archiviano in modo **permanente** solo i messaggi correlati con le chiavi 1-4 di PEC-R50 e quelli finiti «da smistare». Per gli altri si conservano solo sha256, UID, data, mittente e tipo PEC; il blob scaricato per classificarlo (le chiavi si leggono anche nel `postacert.eml`, quindi il corpo serve) si cancella dall'archivio entro 24 h [da verificare con revisione legale; il trattamento va annotato in `docs/legale/analisi.md`]. Questa è un'eccezione esplicita all'archivio append-only, limitata ai messaggi non correlati.
+- **PEC-R24** La piattaforma **non cancella mai** messaggi dalla casella né li sposta. Cancellazione o archiviazione lato gestore è una scelta manuale del richiedente (la casella può riempirsi: vedi anomalia `A-CASELLA-PIENA` sul nostro lato, se il gestore la segnala [da verificare come la segnala]).
+- **PEC-R24b** Se il login IMAP o SMTP fallisce per credenziali (password scaduta o cambiata), la casella va in `sospesa` al primo errore di autenticazione, con allarme al richiedente; il worker smette di ritentare il login finché un umano non aggiorna il segreto (nessun ciclo di tentativi, che può anche far bloccare l'account dal gestore).
+- **PEC-R24c** Se `UIDVALIDITY` cambia e nel frattempo il richiedente ha cancellato messaggi, quei messaggi non si recuperano: si riscarica ciò che c'è, si deduplica per sha256 su `messaggio_in` e si registra un evento `pec.uidvalidity_cambiato` con il numero di UID prima e dopo.
+- **PEC-R25** Il job `elabora` è idempotente: rieseguirlo sullo stesso sha256 produce lo stesso risultato e non duplica eventi (vincolo `UNIQUE(sha256)` su `busta`).
+
+## 7. Sbustamento e riconoscimento
+
+### 7.1 Struttura attesa
+
+```
+multipart/signed; protocol="application/pkcs7-signature"
+├── multipart/mixed
+│   ├── text/plain (o multipart/alternative)   testo per la persona
+│   ├── message/rfc822  postacert.eml           messaggio originale (buste di trasporto, ricevute complete)
+│   └── application/xml daticert.xml            dati di certificazione
+└── application/pkcs7-signature smime.p7s      firma del gestore
+```
+
+### 7.2 Classificazione
+
+- **PEC-R30** `sbusta(bytes) -> Busta` restituisce: `tipo`, `sottotipo_errore`, `daticert` (dizionario), `postacert` (bytes o `None`), `allegati_originali` (lista con nome, tipo MIME, sha256), `intestazioni` (`X-Ricevuta`, `X-Trasporto`, `X-Riferimento-Message-ID`, `X-TipoRicevuta`, `X-VerificaSicurezza`, `Message-ID`, `From`, `Subject`, `Date`), `problemi` (lista di stringhe).
+- **PEC-R31** Il tipo si decide così, in ordine:
+  1. `X-Ricevuta` presente → tipo ricevuta (tabella sotto);
+  2. altrimenti `X-Trasporto: posta-certificata` → `busta_trasporto` (messaggio PEC in arrivo, per esempio la risposta dell'ente);
+  3. `X-Trasporto: errore` → `busta_anomalia`;
+  4. nessuna di queste → `posta_ordinaria` (caso raro: di norma un messaggio da casella non PEC arriva dentro una busta di anomalia, punto 3, oppure è rifiutato dal gestore [da verificare per gestore]).
+  Se l'intestazione manca ma c'è `daticert.xml`, vale l'attributo `tipo` di `<postacert>` e si aggiunge un problema `intestazione_mancante`. Se intestazione e XML non concordano, vince l'XML e si registra `incoerenza_tipo`.
+
+| `X-Ricevuta` | oggetto tipico | tipo interno | effetto sul `messaggio_pec` inviato |
+|---|---|---|---|
+| `accettazione` | `ACCETTAZIONE: …` | `accettazione` | `inviato → accettato` |
+| `non-accettazione` | `AVVISO DI NON ACCETTAZIONE: …` (anche `PER VIRUS`) | `non_accettazione` | `→ non_accettato` (finale) |
+| `presa-in-carico` | `PRESA IN CARICO: …` | `presa_in_carico` | nessun cambio di stato; si registra |
+| `avvenuta-consegna` | `CONSEGNA: …` | `consegna` | `accettato → consegnato` (finale positivo) |
+| `errore-consegna` | `AVVISO DI MANCATA CONSEGNA: …` | `mancata_consegna` | `→ mancata_consegna` (finale) |
+| `preavviso-errore-consegna` | `AVVISO DI MANCATA CONSEGNA PER SUP. TEMPO MASSIMO: …` | `preavviso_mancata_consegna` | `→ preavviso` (non finale) |
+| `rilevazione-virus` | `PROBLEMA DI SICUREZZA: …` | `virus` | `→ virus` (finale) |
+
+- **PEC-R32** L'oggetto **non** si usa per classificare (cambia fra gestori e può essere tradotto); si usa solo come controllo incrociato e si registra `incoerenza_oggetto` se non torna.
+- **PEC-R33** `daticert.xml` si legge con `lxml` (nessuna entità esterna, nessuna rete). Campi estratti:
+
+| XPath | campo | esempio |
+|---|---|---|
+| `/postacert/@tipo` | `tipo` | `avvenuta-consegna` |
+| `/postacert/@errore` | `errore` | `nessuno`, `no-dest`, `no-dominio`, `virus`, `altro` [da verificare l'elenco completo nel DM] |
+| `intestazione/mittente` | `mittente` | `mario.rossi@pec.it` |
+| `intestazione/destinatari` (+ `@tipo`) | `destinatari` | `[{"indirizzo": "protocollo@pec.comune.x.it", "tipo": "certificato"}]` |
+| `intestazione/oggetto` | `oggetto` | |
+| `dati/gestore-emittente` | `gestore` | `ARUBA PEC S.p.A.` |
+| `dati/data/giorno`, `dati/data/ora`, `dati/data/@zona` | `data_certificata` | `03/03/2027`, `10:14:02`, `+0100` → `2027-03-03T10:14:02+01:00` |
+| `dati/identificativo` | `id_pec` | `opec2xx.20270303101402.12345.67.1.8@pec.aruba.it` |
+| `dati/msgid` | `msgid_originale` | `<1709...@aco.example.org>` |
+| `dati/ricevuta/@tipo` | `tipo_ricevuta` | `completa` |
+| `dati/consegna` | `consegnato_a` | `protocollo@pec.comune.x.it` |
+| `dati/errore-esteso` | `errore_esteso` | `5.1.1 - casella inesistente` |
+
+- **PEC-R34** La data certificata si converte in `datetime` con fuso esplicito e si salva in ISO 8601. **È la data che fa partire il termine di 30 giorni**: l'art. 5 c. 6 d.lgs. 33/2013 lo fa decorrere «dalla presentazione dell'istanza» e qui si assume che la presentazione coincida con la consegna attestata dalla ricevuta di avvenuta consegna (art. 6 DPR 68/2005, art. 45 c. 2 CAD) [interpretazione, da confermare in revisione legale]. Una consegna fuori orario d'ufficio o in un festivo si registra con la sua data certificata; come conti il termine in quel caso lo decide la sezione scadenze [da verificare in revisione legale]. In ogni caso il modulo scadenze legge `consegna.data_certificata`, mai la data di invio né l'intestazione `Date`.
+- **PEC-R35** `msgid` si normalizza (con parentesi angolari, minuscolo solo nel dominio) prima del confronto. Le varianti con o senza `<>` devono combaciare.
+
+### 7.3 Casi limite dello sbustamento
+
+| caso | comportamento |
+|---|---|
+| `daticert.xml` assente in una ricevuta | `problemi += daticert_mancante`; si correla per `X-Riferimento-Message-ID`; la ricevuta **non** vale come prova di consegna finché un umano non la conferma |
+| XML malformato o con codifica sbagliata (es. ISO-8859-1 dichiarata UTF-8) | un secondo tentativo con `lxml` `recover=True`; se riesce, problema `xml_recuperato`; altrimenti `daticert_illeggibile` |
+| ricevuta `sintetica` (niente `postacert.eml`) | normale; nessun problema |
+| ricevuta `breve` | si registrano gli hash degli allegati così come sono. Il confronto con quelli inviati (anomalia `A-HASH`) è **bloccato** finché non si verifica l'algoritmo degli hash nella ricevuta breve (si sospetta SHA-1 nel DM 2/11/2005) [da verificare] |
+| busta di trasporto annidata (l'ente inoltra una PEC dentro un'altra PEC) | si sbusta solo il livello esterno; i `.eml` interni restano allegati con il loro sha256 |
+| allegati `.p7m` (file firmati dall'ente) | si salvano così come sono; l'estrazione del contenuto è compito del modulo documenti, non di questo |
+| messaggio senza firma (`multipart/mixed` diretto) | `firma = assente`; anomalia `A-FIRMA` |
+| oggetto con caratteri codificati (RFC 2047) | decodifica con `email.header`; mai confronto sull'oggetto grezzo |
+| dimensione > 100 MB | si archivia comunque, non si sbusta; si marca `troppo_grande` e `richiede_revisione = 1` (test dedicato con un campione sintetico da 101 MB) |
+| `daticert` estivo (`zona = +0200`) | conversione con il fuso dichiarato, non con quello del server (campione estivo obbligatorio in PEC-R70) |
+| risposta dell'ente a una pratica già chiusa | si correla normalmente, si registra l'evento, la pratica non cambia stato e va in `richiede_revisione` |
+
+## 8. Verifica della firma
+
+- **PEC-R40** Per ogni busta e ricevuta si verifica la firma S/MIME con:
+  ```
+  openssl cms -verify -in busta.eml -CAfile gestori.pem -purpose any -out /dev/null
+  ```
+  eseguito con `subprocess.run(..., timeout=30)`, su file in una cartella di lavoro del progetto (non `/tmp` condiviso). Esiti: `valida`, `catena_non_valida`, `firma_non_valida`, `assente`, `errore_verifica`. Si salvano esito, impronta SHA-256 del certificato del firmatario, soggetto, emittente, validità.
+- **PEC-R41** `gestori.pem` è il fascio dei certificati delle CA dei gestori accreditati. Fonte: l'indice dei gestori PEC di AgID (LDAP `o=postacert`, distribuito come LDIF firmato `.p7m`) [da verificare: se e dove è scaricabile pubblicamente]. Finché non è verificato:
+  1. si costruisce il fascio a mano dai certificati incontrati, uno per gestore, con fonte e data in `config/gestori.yaml`;
+  2. un certificato nuovo non presente nel fascio dà `catena_non_valida` + revisione umana, non un rifiuto del messaggio.
+- **PEC-R42** Se l'indice LDIF è disponibile, si aggiunge il controllo della RFC 6109 § 4.5: lo SHA-1 del certificato (`providerCertificateHash`) deve comparire nell'indice e il dominio mittente fra i `managedDomains` del gestore. L'indice si scarica una volta al giorno e si archivia con sha256.
+- **PEC-R43** La verifica della CRL è DOVREBBE (rete esterna, può fallire): se non raggiungibile si registra `crl_non_verificata` senza invalidare. Si ritenta con il job periodico di PEC-R60 dopo 1 h, 6 h e 24 h; al primo esito utile `firma_esito` si aggiorna e si registra un evento con il vecchio e il nuovo esito; dopo il terzo fallimento resta `crl_non_verificata`.
+- **PEC-R44** Una firma non valida **non** blocca l'elaborazione: il messaggio si correla comunque, ma la ricevuta non può essere usata come prova in un riesame o in una segnalazione finché un umano non la vede (`richiede_revisione = 1`).
+
+## 9. Correlazione alla pratica
+
+- **PEC-R50** Ordine delle chiavi, la prima che trova vince:
+  1. `X-Riferimento-Message-ID` (ricevute) → `messaggio_pec.message_id`;
+  2. `daticert/msgid` → stessa colonna (se l'intestazione manca);
+  3. per le risposte dell'ente: `In-Reply-To` / `References` del `postacert.eml` → `message_id` di un nostro messaggio;
+  4. codice `ACO-AAAA-NNNNNN` nell'oggetto del `postacert.eml` o nel testo;
+  5. mittente = PEC dell'ente di una pratica aperta di quel richiedente, se ce n'è **una sola** aperta verso quell'ente.
+- **PEC-R51** Se nessuna chiave trova una pratica, o la 5 ne trova più di una, il messaggio va nella coda **«da smistare»** (admin), con la lista dei candidati. Mai assegnazione a caso.
+- **PEC-R52** Le chiavi 1-2 danno correlazione `certa`; 3-4 `forte`; 5 `debole`. Il livello si salva. Una correlazione `debole` non fa avanzare la pratica oltre `da_classificare` senza conferma umana.
+- **PEC-R53** Una ricevuta di consegna DEVE avere `consegnato_a` uguale al destinatario del messaggio inviato (confronto case-insensitive). Se diverso: anomalia `A-DEST`; lo stato passa comunque a `consegnato` ma con `richiede_revisione = 1`, perché il caso tipico è un alias o un inoltro configurato dall'ente (es. inviato a `protocollo@pec.comune.x.it`, consegnato a `protocollo.generale@pec.comune.x.it`). Un umano decide se la consegna vale per il termine.
+- **PEC-R54** Ogni correlazione genera un `evento` append-only (`tipo = pec.ricevuta.consegna`, `pratica_id`, `messaggio_pec_id`, `busta_sha256`, `data_certificata`), base del log pubblico.
+
+### 9.1 Macchina a stati del messaggio inviato
+
+```
+in_invio → inviato → accettato → consegnato                     (ok)
+                   ↘ non_accettato                              (finale)
+                     accettato → preavviso → mancata_consegna   (12 h, poi 24 h)
+                     accettato → mancata_consegna | virus       (finale)
+                     inviato/accettato + 24 h senza esito → anomalia A-24H
+errore_invio                                                    (finale, SMTP)
+```
+
+- **PEC-R55** Le transizioni sono monotone: una ricevuta arrivata tardi non fa tornare indietro uno stato finale (es. `accettazione` dopo `consegna` per ritardi IMAP) ma si registra. `consegna` dopo `preavviso` è valida e porta a `consegnato`.
+- **PEC-R56** Dopo `non_accettato`, `mancata_consegna` o `virus` **non** c'è nuovo invio automatico. La pratica passa a `richiede_revisione`; un nuovo tentativo verso lo stesso ente, anche con indirizzo corretto, è una nuova riga di invio soggetta al limite di 1 a settimana per ente (se il tentativo fallito ha già occupato la settimana, si va alla successiva).
+
+## 10. Anomalie e metriche
+
+### 10.1 Anomalie
+
+| codice | regola | effetto |
+|---|---|---|
+| `A-24H` | `inviato` o `accettato` da > 24 h senza esito finale | allarme admin; pratica `richiede_revisione` |
+| `A-ACC-30M` | nessuna accettazione entro 30 min dall'invio (con polling a 2 min e controllo ogni 15 min l'anomalia si apre fra 30 e 47 min; il test accetta quella tolleranza) | avviso; casella in `degradata` se ≥ 3 nello stesso giorno |
+| `A-FIRMA` | firma `assente`, `firma_non_valida`, `catena_non_valida` | revisione umana |
+| `A-DEST` | `consegnato_a` diverso dal destinatario | revisione |
+| `A-NONPEC` | `busta_anomalia` o `posta_ordinaria` da un indirizzo di ente, o `destinatari/@tipo = esterno` | il destinatario non è PEC: segnalare l'indirizzo IndicePA come sospetto |
+| `A-INDICEPA` | mancata consegna per casella inesistente o dominio inesistente | indirizzo IndicePA errato; candidato per `richieste-e-raccomandazioni` |
+| `A-PIENA` | `errore-esteso` che indica casella piena [da verificare i testi dei gestori] | propone un nuovo tentativo dopo 7 giorni; parte **solo** dopo conferma umana, come nuova riga soggetta al limite di 1 a settimana (PEC-R56) |
+| `A-DOMINIO` | ≥ 3 mancate consegne nello stesso dominio destinatario in 7 giorni | sospende gli invii verso quel dominio |
+| `A-SMTP` | errori SMTP ripetuti sulla stessa casella | casella `sospesa` dopo 3 errori in 1 ora |
+| `A-HASH` | hash della ricevuta breve diverso dal nostro | revisione. **Non attiva** finché l'algoritmo non è verificato (§ 7.3) |
+| `A-GIORNO` | anomalie PEC > 5 % degli invii del giorno di una campagna | **sospensione automatica della campagna** (politica di invio) |
+
+- **PEC-R60** Le regole a tempo girano ogni 15 minuti (job periodico huey). Ogni anomalia è una riga `anomalia` (codice, oggetto, prima e ultima occorrenza, stato aperta/chiusa) e un evento; le notifiche vanno al sistema di notifiche (Telegram personale, email) di chi ha la campagna.
+
+### 10.2 Metriche (calcolate da SQLite, esposte in dashboard e API)
+
+- tempo accettazione e tempo consegna (mediana, 95° percentile) per gestore mittente e per dominio destinatario;
+- quota di consegnati, non accettati, mancate consegne, virus, `A-24H` per campagna e per giorno;
+- quota di firme valide per gestore emittente;
+- invii per casella per giorno rispetto al limite;
+- messaggi «da smistare» aperti e loro età;
+- enti con indirizzo IndicePA rivelatosi errato (numero e lista).
+
+Esempio di riga API: `{"gestore":"aruba","giorno":"2027-03-03","inviati":180,"accettati":180,"consegnati":176,"mancate":3,"a24h":1,"mediana_consegna_s":42}`.
+
+## 11. Tabelle SQLite (schema minimo)
+
+```sql
+CREATE TABLE messaggio_pec (            -- inviati
+  id INTEGER PRIMARY KEY,
+  pratica_id INTEGER NOT NULL REFERENCES pratica(id),
+  casella_id INTEGER NOT NULL REFERENCES casella_pec(id),
+  tipo TEXT NOT NULL CHECK (tipo IN ('richiesta','sollecito','riesame','segnalazione','altro')),
+  approvato_da TEXT, approvato_il TEXT,   -- obbligatori per la segnalazione
+  message_id TEXT NOT NULL UNIQUE,
+  destinatario TEXT NOT NULL,
+  sha256_inviato TEXT NOT NULL,
+  stato TEXT NOT NULL,
+  inviato_il TEXT, accettato_il TEXT, consegnato_il TEXT,   -- date certificate da daticert
+  richiede_revisione INTEGER NOT NULL DEFAULT 0,
+  CHECK (tipo <> 'segnalazione' OR (approvato_da IS NOT NULL AND approvato_il IS NOT NULL))
+);
+CREATE TABLE messaggio_in (             -- ogni messaggio scaricato
+  id INTEGER PRIMARY KEY,
+  casella_id INTEGER NOT NULL REFERENCES casella_pec(id),
+  uidvalidity INTEGER NOT NULL, uid INTEGER NOT NULL,
+  sha256 TEXT NOT NULL, ricevuto_il TEXT NOT NULL,
+  stato_elaborazione TEXT NOT NULL,
+  UNIQUE (casella_id, uidvalidity, uid)
+);
+CREATE INDEX messaggio_in_sha ON messaggio_in(sha256);
+CREATE TABLE busta (                    -- ogni messaggio ricevuto
+  sha256 TEXT PRIMARY KEY,
+  casella_id INTEGER NOT NULL, uid INTEGER, ricevuto_il TEXT NOT NULL,
+  tipo TEXT NOT NULL, x_riferimento_message_id TEXT,
+  daticert_json TEXT, firma_esito TEXT, firma_cert_sha256 TEXT,
+  messaggio_pec_id INTEGER REFERENCES messaggio_pec(id),
+  pratica_id INTEGER REFERENCES pratica(id),
+  correlazione TEXT CHECK (correlazione IN ('certa','forte','debole','nessuna')),
+  problemi_json TEXT
+);
+CREATE INDEX busta_xrif ON busta(x_riferimento_message_id);
+```
+
+I bytes stanno solo nell'archivio content-addressed; in SQLite solo campi estratti e sha256.
+
+## 12. Test
+
+### 12.1 Unitari (nessuna rete)
+
+- **PEC-R70** Cartella `tests/pec/campioni/` con `.eml` reali **anonimizzati** (indirizzi e nomi sostituiti, firma ovviamente invalidata) o sintetici, almeno uno per: ogni riga della tabella § 7.2, busta di trasporto, busta di anomalia, ricevuta completa/breve/sintetica, `daticert.xml` assente, XML malformato, oggetto RFC 2047, busta annidata, `daticert` estivo con `zona = +0200`, e una busta di anomalia per ogni gestore incontrato. Per ognuno un `.json` con il risultato atteso di `sbusta()`.
+- **PEC-R71** Campioni firmati validi generati in test con una CA finta (`cryptography`) per esercitare `firma.py` su tutti gli esiti.
+- **PEC-R72** Copertura di `sbusta.py`, `firma.py`, `correla.py` ≥ 90 % delle righe.
+
+### 12.2 Integrazione (in CI)
+
+- **PEC-R73** Un «gestore finto» in Python: server SMTP (`aiosmtpd`) che accetta il messaggio e deposita nella casella IMAP di test (greenmail o dovecot in container) una ricevuta di accettazione e una di consegna firmate con la CA finta, con ritardi configurabili. Scenari: tutto ok; solo accettazione (→ `A-24H` con orologio simulato); mancata consegna; ricevute in ordine invertito; ricevuta duplicata; caduta della connessione IDLE; crash simulato fra il passo 1 e il passo 2 di PEC-R23 (al riavvio il messaggio si elabora una volta); sha256 dei bytes ricevuti da `aiosmtpd` uguale a `sha256_inviato`; password cambiata a worker attivo (casella `sospesa`, nessun ciclo); consegna a un alias (`A-DEST` + revisione).
+
+### 12.3 Caselle di prova reali (manuale, prima del rilascio)
+
+- **PEC-R74** Due caselle PEC di prova di gestori diversi (es. una Aruba, una Poste o Legalmail), intestate al progetto, **mai** enti pubblici come destinatari. Lo script `aco pec collaudo` invia da A a B e da B ad A, attende le ricevute, verifica tutto il percorso e produce un rapporto con sha256 dei messaggi. Le caselle e il loro costo sono una decisione di Fabio.
+- **PEC-R75** Prova di mancata consegna: invio a un indirizzo inesistente su un dominio PEC del gestore di prova. Prova di destinatario non PEC: invio a una casella ordinaria di proprietà del progetto [da verificare: alcuni gestori bloccano l'invio verso caselle ordinarie, altri lo consentono].
+- **PEC-R76** I campioni reali raccolti in collaudo, anonimizzati, entrano in `tests/pec/campioni/` (uno per gestore incontrato).
+
+## 13. Criteri di accettazione
+
+1. Dato un `.eml` di ciascun tipo in § 7.2, `sbusta()` restituisce il tipo atteso e i campi di `daticert` attesi (test PEC-R70 verdi).
+2. Un messaggio inviato con il gestore finto passa `in_invio → inviato → accettato → consegnato` e `consegnato_il` è la data in `daticert.xml`, non l'ora di arrivo IMAP.
+3. Lo stesso `.eml` ricevuto due volte (o il worker riavviato a metà) produce **una** busta e **un** evento.
+4. Senza ricevute per 24 h (orologio simulato) si apre `A-24H` e la pratica è `richiede_revisione`.
+5. Una ricevuta con firma della CA non fidata è correlata ma marcata `catena_non_valida` e non utilizzabile come prova senza revisione.
+6. Un secondo invio di tipo `richiesta` allo stesso ente nella stessa settimana ISO è rifiutato dal database (`IntegrityError`) anche lanciando due worker in parallelo.
+7. Dopo una mancata consegna non parte nessun invio automatico verso lo stesso ente.
+8. Nessuna password di casella compare in SQLite, nei log o negli eventi (test che cerca la stringa del segreto di prova in tutto `dati.db` e nei log).
+9. Il collaudo con le caselle reali (PEC-R74) produce ricevute valide da entrambi i gestori e firma `valida` con il fascio `gestori.pem`.
+10. Un job huey che prova a inviare un messaggio di tipo `segnalazione` riceve un errore (dal trasporto e, senza `approvato_da`, dal `CHECK` del database).
+11. Un worker ucciso dopo il salvataggio del blob e prima della riga in `messaggio_in` non perde il messaggio: al riavvio viene elaborato una volta sola.
+12. Lo sha256 dei bytes ricevuti dal server SMTP di test coincide con `sha256_inviato`.
+13. Un nuovo tentativo SMTP che cadrebbe fuori da `in_finestra()` parte alla prossima finestra valida.
+
+## 14. Fuori da questa sezione
+
+Scelta dell'indirizzo dell'ente (instradamento: specifica § 6); calcolo delle scadenze legali (sezione scadenze); interpretazione delle risposte con LLM; estrazione dei documenti `.p7m`; invio delle segnalazioni ANAC (sempre manuale, specifica § 10.2).
+
+## Registro delle revisioni
+
+| versione | data | modifica |
+|---|---|---|
+| 0.1 | 1/12/2026 | prima stesura |
+| 0.2 | 1/12/2026 | revisione: deduplica in SQLite, serializzazione unica, segnalazione bloccata nei dati, due messaggi per ANAC/RPCT, finestra condivisa, minimizzazione, domicilio digitale, casi limite, fonti marcate |
+
+## Revisione (0.2)
+
+Accolte tutte le osservazioni della revisione del 1/12/2026, con questi adattamenti motivati:
+
+- **Più destinatari della segnalazione**: scelti due messaggi distinti invece della tabella `messaggio_destinatario`; è la soluzione più semplice e lascia valide PEC-R15, PEC-R53 e la macchina a stati.
+- **Privacy**: non accolto alla lettera «il corpo non si scarica»: per correlare con le chiavi 3-4 serve il `postacert.eml`, cioè il corpo. Si scarica, si classifica e, se non correlato, si cancella entro 24 h (PEC-R23b). Questo deroga all'archivio append-only e va approvato da Fabio e confermato in revisione legale.
+- **Ordine dei criteri di accettazione**: i nuovi criteri 10-13 sono aggiunti senza rinumerare quelli esistenti, per non rompere i riferimenti.
+- Nessuna osservazione scartata come infondata; i fatti non verificati restano marcati [da verificare].
+
+
+### 0.3 (1/12/2026) — allineamento fra sezioni
+
+Tabella `casella` → `casella_pec` (nome di 01); `invii_ente` → `slot_invio` (01 § 6); PEC-R06b non più opzionale e senza il rimando a un «§ 23» della 04 che non esiste; il CC all'RPCT di una segnalazione ANAC è il secondo messaggio descritto in 03 § 8.3; uso delle caselle da parte di più richiedenti e caselle storiche in 10 § 2.

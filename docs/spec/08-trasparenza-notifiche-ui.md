@@ -1,0 +1,261 @@
+---
+title: "Specifica tecnica 08: trasparenza, notifiche e interfaccia"
+description: "Pagine pubbliche e dashboard di campagna, log pubblico append-only, download e open data, bot Telegram pubblico, notifiche personali con riepiloghi, interfaccia web per operatori e code di revisione."
+---
+
+# 08 — Trasparenza, notifiche e interfaccia
+
+**Versione 0.2 (1/12/2026; 0.1 stesso giorno).** Dettaglia i § 7-8 della [specifica funzionale](../specifica.md). Riferimenti: [04 — Campagne e scheduler](04-campagne-scheduler.md), [05 — LLM](05-llm.md), [analisi legale](../legale/analisi.md) (dati personali), `DECISIONI.md`.
+
+Prefissi dei requisiti: **PUB-** (pagine pubbliche), **LOG-** (log pubblico), **DL-** (download), **TG-** (Telegram), **NOT-** (notifiche personali), **OPS-** (interfaccia operatori). Ciò che non è verificato è marcato [da verificare].
+
+## 1. Principi
+
+1. **Una sola fonte**: tutto ciò che si vede (pagine, log, bot, notifiche) nasce dalla tabella `evento` (append-only, specifica § 3). Nessun canale ha uno stato suo che possa divergere. Eccezioni dichiarate, tutte stato operativo e non contenuto: `log_pubblico` (proiezione ricostruibile da `evento`), `elemento_revisione` (stato mutabile delle code, § 8), `consegna_notifica` e `cursore` (avanzamento degli invii).
+2. **Pubblico solo dopo il controllo dei dati personali**: niente esce senza `visibilita='pubblica'` decisa da regola o da persona (analisi legale § dati personali).
+3. **Poco codice nostro**: Django (template server-rendered, admin, auth), django-ninja (API), django-tables2 e django-filter (tabelle e filtri), Chart.js per i grafici (serviti in locale), python-telegram-bot con `AIORateLimiter`, huey per i job periodici. CSS: Bootstrap Italia.
+4. **Fasi**: prima lo sviluppo (notifiche agli sviluppatori, nessuna campagna pubblica), poi le campagne (§ 7).
+
+## 2. Modello dati (aggiunte)
+
+```sql
+-- la tabella degli eventi è `evento` di 01 § 7 (append-only, catena di hash): qui non si ridefinisce.
+
+-- catena hash pubblica, una per campagna (LOG-R02)
+CREATE TABLE log_pubblico (
+  campagna_id INTEGER NOT NULL, seq INTEGER NOT NULL,
+  evento_id INTEGER NOT NULL REFERENCES evento(id),
+  foglia TEXT NOT NULL, sha256_prec TEXT NOT NULL, sha256 TEXT NOT NULL,
+  UNIQUE(campagna_id, seq)
+);
+CREATE TRIGGER log_pubblico_no_update BEFORE UPDATE ON log_pubblico BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER log_pubblico_no_delete BEFORE DELETE ON log_pubblico BEGIN SELECT RAISE(ABORT,'append-only'); END;
+
+-- contenuto cancellabile davvero in caso di ritiro (LOG-R05): sale e testo
+-- pubblico stanno qui, non in eventi, così la cancellazione non tocca la catena
+CREATE TABLE contenuto_pubblico (
+  evento_id INTEGER PRIMARY KEY REFERENCES evento(id),
+  sale TEXT NOT NULL, pubblico_json TEXT NOT NULL
+);
+
+CREATE TABLE iscrizione_notifica (
+  id INTEGER PRIMARY KEY, utente_id INTEGER NOT NULL,
+  canale TEXT NOT NULL CHECK (canale IN ('telegram','email')),
+  ambito TEXT NOT NULL,              -- 'pratica:123', 'campagna:foia-cloud-2027', 'revisioni', 'anomalie'
+  frequenza TEXT NOT NULL CHECK (frequenza IN ('subito','quotidiano','settimanale')),
+  UNIQUE(utente_id, canale, ambito)
+);
+CREATE TABLE collegamento_telegram (
+  utente_id INTEGER PRIMARY KEY, chat_id INTEGER UNIQUE,
+  token TEXT UNIQUE, token_scade TEXT, collegato_il TEXT
+);
+CREATE TABLE consegna_notifica (       -- idempotenza e riconciliazione degli invii
+  evento_id INTEGER, destinazione TEXT,
+  critica INTEGER NOT NULL DEFAULT 0,
+  esito TEXT NOT NULL CHECK (esito IN ('in_invio','inviata','errore')),
+  creata_il TEXT NOT NULL, inviato_il TEXT, tentativi INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (evento_id, destinazione)
+);
+CREATE TABLE cursore (                 -- servizio bot: ultimo evento letto
+  nome TEXT PRIMARY KEY, ultimo_id INTEGER NOT NULL
+);
+CREATE TABLE elemento_revisione (      -- stato mutabile delle code (§ 8)
+  id INTEGER PRIMARY KEY,
+  coda TEXT NOT NULL CHECK (coda IN ('classificazione','pubblicazione','anomalie_pec',
+                                     'bozze_legali','segnalazioni_anac','mappatura_enti')),
+  pratica_id INTEGER, evento_origine_id INTEGER REFERENCES evento(id),
+  stato TEXT NOT NULL CHECK (stato IN ('aperto','deciso','scartato')),
+  preso_da INTEGER, preso_il TEXT, versione INTEGER NOT NULL DEFAULT 0,
+  scadenza TEXT, creato_il TEXT NOT NULL
+);
+-- segnalazioni ANAC: tabelle `segnalazione` e `segnalazione_pratica` di 01 § 5.11 e 03 § 8.3.
+-- Approvazione: DUE eventi `approvazione` di utenti distinti (operatore + revisore_legale), 03 WF-R40.
+-- Qui si aggiungono solo i campi dell'invio manuale:
+--   segnalazione.inviata_da, segnalazione.inviata_il, motivazione NOT NULL <> ''
+```
+
+## 3. Pagine pubbliche e dashboard di campagna
+
+### URL stabili
+
+| URL | contenuto |
+|---|---|
+| `/campagne/` | elenco delle campagne pubbliche |
+| `/campagne/<slug>/` | dashboard della campagna |
+| `/campagne/<slug>/pratiche/` | tabella delle pratiche, filtrabile |
+| `/campagne/<slug>/log/` | log pubblico (§ 4) |
+| `/pratiche/<id_pubblico>/` | pagina della pratica |
+| `/enti/<codice_ipa>/` | storico pubblico verso l'ente (tutte le campagne pubbliche) |
+| `/limiti/` | limiti di invio applicati (politica di invio) |
+
+- **PUB-R01** Gli URL sopra non cambiano mai. Se `slug` cambia resta un redirect 301 dal vecchio. `id_pubblico` è un identificativo **casuale** (`secrets.token_urlsafe(12)`), per non rivelare né il volume né la data e il ritmo di creazione delle pratiche (un ULID li rivelerebbe: i primi 48 bit sono il timestamp).
+- **PUB-R02** Una campagna privata o una pratica privata risponde **404** (non 403), per non rivelarne l'esistenza.
+- **PUB-R03** La dashboard mostra: oggetto, richiedente (solo denominazione dell'organizzazione o nome scelto per la pubblicazione), template inviato (PDF), limiti applicati, data di inizio, **imbuto degli stati** (in coda → inviate → consegnate → risposta → chiuse), **esiti** (accolta, parziale, non detenuto, rifiutata, differita, silenzio), **tempi di risposta** (mediana e distribuzione dalla consegna PEC), **scadenze dei prossimi 7 giorni**, anomalie PEC (conteggio per tipo), ripartizione per regione e per categoria IPA, enti più rapidi e più lenti, ultimi documenti ricevuti.
+- **PUB-R04** Gli indicatori sono calcolati da la tabella aggregata `statistica_campagna` (10 § 8), ricalcolata da `evento` e `pratica`; la pagina è servita con cache di 5 minuti (cache di Django su file o tabella SQLite). Non si salvano contatori a parte. SQLite non ha una funzione mediana: mediana e distribuzione si calcolano in Python (`statistics.median`, `statistics.quantiles`) sui giorni estratti dalla query. Test di prestazione: dashboard **senza cache** sotto 2 s su 50.000 pratiche.
+- **PUB-R05** «In ritardo» è **calcolato**, mai salvato. I 30 giorni (art. 5 c. 6 d.lgs. 33/2013) decorrono dalla «presentazione dell'istanza»; per la PEC si conta dalla ricevuta di consegna [da verificare con la sezione legale: artt. 45 e 48 del CAD]. Se c'è un evento `controinteressati.comunicazione`, il termine è **sospeso** fino a 10 giorni dalla comunicazione (art. 5 c. 5) e la pagina mostra «sospeso fino al <data>». La pagina mostra sempre la data di scadenza e la regola usata. Esempio: consegna 3/2/2027, comunicazione ai controinteressati 20/2, sospensione fino al 2/3 [da verificare: modalità esatta di computo della sospensione]: la pratica non è «in ritardo» il 5/3.
+- **PUB-R06** La «classifica» degli enti mostra solo numeri (giorni dalla consegna alla risposta, n. pratiche), con data del calcolo; niente aggettivi («peggiore», «inadempiente»). In classifica entrano solo enti con **almeno 5 pratiche chiuse** [proposta per Fabio], e si mostra sempre n. Le pratiche senza risposta a termine scaduto contano come «nessuna risposta» (non si escludono dal calcolo), altrimenti la mediana premierebbe chi non risponde.
+- **PUB-R07** Pagina della pratica: ente (con link IndicePA), stato, esito, cronologia eventi, PDF inviato, ricevute PEC (scaricabili, con sha256), risposte e documenti **solo se pubblicabili**, sintesi dell'LLM marcata «interpretazione automatica, rivista: sì/no».
+- **PUB-R08** Accessibilità WCAG 2.1 AA (specifica § 11): ogni grafico ha accanto la tabella dei dati; contrasto verificato; navigabile da tastiera. Mobile first. I test automatici coprono solo una parte dei criteri WCAG [da verificare: la quota spesso citata è 30-50 %]: per questo, oltre a axe-core in CI, prima di F1 si fa una verifica manuale da tastiera e con screen reader per ogni modello di pagina.
+- **PUB-R09** Le pagine funzionano senza JavaScript (i grafici degradano alla tabella). I file statici (Chart.js compreso) sono serviti dal nostro server (`collectstatic`), versione fissata nel lock: nessun CDN, così l'IP dei visitatori non va a terzi e il sito non dipende da altri.
+- **PUB-R10** (AGPL-3.0 § 13) Ogni pagina ha nel footer il link «Codice sorgente» al repository con il commit o tag in esecuzione; lo stesso link è nella risposta a `/start` del bot.
+
+**Esempio.** Campagna `foia-contratti-cloud-2027`, 7.912 enti: la dashboard mostra «inviate 2.400, consegnate 2.381, risposte 312 (13 %), mediana 21 giorni, scadono questa settimana 540». [cifre di esempio, non reali]
+
+**Casi limite.**
+- Pratica passata da pubblica a privata (es. documento con dati sensibili scoperto dopo): la pagina diventa 404; nel log dell'evento resta solo la foglia (§ 4, LOG-R05).
+- Documento con dati personali già finito in un export notturno: si registra l'evento di ritiro, si cancellano contenuto e sale (LOG-R05), si rigenerano i file datati successivi senza quel documento e il `manifest.json` riporta una nota («ritirato il <data>, id evento, motivo generico»). Le copie già scaricate da terzi non si possono recuperare: per questo i dati personali non devono mai entrare in `pubblico_json` (LOG-R03).
+- Campagna con 50.000 pratiche: la tabella pratiche è paginata lato server (django-tables2), mai caricata intera.
+- Ente soppresso in IndicePA durante la campagna: la pagina ente resta, con nota «cessato il <data> secondo IndicePA».
+
+## 4. Log pubblico
+
+- **LOG-R01** Il log pubblico di una campagna è la tabella `log_pubblico` di quella campagna, in ordine di `seq`. Contiene solo eventi pubblici di quella campagna: niente eventi privati o di altre campagne, così un terzo può verificarla tutta.
+- **LOG-R02** La catena si calcola sulle foglie, non sul contenuto: `foglia = sha256(sale || json_canonico(pubblico_json))` con `sale` casuale di 16 byte, e `sha256 = sha256(sha256_prec || foglia)`. Per `seq = 1`, `sha256_prec` = sha256 della definizione pubblica della campagna. Ogni riga pubblicata riporta `sale`, contenuto, `foglia` e `sha256`; chiunque riverifica la catena con lo script `tools/verifica_log.py` (pubblicato).
+- **LOG-R03** `pubblico_json` contiene **solo** questi campi, validati con schema chiuso (pydantic, `extra="forbid"`): `id`, `ts`, `pratica` (id pubblico), `ente` (codice IPA), `tipo`, `stato`, `sha256_documento` (se c'è un file). Mai dati personali. I documenti si pubblicano solo dopo la coda `pubblicazione` (§ 8.1).
+- **LOG-R04** Formati: HTML paginato, **JSON Lines** (`/campagne/<slug>/log.jsonl`), CSV, feed **Atom** (via `django.contrib.syndication`). Parametro `?dopo=<id>` per leggere solo gli eventi nuovi.
+- **LOG-R05** Ritiro dalla pubblicazione: si aggiunge un evento `pubblicazione.ritirata` che indica l'`id` interessato e si cancella la riga di `contenuto_pubblico` (contenuto e sale; la cancellazione è l'unica ammessa e si fa solo con questo evento). Da quel momento la riga del log mostra solo `id`, `seq`, `foglia`, `sha256` e `"ritirato": true`. La catena resta verificabile da terzi, perché usa la foglia; il contenuto non è più ricostruibile, nemmeno da noi. Copie già scaricate: vedi i casi limite del § 3.
+- **LOG-R06** `log.chiusura_giorno` vale **per campagna**: un giorno (Europe/Rome) senza eventi della campagna non produce nulla; ogni giorno con eventi termina con una riga `log.chiusura_giorno` che contiene l'ultimo hash della catena di quella campagna (ancora utile per terzi che lo archiviano).
+
+**Esempio di riga JSONL**
+```json
+{"id":10452,"ts":"2027-02-03T09:14:07Z","pratica":"01JK7Q…","ente":"c_h501","tipo":"pec.consegna","stato":"consegnata","sha256_documento":"9f2c…","sale":"5be1…","foglia":"0c4d…","sha256":"a71e…"}
+```
+
+**Criterio di accettazione.** Con il log scaricato e lo script, la catena di 50.000 eventi si verifica in meno di 1 minuto; modificando un byte di un evento lo script indica l'`id` esatto; un evento ritirato (solo foglia) non interrompe la verifica.
+
+## 5. Download e open data
+
+- **DL-R01** Per ogni campagna pubblica: `pratiche.csv` (una riga per pratica: ente, codice IPA, regione, stato, esito, date di invio/consegna/risposta, giorni), `log.jsonl`, `documenti/` (file pubblicati, nome = sha256), `manifest.json` (elenco file con sha256 e dimensione).
+- **DL-R02** Esportazione completa notturna (job huey) in **ZIP** con **solo CSV e JSONL**; niente Parquet (eviterebbe `pyarrow`, dipendenza pesante: chi lo vuole lo ottiene con DuckDB). I file datati non si sovrascrivono (`pratiche-2027-02-03.csv`), salvo il ritiro (casi limite del § 3).
+- **DL-R03** Licenza dei dati pubblicati: proposta **CC BY 4.0** [decisione di Fabio]. Il regime di riuso dei documenti ottenuti dagli enti con l'accesso generalizzato è tutto [da verificare con la revisione legale: linee guida ANAC 1309/2016, d.lgs. 36/2006, limiti dell'art. 7-bis d.lgs. 33/2013 sui dati personali].
+- **DL-R04** Le API pubbliche (specifica § 9) danno gli stessi dati in JSON; download e API usano la stessa query, per non divergere.
+- **DL-R05** Nessun file scaricabile contiene CF, indirizzi o documenti d'identità del richiedente persona fisica, né dati personali di terzi (dipendenti, controinteressati) nei documenti degli enti. Il controllo usa lo stesso riconoscitore della sezione 05/07 (regole + Presidio) sulla stessa estrazione testo, **OCR compreso** per gli scansionati: nessun secondo motore.
+
+## 6. Telegram
+
+Libreria: **python-telegram-bot** (v20+, async, JobQueue) [da verificare: versione corrente], con l'extra `python-telegram-bot[rate-limiter]` (`AIORateLimiter`) per rispettare i limiti e gestire i `RetryAfter`. Processo separato (`servizio bot`, gestito da systemd) che legge `evento` con un cursore (`id > ultimo_id`, salvato nella tabella `cursore`): nessun canale da huey, una sola fonte.
+
+### 6.1 Bot pubblico
+
+- **TG-R01** Un bot per istanza, con **un canale Telegram per campagna pubblica** (o un canale unico con hashtag `#<slug>`, scelta per istanza). Il bot pubblica solo ciò che è in `pubblico_json`. Un bot non può creare canali: alla creazione della campagna una persona crea il canale a mano, aggiunge il bot come amministratore e registra l'id del canale; la prova a secco (sezione 04) controlla che il bot sia amministratore del canale.
+- **TG-R02** Eventi «notevoli» pubblicati subito: avvio della campagna, primo documento ricevuto, ogni diniego, riesame inviato, campagna sospesa (es. per anomalie PEC, sezione 04), chiusura. Gli eventi di routine (accettazione, consegna) **non** vanno nel canale, solo nei riepiloghi.
+- **TG-R03** Riepilogo **quotidiano** alle 18:00 (Europe/Rome) e **settimanale** il lunedì alle 09:00, solo se ci sono variazioni. Se la campagna è sospesa quel giorno, il riepilogo si invia comunque, con il motivo della sospensione. Esempio:
+  ```
+  #foia-contratti-cloud-2027 — 3/2/2027
+  Inviate oggi 340 (tot. 2.400) · consegnate 338
+  Risposte nuove 41: 18 accolte, 9 parziali, 6 non detenuto, 8 dinieghi
+  Scadono nei prossimi 7 giorni: 540
+  Dashboard: https://…/campagne/foia-contratti-cloud-2027/
+  ```
+- **TG-R04** Limite di frequenza: massimo 20 messaggi/ora per canale; oltre, gli eventi notevoli si accorpano nel messaggio successivo («e altri 12 dinieghi»). Telegram impone limiti propri: la FAQ indicava circa 30 messaggi/s in totale e circa 20 messaggi/min per gruppo [da verificare: valori attuali]; il nostro limite è molto più prudente. I `RetryAfter` si gestiscono con `AIORateLimiter` (non è automatico senza).
+- **TG-R05** Nessun nome di persona fisica nei messaggi pubblici; gli enti si citano per denominazione IndicePA.
+- **TG-R06** Il bot pubblico non accetta comandi che rivelino dati non pubblici; risponde a `/campagne`, `/stato <slug>`, `/ente <codice_ipa>` con gli stessi dati delle pagine pubbliche. I bot non ricevono comandi nei canali: i comandi funzionano solo in chat privata o nei gruppi. Limite di frequenza per utente sui comandi, uguale a quello delle API pubbliche (sezione 07).
+
+### 6.2 Notifiche personali
+
+- **NOT-R01** Collegamento dell'account con il deep-link standard: l'interfaccia web mostra `https://t.me/<bot>?start=<token>`, con `token = secrets.token_urlsafe(32)` (43 caratteri, entro il limite di 64), monouso, valido 15 minuti; il bot riceve `/start <token>`, lo confronta a tempo costante (`hmac.compare_digest`) e salva `chat_id`. Niente `/collega` con codice scritto a mano. `/scollega` cancella il collegamento. Un `chat_id` è legato a un solo utente.
+- **NOT-R02** Canali: Telegram e email (Django `send_mail`, SMTP ordinario, **non** PEC: le notifiche non sono comunicazioni con gli enti).
+- **NOT-R03** Eventi notificabili e frequenza predefinita:
+
+| evento | destinatari | predefinito |
+|---|---|---|
+| risposta ricevuta su una mia pratica | utente proprietario | subito |
+| scadenza dell'ente fra 3 giorni / scaduta | proprietario | quotidiano |
+| scadenza **nostra** (riesame, TAR) fra 7, 3, 1 giorni | proprietario, revisore legale | subito |
+| elemento nuovo in coda di revisione | revisori del ruolo | quotidiano |
+| anomalia PEC (non accettazione, mancata consegna, nessuna ricevuta in 24 h) | operatore della campagna | subito |
+| campagna sospesa in automatico | operatore, amministratori | subito |
+| proposta di segnalazione ANAC pronta | revisore legale | subito (mai invio automatico) |
+| errore di sistema (casella PEC non raggiungibile, LLM non disponibile) | amministratori | subito |
+
+- **NOT-R04** Riepilogo quotidiano personale alle 08:00 e settimanale il lunedì: raccoglie gli eventi con frequenza `quotidiano`/`settimanale`; non si invia se vuoto.
+- **NOT-R05** Ore silenziose configurabili (predefinito 22:00-07:00): gli eventi `subito` non urgenti slittano; le scadenze **nostre** a 1 giorno e le sospensioni di campagna passano comunque. Le anomalie PEC slittano alle 07:00 (gli invii avvengono solo in orario di lavoro, quindi il caso è raro).
+- **NOT-R06** Idempotenza e riconciliazione: prima di inviare si inserisce `(evento_id, destinazione)` con `esito='in_invio'`; se il vincolo fallisce, non si reinvia. Dopo l'invio `esito` passa a `inviata` o `errore`. All'avvio (e ogni 5 minuti) si riconciliano le righe `in_invio` da più di 10 minuti: le **critiche** (scadenze nostre, sospensioni, anomalie PEC, errori di sistema) si reinviano (meglio un doppione che una scadenza persa); le altre passano a `errore` senza reinvio e compaiono nel cruscotto amministratori.
+- **NOT-R07** Telegram: le chat con i bot non hanno cifratura end-to-end, quindi le notifiche personali Telegram contengono solo l'id della pratica, il tipo di evento e il link all'interfaccia autenticata, nessun contenuto. Le email possono contenere dati della pratica, ma mai il documento d'identità né le credenziali PEC. Conservazione: `chat_id`, righe di `consegna_notifica` e iscrizioni si cancellano quando l'utente viene rimosso; i tempi si indicano nell'informativa [da verificare: tempi con la revisione legale].
+- **NOT-R08** Webhook per i sistemi esterni (es. analisi-spesa-ict) sono definiti nella sezione API; qui si riusa lo stesso flusso di eventi.
+
+**Casi limite.** Utente che blocca il bot: l'errore `Forbidden` scollega la chat e notifica per email. Mille risposte arrivate in un'ora sulla stessa campagna: per l'operatore si invia un unico messaggio aggregato ogni 15 minuti.
+
+## 7. Fasi
+
+| fase | cosa è attivo | criterio per passare oltre |
+|---|---|---|
+| **F0 sviluppo** | bot di sviluppo (token separato), notifiche solo agli sviluppatori su eventi di test e errori; nessuna pagina pubblica indicizzabile (`noindex`) | test end-to-end su caselle PEC di prova verdi |
+| **F1 prima campagna pilota** | pagine pubbliche e log della sola campagna pilota; canale Telegram pubblico; notifiche personali agli operatori | 2 settimane senza invii duplicati; a fine F1, revisione a campione di N documenti pubblicati [proposta per Fabio: N = 50] fatta da una persona diversa dall'operatore, con zero rilievi |
+| **F2 campagne** | tutte le campagne pubbliche, riepiloghi, API pubbliche, download | decisione di Fabio |
+
+- **FAS-R01** La fase è un'impostazione dell'istanza (`FASE=F0|F1|F2`); in F0 il bot pubblico rifiuta di pubblicare su canali non marcati «test».
+
+## 8. Interfaccia web per operatori
+
+Server-rendered con Django + template Bootstrap Italia; **htmx** per le azioni senza ricaricare la pagina [da verificare: se serve davvero o bastano form normali]. L'**admin di Django** copre le anagrafiche (enti, template, caselle, utenti); le schermate qui sotto sono le sole fatte su misura.
+
+### 8.1 Code di revisione
+
+| coda | origine | chi | azioni |
+|---|---|---|---|
+| `classificazione` | LLM con confidenza bassa o disaccordo (sezione 05) | operatore | conferma / correggi stato ed esito |
+| `pubblicazione` | documento o risposta prima della pubblicazione (oscuramento) | operatore | pubblica / oscura area / tieni privato |
+| `anomalie_pec` | non accettazione, mancata consegna, nessuna ricevuta | operatore di campagna | riprova (rispettando il limite settimanale), cambia PEC da IndicePA, chiudi |
+| `bozze_legali` | sollecito, riesame, istanza al potere sostitutivo | revisore legale | approva / modifica / rifiuta |
+| `segnalazioni_anac` | proposte (specifica § 10.2) | revisore legale | approva con nome e motivazione / scarta |
+| `mappatura_enti` | ufficio accesso civico incerto (sezione 06) | operatore | conferma indirizzo |
+
+- **OPS-R01** Ogni elemento ha: pratica, ente, motivo dell'ingresso in coda, proposta (se c'è), evidenze (messaggio originale, allegati, sha256), età in coda. Ordinamento predefinito per **scadenza più vicina**, poi età.
+- **OPS-R02** Presa in carico: chi apre un elemento lo blocca per 30 minuti (`preso_da`, `preso_il` in `elemento_revisione`); gli altri lo vedono come occupato. Evita doppie decisioni. `elemento_revisione` è stato mutabile, eccezione dichiarata al principio 1: ogni decisione genera comunque un evento (OPS-R03).
+- **OPS-R03** Ogni decisione crea un evento con `deciso_da` e motivazione (obbligatoria per correzioni, rifiuti, segnalazioni ANAC). Nessuna decisione si cancella; si corregge con una nuova decisione.
+- **OPS-R04** Le code `segnalazioni_anac`, `pubblicazione` e `bozze_legali` non hanno azioni di massa; `segnalazioni_anac` nemmeno scorciatoie da tastiera per «approva»: un elemento alla volta, con conferma esplicita. Approvare una segnalazione ANAC **non** la invia: l'invio è un'azione manuale separata, fatta da una persona fuori dalla piattaforma e registrata (`inviata_a_mano`, `inviata_da`, `inviata_il`). Nessun task huey né endpoint API invia segnalazioni.
+- **OPS-R05** Le code `classificazione`, `anomalie_pec` e `mappatura_enti` permettono azioni di massa su selezione filtrata, con anteprima del numero e un evento per pratica. La confidenza dichiarata dall'LLM non è calibrata: per le `classificazione` in blocco, prima di confermare si revisiona a mano un campione (es. il 5 %, almeno 5 elementi); se il campione ha errori, niente conferma in blocco.
+- **OPS-R06** Scorciatoie da tastiera nella coda `classificazione` (j/k per scorrere, numeri per l'esito) per smaltire volumi alti.
+- **OPS-R07** Ruoli (gruppi Django): `operatore`, `operatore (ambito campagna)`, `revisore_legale`, `amministratore`. Un utente vede solo le code delle campagne a cui è assegnato.
+- **OPS-R08** Cruscotto operatore: numero di elementi per coda, i più vecchi, scadenze **nostre** nei prossimi 7 giorni, stato delle caselle PEC, uso del limite settimanale (slot occupati/disponibili per la settimana corrente).
+
+**Esempio.** Arriva una risposta del Comune X con un PDF; l'LLM la classifica «parziale» con confidenza 0,55. Entra in `classificazione`; l'operatore apre, legge il PDF accanto alla proposta, corregge in «rifiutata», scrive «diniego motivato con art. 5-bis c. 2 lett. c». La pratica passa a esito `rifiutata`, nasce in `bozze_legali` la bozza del riesame, l'utente riceve la notifica «scadenza riesame consigliata il …».
+
+### 8.2 Casi limite
+
+- Due operatori decidono insieme nonostante il blocco (blocco scaduto): vince la prima transazione (`UPDATE elemento_revisione SET versione = versione + 1, … WHERE id = ? AND versione = ?`), il secondo riceve «elemento già deciso, ricarica».
+- Correzione di un esito già pubblicato: nuovo evento pubblico `esito.corretto` con il valore precedente e il nuovo.
+- Operatore rimosso dalla campagna con elementi presi: i blocchi decadono subito.
+
+## 9. Criteri di accettazione
+
+1. Un evento inserito in `evento` compare nella dashboard entro 5 minuti, nel log JSONL subito, nel canale Telegram (se notevole) entro 1 minuto, salvo superamento del limite di TG-R04: in quel caso compare nel primo messaggio accorpato, entro 60 minuti.
+2. Un `UPDATE` o `DELETE` su `evento` e `log_pubblico` fallisce (test automatico). Un `pubblico_json` con un campo fuori da LOG-R03 è rifiutato.
+3. Una pratica privata risponde 404 su pagina, log, API e download (test su tutti e quattro).
+4. Uccidendo il servizio bot fra l'inserimento in `consegna_notifica` e l'invio: al riavvio la notifica critica viene reinviata e quella non critica risulta `errore` nel cruscotto; nessuna notifica già `inviata` arriva due volte.
+5. Lo script di verifica del log rileva un byte modificato e verifica la catena anche con eventi ritirati (solo foglia).
+6. Nessun CF nel testo estratto, OCR compreso, dei file pubblici (stesso riconoscitore di DL-R05).
+7. Una segnalazione ANAC non può passare a «approvata» senza `approvato_da` e motivazione (`CHECK (stato <> 'approvata' OR (approvato_da IS NOT NULL AND motivazione <> ''))`); l'interfaccia non offre azioni di massa sulle code `segnalazioni_anac`, `pubblicazione`, `bozze_legali`; un test verifica che nessun task huey né endpoint API invii una segnalazione.
+8. Zero violazioni rilevate da axe-core (tramite pa11y-ci) sulle pagine pubbliche, più la verifica manuale da tastiera e con screen reader di ogni modello di pagina prima di F1 (PUB-R08).
+10. La dashboard senza cache risponde in meno di 2 s su 50.000 pratiche (PUB-R04).
+11. Ogni pagina e la risposta a `/start` riportano il link al sorgente con il commit in esecuzione (PUB-R10).
+9. In fase F0 nessun messaggio arriva a canali non di test.
+
+## 10. Librerie
+
+| bisogno | libreria |
+|---|---|
+| pagine, auth, admin, ruoli | Django |
+| API, OpenAPI | django-ninja |
+| tabelle paginate e filtri | django-tables2, django-filter |
+| feed Atom | `django.contrib.syndication` |
+| grafici | Chart.js, serviti in locale (`collectstatic`), versione fissata nel lock |
+| interazioni leggere | htmx [da verificare] |
+| job periodici (riepiloghi, esportazioni) | huey (SqliteHuey, `@periodic_task`) |
+| Telegram | python-telegram-bot con `[rate-limiter]` (`AIORateLimiter`) |
+| validazione di `pubblico_json` | pydantic (`extra="forbid"`) |
+| accessibilità in CI | pa11y-ci con runner axe-core |
+| tema | Bootstrap Italia |
+
+## Revisione
+
+**0.2 (1/12/2026).** Accolte tutte le correzioni della revisione, con questi adattamenti:
+- Catena hash: tabella `log_pubblico` per campagna, catena sulle foglie; sale e contenuto spostati in `contenuto_pubblico`, l'unica tabella da cui si cancella (solo con `pubblicazione.ritirata`), perché i trigger su `evento` vietano qualunque UPDATE. Tolta la frase «ridotto a».
+- SCH-R03 (motivo generico «slot settimanale non disponibile» nel log pubblico, per non rivelare richieste private): la correzione riguarda la sezione 04, non questo file; da applicare lì o da decidere con Fabio.
+- Nessuna correzione scartata come infondata. Restano [da verificare]: limiti della Bot API, computo esatto di decorrenza (CAD) e sospensione per controinteressati, regime di riuso dei documenti degli enti, tempi di conservazione, quota WCAG coperta dai test automatici.
+
+
+### 0.3 (1/12/2026) — allineamento fra sezioni
+
+Nomi delle tabelle al singolare (convenzione di 01 § 1): `evento` (non più ridefinita qui), `contenuto_pubblico`, `iscrizione_notifica`, `collegamento_telegram`, `consegna_notifica`, `cursore`, `elemento_revisione`; segnalazioni ANAC con doppia approvazione (03 WF-R40) invece di un solo `approvato_da`; ruolo `operatore` con ambito campagna al posto di `operatore_campagna`; Chart.js come unica libreria dei grafici; indicatori da `statistica_campagna` (10 § 8). La coda `bozze_legali` resta senza azioni di massa, tranne il riesame in blocco su template già approvato (03 WF-R09, proposta D-05).

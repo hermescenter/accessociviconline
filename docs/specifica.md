@@ -5,7 +5,9 @@ title: Specifica funzionale
 
 # Specifica funzionale
 
-**Versione 0.1 (1/12/2026), per revisione collaborativa.**
+**Versione 0.2 (1/12/2026), per revisione collaborativa.**
+
+> **Specifica tecnica dettagliata:** questa pagina descrive *cosa* fa la piattaforma. Il *come* (schema SQLite, stati, PEC, scheduler, LLM, API, sicurezza, architettura, MVP e decisioni aperte) è nella [specifica tecnica](spec/index.md), sezioni 01-10. Dove le due dicono cose diverse, la specifica tecnica è più recente e va segnalata la differenza.
 
 ## 1. Scopo
 
@@ -110,7 +112,7 @@ Prodotti: **open data** (CSV/JSON, CC BY) e **dashboard** della mappatura (quant
 |---|---|
 | linguaggio | **Python** (deciso) |
 | base dati | **SQLite autocontenuto** (deciso): un file per istanza, modalità WAL, nessun server di database; backup = copia del file + archivio |
-| backend e API | Python (FastAPI o simile), OpenAPI 3.1 |
+| backend e API | Python (FastAPI o simile), OpenAPI 3.1. Proposta della specifica tecnica: Django + django-ninja + huey [decisione di Fabio D-02] |
 | code e scheduler | tabelle di coda nello stesso SQLite, un processo worker; nessun servizio esterno obbligatorio |
 | PEC | IMAP/SMTP del gestore; parser della busta (`daticert.xml`) e verifica S/MIME |
 | PDF | template HTML → PDF (WeasyPrint), firma digitale opzionale (PAdES) |
@@ -158,3 +160,8 @@ La segnalazione ad ANAC è l'ultimo passo del workflow (§ 4.2) e **non parte ma
 - sicurezza: documenti d'identità cifrati a riposo, mai pubblici; segreti delle caselle PEC fuori dal database;
 - scala: 50.000 pratiche per campagna, 500 invii/giorno, risposte elaborate entro 1 ora;
 - accessibilità delle pagine pubbliche (WCAG 2.1 AA).
+
+## Registro delle revisioni
+
+- **0.2 (1/12/2026).** Aggiunto il rimando alla [specifica tecnica](spec/index.md). Lo stack proposto nella specifica tecnica è Django + django-ninja + huey al posto di «FastAPI o simile» del § 10 [decisione di Fabio D-02]. Nessun contenuto della 0.1 è stato tolto.
+- **0.1 (1/12/2026).** Prima stesura.
