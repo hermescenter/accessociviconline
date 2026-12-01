@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""URL. Per M1 solo l'endpoint pubblico di salute (09 OBS-R02); le API ninja arrivano con M2."""
+"""URL: salute (09 OBS-R02) e API REST django-ninja (07, M4) su /api/v1/."""
 from django.db import connection
 from django.http import HttpResponse
 from django.urls import path
@@ -15,4 +15,6 @@ def salute(request):
     return HttpResponse("ok", content_type="text/plain")
 
 
-urlpatterns = [path("salute", salute)]
+from aco.api.rest import api  # noqa: E402
+
+urlpatterns = [path("salute", salute), path("api/v1/", api.urls)]

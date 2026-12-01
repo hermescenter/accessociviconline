@@ -1,0 +1,367 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""API REST con django-ninja (07 § 4): pubblica in sola lettura e privata con token Bearer.
+
+OpenAPI su /api/v1/openapi.json, documentazione su /api/v1/docs. Non esiste alcun «invio immediato»:
+invia solo lo scheduler (04). L'approvazione di una campagna si fa solo da sessione web o CLI locale:
+con un token risponde 403 (07 § 4.2, API-R22).
+"""
+from datetime import datetime
+from typing import Any
+
+from django.http import HttpRequest
+from ninja import NinjaAPI, Query, Router, Schema, Status
+from ninja.errors import HttpError
+from ninja.pagination import LimitOffsetPagination, paginate
+from ninja.security import HttpBearer
+
+from aco.api import letture as L
+from aco.api import token as tok
+
+
+class Mappata:
+    """Queryset pigro serializzato solo sulla pagina richiesta (riuso della paginazione di ninja)."""
+
+    def __init__(self, qs, fn):
+        self.qs, self.fn = qs, fn
+
+    def count(self):
+        return self.qs.count()
+
+    def __len__(self):
+        return self.count()
+
+    def __getitem__(self, s):
+        return [self.fn(x) for x in self.qs[s]]
+
+
+class Pagina(LimitOffsetPagination):
+    class Input(Schema):
+        limit: int = 50
+        offset: int = 0
+
+    def paginate_queryset(self, queryset, pagination: Input, **params):
+        pagination.limit = max(1, min(pagination.limit, 500))
+        return super().paginate_queryset(queryset, pagination, **params)
+
+
+class Token(HttpBearer):
+    def __call__(self, request: HttpRequest):
+        for k in ("token", "access_token", "api_key"):
+            if request.GET.get(k, "").startswith("aco_"):
+                tok.revoca_se_esposto(request.GET[k])
+                raise HttpError(400, "token nella query string: revocato (API-R19)")
+        return super().__call__(request)
+
+    def authenticate(self, request, token):
+        t = tok.verifica(token)
+        if t is not None:
+            request.utente = t.utente
+        return t
+
+
+api = NinjaAPI(title="Accesso Civico Online", version="1", urls_namespace="api_v1",
+               description="API pubblica (sola lettura) e privata (token). Esempi in docs/api.md.")
+
+
+@api.exception_handler(L.NonTrovato)
+def _non_trovato(request, exc):
+    return api.create_response(request, {"detail": "non trovato"}, status=404)
+
+
+def _cache(response):
+    response["Cache-Control"] = "public, max-age=300"  # API-R10
+
+
+# ---------------------------------------------------------------- pubblica (07 § 4.1)
+
+pub = Router(tags=["pubblica"])
+
+
+@pub.get("/campagne", response=list[dict])
+@paginate(Pagina)
+def campagne_pubbliche(request):
+    return Mappata(L.campagne_pubbliche(), L.campagna)
+
+
+@pub.get("/campagne/{codice}", response=dict)
+def campagna_pubblica(request, codice: str):
+    return L.campagna(L.campagna_pubblica(codice))
+
+
+@pub.get("/campagne/{codice}/pratiche", response=list[dict])
+@paginate(Pagina)
+def pratiche_pubbliche(request, codice: str, stato: str | None = None, esito: str | None = None,
+                       ente: str | None = None):
+    return Mappata(L.pratiche_pubbliche(codice, stato=stato, esito=esito, ente=ente), L.pratica_pubblica)
+
+
+@pub.get("/campagne/{codice}/eventi", response=list[dict])
+@paginate(Pagina)
+def eventi_pubblici(request, codice: str, dopo: int = 0):
+    return Mappata(L.eventi_pubblici(codice, dopo), L.evento)
+
+
+@pub.get("/campagne/{codice}/statistiche", response=dict)
+def statistiche_pubbliche(request, codice: str):
+    return L.statistiche(codice)
+
+
+@pub.get("/pratiche/{codice}", response=dict)
+def pratica_pubblica(request, codice: str):
+    return L.pratica_pubblica(L.pratica_pubblica_per_codice(codice))
+
+
+@pub.get("/enti", response=list[dict])
+@paginate(Pagina)
+def cerca_enti(request, testo: str = "", categoria: str | None = None, regione: str | None = None):
+    return Mappata(L.cerca_enti(testo, categoria=categoria, regione=regione), L.ente)
+
+
+@pub.get("/enti/{codice_ipa}", response=dict)
+def ente(request, codice_ipa: str):
+    return L.ente(L.ente_per_codice(codice_ipa))
+
+
+@pub.get("/registro", response=list[dict])
+@paginate(Pagina)
+def registro_pubblico(request, dopo: int = 0):
+    """Registro pubblico: tutti gli eventi pubblici dell'istanza (campagne pubbliche), append-only."""
+    from aco.core.models import Evento
+
+    return Mappata(Evento.objects.filter(pubblico=True, id__gt=dopo).order_by("id"), L.evento)
+
+
+# ---------------------------------------------------------------- privata (07 § 4.2)
+
+priv = Router(tags=["privata"], auth=Token())
+
+
+class CampagnaIn(Schema):
+    codice: str
+    titolo: str
+    pubblica: bool = False
+    tipo: str = "generalizzato"
+    richiedente: int | None = None
+    casella: str | None = None
+    limiti: dict[str, Any] | None = None
+    descrizione: str | None = None
+    ident_esterno: str | None = None
+
+
+class EntiIn(Schema):
+    righe: list[dict[str, Any]] = []
+    variabili_comuni: dict[str, Any] | None = None
+    categoria: str | None = None
+    regione: str | None = None
+    codici: list[str] | None = None
+
+
+class NotaIn(Schema):
+    nota: str | None = None
+    motivo: str | None = None
+
+
+class ClassificaIn(Schema):
+    messaggio_id: int
+    sha256_input: str
+    classificazione: dict[str, Any]
+    modello_dichiarato: str | None = None
+
+
+class DecisioneIn(Schema):
+    tipo: str | None = None  # vuoto = conferma la proposta
+    motivi_diniego: list[str] | None = None
+
+
+def _corpo(request, schema):
+    """Corpo JSON facoltativo."""
+    if request.body and request.content_type == "application/json":
+        try:
+            return schema.model_validate_json(request.body)
+        except ValueError as e:
+            raise HttpError(422, str(e)) from e
+    return schema()
+
+
+def _servizi():
+    from aco.campagne import servizi
+
+    return servizi
+
+
+def _err(e):
+    raise HttpError(409, str(e)) from e
+
+
+@priv.get("/campagne", response=list[dict])
+@paginate(Pagina)
+def campagne(request):
+    return Mappata(L.campagne_private(request.utente), lambda c: L.campagna(c, privata=True))
+
+
+@priv.post("/campagne", response={201: dict})
+def crea_campagna(request, dati: CampagnaIn):
+    from aco.pratiche.models import CasellaPec, Richiedente
+
+    S = _servizi()
+    u = request.utente
+    rich = Richiedente.objects.filter(utente=u, **({"id": dati.richiedente} if dati.richiedente else {})).first()
+    if rich is None:
+        raise HttpError(422, "richiedente non trovato fra i propri")
+    cas = CasellaPec.objects.filter(richiedente=rich)
+    if dati.casella:
+        cas = cas.filter(indirizzo__iexact=dati.casella) if "@" in dati.casella else cas.filter(id=int(dati.casella))
+    cas = cas.first()
+    if cas is None:
+        raise HttpError(422, "casella PEC non trovata fra quelle del richiedente")
+    try:
+        c = S.crea(utente=u, codice=dati.codice, titolo=dati.titolo, richiedente=rich, casella=cas,
+                   pubblica=dati.pubblica, tipo=dati.tipo, limiti=dati.limiti, descrizione=dati.descrizione,
+                   ident_esterno=dati.ident_esterno, attore=f"token:{request.auth.prefisso}")
+    except S.CampagnaNonAmmessa as e:
+        raise HttpError(422, str(e)) from e
+    except Exception as e:
+        if "UNIQUE" in str(e) or "CHECK" in str(e):
+            raise HttpError(409, f"codice non valido o già usato: {dati.codice}") from e
+        raise
+    return Status(201, L.campagna(c, privata=True))
+
+
+@priv.get("/campagne/{codice}", response=dict)
+def campagna(request, codice: str):
+    return L.campagna(L.campagna_privata(request.utente, codice), privata=True)
+
+
+@priv.post("/campagne/{codice}/enti", response=dict)
+def carica_enti(request, codice: str):
+    """Corpo JSON (``EntiIn``) o CSV (``Content-Type: text/csv``); righe dello stesso ente accorpate (API-R13)."""
+    S = _servizi()
+    c = L.campagna_privata(request.utente, codice)
+    if request.content_type == "text/csv":
+        righe, comuni = S.righe_da_csv(request.body.decode("utf-8")), None
+    else:
+        dati = _corpo(request, EntiIn)
+        righe, comuni = list(dati.righe), dati.variabili_comuni
+        if dati.categoria or dati.regione or dati.codici:
+            righe += S.righe_da_filtri(categoria=dati.categoria, regione=dati.regione, codici=dati.codici)
+    if len(righe) > 50_000:
+        raise HttpError(413, "massimo 50.000 righe")
+    try:
+        return S.carica_righe(c, righe, variabili_comuni=comuni, attore=f"token:{request.auth.prefisso}")
+    except S.CampagnaNonAmmessa as e:
+        _err(e)
+
+
+@priv.post("/campagne/{codice}/prova", response=dict)
+def prova(request, codice: str):
+    S = _servizi()
+    try:
+        r = S.prova_a_secco(L.campagna_privata(request.utente, codice), attore=f"token:{request.auth.prefisso}")
+    except S.CampagnaNonAmmessa as e:
+        _err(e)
+    return {k: v for k, v in r.items() if k != "pratiche"} | {"esempi": r["pratiche"][:5]}
+
+
+@priv.post("/campagne/{codice}/approvazione", response=dict)
+def approvazione(request, codice: str):
+    L.campagna_privata(request.utente, codice)
+    raise HttpError(403, "l'approvazione si fa solo da sessione web o CLI locale (07 § 4.2, API-R22)")
+
+
+@priv.post("/campagne/{codice}/attivazione", response=dict)
+def attivazione(request, codice: str):
+    """Corpo facoltativo ``{"nota": ...}``: obbligatorio per riprendere una campagna sospesa (SCH-R42)."""
+    S = _servizi()
+    dati = _corpo(request, NotaIn)
+    try:
+        c = S.avvia(L.campagna_privata(request.utente, codice), attore=f"token:{request.auth.prefisso}",
+                    nota=dati.nota)
+    except S.CampagnaNonAmmessa as e:
+        _err(e)
+    return L.campagna(c, privata=True)
+
+
+@priv.post("/campagne/{codice}/sospensione", response=dict)
+def sospensione(request, codice: str):
+    S = _servizi()
+    dati = _corpo(request, NotaIn)
+    try:
+        c = S.sospendi(L.campagna_privata(request.utente, codice), dati.motivo or "sospensione manuale",
+                       attore=f"token:{request.auth.prefisso}")
+    except S.CampagnaNonAmmessa as e:
+        _err(e)
+    return L.campagna(c, privata=True)
+
+
+@priv.get("/campagne/{codice}/statistiche", response=dict)
+def statistiche(request, codice: str):
+    return L.statistiche(codice, privata_utente=request.utente)
+
+
+@priv.get("/pratiche", response=list[dict])
+@paginate(Pagina)
+def pratiche(request, campagna: str | None = None, stato: str | None = None,
+             aggiornate_dopo: datetime | None = None):
+    return Mappata(L.pratiche_private(request.utente, campagna=campagna, stato=stato, aggiornate_dopo=aggiornate_dopo),
+                   L.pratica_privata)
+
+
+@priv.get("/pratiche/{codice}", response=dict)
+def pratica(request, codice: str):
+    return L.pratica_privata(L.pratica_privata_per_codice(request.utente, codice))
+
+
+@priv.get("/pratiche/{codice}/messaggi", response=list[dict])
+def messaggi(request, codice: str):
+    return [L.messaggio(m) for m in L.messaggi_pratica(request.utente, codice)]
+
+
+@priv.get("/eventi", response=list[dict])
+@paginate(Pagina)
+def eventi(request, dopo: int = 0):
+    return Mappata(L.eventi_privati(request.utente, dopo), L.evento)
+
+
+@priv.get("/revisioni", response=list[dict])
+@paginate(Pagina)
+def revisioni(request, tipo: str | None = None):
+    return Mappata(L.revisioni(request.utente, tipo), L.revisione)
+
+
+@priv.post("/revisioni/{rid}/decisione", response=dict)
+def decisione(request, rid: int, dati: DecisioneIn):
+    """Conferma o correzione di una interpretazione (05 LLM-R42). Gli altri tipi di revisione: dalla web."""
+    from aco.risposte import interpreta
+
+    r = L.revisioni(request.utente).filter(id=rid).first()
+    if r is None:
+        raise L.NonTrovato(rid)
+    if r.tipo != "interpretazione" or r.messaggio_id is None:
+        raise HttpError(403, f"revisione di tipo {r.tipo}: decisione solo da sessione web")
+    correzione = {k: v for k, v in {"tipo": dati.tipo, "motivi_diniego": dati.motivi_diniego}.items() if v is not None}
+    try:
+        i = interpreta.conferma(r.messaggio, request.utente, dati=correzione or None)
+    except ValueError as e:
+        raise HttpError(422, str(e)) from e
+    return {"interpretazione_id": i.id, "tipo": i.tipo, "pratica": L.pratica_privata(r.messaggio.pratica)}
+
+
+@priv.get("/classificazioni/coda", response=list[dict])
+def coda_classificazioni(request, campagna: str | None = None, limite: int = 20):
+    from aco.risposte import registro
+
+    return registro.coda(request.utente, f"token:{request.auth.prefisso}", campagna=campagna, limite=limite)
+
+
+@priv.post("/classificazioni", response=dict)
+def classifica(request, dati: ClassificaIn):
+    from aco.risposte import registro
+
+    return registro.classifica_esterna(request.utente, f"token:{request.auth.prefisso}", dati.messaggio_id,
+                                       dati.sha256_input, dati.classificazione, dati.modello_dichiarato)
+
+
+api.add_router("/pub", pub)
+api.add_router("", priv)
+
+__all__ = ["api", "Query"]

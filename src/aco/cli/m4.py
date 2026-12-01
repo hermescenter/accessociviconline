@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Comandi di M4: «aco campagna», «aco token», «aco risposte», «aco mcp». Colla fra argparse e i servizi.
+
+La CLI locale è la persona davanti al computer: può approvare (come la sessione web, 07 § 4.2).
+"""
+import json
+import sys
+from pathlib import Path
+
+COMANDI = {"campagna", "token", "risposte", "mcp"}
+
+
+def _stampa(x):
+    print(json.dumps(x, ensure_ascii=False, indent=2, default=str))
+
+
+def aggiungi_parser(sub):
+    c = sub.add_parser("campagna", help="campagne (spec 04)")
+    c.add_argument("--utente", help="email dell'utente (predefinito: l'unico utente locale)")
+    cs = c.add_subparsers(dest="azione", required=True)
+    x = cs.add_parser("crea", help="crea una campagna in bozza")
+    x.add_argument("codice")
+    x.add_argument("titolo")
+    x.add_argument("--casella", required=True, help="id o indirizzo della casella PEC")
+    x.add_argument("--pubblica", action="store_true")
+    x.add_argument("--semplice", action="store_true", help="accesso civico semplice")
+    x.add_argument("--limiti", help='JSON, solo più restrittivi: {"invii_giorno_campagna": 100}')
+    x = cs.add_parser("carica", help="carica l'elenco enti da CSV o da filtri IndicePA")
+    x.add_argument("codice")
+    x.add_argument("--csv", help="file CSV (codice_ipa + colonne: documenti, cig, periodo, finalita...)")
+    x.add_argument("--categoria")
+    x.add_argument("--regione")
+    x.add_argument("--documento", action="append", default=[], help="documento comune a tutte le righe (max 5)")
+    x.add_argument("--periodo")
+    x.add_argument("--finalita")
+    for nome, aiuto in (("prova", "prova a secco: calendario previsto, nessun invio"),
+                        ("approva", "approva dopo la prova a secco (proprietario)"),
+                        ("mostra", "stato e numeri della campagna")):
+        cs.add_parser(nome, help=aiuto).add_argument("codice")
+    x = cs.add_parser("avvia", help="approvata → in_invio, o ripresa di una sospesa (con --nota)")
+    x.add_argument("codice")
+    x.add_argument("--nota")
+    x = cs.add_parser("sospendi", help="ferma i nuovi invii")
+    x.add_argument("codice")
+    x.add_argument("--motivo", default="sospensione manuale")
+    x = cs.add_parser("giro", help="un giro dello scheduler (normalmente il job campagne_giro)")
+    x.add_argument("--fuori-finestra", action="store_true", help="ignora la finestra 9-12 (solo prove locali)")
+
+    t = sub.add_parser("token", help="token API (07 § 5.1)")
+    t.add_argument("--utente")
+    ts = t.add_subparsers(dest="azione", required=True)
+    x = ts.add_parser("crea", help="emette un token: si mostra una volta sola")
+    x.add_argument("nome")
+    x.add_argument("--giorni", type=int, default=90)
+    ts.add_parser("elenco")
+    ts.add_parser("revoca").add_argument("prefisso")
+
+    r = sub.add_parser("risposte", help="interpretazione delle risposte (spec 05)")
+    r.add_argument("--utente")
+    rs = r.add_subparsers(dest="azione", required=True)
+    rs.add_parser("interpreta", help="regole (+ LLM se attivo) sui messaggi da classificare")
+    rs.add_parser("coda", help="revisioni aperte")
+    x = rs.add_parser("conferma", help="conferma o corregge la proposta di un messaggio")
+    x.add_argument("messaggio", type=int)
+    x.add_argument("--tipo", help="correzione del tipo (05 § 3)")
+    x.add_argument("--motivo", action="append", help="motivo di diniego (05 § 3), ripetibile")
+
+    m = sub.add_parser("mcp", help="server MCP su stdio per gli assistenti (spec 13)")
+    m.add_argument("--utente")
+    m.add_argument("--pubblico", action="store_true", help="solo profilo pubblico")
+
+
+def _utente(email):
+    from aco.core.models import Utente
+
+    q = Utente.objects.filter(attivo=True)
+    if email:
+        q = q.filter(email__iexact=email)
+    elif q.count() > 1:
+        raise SystemExit("più utenti: indica --utente")
+    u = q.first()
+    if u is None:
+        raise SystemExit("utente non trovato")
+    return u
+
+
+def esegui(args) -> int:
+    if args.comando == "mcp":
+        from django.conf import settings
+
+        from aco import mcp
+
+        if not settings.CONF.mcp_abilitato:
+            raise SystemExit("MCP disattivato in configurazione (mcp_abilitato = false)")
+        mcp.avvia_stdio(None if args.pubblico else _utente(args.utente))
+        return 0
+    if args.comando == "token":
+        return _token(args)
+    if args.comando == "risposte":
+        return _risposte(args)
+    return _campagna(args)
+
+
+def _token(args) -> int:
+    from aco.api import token
+    from aco.pratiche.models import ApiToken
+
+    u = _utente(args.utente)
+    if args.azione == "crea":
+        chiaro = token.crea(u, args.nome, giorni=args.giorni)
+        print(chiaro)
+        print("Conservalo ora: non verrà più mostrato.", file=sys.stderr)
+    elif args.azione == "elenco":
+        _stampa(list(ApiToken.objects.filter(utente=u).values("prefisso", "nome", "scade_il", "revocato_il",
+                                                              "ultimo_uso_il")))
+    else:
+        t = ApiToken.objects.filter(utente=u, prefisso=args.prefisso).first()
+        if t is None:
+            raise SystemExit("token non trovato")
+        token.revoca(t, "revoca manuale", attore=f"utente:{u.id}")
+        print(f"{t.prefisso}: revocato")
+    return 0
+
+
+def _risposte(args) -> int:
+    from aco.api import letture
+    from aco.pratiche.models import MessaggioPec
+    from aco.risposte import interpreta
+
+    if args.azione == "interpreta":
+        _stampa(interpreta.interpreta_tutti())
+        return 0
+    u = _utente(args.utente)
+    if args.azione == "coda":
+        _stampa([letture.revisione(r) for r in letture.revisioni(u)])
+        return 0
+    m = MessaggioPec.objects.filter(id=args.messaggio, direzione="entrata").first()
+    if m is None:
+        raise SystemExit("messaggio non trovato")
+    dati = {k: v for k, v in {"tipo": args.tipo, "motivi_diniego": args.motivo}.items() if v}
+    i = interpreta.conferma(m, u, dati=dati or None)
+    m.pratica.refresh_from_db()
+    print(f"{m.pratica.codice}: {i.tipo} → {m.pratica.stato}")
+    return 0
+
+
+def _campagna(args) -> int:
+    from aco.api import letture
+    from aco.campagne import servizi as S
+    from aco.cli.comandi import _casella
+
+    if args.azione == "giro":
+        _stampa(S.giro(forza_finestra=args.fuori_finestra))
+        return 0
+    u = _utente(args.utente)
+    attore = f"utente:{u.id}"
+    try:
+        if args.azione == "crea":
+            cas = _casella(args.casella)
+            c = S.crea(utente=u, codice=args.codice, titolo=args.titolo, richiedente=cas.richiedente, casella=cas,
+                       pubblica=args.pubblica, tipo="semplice" if args.semplice else "generalizzato",
+                       limiti=json.loads(args.limiti) if args.limiti else None, attore=attore)
+            print(f"{c.codice}: {c.stato}")
+            return 0
+        c = letture.campagna_privata(u, args.codice)
+        if args.azione == "carica":
+            righe = S.righe_da_csv(Path(args.csv).read_text(encoding="utf-8")) if args.csv else []
+            if args.categoria or args.regione:
+                righe += S.righe_da_filtri(categoria=args.categoria, regione=args.regione)
+            comuni = {k: v for k, v in {"documenti": args.documento, "periodo": args.periodo,
+                                        "finalita": args.finalita}.items() if v}
+            r = S.carica_righe(c, righe, variabili_comuni=comuni, attore=attore)
+            _stampa({**r, "enti": len(r["enti"])})
+        elif args.azione == "prova":
+            r = S.prova_a_secco(c, attore=attore)
+            _stampa({k: r[k] for k in ("esito", "errori", "righe_ok", "prima_data", "ultima_data", "collo_dominio",
+                                       "rapporto_sha256")} | {"scartate": len(r["scartate"])})
+            return 0 if r["esito"] == "ok" else 1
+        elif args.azione == "approva":
+            S.approva(c, u, mezzo="cli")
+            print(f"{c.codice}: approvata")
+        elif args.azione == "avvia":
+            c = S.avvia(c, attore=attore, nota=args.nota)
+            print(f"{c.codice}: {c.stato}")
+        elif args.azione == "sospendi":
+            c = S.sospendi(c, args.motivo, attore=attore)
+            print(f"{c.codice}: {c.stato}")
+        else:
+            _stampa(letture.campagna(c, privata=True) | letture.statistiche(c.codice, privata_utente=u))
+    except (S.CampagnaNonAmmessa, PermissionError, letture.NonTrovato) as e:
+        print(f"Errore: {e}")
+        return 1
+    return 0

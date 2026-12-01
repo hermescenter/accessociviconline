@@ -15,7 +15,8 @@ from huey.contrib.djhuey import db_periodic_task
 
 log = logging.getLogger(__name__)
 
-LAVORI = ("indicepa_settimanale", "pec_invia", "pec_leggi", "pec_anomalie", "scadenze", "pec_minimizza")
+LAVORI = ("indicepa_settimanale", "pec_invia", "pec_leggi", "pec_anomalie", "scadenze", "pec_minimizza",
+          "campagne_giro", "campagne_controlli", "risposte_interpreta")
 
 
 def _config_lavori() -> dict:
@@ -95,3 +96,30 @@ def scadenze():
 @db_periodic_task(crontab(minute="23"))  # 02 PEC-R23b: agisce solo se cancella_posta_estranea è attiva
 def pec_minimizza():
     return esegui_pec("pec_minimizza")
+
+
+@db_periodic_task(crontab(minute="*/5"))
+def campagne_giro():
+    """04 SCH-R01/R02: mette in coda le pratiche delle campagne in invio, nella finestra 9-12."""
+    if attivo("campagne_giro"):
+        from aco.campagne import servizi
+
+        return servizi.giro()
+
+
+@db_periodic_task(crontab(minute="*/15"))
+def campagne_controlli():
+    """04 SCH-R40: sospensione per dinieghi di irragionevolezza > 2 %."""
+    if attivo("campagne_controlli"):
+        from aco.campagne import servizi
+
+        return servizi.controlla_tutte()
+
+
+@db_periodic_task(crontab(minute="*/15"))
+def risposte_interpreta():
+    """05: regole, LLM se attivo (spento di default), coda di revisione."""
+    if attivo("risposte_interpreta"):
+        from aco.risposte import interpreta
+
+        return interpreta.interpreta_tutti()
