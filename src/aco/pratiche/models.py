@@ -148,6 +148,8 @@ class CasellaPec(models.Model):
     motivo_sospensione = models.TextField(null=True, blank=True)
     ultimo_imap_uid = models.IntegerField(null=True, blank=True)
     ultimo_imap_uidvalidity = models.IntegerField(null=True, blank=True)
+    ultima_lettura_imap_il = models.DateTimeField(null=True, blank=True)
+    pause_consecutive = models.IntegerField(default=0)
     verificata_il = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -344,7 +346,7 @@ _MESSAGGIOPEC_TIPI = ["richiesta", "sollecito", "riesame", "istanza_potere_sosti
                       "segnalazione_anac", "risposta_ente", "posta_ordinaria", "non_riconosciuto"]
 _MESSAGGIOPEC_STATI_PEC = ["in_coda", "inviato", "accettato", "non_accettato", "consegnato",
                            "preavviso_mancata_consegna", "mancata_consegna", "virus", "senza_ricevuta_24h",
-                           "ricevuto"]
+                           "ricevuto", "errore_invio"]
 _MESSAGGIOPEC_FIRME = ["valida", "non_valida", "assente", "non_verificata"]
 
 
@@ -369,6 +371,12 @@ class MessaggioPec(models.Model):
     inviato_il = models.DateTimeField(null=True, blank=True)
     ricevuto_il = models.DateTimeField(null=True, blank=True)
     imap_uid = models.IntegerField(null=True, blank=True)
+    # dialogo SMTP (02 § 5); smtp_iniziato_il senza smtp_esito = invio in corso o interrotto
+    smtp_iniziato_il = models.DateTimeField(null=True, blank=True)
+    smtp_tentativi = models.IntegerField(default=0)
+    smtp_esito = models.TextField(null=True, blank=True)
+    prossimo_tentativo_il = models.DateTimeField(null=True, blank=True)
+    richiede_revisione = models.BooleanField(default=False)
 
     class Meta:
         db_table = "messaggio_pec"

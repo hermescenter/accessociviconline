@@ -230,6 +230,8 @@ CREATE TABLE casella_pec (
   motivo_sospensione TEXT CHECK (motivo_sospensione IN ('credenziali','errori_smtp','limite_fornitore','manuale')),
   ultimo_imap_uid INTEGER,          -- per riprendere la lettura (UIDVALIDITY in ultimo_imap_uidvalidity)
   ultimo_imap_uidvalidity INTEGER,
+  ultima_lettura_imap_il TEXT,      -- ultima lettura IMAP riuscita: misura le 24 h di PEC-R08
+  pause_consecutive INTEGER NOT NULL DEFAULT 0,   -- pause per limite del fornitore senza invii riusciti (02 PEC-R18c-e)
   verificata_il  TEXT
 );
 ```
@@ -459,11 +461,18 @@ CREATE TABLE messaggio_pec (
   postacert_blob TEXT REFERENCES blob(sha256),  -- entrata PEC: postacert.eml estratto
   stato_pec TEXT NOT NULL CHECK (stato_pec IN (
     'in_coda','inviato','accettato','non_accettato','consegnato','preavviso_mancata_consegna',
-    'mancata_consegna','virus','senza_ricevuta_24h','ricevuto')),
+    'mancata_consegna','virus','senza_ricevuta_24h','ricevuto','errore_invio')),
   firma_gestore TEXT CHECK (firma_gestore IN ('valida','non_valida','assente','non_verificata')),
   inviato_il   TEXT,
   ricevuto_il  TEXT,
   imap_uid     INTEGER,
+  -- uscita, dialogo SMTP (02 § 5): smtp_iniziato_il valorizzato e smtp_esito NULL = invio in corso
+  -- o interrotto da un riavvio (PEC-R19: mai reinviato in automatico)
+  smtp_iniziato_il TEXT,               -- inizio dell'ultimo tentativo; conta per i limiti della casella (02 PEC-R05)
+  smtp_tentativi INTEGER NOT NULL DEFAULT 0,
+  smtp_esito   TEXT,                   -- risposta del server all'ultimo tentativo, troncata a 500 caratteri
+  prossimo_tentativo_il TEXT,          -- dopo un 4xx (02 PEC-R18)
+  richiede_revisione INTEGER NOT NULL DEFAULT 0 CHECK (richiede_revisione IN (0,1)),
   CHECK (direzione = 'uscita' AND message_id IS NOT NULL OR direzione = 'entrata' AND chiave_entrata IS NOT NULL),
   UNIQUE (casella_id, direzione, message_id),
   UNIQUE (casella_id, chiave_entrata)
