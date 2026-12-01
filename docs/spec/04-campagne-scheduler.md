@@ -1,6 +1,6 @@
 ---
 title: "Specifica tecnica 04: campagne e scheduler"
-description: "Come si carica una campagna, la prova a secco, il calendario di invio, il limite di 1 richiesta a settimana per ente su tutta la piattaforma, rampe, sospensioni automatiche, priorità, idempotenza e ripartenza."
+description: "Come si carica una campagna, la prova a secco, il calendario di invio, il limite di 1 richiesta ogni N giorni per ente su tutta la piattaforma, rampe, sospensioni automatiche, priorità, idempotenza e ripartenza."
 ---
 
 # 04 — Campagne e scheduler
@@ -15,13 +15,13 @@ Prefisso dei requisiti: **CAM-** (campagne), **SCH-** (scheduler), **LIM-** (lim
 |---|---|
 | **Campagna** | stessa richiesta (template) a molti enti. Ha `slug` e `ident` stabili (ripresi da froide, MIT), visibilità pubblica/privata, limiti, calendario. |
 | **Pratica** | una richiesta verso un ente dentro una campagna (o singola, fuori campagna). |
-| **Invio** | un messaggio PEC che *apre* una pratica. Conta nel limite settimanale. |
-| **Seguito** | sollecito, riesame, risposta a chiarimento, istanza al potere sostitutivo della stessa pratica. **Non** conta nel limite settimanale (politica di invio), ma rispetta orario e limite per dominio. |
-| **Slot** | la riserva di un invio verso un ente: (ente, PEC normalizzata, settimana ISO, messaggio). |
+| **Invio** | un messaggio PEC che *apre* una pratica. Conta nel limite per ente (1 ogni N giorni). |
+| **Seguito** | sollecito, riesame, risposta a chiarimento, istanza al potere sostitutivo della stessa pratica. **Non** conta nel limite per ente (1 ogni N giorni); settimanale (politica di invio), ma rispetta orario e limite per dominio. |
+| **Slot** | la riserva di un invio verso un ente: (ente, PEC normalizzata, giorno di invio, messaggio); un ente ha al massimo uno slot ogni N giorni. |
 | **Settimana** | 7 giorni di calendario, come dice la politica di invio. |
 | **Giorno valido** | lun-ven, non festivo nazionale, non prefestivo, fuori dal 5-25 agosto. Fuso `Europe/Rome`. |
 
-> Regola normativa (politica di invio, riga 12: «al massimo 1 a settimana (7 giorni di calendario)»): fra due invii allo stesso ente passano **almeno 7 giorni** (LIM-02b). Lo slot per settimana ISO resta come vincolo DB **in più**: da solo permetterebbe due invii a 4 giorni di distanza (venerdì, poi martedì), quindi non basta.
+> Regola unica (decisione di Fabio D-01, 1/12/2026): **al massimo 1 richiesta ogni N giorni per ente**, con N = `giorni_fra_richieste_per_ente` (predefinito 7). Serve a non dare noia all'ente. La vecchia doppia regola (settimana ISO + 7 giorni) è tolta: con N = 7 la sola distanza in giorni copre già il caso venerdì-martedì.
 
 ## 2. Caricamento della campagna
 
@@ -58,7 +58,7 @@ r_lazio,"{""cig"": [""Z1234567AB"", ""Z7654321BA""], ""anno"": 2024}"
 
 **CAM-R05.** I limiti di campagna possono solo essere **più restrittivi** dei default di istanza. Una campagna pubblica con un limite più largo è rifiutata al caricamento. In istanza privata l'amministratore può cambiare i default; la pagina pubblica mostra sempre i **limiti effettivi** di ogni campagna.
 
-**CAM-R06.** Stati della campagna: `bozza → provata → approvata → attiva ⇄ sospesa → conclusa` (più `annullata` da qualunque stato prima di `conclusa`). Solo `attiva` produce invii. Il passaggio `provata → approvata` richiede **una** di queste: (a) sessione web autenticata di un utente con ruolo operatore; (b) token **personale** (non di servizio) di un utente con ruolo `approva`. L'evento registra utente e mezzo. Un token di servizio riceve **403**.
+**CAM-R06.** Stati della campagna: `bozza → provata → approvata → attiva ⇄ sospesa → conclusa` (più `annullata` da qualunque stato prima di `conclusa`). Solo `attiva` produce invii. Il passaggio `provata → approvata` richiede **una** di queste: (a) sessione web autenticata di un utente con ruolo proprietario della campagna; (b) token **personale** (non di servizio) di un utente con ruolo `approva`. L'evento registra utente e mezzo. Un token di servizio riceve **403**.
 
 **CAM-R07.** Dopo il caricamento il template e i parametri sono **congelati**: si salva lo sha256 del template renderizzato per ogni pratica. Cambiare il template crea una nuova versione della campagna, valida solo per le pratiche non ancora inviate.
 
@@ -68,7 +68,7 @@ r_lazio,"{""cig"": [""Z1234567AB"", ""Z7654321BA""], ""anno"": 2024}"
 1. risolve gli enti e le PEC (CAM-R02);
 2. renderizza testo e PDF di ogni pratica (Jinja2 + fpdf2, 11 § 2), salvandone sha256;
 3. esegue lo scheduler in modalità simulata (§ 4-6) e produce il **calendario previsto**: per ogni ente la data di invio stimata, tenendo conto degli slot già occupati da altre campagne;
-4. produce un rapporto: righe scartate e motivo, enti che slittano per il limite settimanale, durata stimata della campagna, carico per dominio PEC con il **collo di bottiglia per dominio** (dominio più carico, giorni necessari a LIM-05), primi 5 PDF di esempio.
+4. produce un rapporto: righe scartate e motivo, enti che slittano per il limite per ente, durata stimata della campagna, carico per dominio PEC con il **collo di bottiglia per dominio** (dominio più carico, giorni necessari a LIM-05), primi 5 PDF di esempio.
 
 **CAM-R11.** La prova non scrive nella tabella `slot_invio` né in `invii`. Scrive solo in `prove_campagna` (rapporto JSON + data). Ripeterla è innocuo.
 
@@ -86,8 +86,7 @@ Tutti i limiti numerici stanno in una tabella di configurazione dell'istanza (`l
 
 | id | limite | default | dove si applica |
 |---|---|---|---|
-| **LIM-01** | invii per ente destinatario per settimana ISO, tutta la piattaforma | **1** | vincolo DB (LIM-R01), insieme a LIM-02b: vale la più restrittiva (01 LIM-R02, D-01) |
-| **LIM-02b** | distanza minima fra due invii allo stesso ente (regola normativa) | **7 giorni** | trigger `trg_slot_7_giorni` (01 § 6) e controllo nella stessa transazione dello slot (LIM-R01) |
+| **LIM-01** | `giorni_fra_richieste_per_ente`: al massimo 1 richiesta ogni N giorni allo stesso ente, tutta la piattaforma. *Serve a non dare noia all'ente.* | **7** | trigger `trg_slot_n_giorni` (01 § 6) e controllo nella stessa transazione dello slot (LIM-R01); una campagna può solo aumentarlo |
 | LIM-03 | richieste aperte per ente, per campagna | 1 | vincolo DB |
 | LIM-04 | documenti per richiesta | ≤ 5 | validazione al caricamento |
 | LIM-05 | invii+seguiti al giorno verso lo stesso dominio PEC destinatario | ≤ 3 [da verificare: vedi LIM-R07] | scheduler |
@@ -98,16 +97,16 @@ Tutti i limiti numerici stanno in una tabella di configurazione dell'istanza (`l
 | LIM-10 | invii al giorno per casella PEC mittente | configurabile per casella, es. 200 [da verificare per gestore] | scheduler |
 
 **LIM-R01.** Il limite si garantisce in due modi, entrambi obbligatori:
-- **database** (solo LIM-01, settimana ISO): `UNIQUE(ente_id, settimana_iso)` e `UNIQUE(pec_norm, settimana_iso)`;
-- **trigger e codice** (LIM-02b, 7 giorni): il trigger `trg_slot_7_giorni` di 01 rifiuta due slot a meno di 7 giorni; in più il controllo si ripete nella **stessa** transazione `BEGIN IMMEDIATE` che inserisce lo slot: `SELECT max(giorno)` degli slot dell'ente *o* della stessa PEC; se < 7 giorni → slitta; altrimenti `INSERT`.
+- **database**: il trigger `trg_slot_n_giorni` di 01 rifiuta due slot dello stesso ente o della stessa PEC a meno di N giorni;
+- **codice**: il controllo si ripete nella **stessa** transazione `BEGIN IMMEDIATE` che inserisce lo slot: `SELECT max(giorno)` degli slot dell'ente *o* della stessa PEC; se < N giorni → slitta alla prima data utile; altrimenti `INSERT`.
 
-Lo schema di `slot_invio` è **uno solo**, in [01 § 6](01-dominio-dati.md#6-vincolo-cardine-1-richiesta-a-settimana-per-ente): chiavi `UNIQUE(ente_id, settimana_iso)` e `UNIQUE(pec_norm, settimana_iso)`, trigger dei 7 giorni, nessuna `DELETE`, stati `prenotato | usato | non_partito | fallito_consegna`.
-Lo slot è legato al **messaggio**, non alla pratica: dopo una mancata consegna la pratica torna `in_coda` con un nuovo messaggio (spec 03, T08) e riceve un nuovo slot, non prima di 7 giorni.
+Lo schema di `slot_invio` è **uno solo**, in [01 § 6](01-dominio-dati.md#6-vincolo-cardine-al-massimo-1-richiesta-ogni-n-giorni-per-ente): trigger degli N giorni, nessuna `DELETE`, stati `prenotato | usato | non_partito | fallito_consegna`.
+Lo slot è legato al **messaggio**, non alla pratica: dopo una mancata consegna la pratica torna `in_coda` con un nuovo messaggio (spec 03, T08) e riceve un nuovo slot, non prima di N giorni.
 
-Transazione con Django: il backend SQLite apre transazioni DEFERRED. Si imposta in `DATABASES['default']['OPTIONS']` `"transaction_mode": "IMMEDIATE"` (Django ≥ 5.1, note di rilascio 5.1 [da verificare sul testo]; vedi 09 § 1) e `"init_command": "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;"`. In alternativa, `BEGIN IMMEDIATE` a mano su una connessione dedicata. Un `IntegrityError` o un controllo dei 7 giorni fallito → la pratica slitta (SCH-R02.4).
+Transazione con Django: il backend SQLite apre transazioni DEFERRED. Si imposta in `DATABASES['default']['OPTIONS']` `"transaction_mode": "IMMEDIATE"` (Django ≥ 5.1, note di rilascio 5.1 [da verificare sul testo]; vedi 09 § 1) e `"init_command": "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;"`. In alternativa, `BEGIN IMMEDIATE` a mano su una connessione dedicata. Un `IntegrityError` (`LIMITE_PER_ENTE`) o un controllo degli N giorni fallito → la pratica slitta (SCH-R02.4).
 
 **LIM-R02.** Due casi distinti:
-- **`non_accettazione`** (errore SMTP o ricevuta di non accettazione del gestore mittente, virus compreso): la PEC non è partita → slot marcato `non_partito`, **consumato** come gli altri (01 LIM-R03; mai `DELETE`). Se Fabio decide che non deve contare, cambia l'indice e non il codice [D-07];
+- **`non_accettazione`** (errore SMTP o ricevuta di non accettazione del gestore mittente, virus compreso): la PEC non è partita → slot marcato `non_partito`, **consumato** come gli altri (01 LIM-R03; mai `DELETE`; decisione di Fabio D-07);
 - **`mancata_consegna`** (la PEC è partita ma non è arrivata): slot **consumato** (`fallito_consegna`), nuovo tentativo non prima di 7 giorni.
 
 In entrambi i casi la pratica va in `errore_invio` (03 T06), non in coda: il nuovo tentativo parte da T08.
@@ -135,7 +134,7 @@ L'elenco dei domini condivisi è una tabella di configurazione con la fonte di o
 
 **SCH-R20.** Ogni campagna parte con una rampa sul LIM-06: settimana 1 → 50/giorno, settimana 2 → 200/giorno, dalla settimana 3 → 500/giorno (o il limite di campagna se più basso). Le settimane contano dal primo giorno con almeno un invio, non dalla data di inizio.
 
-**SCH-R21.** Il passo successivo della rampa scatta solo se nella settimana precedente: nessuna sospensione automatica, anomalie PEC < 5 %, almeno l'80 % delle PEC inviate ha ricevuta di consegna. Altrimenti si resta al passo corrente e l'operatore riceve un avviso.
+**SCH-R21.** Il passo successivo della rampa scatta solo se nella settimana precedente: nessuna sospensione automatica, anomalie PEC < 5 %, almeno l'80 % delle PEC inviate ha ricevuta di consegna. Altrimenti si resta al passo corrente e il proprietario della campagna riceve un avviso.
 
 **SCH-R22.** Dopo una sospensione la campagna riparte dal passo **precedente** a quello in cui era (minimo 50).
 
@@ -149,7 +148,7 @@ L'elenco dei domini condivisi è una tabella di configurazione con la fonte di o
 1. legge le campagne `attive`, ordinate per priorità (§ 7);
 2. per ogni campagna calcola il budget residuo di oggi: `min(rampa, limite campagna) − invii di oggi`;
 3. prende le pratiche `in_coda` con `prossimo_tentativo <= ora`, in ordine stabile (`priorita desc, id asc`);
-4. per ognuna: controlla LIM-05, LIM-08, LIM-10, LIM-02b; prova a riservare lo slot (LIM-R01); se riesce, accoda il task huey `invia_pec(pratica_id)` e marca la pratica `in_invio`; se no, imposta `prossimo_tentativo` al lunedì 9:00 della settimana dopo (o al prossimo giorno valido) e registra il motivo;
+4. per ognuna: controlla LIM-05, LIM-08, LIM-10, LIM-01; prova a riservare lo slot (LIM-R01); se riesce, accoda il task huey `invia_pec(pratica_id)` e marca la pratica `in_invio`; se no, imposta `prossimo_tentativo` al primo giorno valido dopo N giorni dall'ultimo slot e registra il motivo;
 5. distribuisce gli invii nella finestra: non più di `ceil(budget / 36)` ogni 5 minuti (36 giri in 3 ore), per evitare raffiche alle 9:00.
 
 **SCH-R03.** Un ente che slitta **non** blocca gli altri: si passa al successivo. Il motivo dello slittamento è visibile nella dashboard e, per campagne pubbliche, nel log pubblico («slittato alla settimana 2027-W03: ente già contattato questa settimana»; senza dire da quale campagna se privata).
@@ -169,9 +168,9 @@ L'elenco dei domini condivisi è una tabella di configurazione con la fonte di o
 4. campagne per `priorita` decrescente; a parità, quella con meno invii nella settimana (equità round-robin);
 5. dentro la campagna: `priorita` della pratica, poi `id`.
 
-**SCH-R31.** Contesa sullo stesso ente: se due campagne vogliono lo stesso ente nella stessa settimana vince quella servita prima secondo SCH-R30; l'altra slitta. Per evitare che una campagna enorme blocchi per mesi un ente, una pratica slittata **3 volte** guadagna +10 di priorità per ogni ulteriore slittamento (massimo 100). Il +10 non basta se le concorrenti sono già a 100: c'è quindi un **tetto all'età**: dopo **5 settimane valide** di attesa per lo stesso ente, vale FIFO assoluto per ente (vince la pratica che aspetta da più tempo, a prescindere dalla priorità; solleciti esclusi).
+**SCH-R31.** Contesa sullo stesso ente: se due campagne vogliono lo stesso ente entro gli stessi N giorni vince quella servita prima secondo SCH-R30; l'altra slitta. Per evitare che una campagna enorme blocchi per mesi un ente, una pratica slittata **3 volte** guadagna +10 di priorità per ogni ulteriore slittamento (massimo 100). Il +10 non basta se le concorrenti sono già a 100: c'è quindi un **tetto all'età**: dopo **5 settimane valide** di attesa per lo stesso ente, vale FIFO assoluto per ente (vince la pratica che aspetta da più tempo, a prescindere dalla priorità; solleciti esclusi).
 
-**SCH-R32.** La priorità di campagna la cambia solo un operatore; da API privata è accettata solo nell'intervallo 0-70 (le priorità alte restano decisione umana).
+**SCH-R32.** La priorità di campagna la cambia solo il proprietario della campagna o un amministratore; da API privata è accettata solo nell'intervallo 0-70 (le priorità alte restano decisione umana).
 
 ## 8. Sospensioni automatiche
 
@@ -180,9 +179,9 @@ L'elenco dei domini condivisi è una tabella di configurazione con la fonte di o
 - dinieghi motivati da «irragionevolezza» o carico eccessivo > **2 %** delle risposte classificate (sui 30 giorni mobili, almeno 50 risposte; sotto 50: 2 dinieghi del genere). La classificazione viene dall'LLM, ma se la confidenza è bassa la risposta conta solo dopo conferma umana;
 - la casella PEC mittente restituisce errori di autenticazione o quota per 3 giri consecutivi (sospende **tutte** le campagne su quella casella).
 
-**SCH-R41.** Effetti della sospensione: nessun nuovo invio; i task `invia_pec` già accodati ma non partiti vengono annullati (non hanno slot: lo slot si prenota solo subito prima dell'SMTP, 01 LIM-R01); i **seguiti continuano** (le scadenze di legge non si fermano). Notifica all'operatore via **Telegram personale e notifica in app** (non per email: la casella PEC campagne non si usa per notifiche; un'email da SMTP non PEC è decisione da chiedere a Fabio) e, per le campagne pubbliche, riga nel log pubblico con il motivo e le cifre.
+**SCH-R41.** Effetti della sospensione: nessun nuovo invio; i task `invia_pec` già accodati ma non partiti vengono annullati (non hanno slot: lo slot si prenota solo subito prima dell'SMTP, 01 LIM-R01); i **seguiti continuano** (le scadenze di legge non si fermano). Notifica al proprietario della campagna via **Telegram personale e notifica in app** (non per email: la casella PEC campagne non si usa per notifiche; un'email da SMTP non PEC è decisione da chiedere a Fabio) e, per le campagne pubbliche, riga nel log pubblico con il motivo e le cifre.
 
-**SCH-R42.** La ripresa è **solo manuale** (operatore), con una nota obbligatoria. Mai ripresa automatica.
+**SCH-R42.** La ripresa è **solo manuale** (proprietario della campagna o amministratore), con una nota obbligatoria. Mai ripresa automatica.
 
 **SCH-R43.** Sospensione globale («freno d'emergenza»): un flag d'istanza `invii_bloccati` ferma tutti gli invii nuovi e i seguiti non urgenti. Comando `manage.py freno on|off`.
 
@@ -214,23 +213,23 @@ La finestra di accettazione è un parametro per casella (default 30 minuti, [da 
 - pratiche `in_invio` con Message-ID → si applica SCH-R51 passi 2-4 (si leggono prima le ricevute via IMAP);
 - slot `riservato` da più di 2 ore senza pratica `in_invio`/`inviata` → liberati, con log.
 
-**SCH-R62.** Fermo lungo (es. server spento 3 giorni): lo scheduler **non recupera** gli invii persi concentrandoli; riparte dal budget del giorno corrente. I seguiti scaduti durante il fermo vengono mostrati all'operatore come «in ritardo per fermo» e inviati al primo giro valido.
+**SCH-R62.** Fermo lungo (es. server spento 3 giorni): lo scheduler **non recupera** gli invii persi concentrandoli; riparte dal budget del giorno corrente. I seguiti scaduti durante il fermo vengono mostrati al proprietario della campagna come «in ritardo per fermo» e inviati al primo giro valido.
 
-**SCH-R63.** Ripristino da backup (Litestream/snapshot): dopo il ripristino lo scheduler parte con `invii_bloccati = on` finché un operatore non ha riconciliato le ricevute IMAP con il DB (comando `manage.py riconcilia_pec --dal <data>`), per non reinviare PEC già partite dopo l'ultimo backup.
+**SCH-R63.** Ripristino da backup (Litestream/snapshot): dopo il ripristino lo scheduler parte con `invii_bloccati = on` finché un amministratore non ha riconciliato le ricevute IMAP con il DB (comando `manage.py riconcilia_pec --dal <data>`), per non reinviare PEC già partite dopo l'ultimo backup.
 
 ## 11. Casi limite
 
 | caso | comportamento atteso |
 |---|---|
-| Stesso ente in due campagne attive, stessa settimana | la prima per priorità prende lo slot, l'altra slitta alla settimana dopo (SCH-R31) |
+| Stesso ente in due campagne attive, entro N giorni | la prima per priorità prende lo slot, l'altra slitta di N giorni (SCH-R31) |
 | Ente cambia PEC su IndicePA fra caricamento e invio | si usa la PEC aggiornata al momento dell'invio; il cambio è registrato nella pratica |
 | Ente soppresso dopo il caricamento | pratica `chiusa` con esito `annullata_ente_cessato`, nessuno slot consumato |
 | Mancata consegna | slot `fallito_consegna`; nuovo messaggio con nuovo slot non prima di 7 giorni, solo dopo verifica della PEC (mappatura/IndicePA) |
 | Non accettazione (anche per virus) | slot liberato (LIM-R02) |
-| Invio venerdì, ente libero martedì (settimana ISO nuova) | non si invia: mancano 7 giorni (LIM-02b); primo giorno valido dal venerdì successivo |
+| Invio venerdì, nuovo tentativo martedì (N = 7) | non si invia: mancano 7 giorni (LIM-01); primo giorno valido dal venerdì successivo |
 | Campagna con 23.000 enti e limite 500/giorno | con la rampa (SCH-R20): settimana 1 = 250, settimana 2 = 1.000, poi 2.500/settimana → circa 11 settimane (circa 54 giorni validi), di più con festivi, prefestivi, 5-25 agosto e LIM-05; la prova a secco lo mostra |
 | Budget del giorno esaurito alle 10:30 | i giri successivi non inviano nuovi, solo seguiti |
-| 24/12 è lunedì | nessun invio (vigilia di festivo); la settimana resta disponibile per gli altri giorni |
+| 24/12 è lunedì | nessun invio (vigilia di festivo); lo slot resta disponibile per gli altri giorni |
 | Settimana di Ferragosto (5-25 agosto) | nessun invio; seguiti approvati con scadenza vicina sì [da confermare con Fabio]; sollecito spostato come da SCH-R05 |
 | Seguito e invio nuovo allo stesso dominio, LIM-05 già a 3 | il seguito urgente passa avanti; l'invio nuovo slitta al giorno dopo |
 | Due worker huey prendono la stessa pratica | il secondo trova lo stato non `in_invio` o lo slot già preso ed esce (SCH-R51.1) |
@@ -254,8 +253,8 @@ Codice nostro: il ciclo di SCH-R02, la riconciliazione di SCH-R61, i controlli d
 
 ## 13. Criteri di accettazione
 
-1. **Test di concorrenza**: (a) 8 thread provano a riservare lo stesso ente nella stessa settimana ISO → esattamente 1 riesce; (b) 8 thread provano a riservare lo stesso ente a 4 giorni da un invio della settimana ISO precedente → nessuno riesce; (c) due enti con la stessa PEC → 1 solo slot.
-2. Due campagne con 100 enti in comune: dopo 4 settimane simulate (orologio finto, `freezegun` o `time-machine`), nessun ente ha più di 1 invio per settimana ISO.
+1. **Test di concorrenza**: (a) 8 thread provano a riservare lo stesso ente nello stesso giorno → esattamente 1 riesce; (b) 8 thread provano a riservare lo stesso ente a 4 giorni da un invio precedente (N = 7) → nessuno riesce; (c) due enti con la stessa PEC → 1 solo slot; (d) con N = 14 un tentativo a 10 giorni è rifiutato.
+2. Due campagne con 100 enti in comune: dopo 4 settimane simulate (orologio finto, `freezegun` o `time-machine`), nessun ente ha due invii a meno di N giorni.
 3. Una campagna pubblica con `invii_giorno_campagna: 1000` viene rifiutata al caricamento.
 4. Prova a secco su 1.000 enti: nessuna riga in `slot_invio` né in `invii`; rapporto con date previste e motivi di slittamento.
 5. Rampa: in un test simulato la campagna invia al massimo 50/giorno nella prima settimana, 200 nella seconda, 500 dalla terza; con orologio finto e ricevute iniettate che portano le anomalie al 6 % degli invii con esito noto nelle ultime 24 h, la campagna è `sospesa` entro 15 minuti (orologio finto) e non riparte da sola.
@@ -276,7 +275,7 @@ Codice nostro: il ciclo di SCH-R02, la riconciliazione di SCH-R61, i controlli d
 Scartato o corretto rispetto alla revisione:
 - calcolo «23.000 enti»: la revisione indicava circa 51 giorni lavorativi; rifatto il conto: 5 + 5 + 21.750/500 = 43,5 → circa 54 giorni validi (circa 11 settimane). Si riporta 54;
 - «togliere il potere sostitutivo» : non tolto, marcato [da verificare] (spetta all'analisi legale decidere);
-- l'email all'operatore non è eliminata come opzione: resta decisione da chiedere a Fabio;
+- l'email al proprietario della campagna non è eliminata come opzione: resta decisione da chiedere a Fabio;
 - i «festivi» della politica: non si aggiungono le domeniche a `holidays.Italy()`, perché i giorni validi sono già solo lun-ven.
 
 
@@ -290,3 +289,9 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 
 - **SCH-R70.** In modalità locale lo scheduler gira nel processo unico (12 LOC-R30); le esecuzioni periodiche perse a computer spento non si recuperano una per una ma con il giro di recupero di 12 LOC-R33. Il limite di 1 richiesta a settimana per ente vale anche in locale (12 § 9): un'istanza locale non sa degli invii di altre istanze, quindi il vincolo è per istanza [proposta per Fabio: controllo facoltativo su un registro comune].
 - **SCH-R71.** Avviare, approvare o sospendere una campagna non si fa via MCP (13 § 5, MCP-R19); la prova a secco in sola lettura sì.
+
+**Ruoli (decisione E del 1/12/2026).** Esistono solo `utente` e `amministratore` (01 § 2, 07 § 5.2). Dove questa sezione nomina `operatore` si legge **proprietario della campagna** (chi l'ha creata) o, fuori dalle campagne, il titolare della pratica; dove nomina `revisore_legale` si legge **proprietario della campagna** (approvazione di template, riesami e segnalazione ANAC).
+
+**Allineamento 1/12/2026 (sera).** Limite per ente con un solo parametro `giorni_fra_richieste_per_ente` (predefinito 7, D-01); slot `non_partito` consumato (D-07); riesame in blocco per le mancate risposte (D-05). Fonte unica: 01 § 6.
+
+**Revisione 1/12/2026 (D, E — ruoli).** Slot senza settimana ISO (parametro unico N giorni, D-01); `operatore` sostituito da proprietario della campagna / amministratore.

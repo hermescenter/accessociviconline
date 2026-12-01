@@ -5,7 +5,7 @@ description: "Fotografia della firma autografa nel profilo del richiedente: cari
 
 # 14. Firma autografa in immagine
 
-**Versione 0.2 (1/12/2026), bozza rivista (vedi § 8 «Revisione»).** Attua la decisione di Fabio del 1/12/2026 (n. 5): nel profilo del richiedente si carica la fotografia della firma autografa, che va apposta nei PDF di richiesta, sollecito, riesame e segnalazione e non è **mai** pubblica. Le tabelle seguono le convenzioni di [01 § 1](01-dominio-dati.md#1-convenzioni). Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio]**.
+**Versione 0.4 (1/12/2026), bozza rivista (vedi § 8 «Revisione»).** Attua la decisione di Fabio del 1/12/2026 (n. 5): nel profilo del richiedente si carica la fotografia della firma autografa, che va apposta nei PDF di richiesta, sollecito, riesame e segnalazione e non è **mai** pubblica. Le tabelle seguono le convenzioni di [01 § 1](01-dominio-dati.md#1-convenzioni). Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio]**.
 
 Collegamenti: profilo e PDF unico in [10](10-profilo-documenti-estensioni.md) (PDF-R03), via valida dell'invio in [02](02-pec.md) (PEC-R08, da allineare a FIR-R17), cifratura a busta (SEC-R06) e cancellazione crittografica (PRIV-R09) in [07](07-api-sicurezza.md), MCP in [07](07-api-sicurezza.md), log pubblico in [08](08-trasparenza-notifiche-ui.md) (LOG-R01).
 
@@ -60,7 +60,7 @@ Conseguenze:
 
 ### 3.4 Conservazione cifrata
 
-- **FIR-R09** La firma confermata si salva in `<cartella-dati>/privato/firme/<id-casuale>.enc` (nome da `secrets.token_hex(16)`, mai un'impronta del contenuto), cifrata **a busta come in 07 SEC-R06**: AES-256-GCM (`cryptography`, `AESGCM`) con chiave casuale per file; la chiave del file è cifrata con la chiave master. `cryptography` è **dipendenza diretta** dell'installazione base. La chiave master è quella dei segreti dell'installazione (07): su desktop dal keyring di sistema tramite `keyring`, con fallback a chiave derivata da passphrase (`hashlib.scrypt`); sul server da variabile d'ambiente.
+- **FIR-R09** La firma confermata (caricata o generata, § 3.9) si salva **nell'archivio** `<cartella-dati>/archivio/blobs/sha256/…`, come ogni file privato (12 LOC-R20, 01 RICH-R21): non esiste una cartella `privato/`. Il file è cifrato **a busta come in 07 SEC-R06**: AES-256-GCM (`cryptography`, `AESGCM`) con chiave casuale per file; la chiave del file è cifrata con la chiave master. Il nome è lo sha256 del **testo cifrato** (che, con chiave casuale, non rivela né permette di confermare il contenuto), mai lo sha256 del PNG in chiaro. `cryptography` è **dipendenza diretta** dell'installazione base. La chiave master viene dal meccanismo unico dei segreti (12 § 6): variabile d'ambiente `ACO_CHIAVE_MASTER` o file `segreti.env` (0600, cifratura facoltativa con passphrase), uguale su server e computer personale; **mai** il portachiavi del sistema.
 - **FIR-R10** Tabella (schema di 01):
 
 | campo | tipo | note |
@@ -68,11 +68,13 @@ Conseguenze:
 | `id` | intero | chiave |
 | `richiedente_id` | FK | proprietario |
 | `hmac_png` | testo | HMAC-SHA256 del PNG con chiave dell'istanza (SEC-R06), mai sha256 del chiaro |
-| `file_cifrato` | testo | percorso relativo nella cartella dati (id casuale) |
+| `file_cifrato` | testo | sha256 del testo cifrato (blob dell'archivio, FIR-R09) |
 | `chiave_cifrata` | blob | chiave AES del file cifrata con la chiave master; nulla dopo la revoca |
 | `nonce` | blob | nonce AES-GCM |
 | `id_chiave_master` | testo | versione della chiave master usata |
 | `colore`, `soglia` | testo, intero | parametri usati |
+| `origine` | testo | `foto`, `generata` o `disegnata` (§ 3.9) |
+| `font`, `seme` | testo, intero | solo per `generata`: font e seme casuale usati, per rigenerare la stessa immagine |
 | `creata_il`, `confermata_il`, `revocata_il` | data-ora | `revocata_il` nullo = attiva |
 
   Al massimo **una firma attiva** per richiedente (indice unico parziale su `revocata_il IS NULL`).
@@ -112,6 +114,39 @@ Conseguenze:
 - **FIR-R24** Revoca senza sostituzione: stessa cancellazione crittografica di FIR-R23; i nuovi invii seguono FIR-R17 come «firma assente». **Limite dichiarato all'utente:** i PDF già inviati contengono la firma e restano nell'archivio sha256 privato append-only (e nei suoi backup) per tutto il periodo di conservazione del trattamento GDPR (07 § 8), come prova dell'istanza; la revoca non li tocca. Un ripristino da backup **precedente** alla revoca riporterebbe la chiave: dopo ogni ripristino si riapplicano le revoche registrate nel registro eventi (FIR-CA11).
 - **FIR-R25** Informativa nel profilo, prima del caricamento: che cos'è una firma semplice, dove viene usata, che può essere riusata in caso di furto della cartella dati, come revocarla.
 
+### 3.9 Generatore di firma «a penna» (decisione di Fabio del 1/12/2026)
+
+Chi non vuole o non può fotografare la firma la può **generare** dal proprio nome, oppure **disegnare** con mouse o dito. La foto (§ 3.1) resta la prima scelta proposta.
+
+- **FIR-R26** Tre modi, nella stessa pagina del profilo e nel passo «firma» di `aco init`: 1) **foto** (§ 3.1-3.3); 2) **genera** dal nome e cognome con un font calligrafico; 3) **disegna** a mano libera. Tutti e tre producono lo stesso PNG trasparente e passano dalla stessa anteprima, conferma, cifratura e revoca (FIR-R07..R12, R23, R24). `origine` registra `foto`, `generata` o `disegnata`.
+- **FIR-R27 Avvertenza legale, sempre visibile prima della conferma** di una firma generata: *«Questa firma è prodotta dal computer: non è una firma autografa in senso stretto. La tua istanza resta valida se la invii dal tuo domicilio digitale iscritto negli elenchi pubblici (INAD o INI-PEC; una PEC qualsiasi non basta) o se alleghi la copia del tuo documento d'identità (art. 65 CAD).»* La regola di invio FIR-R17 **non cambia**: una firma generata o disegnata vale come «firma in immagine», mai come sostituto del documento o del domicilio digitale iscritto (`e_domicilio_digitale = 1`, 02 PEC-R08); la «PEC personale» della decisione B si intende così [da verificare con revisione legale: se la firma generata vada indicata nel PDF, es. «firma riprodotta»; se una firma disegnata col dito sia equiparabile alla foto].
+- **FIR-R28 Font.** Solo font con licenza **SIL Open Font License 1.1** (OFL) o Apache-2.0, inclusi nel pacchetto (cartella `aco/firme/font/`) con il file di licenza accanto a ciascuno e la voce in `NOTICE`. Niente download a runtime (LOC-R90). Elenco iniziale, licenza verificata sul repository `google/fonts` il 1/12/2026 (la cartella `ofl/` o `apache/` dichiara la licenza; il file `METADATA.pb` riporta `license: "OFL"`):
+
+| font | licenza | stile | adatto a una firma |
+|---|---|---|---|
+| Mrs Saint Delafield | OFL | corsivo inclinato e veloce | sì, il più «firma» (predefinito) |
+| Herr Von Muellerhoff | OFL | corsivo sottile, molto inclinato | sì |
+| Allura | OFL | corsivo elegante e leggibile | sì |
+| Great Vibes | OFL | corsivo calligrafico ornato | sì, con nomi brevi |
+| Alex Brush | OFL | pennello corsivo | sì |
+| Sacramento | OFL | monolinea corsivo | sì |
+| Dancing Script | OFL | corsivo informale, molto leggibile | sì, se si vuole leggibilità |
+| Homemade Apple | **Apache-2.0** (cartella `apache/`, non OFL) | scrittura a mano in stampatello-corsivo | sì; compatibile con AGPL-3.0, voce in `NOTICE` |
+| Caveat | OFL | scrittura a mano veloce, poco calligrafica | meglio per note che per firme |
+
+  L'utente sceglie fra 4-6 anteprime già pronte del proprio nome; la scelta e il seme si salvano (`font`, `seme`). [da verificare: copertura dei caratteri accentati italiani e di apostrofi, es. «D'Àlessandro», per ogni font, con un test che rende tutte le lettere di `àèéìòóùÀÈÉÌÒÙ'`; i font senza copertura completa si escludono].
+- **FIR-R29 Resa realistica, solo Pillow, codice nostro ≤ 120 righe [S].** Partendo dal testo reso a 4× la risoluzione finale (poi ridotto con `Image.LANCZOS`, così i bordi sono morbidi come inchiostro):
+  1. **inclinazione** dell'intera firma fra −4° e +2° (`Image.rotate(expand=True, resample=BICUBIC)`);
+  2. **lettere non allineate**: ogni carattere disegnato con `ImageDraw.text` alla posizione di `font.getlength` cumulata, con scarto verticale casuale ±2 % dell'altezza e rotazione ±3°, per spezzare la regolarità tipografica (le legature si perdono: per i font molto legati si disegna la parola intera e si applica solo il passo 3);
+  3. **tremolio del tratto**: deformazione con `Image.transform(..., Image.MESH)` su una griglia 8×4 con spostamenti ±1 px (alla risoluzione finale), per rendere le curve meno perfette;
+  4. **spessore variabile**: maschera dell'inchiostro dilatata con `ImageFilter.MaxFilter(3)` solo in una banda casuale (pressione maggiore), e leggero `GaussianBlur(0.6)` per l'assorbimento della carta;
+  5. **colore**: blu inchiostro (`#1a2b8c`) o nero (`#111111`), con opacità che varia del ±8 % lungo l'asse orizzontale (gradiente), come una penna che scarica;
+  6. **seme** casuale salvato (`random.Random(seme)`): la stessa firma si rigenera identica; «rigenera» ne crea una nuova.
+  Esito: PNG trasparente 600×200 px circa, poi lo stesso controllo di FIR-R06. [S: parametri da tarare a occhio su 20 nomi di prova, esito in `tests/firma/`].
+- **FIR-R30 Anteprima animata nel browser** (solo estetica, il file salvato è quello del server). Con **opentype.js** (MIT) si carica lo stesso font OFL, `font.getPath(testo, x, y, dimensione).toPathData()` produce il tracciato SVG; nel browser `path.getTotalLength()` dà la lunghezza e un'animazione CSS da `stroke-dashoffset: L` a `0` (`stroke-dasharray: L`) disegna il contorno in circa 1,5 s, poi il riempimento appare in dissolvenza. È la tecnica «line drawing» standard in SVG. Limite noto: si anima il **contorno** delle lettere, non il percorso reale della penna (i font non contengono l'ordine dei tratti); per una firma l'effetto è credibile. Con `prefers-reduced-motion` niente animazione. Peso: opentype.js circa 170 kB minificato [da verificare], caricato **solo** nella pagina della firma, servito localmente (niente CDN, LOC-R90).
+- **FIR-R31 Firma disegnata a mano libera**: **signature_pad** (MIT, nessuna dipendenza; versione: vedi § 4) su un `<canvas>`, con curve di Bézier e spessore variabile secondo la velocità; funziona con mouse, dito e penna. Esporta PNG (`toDataURL("image/png")`) che il server tratta come una foto già pulita (FIR-R03, poi FIR-R06). Pulsanti «cancella» e «annulla tratto» (`toData()`/`fromData()`).
+- **FIR-R32** Niente dipendenze nuove sul server (Pillow c'è già); in JS solo le due librerie MIT di FIR-R30 e R31, versioni fissate e copiate in `static/vendor/` con licenza.
+
 ## 4. Librerie (riuso)
 
 | bisogno | libreria | nota |
@@ -122,19 +157,22 @@ Conseguenze:
 | HEIC | pillow-heif | extra opzionale `aco[heic]` [da verificare licenza] |
 | sovrapposizione nei moduli | pypdf | `merge_page` |
 | oscuramento raster | pypdfium2, Pillow, img2pdf | solo coda di oscuramento |
-| chiave su desktop | keyring | fallback scrypt della stdlib |
+| chiave master | nessuna libreria: variabile d'ambiente o `segreti.env` (12 § 6) | cifratura facoltativa con `hashlib.scrypt` + AESGCM; niente `keyring` |
+| generatore di firma (server) | Pillow `ImageFont`, `ImageDraw` | font OFL inclusi nel pacchetto (§ 3.9) |
+| anteprima animata (browser) | opentype.js 2.0.0 (MIT) | solo pagina del profilo; testo → tracciati SVG |
+| firma a mano libera (browser) | signature_pad (MIT, versione 5.x fissata in `static/vendor/` solo se uscita da almeno due settimane: la 5.1.8 è del 27/11/2026, quindi per ora la precedente [da verificare numero]) | mouse, dito, penna |
 | PAdES | pyHanko (MIT) | opzionale, fase 7 |
 | lettura PDF per i test | pypdf | immagini del riquadro per nome |
 
-Codice nostro: soglia di Otsu, pipeline, riquadro nel template, regola FIR-R17. Stima ≤ 300 righe [S].
+Codice nostro: soglia di Otsu, pipeline, riquadro nel template, regola FIR-R17. Più generatore (FIR-R29, ≤ 120 righe), integrazione di opentype.js e animazione (≈ 80 righe JS) e di signature_pad (≈ 40 righe JS). Stima totale ≤ 550 righe [S].
 
 ## 5. Criteri di accettazione
 
 - **FIR-CA01** Dopo il caricamento, `Image.open(...).getexif()` sul PNG decifrato è vuoto.
 - **FIR-CA02** Su 10 foto di prova (carta bianca e a quadretti, luce varia) lo sfondo risulta trasparente all'occhio dopo al massimo un aggiustamento del cursore; esito registrato in `tests/firma/`.
 - **FIR-CA03** `pipx install aco` (o `uv tool install`) senza extra non installa onnxruntime, rembg né opencv.
-- **FIR-CA04** Il file in `privato/firme/` non si apre come immagine; senza chiave la generazione di un PDF firmato fallisce con messaggio chiaro e nessun invio parte.
-- **FIR-CA05** Test di rotte: a) nessuna rotta web, API o strumento MCP restituisce byte il cui HMAC coincide con `hmac_png` o uguali al file cifrato; b) le rotte di download dei PDF inviati servono solo la versione rigenerata di FIR-R20 (verifica: nessuna immagine nel riquadro firma, testo «[oscurato]» presente); c) nessuno strumento MCP apre file sotto `privato/` (test con accesso al filesystem intercettato).
+- **FIR-CA04** Il blob cifrato della firma nell'archivio non si apre come immagine e il suo nome non coincide con lo sha256 del PNG in chiaro; senza chiave la generazione di un PDF firmato fallisce con messaggio chiaro e nessun invio parte.
+- **FIR-CA05** Test di rotte: a) nessuna rotta web, API o strumento MCP restituisce byte il cui HMAC coincide con `hmac_png` o uguali al file cifrato; b) le rotte di download dei PDF inviati servono solo la versione rigenerata di FIR-R20 (verifica: nessuna immagine nel riquadro firma, testo «[oscurato]» presente); c) nessuno strumento MCP apre i blob elencati in `firma_autografa.file_cifrato` o nei documenti d'identità (test con accesso al filesystem intercettato).
 - **FIR-CA06** Il PDF di richiesta, sollecito, riesame e segnalazione contiene l'immagine della firma, riconosciuta **per nome della risorsa** (fpdf2 la registra con un nome noto) o per posizione nel riquadro, non con la conta di `page.images` (un PNG trasparente diventa immagine più maschera SMask); la versione pubblica non contiene quella risorsa e nessuna occorrenza di nome, codice fiscale o numero del documento.
 - **FIR-CA07** Le quattro righe della tabella FIR-R17 sono coperte da test; la quarta restituisce `via_non_valida`.
 - **FIR-CA08** Con PAdES attiva, la verifica pyHanko del PDF risulta integra e l'immagine della firma è dentro l'area coperta.
@@ -146,6 +184,7 @@ Codice nostro: soglia di Otsu, pipeline, riquadro nel template, regola FIR-R17. 
 
 - [decisione di Fabio] Firma in immagine obbligatoria anche con domicilio digitale, o solo consigliata? Proposta: consigliata.
 - [decisione di Fabio] Colore dell'inchiostro predefinito: nero o blu. Proposta: blu (si distingue dal testo stampato).
+- [decisione di Fabio] Firma generata: indicarla nel PDF come «firma riprodotta»? Proposta: no nel riquadro (sarebbe brutto), sì nell'evento `firma_apposta` (`origine`), in attesa della revisione legale (FIR-R27).
 
 ## 7. Fonti
 
@@ -161,11 +200,22 @@ Codice nostro: soglia di Otsu, pipeline, riquadro nel template, regola FIR-R17. 
 - fpdf2 pyproject: <https://github.com/py-pdf/fpdf2/blob/master/pyproject.toml>
 - pyHanko: <https://github.com/MatthiasValvekens/pyHanko>
 - rembg (scartata): <https://github.com/danielgatis/rembg>
+- Licenze dei font, repository Google Fonts (cartelle `ofl/` e `apache/`, file `METADATA.pb`, verificati il 1/12/2026): <https://github.com/google/fonts/tree/main/ofl/mrssaintdelafield>, <https://github.com/google/fonts/tree/main/ofl/herrvonmuellerhoff>, <https://github.com/google/fonts/tree/main/ofl/allura>, <https://github.com/google/fonts/tree/main/ofl/greatvibes>, <https://github.com/google/fonts/tree/main/ofl/alexbrush>, <https://github.com/google/fonts/tree/main/ofl/sacramento>, <https://github.com/google/fonts/tree/main/ofl/dancingscript>, <https://github.com/google/fonts/tree/main/ofl/caveat>, <https://github.com/google/fonts/tree/main/apache/homemadeapple>
+- SIL Open Font License 1.1: <https://openfontlicense.org/>
+- Pillow `ImageFont`, `ImageDraw`, `Image.transform` (MESH): <https://pillow.readthedocs.io/en/stable/reference/ImageFont.html>, <https://pillow.readthedocs.io/en/stable/reference/ImageDraw.html>, <https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.transform>
+- opentype.js (MIT, 2.0.0 su npm il 1/12/2026), `Font.getPath` e `Path.toPathData`: <https://github.com/opentypejs/opentype.js>
+- Animazione del tratto SVG con `stroke-dasharray`/`stroke-dashoffset` e `getTotalLength()`: <https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stroke-dashoffset>, <https://developer.mozilla.org/en-US/docs/Web/API/SVGGeometryElement/getTotalLength>
+- signature_pad (MIT; 5.1.8 pubblicata su npm il 27/11/2026, troppo recente: si fissa la precedente [da verificare]): <https://github.com/szimek/signature_pad>
 
 ## 8. Revisione
 
-Revisione del 1/12/2026 (v0.2), 14 osservazioni:
+Revisione del 1/12/2026 (v0.2), 14 osservazioni (la revisione della v0.3 è nel registro, voce 0.4):
 
 - **Accolte:** cifratura AES-256-GCM a busta al posto di Fernet (D-03, SEC-R06); `hmac_png` al posto di `sha256_png`, nome file casuale, `firma_apposta` evento privato; revoca con cancellazione crittografica (PRIV-R09), limite dichiarato sui PDF già inviati e criterio sul ripristino (FIR-CA11); FIR-R17 dichiarata prevalente su 02 PEC-R08 ed estesa alla segnalazione; prerequisiti su 01, 02, 09 annotati nell'introduzione (non modificati qui); comando unificato in `aco`; cryptography dipendenza diretta; prassi sulla «sottoscrizione» in immagine marcata [da verificare]; art. 20 c. 1-bis riformulato; HEIC con extra `pillow-heif` o messaggio «esporta in JPEG»; numero su rembg sostituito con stima marcata; meccanismo overlay fpdf2 + `merge_page`; test per nome risorsa; test su rotte di download e MCP; catena pypdfium2 → Pillow → img2pdf/fpdf2 con perdita del testo.
 - **Accolta in parte:** l'osservazione 8 chiedeva di togliere i [da verificare] su art. 5 c. 3 d.lgs. 33/2013 e art. 38 c. 3 DPR 445/2000. La verifica su Normattiva non è stata fatta in questa revisione, quindi i [da verificare] restano: toglierli senza verifica violerebbe la regola sulle affermazioni.
 - **Scartate:** nessuna.
+
+## 9. Registro delle revisioni
+
+- **0.4 (1/12/2026).** Intestazione allineata; FIR-R27: domicilio digitale iscritto, non PEC qualsiasi [da verificare con revisione legale]; stima del codice aggiornata; signature_pad: niente 5.1.8 (meno di due settimane); 02 PEC-R08 allineata a FIR-R17 (prerequisito a).
+- **0.3 (1/12/2026).** Decisioni di Fabio del 1/12/2026: § 3.9 generatore di firma «a penna» (FIR-R26..R32: font OFL verificati, resa con Pillow, anteprima animata con opentype.js, firma a mano libera con signature_pad, avvertenza legale); FIR-R09 senza `keyring` (decisione C) e con la firma nell'archivio cifrato con nome = sha256 del cifrato, allineata a 12 LOC-R20 e 01 RICH-R21 (decisione F: tolta l'incoerenza con `privato/firme/`); FIR-CA04, CA05 aggiornati; colonne `origine`, `font`, `seme` in FIR-R10 (da riportare in 01 `firma_autografa`).

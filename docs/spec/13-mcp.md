@@ -42,7 +42,7 @@ L'SDK supporta stdio, Streamable HTTP e SSE (README dell'SDK).
 
 La specifica MCP (Authorization, 2025-06-18) prevede OAuth 2.1 con il server MCP come *resource server* e i metadati RFC 9728 (<https://www.rfc-editor.org/rfc/rfc9728>) [da verificare sul testo]: <https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization>. Non costruiamo un server OAuth nostro: riusiamo i token di 07.
 
-- **MCP-R10** **stdio**: nessun token. L'attore è l'utente locale indicato in configurazione (`mcp.utente_locale`), con i **suoi** ruoli di 01, mai superiori a `utente` + `operatore` (come i token, API-R22). In modalità locale (12 LOC-R31) l'unico utente è il proprietario, che amministra tutto: **via MCP il proprietario è declassato a `operatore`** (con `utente`). Un ruolo `revisore_legale` o `amministratore` **non** vale via MCP.
+- **MCP-R10** **stdio**: nessun token. L'attore è l'utente locale indicato in configurazione (`mcp.utente_locale`), con il **suo** ruolo di 01, mai superiore a `utente` (come i token, API-R22): agisce solo sulle campagne che possiede e sulle pratiche di cui è titolare. In modalità locale (12 LOC-R31) l'unica persona è anche `amministratore`, ma **via MCP vale come `utente`**: il ruolo `amministratore` **non** vale mai via MCP.
 - **MCP-R11** **HTTP pubblico** (`/mcp/pub`): nessuna autenticazione; solo strumenti in lettura su dati già pubblici (§ 6.1). Limite di frequenza come API-R11 (60 chiamate/minuto per IP, regola IP di API-R29).
 - **MCP-R12** **HTTP privato** (`/mcp`): `Authorization: Bearer` con gli **stessi token** di API-R16..R21 (formato, hash, scadenza, revoca, tempo costante). Il validatore di token dell'SDK (`TokenVerifier`/`AuthSettings` [da verificare i nomi nella versione fissata]) chiama la stessa funzione di verifica delle API. Token mancante o non valido → 401; token in query string → regola API-R19 (revoca automatica).
 - **MCP-R13** Un token può essere limitato a MCP o alle sole API con un ambito (`ambiti: ["api", "mcp"]`, predefinito entrambi) [proposta per Fabio].
@@ -57,13 +57,14 @@ La specifica MCP, pagina Tools, chiede (traduzione nostra, [da verificare il pas
   1. invio di qualunque PEC (richiesta, sollecito, riesame, invito a pubblicare, riformulazione);
   2. approvazione di campagne, template, riesami (`POST …/approvazione`) e decisioni di revisione (`POST /api/v1/revisioni/{id}/decisione`);
   3. attivazione o riattivazione di una campagna (`approvata → attiva`, `sospesa → attiva`), perché avvia gli invii dello scheduler;
-  4. qualunque passo della **segnalazione ANAC** (creazione, prima o seconda firma, invio);
+  4. qualunque passo della **segnalazione ANAC** (creazione, approvazione, invio);
   5. emissione e revoca di token, gestione utenti, caselle PEC, configurazione LLM, webhook;
   6. caricamento, lettura o cancellazione di firma autografa, documento d'identità, codice fiscale (10);
   7. pubblicazione o ritiro di documenti e approvazione degli oscuramenti.
 - **MCP-R17** `aco/mcp.py` **non importa** i moduli di invio PEC, scheduler, approvazioni, ANAC e segreti. Un test di architettura (es. analisi degli import con `ast`) lo verifica in CI.
-- **MCP-R18** Le uniche scritture ammesse creano **bozze** che restano ferme finché una persona non le approva dall'interfaccia web o dalla CLI: bozza di pratica singola (stato `bozza`, 03) e proposta di classificazione di una risposta (entra nella coda di revisione di 05/08 come proposta, non come decisione). Una bozza creata via MCP porta l'evento `pratica.bozza_creata` con `origine: "mcp"`.
-- **MCP-R19** **Sospensione di una campagna**: è un'azione che ferma gli invii, quindi riduce il rischio. Esporla via MCP all'`operatore` [proposta per Fabio]; nell'MVP **non** si espone.
+- **MCP-R18** Via MCP ci sono solo due scritture, e nessuna invia, approva o cambia stati o scadenze: (1) `crea_bozza_pratica`, che crea una pratica in stato `bozza` (03) ferma finché una persona non la approva dall'interfaccia web o dalla CLI, con evento `pratica.bozza_creata` e `origine: "mcp"`; (2) la classificazione delle risposte, regolata **solo** da MCP-R18b. La decisione A (1/12/2026) parla di «unica scrittura ammessa»: `crea_bozza_pratica` resta come proposta perché non produce effetti senza approvazione umana [proposta per Fabio: toglierla se la decisione va letta alla lettera].
+- **MCP-R18b — Coda di classificazione per le app desktop** (decisione di Fabio del 1/12/2026, 05 § 2.4). Due strumenti: `coda_da_classificare` (lettura) e `classifica_risposta` (scrittura). È l'unica scrittura che registra un risultato (l'altra, MCP-R18, crea solo bozze): la classificazione passa dagli stessi controlli di un fornitore LLM (05 LLM-R24) e i tipi critici vanno **sempre** in revisione umana (05 LLM-R25, R41); prenotazione con scadenza contro le classificazioni doppie (05 LLM-R24b); costi fuori dal budget dell'istanza (05 LLM-R24c). Lo strumento non cambia stati né scadenze: registra la classificazione e, se serve, crea l'elemento di revisione. Permesso: ruolo `utente`, limitato alle campagne che possiede e alle pratiche di cui è titolare (01 § 2). In locale, con Claude Desktop, basta aggiungere `aco mcp` (stdio) nella configurazione dell'app; con app che accettano solo server remoti serve l'endpoint HTTP privato con token (MCP-R12). ChatGPT (developer mode) accetta solo server remoti SSE/Streamable HTTP, quindi non raggiunge un'istanza su `127.0.0.1` [da verificare piani e app desktop]; LM Studio dalla 0.3.17 accetta server locali e remoti (`mcp.json`) [da verificare]; per Grok desktop non c'è prova di supporto MCP [da verificare]. Tutte le altre risorse e strumenti restano in **sola lettura** (fonti: <https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors>, <https://lmstudio.ai/docs/app/mcp>, <https://docs.x.ai/build/features/mcp-servers>).
+- **MCP-R19** **Sospensione di una campagna**: è un'azione che ferma gli invii, quindi riduce il rischio. Esporla via MCP al proprietario della campagna (ruolo `utente`, sulle sole campagne che possiede) [proposta per Fabio]; nell'MVP **non** si espone.
 
 ## 6. Risorse e strumenti
 
@@ -123,7 +124,7 @@ Schema di `cerca_pratiche`:
 
 ### 6.2 Profilo privato (`/mcp` con token, e stdio)
 
-Aggiunge la lettura nel proprio ambito (stesse regole di 07 § 4.2 e 5.2) e le due sole scritture di MCP-R18.
+Aggiunge la lettura nel proprio ambito (stesse regole di 07 § 4.2 e 5.2) e le sole scritture di MCP-R18 e MCP-R18b.
 
 | nome | tipo | equivalente REST | ruolo minimo | ingresso | uscita |
 |---|---|---|---|---|---|
@@ -132,10 +133,12 @@ Aggiunge la lettura nel proprio ambito (stesse regole di 07 § 4.2 e 5.2) e le d
 | `messaggi_pratica` | strumento | `GET /api/v1/pratiche/{codice}/messaggi` | utente | `codice` | messaggi PEC e ricevute: date, tipo, oggetto, sha256, esito consegna; **senza** allegati del richiedente |
 | `testo_documento_ricevuto` | strumento | `GET /api/v1/pratiche/{codice}/documenti/{sha256}/testo` [da aggiungere in 07] | utente | `codice`, `sha256` | testo estratto di un documento **ricevuto dall'ente**; mai documenti inviati dal richiedente |
 | `eventi` | strumento | `GET /api/v1/eventi` | utente | `dopo: int`, `limite?` | flusso eventi |
-| `coda_revisioni` | strumento | `GET /api/v1/revisioni` | operatore | `tipo?` | revisioni in attesa (sola lettura) |
-| `prova_campagna` | strumento | `POST /api/v1/campagne/{slug}/prova` | operatore | `slug` | calendario previsto (04 CAM-R12); `readOnlyHint=false`, nessun invio |
+| `coda_revisioni` | strumento | `GET /api/v1/revisioni` | utente (proprie campagne) | `tipo?` | revisioni in attesa (sola lettura) |
+| `prova_campagna` | strumento | `POST /api/v1/campagne/{slug}/prova` | utente (proprie campagne) | `slug` | calendario previsto (04 CAM-R12); `readOnlyHint=false`, nessun invio |
 | `crea_bozza_pratica` | strumento | [da aggiungere in 07: `POST /api/v1/pratiche` in stato `bozza`] | utente | vedi sotto | `{codice, stato: "bozza", data_prevista, url_approvazione}` |
-| `proponi_classificazione` | strumento | [da aggiungere in 07] | operatore | `codice`, `messaggio_sha256`, `tipo` (valori di 05), `motivazione: str` | `{revisione_id, stato: "in_attesa"}` |
+| `aco://istruzioni/interpreta` | risorsa | [da aggiungere in 07] | utente | — | istruzioni versionate attive (05 § 4) e schema JSON (05 § 3) |
+| `coda_da_classificare` | strumento | `GET /api/v1/classificazioni/coda` [da aggiungere in 07] | utente (proprie campagne e pratiche) | `campagna?`, `limite?` (≤ 20) | messaggi `da_classificare` prenotati per 15 minuti (05 LLM-R24b): id, `sha256_input`, `prenotazione_scade`, testo pseudonimizzato (05 LLM-R70..R72) dentro `contenuto_ente` con l'avviso di MCP-R24, allegati come testo estratto; esclusi i messaggi che devono restare in locale (05 LLM-R24) |
+| `classifica_risposta` | strumento | `POST /api/v1/classificazioni` [da aggiungere in 07] | utente (proprie campagne e pratiche) | `messaggio_id`, `sha256_input`, `classificazione` (JSON dello schema 05 § 3), `modello_dichiarato?` | `{classificazione_id, esito: "automatica" \| "in_revisione", errori?}` |
 
 `crea_bozza_pratica` (`readOnlyHint=false`, `destructiveHint=false`, `idempotentHint=true` con `chiave_idempotenza`):
 
@@ -215,8 +218,8 @@ Non esiste uno strumento adatto; l'assistente può solo indicare la pagina web d
 | CA-8 | Un PDF di prova con istruzioni iniettate, letto con `testo_documento_ricevuto`, arriva dentro `contenuto_ente` con l'avviso | test automatico (MCP-R24) |
 | CA-9 | `aco mcp` in stdio funziona su Windows 11, macOS 14, Ubuntu 24.04 senza aprire porte | test manuale documentato |
 | CA-10 | Con `mcp.abilitato = false` o senza l'extra, `/mcp` e `/mcp/pub` rispondono 404 e il resto funziona | test automatico |
-| CA-11 | Un utente locale con ruolo `revisore_legale` via stdio non ottiene strumenti in più rispetto all'`operatore` | test automatico (MCP-R10) |
-| CA-12 | In modalità locale il proprietario (amministratore, LOC-R31) via stdio ottiene esattamente gli strumenti dell'`operatore` | test automatico (MCP-R10) |
+| CA-11 | Un utente locale via stdio non ottiene strumenti su campagne di cui non è proprietario | test automatico (MCP-R10) |
+| CA-12 | In modalità locale il proprietario (amministratore, LOC-R31) via stdio ottiene esattamente gli strumenti di un `utente` | test automatico (MCP-R10) |
 
 ## 9bis. Funzioni REST non esposte via MCP
 
@@ -269,3 +272,16 @@ Revisione del 1/12/2026 su 14 punti. Accolti tutti, con queste precisazioni:
 - p. 9: scelta l'aggiunta di endpoint `/testo` in 07 (da fare in 07), invece di escludere gli strumenti da CA-3.
 - p. 13: le citazioni della pagina Tools sono rese come parafrasi marcata [da verificare]. La revisione della specifica seguita dall'SDK 2.x non è verificata: il file della versione del protocollo nel tag non è stato trovato al percorso atteso.
 Nessun punto scartato come infondato.
+
+**Ruoli (decisione E del 1/12/2026).** Esistono solo `utente` e `amministratore` (01 § 2, 07 § 5.2); requisiti e tabelle sono stati riscritti di conseguenza. Le revisioni (template, riesami, segnalazione ANAC) le fa il proprietario della campagna, che ha il ruolo `utente`.
+
+### 0.3 (1/12/2026)
+- Decisione A di Fabio: le app desktop (Claude, ChatGPT, Grok) classificano le risposte collegandosi al nostro server MCP. MCP-R18b; `proponi_classificazione` sostituito da `coda_da_classificare` + `classifica_risposta` e risorsa `aco://istruzioni/interpreta`; controlli e revisione umana come 05 LLM-R24, R25.
+
+### 0.4 (1/12/2026)
+
+- MCP-R18b: supporto MCP di ChatGPT, LM Studio, Grok riportato dalle fonti [da verificare]; resto in sola lettura ribadito; fonti.
+
+**Revisione 1/12/2026 (E — ruoli).** Tolti `operatore`/`revisore_legale` dai requisiti: agisce il proprietario della campagna; la revisione legale è un'attività, non un ruolo.
+
+**Revisione avversaria 1/12/2026.** MCP-R18 riscritto (bozza di pratica + rimando a R18b, `crea_bozza_pratica` come proposta per Fabio); `operatore`/`proprietario` sostituiti con `utente` nelle tabelle, in MCP-R10, R19 e CA-12; rimando alla pseudonimizzazione corretto (05 LLM-R70..R72); prenotazione della coda e costi (05 LLM-R24b, R24c); refuso in R18b; fatti esterni marcati [da verificare].

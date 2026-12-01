@@ -11,7 +11,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 
 | # | sezione | di cosa parla |
 |---|---|---|
-| 01 | [Dominio e dati](01-dominio-dati.md) | schema SQLite (fonte di verità), eventi append-only, archivio sha256, slot settimanale, migrazioni |
+| 01 | [Dominio e dati](01-dominio-dati.md) | schema SQLite (fonte di verità), eventi append-only, archivio sha256, slot per ente (1 ogni N giorni), migrazioni |
 | 02 | [PEC](02-pec.md) | caselle, invio SMTP, lettura IMAP, ricevute, firme, anomalie |
 | 03 | [Workflow e termini](03-workflow-termini.md) | stati ed esiti (elenco unico), transizioni T01-T32, scadenze, sollecito, riesame, segnalazione ANAC |
 | 04 | [Campagne e scheduler](04-campagne-scheduler.md) | caricamento, prova a secco, limiti, rampe, sospensioni, idempotenza |
@@ -22,7 +22,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 | 09 | [Architettura e operatività](09-architettura-operativita.md) | processi, job periodici, configurazione, CLI, deploy, backup, test; modalità locale § 5bis |
 | 10 | [Profilo, documenti, estensioni](10-profilo-documenti-estensioni.md) | profilo utente, più caselle, documenti per rapporto, PDF unico, invito a pubblicare, statistiche, download, abusi, parametri per ente (CIG) |
 | 11 | [Componenti riusati](11-componenti-riusati.md) | libreria per ogni componente, licenze, dipendenze (65 pacchetti misurati), extra opzionali, regola per aggiungerne |
-| 12 | [Uso locale](12-locale-desktop.md) | installazione con un comando, procedura guidata, cartella dati unica, un processo, segreti nel portachiavi |
+| 12 | [Uso locale](12-locale-desktop.md) | installazione con un comando, procedura guidata, cartella dati unica, un processo, segreti in file + variabili d'ambiente come sul server |
 | 13 | [Interfaccia MCP](13-mcp.md) | profilo pubblico in sola lettura e privato con token, stdio e HTTP, divieti |
 | 14 | [Firma autografa](14-firma-autografa.md) | foto della firma, elaborazione con Pillow, conservazione cifrata, apposizione nei PDF, mai pubblica |
 
@@ -37,7 +37,7 @@ Regola di precedenza quando due sezioni sembrano dire cose diverse: lo **schema*
 | **richiedente** | il soggetto giuridico che chiede: persona fisica o persona giuridica rappresentata | «Associazione Esempio APS», rappresentata da Mario Rossi |
 | **utente** | chi ha un account sulla piattaforma; può gestire più richiedenti | |
 | **casella** | casella PEC da cui si invia e su cui arrivano le risposte | `richieste@pec.esempio.it` |
-| **slot** | il permesso di inviare una richiesta a un ente in una settimana | ente `c_h501`, settimana `2027-W03` |
+| **slot** | il permesso di inviare una richiesta a un ente, al massimo 1 ogni N giorni (predefinito 7) | ente `c_h501`, slot del 2027-01-18 |
 | **seguito** | messaggio successivo alla richiesta (sollecito, riesame, riformulazione, invito a pubblicare): non consuma slot | |
 | **G0** | giorno della ricevuta di consegna, da cui partono i termini | 2/3/2027 → risposta entro 1/4/2027 |
 | **S1, S2, S_tar** | scadenze: risposta dell'ente (30 gg), riesame del RPCT (20 gg), ricorso al TAR (30 gg) | |
@@ -62,17 +62,17 @@ Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio rig
 | 02 | PEC | 60 |
 | 03 | WF | 39 |
 | 04 | CAM, LIM, SCH | 45 |
-| 05 | LLM | 48 |
+| 05 | LLM | 54 |
 | 06 | ENT | 35 |
-| 07 | API, SEC, PRIV | 66 |
-| 08 | PUB, LOG, DL, TG, NOT, OPS, UI | 48 |
+| 07 | API, SEC, PRIV | 67 |
+| 08 | PUB, LOG, DL, TG, NOT, OPS, UI | 49 |
 | 09 | ARC, CFG, CLI, DEP, BAK, OBS, INT, TST | 60 |
 | 10 | PRF, CAS, RAP, PDF, INV, MAP, MOD, STA, ACC, DLP, EXT | 41 |
 | 11 | DEP (R50 e seguenti) | 13 |
-| 12 | LOC | 45 |
-| 13 | MCP | 30 |
-| 14 | FIR | 25 |
-| **totale** | | **623** |
+| 12 | LOC | 47 |
+| 13 | MCP | 31 |
+| 14 | FIR | 32 |
+| **totale** | | **641** |
 
 Il prefisso `LIM` compare in 01 e in 04, `DEP` in 09 e in 11, con numeri diversi: per citarli si scrive sempre la sezione (`01 LIM-R03`, `11 DEP-R50`).
 
@@ -86,7 +86,7 @@ Il prefisso `LIM` compare in 01 e in 04, `DEP` in 09 e in 11, con numeri diversi
 - MCP: stesse funzioni di servizio e permessi dell'API, divieti espliciti (07 § 4bis, 03 WF-R61, 04 SCH-R71).
 - Firma autografa: tabella `firma_autografa` (01 RICH-R20), profilo del richiedente (10 § 1bis), PDF-R03 riscritto, pagina Firma (08 UI-R60).
 
-**Nella 0.3:** «a settimana» con ISO e 7 giorni mobili insieme (D-01); slot mai liberati (D-07); `errore_invio` mai chiusura automatica; cifratura AES-256-GCM a busta (D-03); tabelle `evento` e `slot_invio` uniche; ruoli unici; doppia approvazione della segnalazione ANAC; job periodici in un solo consumer; nuova sezione 10.
+**Nella 0.3:** «a settimana» con ISO e 7 giorni mobili insieme (D-01, poi sostituita da N giorni); slot mai liberati (D-07); `errore_invio` mai chiusura automatica; cifratura AES-256-GCM a busta (D-03); tabelle `evento` e `slot_invio` uniche; ruoli unici; doppia approvazione della segnalazione ANAC (poi ridotta al solo proprietario, decisione E); job periodici in un solo consumer; nuova sezione 10.
 
 ## 5. MVP: cosa entra nella prima release
 
@@ -96,9 +96,9 @@ Ordine di costruzione (ogni passo si chiude con i suoi criteri di accettazione p
 
 | passo | contenuto | requisiti principali | si chiude quando |
 |---|---|---|---|
-| **M1. Fondamenta e modalità locale** | pacchetto installabile con `uv tool install`/`pipx`, cartella dati unica, processo unico `accessocivico serve`, schema 01 con migrazioni e trigger, eventi con catena di hash, archivio sha256, segreti nel portachiavi, import IndicePA, job periodici, backup | 01 CA-01…CA-07, CA-11; 09 ARC-R20, § 5bis; 11 DEP-R50; 12 §§ 2, 4-6, 8; 06 § 2 | CA-01 verde su database vuoto; installazione pulita su Linux, Windows e macOS (12) |
+| **M1. Fondamenta e modalità locale** | pacchetto installabile con `uv tool install`/`pipx`, cartella dati unica, processo unico `accessocivico serve`, schema 01 con migrazioni e trigger, eventi con catena di hash, archivio sha256, segreti in `segreti.env` + variabili d'ambiente (12 § 6), import IndicePA, job periodici, backup | 01 CA-01…CA-07, CA-11; 09 ARC-R20, § 5bis; 11 DEP-R50; 12 §§ 2, 4-6, 8; 06 § 2 | CA-01 verde su database vuoto; installazione pulita su Linux, Windows e macOS (12) |
 | **M2. Nucleo PEC** | una o più caselle, invio SMTP, lettura IMAP (imap-tools), ricevute e `daticert.xml`, verifica firme, anomalie | 02 (tutta); 01 § 5.7 | 100 messaggi fra caselle proprie con tutti gli stati riconosciuti |
-| **M3. Pratica singola con firma** | procedura guidata `accessocivico init` (PEC, anagrafica, documenti, firma), profilo e richiedenti, **firma autografa in immagine**, PDF unico (fpdf2) con anteprima e approvazione, slot settimanale, scadenze, sollecito, riesame, classificazione **manuale**, ZIP della pratica | 10 §§ 1, 1bis, 2-4, 10; 12 § 3; 14 (tutta, tranne PAdES); 01 § 6; 03 T01-T24, T29-T32 | 10 richieste reali a 10 enti, ciclo completo, firma nei PDF, scadenze uguali al calcolo a mano |
+| **M3. Pratica singola con firma** | procedura guidata `accessocivico init` (PEC, anagrafica, documenti, firma), profilo e richiedenti, **firma autografa in immagine**, PDF unico (fpdf2) con anteprima e approvazione, slot per ente (1 ogni N giorni), scadenze, sollecito, riesame, classificazione **manuale**, ZIP della pratica | 10 §§ 1, 1bis, 2-4, 10; 12 § 3; 14 (tutta, tranne PAdES); 01 § 6; 03 T01-T24, T29-T32 | 10 richieste reali a 10 enti, ciclo completo, firma nei PDF, scadenze uguali al calcolo a mano |
 | **M4. Campagne private, API e MCP in lettura** | caricamento da file e API, prova a secco, limiti, rampe, sospensioni, variabili per ente (CIG), API privata, token, webhook, riesame in blocco; **MCP in sola lettura** (stdio in locale, profilo privato con token), se resta nel modulo sottile di MCP-R03 | 04; 07 § 4.2, § 4bis, § 5, § 6; 10 § 11; 13 §§ 2-6 (solo lettura); 03 WF-R09 | analisi-spesa-ict crea una campagna di ≥ 100 enti via API e riceve gli esiti per CIG; un assistente legge una pratica via MCP e non trova strumenti di invio |
 
 MCP nell'MVP: entra in sola lettura perché costa poco (un modulo ≤ 400 righe che chiama le funzioni dell'API, 13 MCP-R03); se il montaggio nell'app Django ASGI [da verificare] o il peso delle dipendenze (11 § 8, punto 3) lo rendono costoso, slitta subito dopo l'MVP senza bloccarlo.
@@ -109,23 +109,21 @@ L'instradamento nell'MVP usa solo la PEC di IndicePA e le correzioni manuali (10
 
 ## 6. Decisioni aperte per Fabio
 
+Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-01 (1 richiesta ogni N giorni, predefinito 7), D-05 (riesame in blocco per le mancate risposte), D-07 (la PEC mai partita consuma lo slot), D-11 (campagne pubbliche per qualunque utente; ruoli solo utente e amministratore).
+
 | # | decisione | proposta | dove |
 |---|---|---|---|
-| D-01 | «1 a settimana»: settimana ISO, 7 giorni mobili o entrambe? Esempio: venerdì 4/12 e lunedì 7/12 sono settimane diverse ma a 3 giorni | entrambe (la più prudente) | 01 LIM-R02 |
-| D-03 | schema di cifratura | AES-256-GCM a busta, chiave master in credenziale systemd | 01 GDPR-R01, 07 SEC-R06 |
+| D-03 | schema di cifratura | AES-256-GCM a busta, chiave master dal meccanismo unico dei segreti (variabile d'ambiente o `segreti.env`, decisione C) | 01 GDPR-R01, 07 SEC-R06 |
 | D-04 | invito a pubblicare: solo dopo documenti inviati per PEC, o anche quando l'ente dà un link fuori da AT? | solo dopo documenti per PEC, uno per pratica | 10 § 5 |
-| D-05 | riesame in blocco nelle campagne | sì per silenzio, no per dinieghi motivati | 03 WF-R09 |
 | D-06 | fase in cui si compilano i moduli degli enti | dopo campagne pubbliche ed escalation (fase 8) | 10 § 7, roadmap |
-| D-07 | uno slot la cui PEC non è mai partita (quota, non accettazione) conta come richiesta? | sì, conta (prudente) | 01 LIM-R03 |
 | D-08 | gestore e numero di caselle PEC per il volume nazionale | da preventivi | 09 § 11 |
 | D-09 | CLI degli assistenti in abbonamento solo per uso personale/sviluppo | sì; in produzione API o modelli locali | 05 § 2.2, 09 § 12 |
 | D-10 | email non PEC per le notifiche (conferme, riepiloghi) | sì, mai verso gli enti | 10 ACC-R05, 04 SCH-R41 |
-| D-11 | chi può creare campagne pubbliche | solo con approvazione di un amministratore | 10 ACC-R02 |
 | D-12 | versione di Django: 5.2 LTS o 6.1 (richiede Python ≥ 3.12) | 5.2 LTS se django-ninja e huey non sono verificati su 6.1 | 11 § 8 |
 | D-13 | MCP nella base o in un extra `[mcp]` (circa 15 pacchetti in meno); SDK `mcp` o `fastmcp` | extra incluso nell'installazione consigliata | 11 § 8, 13 MCP-R05 |
 | D-14 | tetto delle dipendenze della base (70, oggi 65 misurati) | alleggerire: certvalidator e MCP fuori dalla base, `httpx2` client unico | 11 DEP-R52 |
 | D-15 | `structlog` nella base, in `[server]` o niente | solo `logging` stdlib | 11 § 8 |
-| D-16 | limite 1/settimana per ente: in locale vale solo per l'istanza; serve un registro comune facoltativo? | registro comune facoltativo, dopo l'MVP | 04 SCH-R70, 12 § 9 |
+| D-16 | limite 1 ogni N giorni per ente: in locale vale solo per l'istanza; serve un registro comune facoltativo? | registro comune facoltativo, dopo l'MVP | 04 SCH-R70, 12 § 9 |
 | D-17 | firma in immagine obbligatoria o consigliata; inchiostro nero o blu | consigliata; blu | 14 § 6 |
 | D-18 | MCP: sospensione di una campagna esponibile? ambito `mcp` separato sui token? | no nell'MVP; sì, ambito separato | 13 § 10 |
 | D-19 | nome del comando: `accessocivico` con alias `aco` | sì | 12 LOC-R32, 13 |

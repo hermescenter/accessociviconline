@@ -11,7 +11,7 @@ Decisioni fisse che questa sezione rispetta:
 
 - Python; database **solo SQLite**, un file per istanza, nessun server di database.
 - Solo PEC per inviare e ricevere.
-- **Al massimo 1 richiesta a settimana per ente destinatario**, su tutta la piattaforma: il vincolo sta **nel database**, non solo nel codice.
+- **Al massimo 1 richiesta ogni N giorni per ente destinatario** (predefinito 7, LIM-R02), su tutta la piattaforma: il vincolo sta **nel database**, non solo nel codice.
 - Segnalazioni ANAC **mai automatiche**: il database rifiuta un invio senza due approvazioni umane.
 - Eventi append-only, archivio content-addressed (sha256), nessuna cancellazione.
 - Riuso di librerie: ORM e migrazioni di Django (proposta della ricerca tecnica, da confermare nella sezione architettura), FTS5 di SQLite per la ricerca, `cryptography` per la cifratura a riposo.
@@ -34,7 +34,7 @@ Decisioni fisse che questa sezione rispetta:
 
 | oggetto | formato | esempio |
 |---|---|---|
-| campagna | slug scelto dall'operatore, `[a-z0-9-]{3,60}` | `contratti-cloud-2026` |
+| campagna | slug scelto dal proprietario della campagna, `[a-z0-9-]{3,60}` | `contratti-cloud-2026` |
 | pratica | `ACO-` + anno + `-` + 6 cifre in base 32 Crockford | `ACO-2026-7K3Q9M` |
 
 Il codice pratica si genera con `secrets.choice` sull'alfabeto Crockford; se l'`INSERT` fallisce con `IntegrityError` sul `UNIQUE(codice)` si rigenera (massimo 5 tentativi, poi errore). 6 caratteri danno 32⁶ ≈ 1,07 miliardi di combinazioni per anno: abbastanza, e il codice resta corto per l'oggetto della PEC.
@@ -54,7 +54,7 @@ istanza/
     blobs/sha256/ab/cd/abcdef…   # contenuto, mai riscritto
   config.toml        # configurazione, mai segreti (12 LOC-R42)
   log/               # log JSON (11 § 2)
-  segreti/           # solo senza portachiavi di sistema: file cifrato (12 LOC-R41, permessi 0600)
+  segreti.env        # segreti, permessi 0600, cifratura facoltativa con passphrase (segreti.env.enc); mai portachiavi di sistema (12 § 6)
 ```
 
 La stessa cartella vale in modalità locale e server (12 LOC-R20): non esiste una cartella `privato/` separata; firma autografa e documenti d'identità stanno nell'archivio **cifrati** (§ 5.x, 14 FIR-R09). La cartella si sceglie con `--dati` o `ACCESSOCIVICO_DATI`.
@@ -122,7 +122,7 @@ pratica ─< messaggio_pec ─< ricevuta_pec
         ├─< interpretazione ──> chiamata_llm
         ├─< revisione (coda umana)
         └─< segnalazione_anac ─< approvazione
-slot_invio (UNIQUE ente+settimana)  ← vincolo cardine
+slot_invio (trigger: 1 ogni N giorni per ente)  ← vincolo cardine
 evento (append-only, tutto)
 api_token, webhook, consegna_webhook, collegamento_telegram, notifica
 festivita, impostazione
@@ -148,12 +148,11 @@ CREATE TABLE utente (
 
 CREATE TABLE ruolo_utente (
   utente_id INTEGER NOT NULL REFERENCES utente(id),
-  ruolo     TEXT NOT NULL CHECK (ruolo IN ('utente','operatore','revisore_legale','amministratore')),
+  ruolo     TEXT NOT NULL CHECK (ruolo IN ('utente','amministratore')),   -- solo due ruoli (decisione E, 1/12/2026)
   id        INTEGER PRIMARY KEY,
-  campagna_id INTEGER REFERENCES campagna(id)    -- NULL = ruolo su tutta l'istanza
+  UNIQUE (utente_id, ruolo)
 );
--- in SQLite i NULL non si scontrano nei vincoli UNIQUE: l'indice su espressione chiude il buco
-CREATE UNIQUE INDEX ux_ruolo_utente ON ruolo_utente(utente_id, ruolo, coalesce(campagna_id, 0));
+-- Niente ruoli intermedi né ruoli per campagna: su una campagna decide chi l'ha creata (campagna.creata_da).
 
 CREATE TABLE richiedente (
   id            INTEGER PRIMARY KEY,
@@ -267,7 +266,7 @@ CREATE INDEX ix_ente_recapito ON ente_recapito(ente_id, ruolo, valido);
 
 **ENTE-R01.** Instradamento (specifica § 6): ufficio dedicato > ufficio indicato in AT > URP > PEC istituzionale IndicePA. Per l'accesso civico **semplice** (dati da pubblicare) il destinatario è l'**RPCT** (art. 5 c. 3 lett. d d.lgs. 33/2013, come riportato in `docs/legale/analisi.md` [da verificare sul testo di legge]). In caso di silenzio il passo successivo è il titolare del potere sostitutivo, non il riesame (PRA-R05). La pratica salva il recapito scelto (`pratica.recapito_id` o `pec_destinatario`) e il motivo (`motivo_instradamento`).
 
-**ENTE-R02.** Il limite settimanale si conta per **ente** (`ente_id`), non per indirizzo PEC. Due uffici dello stesso ente contano come lo stesso ente.
+**ENTE-R02.** Il limite per ente (1 ogni N giorni) si conta per **ente** (`ente_id`), non per indirizzo PEC. Due uffici dello stesso ente contano come lo stesso ente.
 
 Esempio di `ente`:
 
@@ -341,10 +340,10 @@ CREATE TABLE campagna_riga (
 CREATE INDEX ix_campagna_riga_ente ON campagna_riga(campagna_id, ente_id);
 ```
 
-**CAMP-R01.** `limiti` contiene i limiti effettivi (esempio sotto). Una campagna può solo **restringere** i default di istanza (`impostazione` chiave `limiti_default`). Per `pubblica=1` il controllo è obbligatorio e avviene in Python al salvataggio e di nuovo all'approvazione; il valore `richieste_per_ente_settimana` è comunque fissato a 1 dal vincolo di § 6.
+**CAMP-R01.** `limiti` contiene i limiti effettivi (esempio sotto). Una campagna può solo **restringere** i limiti di istanza (letti da `config.toml` `[limiti]`, 09 CFG-R03): per `giorni_fra_richieste_per_ente` vuol dire un valore **maggiore o uguale** a quello di istanza (`parametro_istanza`). Il controllo avviene in Python al salvataggio e di nuovo all'approvazione (rifiuto se la campagna è più larga). Il campo è facoltativo: se manca vale il valore di istanza.
 
 ```json
-{"richieste_per_ente_settimana": 1, "richieste_aperte_per_ente": 1,
+{"giorni_fra_richieste_per_ente": 7, "richieste_aperte_per_ente": 1,
  "documenti_per_richiesta": 5, "invii_giorno_per_dominio_pec": 3,
  "invii_giorno_campagna": [50, 200, 500], "fascia_oraria": ["09:00","12:00"],
  "giorni": [1,2,3,4,5], "pausa_agosto": ["08-05","08-25"],
@@ -648,20 +647,20 @@ CREATE TABLE approvazione (
   id              INTEGER PRIMARY KEY,
   segnalazione_id INTEGER NOT NULL REFERENCES segnalazione_anac(id),
   utente_id       INTEGER NOT NULL REFERENCES utente(id),
-  ruolo           TEXT NOT NULL CHECK (ruolo IN ('operatore','revisore_legale')),
+  ruolo           TEXT NOT NULL CHECK (ruolo IN ('proprietario')),  -- decisione E: decide chi possiede la campagna
   pdf_blob        TEXT NOT NULL REFERENCES blob(sha256),   -- versione approvata
   approvata_il    TEXT NOT NULL,
   sessione_web_id TEXT NOT NULL,          -- sessione web autenticata da cui arriva l'approvazione
   richiesta_http_id TEXT NOT NULL,        -- id della richiesta HTTP (registro di accesso)
-  UNIQUE (segnalazione_id, ruolo)
+  UNIQUE (segnalazione_id)
 );
 ```
 
-**ANAC-R01.** Trigger `trg_segnalazione_invio`: `stato` passa ad `approvata` o `inviata` **solo se** esistono due righe in `approvazione` (ruoli `operatore` e `revisore_legale`), di **due utenti diversi**, entrambe sul `pdf_blob` attuale, e per ciascuna esiste in `ruolo_utente` una riga con quel ruolo per quell'utente (condizione `EXISTS`). Se il PDF cambia, le approvazioni decadono (non corrispondono più).
+**ANAC-R01.** Trigger `trg_segnalazione_invio`: `stato` passa ad `approvata` o `inviata` **solo se** esiste una riga in `approvazione` sul `pdf_blob` attuale, dell'utente `creata_da` della campagna (o titolare della pratica singola), da sessione web con 2FA. Decisione E: le revisioni le fa chi possiede la campagna, senza un passaggio obbligatorio dell'amministratore; funziona anche in modalità locale con un solo utente (12 LOC-R43). L'amministratore può solo bloccare per abuso (sospensione dell'account o della campagna). [proposta per Fabio: una seconda approvazione facoltativa, mai obbligatoria] Se il PDF cambia, l'approvazione decade.
 
 **ANAC-R02.** Nessun job della coda può creare una `approvazione`: la tabella si scrive solo da una richiesta web autenticata di un utente con il ruolo indicato (controllo in Python; `sessione_web_id` e `richiesta_http_id` sono `NOT NULL` e il worker non ne ha; verifica in CA-08 con una chiamata reale dal worker). Il sistema al più **propone** (revisione di tipo `segnalazione_anac`).
 
-**ANAC-R03.** Il `messaggio_pec` di una segnalazione ha `tipo='segnalazione_anac'`; lo scheduler rifiuta di inviarlo se la segnalazione non è `approvata`. Le segnalazioni non consumano lo slot settimanale (politica di invio).
+**ANAC-R03.** Il `messaggio_pec` di una segnalazione ha `tipo='segnalazione_anac'`; lo scheduler rifiuta di inviarlo se la segnalazione non è `approvata`. Le segnalazioni non consumano lo slot dell'ente (politica di invio).
 
 ### 5.12 API, webhook, Telegram, notifiche
 
@@ -722,46 +721,55 @@ CREATE TABLE impostazione (
 
 **API-R02.** `UNIQUE(evento_id, canale, destinatario)` e `PRIMARY KEY(webhook_id, evento_id)` rendono idempotente la consegna: un worker che riparte non manda due volte la stessa notifica.
 
-## 6. Vincolo cardine: 1 richiesta a settimana per ente
+## 6. Vincolo cardine: al massimo 1 richiesta ogni N giorni per ente
+
+Un solo parametro, `giorni_fra_richieste_per_ente` (predefinito **7**), decide la frequenza massima verso lo stesso ente. **Perché esiste:** serve a non dare noia all'ente; un ufficio che riceve dieci richieste in una settimana risponde peggio e può giudicarle irragionevoli. Decisione di Fabio del 1/12/2026 (D-01 risolta): sostituisce la doppia regola «settimana ISO + 7 giorni».
 
 ```sql
+CREATE TABLE parametro_istanza (           -- parametri semplici dell'istanza, letti anche dai trigger
+  nome   TEXT PRIMARY KEY,
+  valore INTEGER NOT NULL,
+  spiegazione TEXT NOT NULL
+);
+INSERT INTO parametro_istanza VALUES ('giorni_fra_richieste_per_ente', 7,
+  'Al massimo 1 richiesta ogni N giorni allo stesso ente, su tutta l''istanza: serve a non dare noia all''ente.');
+
 CREATE TABLE slot_invio (
   id            INTEGER PRIMARY KEY,
   ente_id       INTEGER NOT NULL REFERENCES ente(id),
-  settimana_iso TEXT NOT NULL CHECK (settimana_iso GLOB '[0-9][0-9][0-9][0-9]-W[0-5][0-9]'),  -- '2026-W49', calcolata in Python da giorno
   giorno        TEXT NOT NULL,                     -- AAAA-MM-GG Europe/Rome dell'invio reale (la prenotazione precede subito l'SMTP)
   pratica_id    INTEGER NOT NULL REFERENCES pratica(id),   -- non UNIQUE: un nuovo tentativo prende un nuovo slot
   pec_norm      TEXT NOT NULL,                     -- PEC del destinatario in minuscolo, senza spazi (04 LIM-R05)
   messaggio_id  INTEGER UNIQUE REFERENCES messaggio_pec(id),
   stato         TEXT NOT NULL DEFAULT 'prenotato' CHECK (stato IN ('prenotato','usato','non_partito','fallito_consegna')),
-  prenotato_il  TEXT NOT NULL,
-  UNIQUE (ente_id, settimana_iso),
-  UNIQUE (pec_norm, settimana_iso)
+  prenotato_il  TEXT NOT NULL
 );
 CREATE INDEX ix_slot_ente_giorno ON slot_invio(ente_id, giorno);
+CREATE INDEX ix_slot_pec_giorno ON slot_invio(pec_norm, giorno);
 
--- in più della settimana ISO: almeno 7 giorni dall'ultimo slot dello stesso ente
-CREATE TRIGGER trg_slot_7_giorni BEFORE INSERT ON slot_invio
+-- unica regola: almeno N giorni dall'ultimo slot dello stesso ente (o della stessa PEC)
+CREATE TRIGGER trg_slot_n_giorni BEFORE INSERT ON slot_invio
 WHEN EXISTS (SELECT 1 FROM slot_invio s
-             WHERE s.ente_id = NEW.ente_id
-               AND abs(julianday(NEW.giorno) - julianday(s.giorno)) < 7)
-BEGIN SELECT RAISE(ABORT, 'LIMITE_SETTIMANALE_ENTE'); END;
+             WHERE (s.ente_id = NEW.ente_id OR s.pec_norm = NEW.pec_norm)
+               AND abs(julianday(NEW.giorno) - julianday(s.giorno)) <
+                   (SELECT valore FROM parametro_istanza WHERE nome = 'giorni_fra_richieste_per_ente'))
+BEGIN SELECT RAISE(ABORT, 'LIMITE_PER_ENTE'); END;
 
 CREATE TRIGGER trg_slot_immutabile BEFORE DELETE ON slot_invio
 BEGIN SELECT RAISE(ABORT, 'SLOT_NON_CANCELLABILE'); END;
 
--- ente, settimana, giorno e pratica non cambiano dopo l'inserimento: un UPDATE non aggira il limite
-CREATE TRIGGER trg_slot_chiave_immutabile BEFORE UPDATE OF ente_id, settimana_iso, giorno, pratica_id ON slot_invio
-WHEN NEW.ente_id IS NOT OLD.ente_id OR NEW.settimana_iso IS NOT OLD.settimana_iso
+-- ente, PEC, giorno e pratica non cambiano dopo l'inserimento: un UPDATE non aggira il limite
+CREATE TRIGGER trg_slot_chiave_immutabile BEFORE UPDATE OF ente_id, pec_norm, giorno, pratica_id ON slot_invio
+WHEN NEW.ente_id IS NOT OLD.ente_id OR NEW.pec_norm IS NOT OLD.pec_norm
   OR NEW.giorno IS NOT OLD.giorno OR NEW.pratica_id IS NOT OLD.pratica_id
 BEGIN SELECT RAISE(ABORT, 'SLOT_IMMUTABILE'); END;
 ```
 
-**LIM-R01.** Prima di inviare una **richiesta** (`messaggio_pec.tipo IN ('richiesta')`) lo scheduler inserisce una riga in `slot_invio` **solo nella transazione che precede subito l'invio SMTP**, dentro la fascia valida (9-12, giorno utile) e dopo i controlli di LIM-R05: così `giorno` è il giorno reale dell'invio e non si prenota mai uno slot per un invio che slitta a un altro giorno. `settimana_iso` si calcola in Python da `giorno` (`date.isocalendar()`); `strftime('%G-W%V')` in SQLite esiste solo dalle versioni recenti [da verificare], quindi un test controlla che ogni riga abbia `settimana_iso` coerente con `giorno`. Se l'`INSERT` fallisce (`UNIQUE` o `LIMITE_SETTIMANALE_ENTE`), la pratica resta in coda e viene ripianificata alla prima data utile; evento `invio.rinviato` con il motivo (visibile in dashboard, come chiede la politica di invio).
+**LIM-R01.** Prima di inviare una **richiesta** (`messaggio_pec.tipo IN ('richiesta')`) lo scheduler inserisce una riga in `slot_invio` **solo nella transazione che precede subito l'invio SMTP**, dentro la fascia valida (9-12, giorno utile) e dopo i controlli di LIM-R05: così `giorno` è il giorno reale dell'invio e non si prenota mai uno slot per un invio che slitta a un altro giorno. Se l'`INSERT` fallisce (`LIMITE_PER_ENTE`), la pratica resta in coda e viene ripianificata alla prima data utile; evento `invio.rinviato` con il motivo (visibile in dashboard, come chiede la politica di invio).
 
-**LIM-R02.** Due regole insieme, perché «a settimana» si può leggere in due modi: `UNIQUE(ente_id, settimana_iso)` (mai due nella stessa settimana ISO) **e** il trigger dei 7 giorni (mai due a meno di 7 giorni, anche a cavallo di due settimane, es. venerdì e lunedì). Vale la più restrittiva. **Questa è la regola di tutta la specifica** (02, 03, 04, 09 la richiamano, non la ridefiniscono) finché Fabio non sceglie una sola lettura; in quel caso si toglie l'altra con una migrazione [decisione di Fabio D-01].
+**LIM-R02.** Una sola regola, con un solo parametro: **al massimo 1 richiesta ogni N giorni per ente** (`giorni_fra_richieste_per_ente`, predefinito 7, in `parametro_istanza`). Esempio con N = 7: dopo un invio di venerdì 4/12 il successivo allo stesso ente parte non prima di venerdì 11/12. Il parametro si cambia in `config.toml` (`[limiti] giorni_fra_richieste_per_ente = 7`) o dall'interfaccia dell'amministratore; accanto al campo si mostra sempre la spiegazione «serve a non dare noia all'ente». Valori ammessi: 1-90; sotto 7 l'interfaccia chiede conferma, perché il predefinito della [politica di invio](../limiti-di-invio.md) è 7. **Dove vive N (una sola fonte):** il valore valido è la riga di `parametro_istanza`, l'unica letta dal trigger. `config.toml` è il modo per impostarlo: all'avvio (e a ogni modifica dall'interfaccia dell'amministratore, che riscrive anche il file) il valore si copia in `parametro_istanza`; non esiste una chiave `limiti_default` in `impostazione`. **N di campagna:** una campagna può solo **aumentare** N, mai ridurlo; il suo valore sta in `campagna.limiti.giorni_fra_richieste_per_ente` (CAMP-R01). Il trigger garantisce il minimo di istanza; il valore più alto della campagna lo controlla lo scheduler in Python, nella stessa transazione `BEGIN IMMEDIATE` che precede l'`INSERT` (query sull'ultimo `slot_invio` dell'ente; se mancano giorni, la pratica slitta come in LIM-R01). Test: campagna con N = 14, ente contattato 10 giorni prima → nessuno slot, evento `invio.rinviato`. Questa è la regola di tutta la specifica (02, 03, 04, 09 la richiamano). Decisione di Fabio D-01 (1/12/2026).
 
-**LIM-R03.** Gli slot non si liberano mai e non si cancellano mai (`trg_slot_immutabile`): un ente che ha ricevuto un tentativo (anche respinto) non ne riceve un altro prima di 7 giorni. Coerente con la ricerca PEC § 8 punto 4. Lo `stato` registra cosa è successo: `usato` (PEC partita), `fallito_consegna` (mancata consegna), `non_partito` (errore SMTP, quota del gestore, non accettazione: la PEC non ha lasciato il nostro gestore). Anche `non_partito` **consuma** lo slot: è la regola prudente. Se Fabio decide che uno slot `non_partito` non conta, si cambiano gli indici in `UNIQUE … WHERE stato <> 'non_partito'` e il trigger dei 7 giorni ignora quelle righe [decisione di Fabio D-07]. Poiché lo slot si prenota solo subito prima dell'SMTP (LIM-R01), i task annullati da una sospensione di campagna non hanno slot: non c'è nulla da liberare (04 SCH-R41).
+**LIM-R03.** Gli slot non si liberano mai e non si cancellano mai (`trg_slot_immutabile`): un ente che ha ricevuto un tentativo (anche respinto) non ne riceve un altro prima di N giorni (LIM-R02). Coerente con la ricerca PEC § 8 punto 4. Lo `stato` registra cosa è successo: `usato` (PEC partita), `fallito_consegna` (mancata consegna), `non_partito` (errore SMTP, quota del gestore, non accettazione: la PEC non ha lasciato il nostro gestore). Anche `non_partito` **consuma** lo slot (decisione di Fabio D-07, 1/12/2026). Poiché lo slot si prenota solo subito prima dell'SMTP (LIM-R01), i task annullati da una sospensione di campagna non hanno slot: non c'è nulla da liberare (04 SCH-R41).
 
 **LIM-R03b.** Un nuovo tentativo dopo una mancata consegna (`inviata → in_coda`) prende una nuova riga in `slot_invio` per la stessa pratica, soggetta agli stessi vincoli: per questo `pratica_id` non è `UNIQUE` (lo è `messaggio_id`).
 
@@ -777,7 +785,7 @@ WHERE m.direzione='uscita' AND e.dominio_pec = :dominio            -- tutte le P
 
 Il limite per dominio conta **tutte** le PEC in uscita verso quel dominio (richieste, solleciti, riesami…), per prudenza anti-spam. `:inizio_giorno_utc` e `:fine_giorno_utc` si calcolano in Python con `zoneinfo.ZoneInfo('Europe/Rome')`: il codice non dipende mai dal `TZ` del server.
 
-Caso limite: due worker scelgono lo stesso ente nello stesso istante. Il primo `INSERT` vince, il secondo riceve `IntegrityError` e ripianifica. Nessuna doppia richiesta (CA-03).
+Caso limite: due worker scelgono lo stesso ente nello stesso istante. Il primo `INSERT` vince; per il secondo il trigger `trg_slot_n_giorni` esegue `RAISE(ABORT, 'LIMITE_PER_ENTE')` (in Python arriva come `IntegrityError` con quel messaggio) e la pratica si ripianifica. Nessuna doppia richiesta (CA-03).
 
 ## 7. Eventi append-only
 
@@ -882,7 +890,7 @@ Tutti automatizzati in `tests/dati/` con pytest su un database creato dalle migr
 |---|---|
 | CA-01 | Dopo `migrate` su un database vuoto, tabelle, indici, viste e trigger corrispondono a questo documento (confronto con un elenco atteso in `tests/dati/schema_atteso.json`). |
 | CA-02 | Con `PRAGMA foreign_keys` letto da una connessione dell'app il valore è 1; `journal_mode` è `wal`. |
-| CA-03 | **Limite settimanale.** 2 pratiche di campagne diverse verso lo stesso ente: 20 thread chiamano lo scheduler insieme; esattamente 1 riga in `slot_invio`, l'altra pratica ha l'evento `invio.rinviato`. Uno slot venerdì 4/12 e un tentativo lunedì 7/12 (settimane ISO diverse) è rifiutato con `LIMITE_SETTIMANALE_ENTE`; venerdì 11/12 accettato. Stesso test con **due processi separati** (web e worker huey), non solo thread. Invio rinviato: pratica pronta venerdì 4/12 ma fascia piena, invio reale lunedì 7/12 → `slot_invio.giorno` = 7/12; un nuovo invio mercoledì 9/12 è rifiutato. Un `UPDATE slot_invio SET giorno=…` fallisce con `SLOT_IMMUTABILE`. |
+| CA-03 | **Limite per ente.** 2 pratiche di campagne diverse verso lo stesso ente: 20 thread chiamano lo scheduler insieme; esattamente 1 riga in `slot_invio`, l'altra pratica ha l'evento `invio.rinviato`. Uno slot venerdì 4/12 e un tentativo lunedì 7/12 (settimane ISO diverse) è rifiutato con `LIMITE_SETTIMANALE_ENTE`; venerdì 11/12 accettato. Stesso test con **due processi separati** (web e worker huey), non solo thread. Invio rinviato: pratica pronta venerdì 4/12 ma fascia piena, invio reale lunedì 7/12 → `slot_invio.giorno` = 7/12; un nuovo invio mercoledì 9/12 è rifiutato. Un `UPDATE slot_invio SET giorno=…` fallisce con `SLOT_IMMUTABILE`. |
 | CA-04 | `UPDATE evento …` e `DELETE FROM evento …` falliscono con `EVENTO_APPEND_ONLY`; idem `DELETE FROM slot_invio`. |
 | CA-05 | Per ogni transizione della tabella PRA-R01 esiste un test che verifica la riga in `pratica` **e** un evento `pratica.stato_cambiato`; una transizione non in tabella (es. `bozza → consegnata`) è rifiutata dal trigger anche con `UPDATE` SQL diretto. |
 | CA-06 | `aco eventi rigioca` su 1.000 pratiche generate (con `factory_boy`) non trova differenze; la catena di hash degli eventi si verifica dall'inizio alla fine. |
@@ -922,8 +930,8 @@ Riferimento di modello: gli enum `Status`/`Resolution` e il modello `Campaign` d
 
 ## 12. Punti aperti
 
-1. Lettura di «a settimana»: settimana ISO, 7 giorni mobili o entrambe (LIM-R02) [decisione di Fabio D-01].
-1b. Slot `non_partito` consumato o no (LIM-R03) [decisione di Fabio D-07].
+1. ~~Lettura di «a settimana»~~: risolta, un solo parametro N giorni (LIM-R02, D-01).
+1b. ~~Slot `non_partito`~~: risolta, consuma lo slot (LIM-R03, D-07).
 2. Sabato e feste patronali nel calcolo delle scadenze dell'ente (SCA-R01) [da verificare, revisione legale].
 3. Conservazione delle ricevute PEC dopo una richiesta di cancellazione GDPR (GDPR-R02) [da verificare].
 4. Pubblicare gli hash degli eventi privati per rendere verificabile tutta la catena (EVT-R01) [decisione di Fabio].
@@ -974,7 +982,7 @@ CREATE TABLE firma_autografa (
 CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE revocata_il IS NULL;
 ```
 
-**RICH-R21.** Il file della firma sta in `archivio/` cifrato come ogni file privato (LOC-R20); il percorso `privato/firme/` citato in 14 FIR-R09 va letto così.
+**RICH-R21.** Il file della firma sta in `archivio/blobs/sha256/…` cifrato come ogni file privato (LOC-R20, 14 FIR-R09). Non esiste una cartella `privato/`.
 
 **RICH-R22.** La firma non compare mai in API, MCP, pagine pubbliche, log, backup in chiaro, prompt LLM (14 FIR-R11). Ogni PDF firmato registra l'evento **privato** `firma_apposta` (§ 7, 14 FIR-R12).
 
@@ -985,3 +993,6 @@ CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE 
 ### Registro delle revisioni
 
 - **0.2 (1/12/2026).** Cartella dati come 12 LOC-R20; tabella `firma_autografa` (14); `python-magic` sostituito da stdlib; Litestream solo per il server.
+- **0.3 (1/12/2026).** Decisioni di Fabio del 1/12: un solo parametro `giorni_fra_richieste_per_ente` (D-01) con tabella `parametro_istanza` e trigger `trg_slot_n_giorni` al posto di `settimana_iso` e dei due `UNIQUE`; slot `non_partito` consumato (D-07); ruoli ridotti a `utente` e `amministratore`, approvazioni ANAC `proprietario` + `amministratore` (D-11, decisione E); RICH-R21 allineato a 14.
+
+**Revisione 1/12/2026 (D, E — ruoli).** Ultimo residuo di `operatore` sostituito; LIM-R02/R03 già allineati a D-01 e D-07.

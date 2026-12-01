@@ -29,7 +29,7 @@ description: "Import di IndicePA, crawler rispettoso della sezione Accesso civic
 - **ENT-R01** Il comando `manage.py importa_indicepa` scarica i file open data, salva l'originale nell'archivio content-addressed (sha256) e registra fonte, URL, data, sha256 nella tabella `import_fonte`.
 - **ENT-R02** Upsert idempotente per `codice_ipa` (chiave naturale degli enti IPA; la chiave primaria interna è un `id` surrogato, vedi modello dati). Rieseguire lo stesso file non cambia nulla (nessuna riga di storico nuova).
 - **ENT-R03** Ogni cambio di campo rilevante (PEC, denominazione, sito, categoria) genera una riga in `ente_storico` (campo, vecchio, nuovo, import_id). Gli enti spariti da IndicePA vengono marcati `cessato_il`, mai cancellati.
-- **ENT-R03b** Guardia contro file difettosi: se in un import sparisce più del 2 % degli enti attivi (parametro `ipa_max_spariti`, valore proposto), l'import si annulla per intero (transazione), nessun ente viene cessato e l'operatore riceve un avviso. Se IndicePA pubblica un dataset degli enti cessati [da verificare], le cessazioni si prendono da lì e la sola scomparsa dal file non basta. Test: file troncato al 50 % → nessun `cessato_il` scritto, `import_fonte.esito=annullato`.
+- **ENT-R03b** Guardia contro file difettosi: se in un import sparisce più del 2 % degli enti attivi (parametro `ipa_max_spariti`, valore proposto), l'import si annulla per intero (transazione), nessun ente viene cessato e l'amministratore riceve un avviso. Se IndicePA pubblica un dataset degli enti cessati [da verificare], le cessazioni si prendono da lì e la sola scomparsa dal file non basta. Test: file troncato al 50 % → nessun `cessato_il` scritto, `import_fonte.esito=annullato`.
 - **ENT-R04** Le UO con PEC propria si importano in `unita_organizzativa` (ente, codice UO, nome, PEC). Servono a riconoscere l'URP o l'ufficio accesso civico per nome (§ 4).
 - **ENT-R04b** Le aree organizzative omogenee (AOO) si importano in `aoo` (ente, codice AOO, nome, PEC). Il protocollo informatico è organizzato per AOO, ognuna con la sua casella: un ente con più AOO (ASL, università, ministeri) non va instradato su una PEC qualunque (regola G4b, § 4).
 - **ENT-R04c** I nomi dei campi dei file IPA (enti, UO, AOO, tipo di indirizzo) si scrivono in `config/campi_ipa.yaml` **dopo averli letti da un file reale scaricato**, con sha256 del file usato. Fino ad allora sono [da verificare]; il test di import usa quel file come fixture.
@@ -99,7 +99,7 @@ Estrazioni con **confidenza** (`alta` se trovata con regola esatta, `media` se p
 
   La visita mirata (solo la pagina accesso civico, con `If-Modified-Since`/`ETag`) si fa prima di un invio **solo** se il dato supera `eta_max_instradamento`.
 - **ENT-R15** Ogni risposta HTTP (pagine e documenti) va nell'archivio content-addressed; in SQLite solo URL, stato, sha256, data. Il job è ripartibile: il progresso sta nella tabella `visita`.
-- **ENT-R16** Guardia disco: il crawler si ferma (e avvisa l'operatore) se lo spazio libero scende sotto `disco_min_libero` (proposta: 40 GB, come in analisi-spesa-ict). Test: con spazio libero simulato sotto soglia nessuna nuova richiesta parte e la visita resta `parziale`, ripartibile.
+- **ENT-R16** Guardia disco: il crawler si ferma (e avvisa l'amministratore) se lo spazio libero scende sotto `disco_min_libero` (proposta: 40 GB, come in analisi-spesa-ict). Test: con spazio libero simulato sotto soglia nessuna nuova richiesta parte e la visita resta `parziale`, ripartibile.
 
 ### Modello dati
 
@@ -136,7 +136,7 @@ Funzione pura `instrada(ente, tipo_accesso) -> Instradamento(pec, ufficio, modul
 - **ENT-R30** La pratica salva regola usata, motivazione in italiano e URL/sha256 delle prove. Esempio: «G2: ufficio "Accesso civico" indicato in AT (pagina https://…/accesso-civico, sha256 3fa1…, visitata il 12/11/2026)».
 - **ENT-R31** Un valore con confidenza `bassa` (LLM) non basta per G2–G4: la pratica va in coda di revisione umana, oppure scende a G5.
 - **ENT-R32** La versione 1 **non compila** i moduli degli enti. Se l'ente indica un modulo, la richiesta lo cita (URL e sha256) e usa il modello di [modello-richiesta](../legale/modello-richiesta.md): il modulo non è obbligatorio e l'ente non può imporlo (art. 5 c. 3; Circolare FP 2/2017 [da verificare il punto esatto]). La compilazione dei moduli è la fase 8 della [roadmap](../roadmap.md); la rappresentazione dei campi e il criterio di scelta sono in 10 § 7. Il modulo online non si usa mai in automatico.
-- **ENT-R33** Il limite di 1 richiesta a settimana si conta per **ente destinatario** (`ente.id`), non per PEC: due uffici dello stesso ente contano come uno.
+- **ENT-R33** Il limite di 1 richiesta ogni N giorni si conta per **ente destinatario** (`ente.id`), non per PEC: due uffici dello stesso ente contano come uno.
 - **ENT-R34** Una PEC trovata in AT è accettata se coincide con una PEC IPA dell'ente (ente, AOO o UO). Altrimenti serve confidenza alta più prova, o va in revisione. Il dominio non conta: molte PEC comunali stanno su domini dei gestori (`comune.x@legalmail.it`, `@pec.it`), diversi dal dominio del sito.
 - **ENT-R35** Gli errori di consegna si classificano come in [02-pec](02-pec.md): transitori (casella piena, temporaneamente non disponibile) o definitivi (indirizzo inesistente). Solo un errore **definitivo** fa scendere alla regola seguente e abbassa la confidenza della mappatura. Il nuovo tentativo è un nuovo invio e occupa lo slot della settimana dopo (coerente con LIM-01), a meno che Fabio decida che un messaggio mai consegnato non consuma lo slot (`decisione-fabio`).
 
@@ -148,7 +148,7 @@ Funzione pura `instrada(ente, tipo_accesso) -> Instradamento(pec, ufficio, modul
 - Modulo solo per accesso documentale (L. 241/90): non si usa per il generalizzato.
 - RPCT indicato con nome ma senza recapito: si usa la PEC istituzionale «alla c.a. del RPCT».
 - Pagina inesistente (404) o AT assente: `esito=non_trovata`, si instrada con G5 e il fatto diventa dato pubblico (non un'accusa: «non trovata dal crawler il …»).
-- Ente cessato in IndicePA: nessun invio; avviso all'operatore di campagna.
+- Ente cessato in IndicePA: nessun invio; avviso al proprietario della campagna.
 - Sito irraggiungibile: 3 tentativi in 3 giorni diversi, poi `irraggiungibile`.
 
 ## 5. Open data e dashboard
@@ -158,16 +158,17 @@ Funzione pura `instrada(ente, tipo_accesso) -> Instradamento(pec, ufficio, modul
 - **ENT-R42** API pubblica (django-ninja, sola lettura): `GET /api/v1/enti?regione=&categoria=&ha_ufficio=`, `GET /api/v1/enti/{codice_ipa}` (mappatura corrente, storico, prove), `GET /api/v1/enti/{codice_ipa}/instradamento`.
 - **ENT-R43** Dashboard (pagina Django; grafici con **Chart.js** servito in locale, la stessa libreria di 08 [proposta: scelta unica per tutto il progetto]): % enti con ufficio dedicato, con modulo, con registro aggiornato negli ultimi `registro_max_mesi` mesi (aggiornamento almeno semestrale indicato da Linee guida ANAC 1309/2016 e Circolare FP 2/2017 [da verificare il punto esatto]), esiti delle visite, blocchi; filtri per regione e categoria; ogni numero porta la data di misura e il link all'export che lo produce.
 
-## 6. Interfaccia con analisi-spesa-ict (issue #87)
+## 6. Fonte arricchita: open data «accesso civico» di analisi-spesa-ict (decisione di Fabio, 1/12/2026)
 
-Il monitoraggio della trasparenza di analisi-spesa-ict misura sistematicamente le sezioni AT. Per non visitare due volte gli stessi siti:
+Il crawler della sezione Accesso civico **non vive qui**: lo gestisce il monitoraggio della trasparenza di analisi-spesa-ict, che pubblica un open data specificato in [opendata-accesso-civico](https://analisi-spesa-ict.mxmap.it/progetto/opendata-accesso-civico/) (schema 1.0, ticket [#87](https://github.com/mxmap-it/analisi-spesa-ict/issues/87)). Accesso Civico Online lo usa come **versione arricchita («enhanced»)** per **contatti** (ufficio, PEC, canale online, RPCT, potere sostitutivo) e **modelli** (moduli dell'ente). È una **dipendenza dichiarata ma facoltativa**.
 
-- **ENT-R50** Lo scambio è un file JSON Lines con schema versionato `accessocivico.mappatura/1` (JSON Schema in `schemi/`), una riga per (ente, campo): `codice_ipa` (o `cf` se assente), campo, valore, url_prova, sha256_prova, data_visita, confidenza, fonte`.
-- **ENT-R51** Ingresso: `manage.py importa_mappatura --da analisi-spesa-ict <url o file>` carica le righe con `fonte=analisi-spesa-ict`. Il crawler locale salta gli enti con dato esterno più recente di `eta_max_instradamento`.
-- **ENT-R52** Uscita: le proprie visite si esportano nello stesso formato; analisi-spesa-ict le legge via `GET /api/v1/mappatura/export?da=<data>`.
-- **ENT-R53** Ritorno dalle pratiche: eventi utili al monitoraggio (PEC rifiutata, ufficio che risponde «non competente», registro senza riga riconosciuta) si espongono via API privata/webhook come fatto, senza valutazioni. Esempio: «nessuna riga riconosciuta con data e oggetto della richiesta nel registro scaricato il 3/6/2027, sha256 …», più il criterio di ricerca usato. Nessuna segnalazione ad ANAC parte da qui; test: nessun modulo del codice chiama un invio verso indirizzi ANAC.
-- **ENT-R54** Conflitto fra fonti: ordine lessicografico esplicito, correzione manuale > confidenza (alta > media > bassa) > data più recente > fonte (crawler locale > analisi-spesa-ict > llm). Esempio: dato recente con confidenza media perde contro dato vecchio (entro `eta_max_instradamento`) con confidenza alta. Test a tabella.
-- Quale parte di #87 esista già (crawler, formato) è [da verificare sul ticket]: se il formato di analisi-spesa-ict è già definito, si adotta quello e `accessocivico.mappatura/1` diventa un adattatore.
+- **ENT-R50** Livelli di funzionamento: **base** = solo IndicePA (PEC istituzionale); **arricchito** = open data accesso civico caricato e valido. Ogni pratica registra il livello, la versione dello schema e lo sha256 del file usato.
+- **ENT-R51** Ingresso: `aco enti aggiorna` scarica `ultimo/enti.json`, `moduli.csv` e i moduli da `https://analisi-spesa-ict.mxmap.it/dati/accesso-civico/` (URL configurabile, anche file locale per l'uso offline), verifica sha256 e `schema_versione` (accetta la stessa versione principale; altrimenti avvisa e resta al livello base).
+- **ENT-R52** Validità: si usa un campo solo se `confidenza ≥ 0,7` e il dato ha meno di 90 giorni (parametri configurabili); altrimenti ripiego su `pec_ipa`. L'instradamento segue `instradamento_consigliato` dell'open data, motivato nella pratica.
+- **ENT-R53** Moduli: se l'ente ha un modulo e la funzione «usa il modulo dell'ente» è attiva (fase successiva all'MVP), si compila quello; altrimenti si usa il nostro modello e si allega, se utile, il riferimento al modulo dell'ente.
+- **ENT-R54** Ritorno: PEC rimbalzate, risposte «ufficio non competente» e correzioni degli utenti si esportano (API privata / file) verso analisi-spesa-ict come **segnalazioni con prova**, senza modificare l'open data; nessuna segnalazione ad ANAC parte da qui.
+- **ENT-R55** Nessun crawler di siti degli enti nel codice di Accesso Civico Online all'MVP: la § 3 resta come specifica di riferimento per il crawler di analisi-spesa-ict e per un'eventuale modalità autonoma futura.
+- **ENT-R56** Test: con open data assente, scaduto, di versione principale diversa o con sha256 errato la piattaforma resta al livello base e lo mostra nella dashboard; con open data valido l'instradamento cambia di conseguenza (test a tabella).
 
 ## 7. Criteri di accettazione
 
@@ -175,7 +176,7 @@ Il monitoraggio della trasparenza di analisi-spesa-ict misura sistematicamente l
 2. Test del crawler su un campione di siti salvati (fixture HTML, nessuna rete), stratificato per categoria (comuni piccoli e grandi, ASL, università, ministeri) e per piattaforma AT (i principali fornitori di software per la trasparenza), fissato in un file con sha256: ≥ 90 % dei campi attesi estratti con confidenza corretta [soglia da verificare dopo il primo campione].
 3. Test con server HTTP locale: intervallo misurato ≥ 5 s fra richieste allo stesso host; 429 e CAPTCHA fermano l'host e creano un `blocco`; robots.txt archiviato.
 4. `instrada()` con test a tabella per ogni regola G1–G5, accesso semplice, riesame e ogni caso limite del § 4; confidenza bassa non produce mai G2–G4.
-5. Due uffici dello stesso ente nella stessa settimana: il secondo invio slitta (vincolo `UNIQUE(ente_id, settimana_iso)` della tabella `slot` di [04](04-campagne-scheduler.md), più la finestra mobile LIM-02b se attivata).
+5. Due uffici dello stesso ente entro N giorni: il secondo invio slitta (trigger `trg_slot_n_giorni` di 01 § 6, parametro LIM-01 di [04](04-campagne-scheduler.md)).
 6. Export CSV/JSON valido rispetto al dizionario, senza nomi di persone, con sha256 pubblicato.
 7. Round trip `accessocivico.mappatura/1`: export → import produce la stessa mappatura corrente.
 8. Su un campione di 100 enti reali (prova pilota, approvata da Fabio): visite completate senza blocchi del server condiviso, tempo e byte medi per ente misurati e pubblicati.
@@ -201,3 +202,5 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 
 - **ENT-R60.** L'import IndicePA funziona anche in locale (comando `accessocivico enti aggiorna`), con lo stesso file e la stessa idempotenza; client HTTP `httpx` (11).
 - **ENT-R61.** Gli strumenti MCP pubblici espongono la ricerca degli enti e delle PEC in sola lettura (13 § 6.1).
+
+**Ruoli (decisione E del 1/12/2026).** Esistono solo `utente` e `amministratore` (01 § 2, 07 § 5.2). Dove questa sezione nomina `operatore` si legge **proprietario della campagna** (chi l'ha creata) o, fuori dalle campagne, il titolare della pratica; dove nomina `revisore_legale` si legge **proprietario della campagna** (approvazione di template, riesami e segnalazione ANAC).

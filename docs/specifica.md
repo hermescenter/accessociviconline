@@ -20,7 +20,7 @@ Gestire richieste di accesso civico generalizzato via PEC, singole o in **campag
 | **Utente** | account sulla piattaforma; crea pratiche e campagne; riceve notifiche personali |
 | **Richiedente** | soggetto giuridico della richiesta: persona fisica, oppure persona giuridica rappresentata da una persona fisica (rapporto: legale rappresentante, delegato, socio, dipendente) |
 | **Revisore legale** | approva template, varianti, riesami ed esposti |
-| **Operatore di campagna** | carica la campagna, controlla le anomalie, decide le escalation |
+| **Proprietario della campagna** (un qualunque utente) | crea e carica la campagna, controlla le anomalie, decide le escalation, fa le revisioni |
 | **Sistema esterno** | es. analisi-spesa-ict: crea campagne e legge esiti via API privata |
 | **Pubblico** | consulta campagne pubbliche, log, documenti, bot Telegram pubblico |
 
@@ -75,6 +75,8 @@ Ogni messaggio in arrivo (testo + allegati estratti) passa a un LLM con istruzio
 
 ## 6. Mappatura degli enti
 
+> **Fonte arricchita (decisione 1/12/2026):** contatti e moduli degli enti arrivano dall'[open data «accesso civico»](https://analisi-spesa-ict.mxmap.it/progetto/opendata-accesso-civico/) prodotto dal monitoraggio della trasparenza di analisi-spesa-ict. È una dipendenza facoltativa: senza, la piattaforma usa la PEC istituzionale di IndicePA. Dettagli in [spec 06 § 6](spec/06-mappatura-enti.html).
+
 Un crawler rispettoso visita Amministrazione trasparente > Altri contenuti > Accesso civico di ogni ente e registra:
 - se esiste un **ufficio dedicato** all'accesso civico (nome, PEC, email) o se si usa l'**URP** o il protocollo generale;
 - il **modulo** che l'ente chiede di usare (PDF/DOCX/online), con sha256 e campi riconosciuti;
@@ -89,7 +91,7 @@ Prodotti: **open data** (CSV/JSON, CC BY) e **dashboard** della mappatura (quant
 
 - Caricamento da CSV/JSON o API: una riga per ente con le variabili del template.
 - **Prova a secco** obbligatoria: genera tutti i PDF, controlla i limiti, mostra il calendario di invio.
-- Approvazione (operatore + revisore legale per template nuovi).
+- Approvazione del proprietario della campagna (anche per i template nuovi; la revisione legale è un'attività, non un ruolo).
 - Invio secondo la [politica di invio](limiti-di-invio.md); sospensione automatica sulle soglie.
 - **Dashboard di campagna**: imbuto degli stati, esiti per tipo, tempi di risposta (mediana, distribuzione), scadenze imminenti, anomalie PEC, mappa per regione, classifica degli enti più rapidi e più lenti, documenti ricevuti.
 
@@ -150,7 +152,7 @@ La segnalazione ad ANAC è l'ultimo passo del workflow (§ 4.2) e **non parte ma
 1. **Quando si propone**: (a) silenzio dell'ente **e** del RPCT dopo il riesame; (b) diniego confermato dal RPCT senza motivazione sui criteri dell'art. 5-bis; (c) inadempienze di sistema emerse nella pratica: ufficio per l'accesso civico non indicato, registro degli accessi assente, dati obbligatori non pubblicati (art. 45 d.lgs. 33/2013, vigilanza ANAC sulla trasparenza).
 2. **Contenuto**: fatti, cronologia con le ricevute PEC (sha256), richiesta, risposte, riesame, inadempienze riscontrate, richiesta di intervento; **RPCT dell'ente in copia**.
 3. **Invio**: via PEC al protocollo ANAC (o al canale indicato da ANAC per le segnalazioni), dalla casella del richiedente.
-4. **Approvazione**: operatore + revisore legale; ogni segnalazione ha il suo template versionato.
+4. **Approvazione**: proprietario della campagna, da web con 2FA; ogni segnalazione ha il suo template versionato.
 5. **Aggregazione**: per le campagne, le inadempienze di sistema dello stesso tipo possono confluire in **una segnalazione cumulativa** con l'elenco degli enti, invece di migliaia di segnalazioni singole (meno carico anche per ANAC).
 6. **Misure**: segnalazioni inviate, risposte di ANAC, esiti, tempi.
 

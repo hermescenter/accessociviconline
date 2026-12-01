@@ -7,7 +7,7 @@ description: "Processi (web, worker, scheduler, IMAP, bot), struttura del reposi
 
 **Versione 0.2 (1/12/2026), bozza per revisione.** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
 
-Decisioni fisse (`DECISIONI.md`, 1/12/2026): Python; SQLite autocontenuto, niente server di database; AGPL-3.0; solo PEC; al massimo 1 richiesta a settimana per ente su tutta la piattaforma; LLM configurabili; segnalazioni ANAC mai automatiche; riuso massimo, poco codice nostro.
+Decisioni fisse (`DECISIONI.md`, 1/12/2026): Python; SQLite autocontenuto, niente server di database; AGPL-3.0; solo PEC; al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (`giorni_fra_richieste_per_ente`, predefinito 7, D-01); LLM configurabili; segnalazioni ANAC mai automatiche; riuso massimo, poco codice nostro.
 
 **Nota di allineamento.** La specifica funzionale (§ 10) indica «FastAPI o simile»; la [04](04-campagne-scheduler.md) usa già admin Django e huey. Questa sezione fissa la scelta **Django + django-ninja**: admin, autenticazione, form e migrazioni sono già pronti, quindi meno codice nostro. La scelta è confermata dalla [11](11-componenti-riusati.md) § 2, che ha confrontato Starlette + SQLAlchemy, FastAPI e Litestar (D-02 risolta). Il § 10 della specifica funzionale va aggiornato di conseguenza.
 
@@ -25,7 +25,7 @@ Un solo server Linux, un solo utente di sistema (`aco`), cinque processi gestiti
 | `aco-imap` | `python -m aco imap-ascolta` | IMAP IDLE sulle caselle PEC, salva ogni messaggio grezzo, accoda il parsing | `archivio/`, `coda.db` |
 | `aco-bot` | `accessocivico telegram` | bot Telegram (`httpx` sulla Bot API, polling; extra `[telegram]`) | `dati.db` (solo tabella collegamenti) |
 
-**ARC-R01.** Lo scheduler **non** è un processo nostro: sono `@periodic_task` di huey eseguiti dal consumer (`aco-worker`). Esiste una sola istanza del consumer per istanza della piattaforma; un secondo consumer avviato per errore non deve inviare due volte. Il vincolo UNIQUE di LIM-R01 (04) protegge solo lo slot settimanale; non copre solleciti (che non prendono slot, LIM-R04), allarmi, webhook, import IndicePA. Per questo il consumer all'avvio prende un lock di processo esclusivo (file di blocco nella cartella dati, portabile anche su Windows come 12 LOC-R23 [da verificare: `msvcrt.locking` su Windows, `fcntl.flock` altrove, oppure `huey.lock_task` globale]): se il lock è occupato, il secondo consumer esce con errore. In più i task periodici usano `huey.lock_task`. Test: due consumer avviati insieme, nessun sollecito parte due volte.
+**ARC-R01.** Lo scheduler **non** è un processo nostro: sono `@periodic_task` di huey eseguiti dal consumer (`aco-worker`). Esiste una sola istanza del consumer per istanza della piattaforma; un secondo consumer avviato per errore non deve inviare due volte. Il vincolo UNIQUE di LIM-R01 (04) protegge solo lo slot per ente; non copre solleciti (che non prendono slot, LIM-R04), allarmi, webhook, import IndicePA. Per questo il consumer all'avvio prende un lock di processo esclusivo (file di blocco nella cartella dati, portabile anche su Windows come 12 LOC-R23 [da verificare: `msvcrt.locking` su Windows, `fcntl.flock` altrove, oppure `huey.lock_task` globale]): se il lock è occupato, il secondo consumer esce con errore. In più i task periodici usano `huey.lock_task`. Test: due consumer avviati insieme, nessun sollecito parte due volte.
 
 **ARC-R02.** Due file SQLite separati: `dati.db` (dominio) e `coda.db` (huey, `SqliteHuey`). Entrambi in WAL. Pragma all'apertura di ogni connessione:
 
@@ -59,19 +59,19 @@ Il «cron» citato in 07 SEC-R15 è questo job, non un crontab di sistema. `aco-
 
 ### 1.1 Flusso di un invio (esempio)
 
-1. Lo scheduler (ogni 5 minuti, 04 SCH-R01) trova la pratica 812 per il Comune di Latina, controlla la distanza minima di 7 giorni dall'ultimo invio all'ente (04 LIM-02b), riserva lo slot `(ente=c_e472, settimana=2026-W50)` nella stessa transazione, marca la pratica `in_invio` (entrambe le scritture su `dati.db`) e accoda `invia_pec(812)`.
-2. Il worker genera il PDF (fpdf2, con la firma autografa se presente, 14), lo salva nell'archivio, genera il `Message-ID` con `email.utils.make_msgid(domain=...)`, **lo salva** in `messaggi_pec` con stato `in_invio`, poi invia con `smtplib.SMTP_SSL`.
+1. Lo scheduler (ogni 5 minuti, 04 SCH-R01) trova la pratica 812 per il Comune di Latina, controlla la distanza minima di N giorni (predefinito 7) dall'ultimo invio all'ente (04 LIM-01), riserva lo slot `(ente=c_e472, giorno=2026-12-09)` nella stessa transazione, marca la pratica `in_invio` (entrambe le scritture su `dati.db`) e accoda `invia_pec(812)`.
+2. Il worker genera il PDF (fpdf2, con la firma autografa se presente, 14), lo salva nell'archivio, genera il `Message-ID` con `email.utils.make_msgid(domain=...)`, **lo salva** in `messaggio_pec` con stato `in_invio`, poi invia con `smtplib.SMTP_SSL`.
 3. `aco-imap` riceve `ACCETTAZIONE:` e poi `CONSEGNA:`; salva gli `.eml`, accoda `elabora_ricevuta(sha256)`.
 4. Il worker sbusta (`email` + `lxml` su `daticert.xml`), verifica la firma (§ 1.3), collega la ricevuta con `X-Riferimento-Message-ID`, aggiorna lo stato PEC e fissa la scadenza legale dalla data della consegna.
 5. Il worker accoda le notifiche (webhook, Telegram, evento nel log pubblico).
 
 ### 1.2 Idempotenza e ripartenza
 
-**ARC-R05.** Ogni task huey prende solo identificativi (`pratica_id`, `sha256`), mai oggetti, e ricontrolla lo stato prima di agire. `invia_pec` non invia se esiste già un `messaggi_pec` con quel `pratica_id` in stato diverso da `fallito_prima_di_smtp`.
+**ARC-R05.** Ogni task huey prende solo identificativi (`pratica_id`, `sha256`), mai oggetti, e ricontrolla lo stato prima di agire. `invia_pec` non invia se esiste già un `messaggio_pec` con quel `pratica_id` in stato diverso da `fallito_prima_di_smtp`.
 
 **ARC-R06.** Caso limite «crash fra SMTP e commit»: il messaggio è partito ma lo stato è ancora `in_invio`. Alla ripartenza il task **non** reinvia; dopo 30 minuti, se è arrivata la ricevuta di accettazione con quel Message-ID lo stato si corregge da solo; altrimenti la pratica va in `richiede_revisione` con allarme. Meglio una revisione umana che un doppio invio.
 
-**ARC-R06b. Riconciliazione all'avvio.** All'avvio del worker (e dopo la perdita di `coda.db`, BAK-R01) per ogni pratica `in_invio`: se **non** esiste un `messaggi_pec` di quella pratica, la pratica torna `in_coda` mantenendo lo slot già riservato; se esiste, si applica ARC-R06. Test: cancellare `coda.db` con pratiche in `in_invio` e riavviare; nessuna resta bloccata, nessun doppio invio.
+**ARC-R06b. Riconciliazione all'avvio.** All'avvio del worker (e dopo la perdita di `coda.db`, BAK-R01) per ogni pratica `in_invio`: se **non** esiste un `messaggio_pec` di quella pratica, la pratica torna `in_coda` mantenendo lo slot già riservato; se esiste, si applica ARC-R06. Test: cancellare `coda.db` con pratiche in `in_invio` e riavviare; nessuna resta bloccata, nessun doppio invio.
 
 **ARC-R07.** `aco-imap` non segna nulla come letto prima di aver salvato l'`.eml` nell'archivio e registrato lo sha256. Usa l'UID IMAP e `UIDVALIDITY` salvati in `caselle_stato`; alla ripartenza riprende dall'ultimo UID. Se `UIDVALIDITY` cambia, rilegge tutto: i duplicati si scartano per sha256. Dettagli:
 
@@ -114,7 +114,7 @@ accessociviconline/
 │   ├── api/                # django-ninja: pubblica e privata, webhook
 │   ├── pubblico/           # pagine e log pubblico, feed
 │   ├── notifiche/          # Telegram, email ordinaria (solo operatori/utenti), webhook
-│   ├── anac/               # bozze di segnalazione; invio solo con doppia approvazione
+│   ├── anac/               # bozze di segnalazione; invio solo con approvazione del proprietario
 │   └── comandi/            # CLI (§ 4)
 ├── tests/                  # pytest; dati/ con buste PEC reali anonimizzate
 ├── deploy/                 # unit systemd, Caddyfile, litestream.yml
@@ -144,7 +144,7 @@ accessociviconline/
 | firma webhook | `standardwebhooks` (schema Standard Webhooks) |
 | errori (opzionale) | `sentry-sdk` verso un GlitchTip self-hosted, extra `[server]`, disattivato per default |
 | MCP | `mcp` (SDK ufficiale) o `fastmcp` (11 § 8, punto 3) |
-| segreti in locale | `keyring` (12 § 6) |
+| segreti (locale e server) | file `segreti.env` 0600 + variabili d'ambiente, cifratura opzionale con passphrase (12 § 6) |
 | backup | Litestream (binario esterno, solo server e facoltativo), `sqlite3` |
 | test | pytest, pytest-django, `freezegun`, `hypothesis` |
 
@@ -154,7 +154,7 @@ Licenze verificate su PyPI nella 11 § 2 (1/12/2026); qui le restanti attese: Li
 
 **CFG-R01.** Un file TOML (`/etc/aco/aco.toml`) letto con `pydantic-settings`; ogni chiave sovrascrivibile da variabile d'ambiente `ACO_<SEZIONE>__<CHIAVE>`. All'avvio la configurazione è validata: un errore blocca l'avvio con messaggio chiaro (es. `pec.caselle[0].smtp_host mancante`).
 
-**CFG-R02.** I segreti **non** stanno nel TOML né nel database (specifica § 11): password PEC, chiavi API LLM, token Telegram, chiave di cifratura dei documenti d'identità stanno in `/etc/aco/segreti.env` (permessi `0600`, proprietario `aco`), caricato da systemd con `EnvironmentFile=`. Nel TOML si indica solo il nome della variabile (`password_env = "ACO_PEC1_PASSWORD"`).
+**CFG-R02.** I segreti **non** stanno nel TOML né nel database (specifica § 11): password PEC, chiavi API LLM, token Telegram, chiave di cifratura dei documenti d'identità stanno in `/etc/aco/segreti.env` (permessi `0600`, proprietario `aco`), caricato da systemd con `EnvironmentFile=` **solo nell'unità `aco-worker`** (e `aco-imap`, stesso utente). Il processo web ha un file distinto, `/etc/aco/web.env` (proprietario l'utente Unix del web, `0600`), con solo ciò che gli serve (chiave di sessione Django, chiave pubblica del worker): così il web non riceve le password PEC (07 SEC-R02). Il file è unico per unità, non un elenco di file. systemd lo legge come root prima di avviare il processo; per questo il controllo dei permessi lo fa anche `aco controlla` (12 LOC-R41). Su server `segreti.env.enc` non è ammesso con `EnvironmentFile=` (systemd non decifra): si usa il file in chiaro con permessi ristretti. Nel TOML si indica solo il nome della variabile (`password_env = "ACO_PEC1_PASSWORD"`). Stesso meccanismo del computer personale (12 § 6): variabile d'ambiente prima, poi `segreti.env`; se i permessi sono più larghi di `0600` l'avvio si ferma; cifratura facoltativa con passphrase (`segreti.env.enc`). Mai il portachiavi del sistema operativo; `keyring` non è fra le dipendenze.
 
 Esempio:
 
@@ -166,7 +166,7 @@ fuso = "Europe/Rome"
 cartella_dati = "/var/lib/aco"          # dati.db, coda.db, archivio/
 
 [limiti]                                 # valori della politica di invio; un'istanza può solo restringerli per le campagne pubbliche
-richieste_per_ente_settimana = 1
+giorni_fra_richieste_per_ente = 7      # al massimo 1 richiesta ogni N giorni per ente: serve a non dare noia all'ente (01 LIM-R02, D-01)
 invii_giorno_per_dominio = 3
 invii_giorno_campagna = [50, 200, 500]   # rampa per settimana (04 SCH-R20); 500 è il tetto
 finestra_invio = "lun-ven 09:00-12:00"
@@ -194,10 +194,10 @@ token_env = "ACO_TG_TOKEN"
 canale_pubblico = "@accessocivicoonline"
 
 [anac]
-invio_abilitato = false                  # anche se true, serve doppia approvazione umana
+invio_abilitato = false                  # anche se true, serve l'approvazione umana del proprietario
 ```
 
-**CFG-R03.** Il limite `richieste_per_ente_settimana` non può superare 1: la validazione rifiuta valori maggiori (decisione di Fabio, valida per tutta la piattaforma). Gli altri limiti di una campagna pubblica non possono essere più larghi del default ([politica di invio](../limiti-di-invio.md)).
+**CFG-R03.** `giorni_fra_richieste_per_ente` (intero, predefinito 7) dice quanti giorni devono passare fra due richieste allo stesso ente su tutta la piattaforma; serve a non dare noia all'ente. Valori ammessi e conferma sotto 7 come in 01 LIM-R02 (fonte unica); una campagna può solo aumentare N. Gli altri limiti di una campagna pubblica non possono essere più larghi del default ([politica di invio](../limiti-di-invio.md)).
 
 **CFG-R04.** Più caselle PEC sono ammesse (per il volume, vedi § 10): lo scheduler sceglie la casella con più capacità residua del giorno. Il limite per ente resta per ente, non per casella.
 
@@ -220,18 +220,18 @@ invio_abilitato = false                  # anche se true, serve doppia approvazi
 | `aco pec rielabora` | rilegge dall'archivio e rielabora le ricevute (es. dopo un bug del parser) | `aco pec rielabora --dal 2027-01-10` |
 | `aco pec aggiorna-ca` | aggiorna il bundle CA dei gestori [fonte da verificare] | |
 | `aco pratica mostra` | cronologia completa con sha256 | `aco pratica mostra 812` |
-| `aco token crea/revoca` | token API privata per un cliente | `aco token crea analisi-spesa-ict --ruoli lettura,campagne` |
+| `aco token crea/revoca` | token API privata per un cliente | `aco token crea analisi-spesa-ict --utente analisi-spesa-ict` |
 | `aco backup` / `aco ripristina` | snapshot e ripristino (§ 6) | |
 | `aco verifica-archivio` | ricalcola gli sha256 di un campione o di tutto | `aco verifica-archivio --campione 1000` |
 | `aco esporta` | esportazione open data delle campagne pubbliche (CSV/JSON) | |
 
-**CLI-R02.** Non esiste un comando per inviare una segnalazione ANAC: si fa solo da admin web con doppia approvazione (specifica § 10.2).
+**CLI-R02.** Non esiste un comando per inviare una segnalazione ANAC: si fa solo da web, con approvazione del proprietario e 2FA (01 ANAC-R01) (specifica § 10.2).
 
-**CLI-R03.** Non esiste un comando che aggiri il limite settimanale; il limite sta nel vincolo del database (04 LIM-R01). Il vincolo impedisce gli **errori dell'applicazione**, non chi ha accesso root: una shell Django o uno `smtplib` lanciato a mano possono inviare una PEC senza passare dal vincolo. Per renderlo visibile:
+**CLI-R03.** Non esiste un comando che aggiri il limite per ente; il limite sta nel vincolo del database (04 LIM-R01). Il vincolo impedisce gli **errori dell'applicazione**, non chi ha accesso root: una shell Django o uno `smtplib` lanciato a mano possono inviare una PEC senza passare dal vincolo. Per renderlo visibile:
 
 - trigger SQLite su `slot_invio` scrivono in `audit` a ogni `DELETE` o `UPDATE` (anche se fatti da shell, perché il trigger sta nel database);
-- l'applicazione non cancella mai righe di `slot_invio`: uno slot non usato passa a `stato = 'annullato_senza_invio'` (§ 11);
-- un controllo periodico confronta i `messaggi_pec` di tipo richiesta con `slot_invio` e dà allarme se esiste un invio senza slot.
+- l'applicazione non cancella mai righe di `slot_invio`: gli slot non si liberano mai: uno slot prenotato resta `prenotato`, `usato`, `non_partito` o `fallito_consegna` come in 01 LIM-R03 (un task annullato prima della prenotazione non ha slot);
+- un controllo periodico confronta i `messaggio_pec` di tipo richiesta con `slot_invio` e dà allarme se esiste un invio senza slot.
 
 ## 5. Deploy su un server Linux
 
@@ -288,7 +288,7 @@ Le metriche si espongono con `prometheus-client` (o `django-prometheus`), non a 
 
 Il progetto mxmap-it/analisi-spesa-ict userà la piattaforma via **API privata** per chiedere agli enti atti non pubblicati (es. contratti ICT individuati per CIG) e riceverne gli esiti.
 
-**INT-R01.** Token dedicato con ruoli `campagne:scrivi`, `pratiche:leggi`, `webhook`. Il token è legato a un'organizzazione; vede solo le sue campagne private più tutte quelle pubbliche.
+**INT-R01.** Token dedicato, senza ruoli né ambiti: agisce come il suo `utente` (07 API-R22). Vede le campagne di quell'utente più tutte quelle pubbliche; le approvazioni restano da sessione web.
 
 **INT-R02.** Flusso:
 
@@ -311,7 +311,7 @@ Esempio:
           "ricevuta_sha256": "9f2c...", "scadenza_ente": "2027-02-11"}}
 ```
 
-**INT-R04.** Il limite settimanale vale anche per il cliente: se analisi-spesa-ict carica 3 pratiche per lo stesso ente, partono in 3 settimane diverse e l'API lo dice nella risposta (`prima_data_stimata`). È una stima: il limite vale su tutta la piattaforma, quindi altre campagne possono occupare prima lo stesso ente e la data può slittare; in quel caso parte il webhook `invio.rinviato` con la nuova stima.
+**INT-R04.** Il limite per ente vale anche per il cliente: se analisi-spesa-ict carica 3 pratiche per lo stesso ente, partono a distanza di almeno N giorni l'una dall'altra (N = `giorni_fra_richieste_per_ente`) e l'API lo dice nella risposta (`prima_data_stimata`). È una stima: il limite vale su tutta la piattaforma, quindi altre campagne possono occupare prima lo stesso ente e la data può slittare; in quel caso parte il webhook `invio.rinviato` con la nuova stima.
 
 **INT-R05.** Le richieste del cliente al progetto (es. un campo in più) si annotano come issue del repository, non come codice specifico del cliente: nessuna logica «solo per analisi-spesa-ict».
 
@@ -334,15 +334,15 @@ Sabato: per i termini processuali è equiparato al festivo (art. 155 c.p.c.); pe
 
 Più test con `hypothesis`: la scadenza non cade mai di domenica o in un festivo nazionale. La proprietà presuppone la proroga al primo giorno non festivo ex art. 2963 c.c. [da verificare dal revisore], che va citata come fonte nel codice.
 
-**TST-R04. Limite settimanale.** Test di concorrenza: 20 thread provano a riservare lo stesso `(ente, settimana)`; esattamente 1 riesce. Test che solleciti e riesami non consumano lo slot. Test LIM-02b: invio venerdì della W50, tentativo martedì della W51 → rifiutato (mancano 7 giorni). Test di annullamento: uno slot `annullato_senza_invio` libera la settimana senza cancellare la riga.
+**TST-R04. Limite per ente.** Test di concorrenza: 20 thread provano a riservare lo stesso ente nello stesso giorno; esattamente 1 riesce. Variante: 20 thread su giorni diversi entro N giorni (trigger `trg_slot_n_giorni`, 01); esattamente 1 riesce. Test che solleciti e riesami non consumano lo slot. Test con N = 7: invio venerdì, tentativo martedì → rifiutato. Test che uno slot `non_partito` resta consumato (D-07).
 
-**TST-R05. Trasporto finto.** `TrasportoFinto` simula il gestore: genera ricevute con ritardi configurabili, perdite, duplicati, ordine invertito (consegna prima dell'accettazione). Test end-to-end di una campagna di 1000 enti con tempo simulato (`freezegun`): nessun ente riceve più di 1 richiesta per settimana, ogni pratica ha uno stato coerente.
+**TST-R05. Trasporto finto.** `TrasportoFinto` simula il gestore: genera ricevute con ritardi configurabili, perdite, duplicati, ordine invertito (consegna prima dell'accettazione). Test end-to-end di una campagna di 1000 enti con tempo simulato (`freezegun`): nessun ente riceve più di 1 richiesta ogni N giorni, ogni pratica ha uno stato coerente.
 
 **TST-R06. Guasti.** Kill del worker fra SMTP e commit (ARC-R06): nessun doppio invio, pratica in revisione. Kill di `aco-imap` a metà: nessun messaggio perso, duplicati scartati.
 
 **TST-R07. LLM.** Fornitore finto che restituisce JSON valido, JSON non valido, timeout: nessun crash, la pratica va in revisione. Test di contratto per ogni backend reale, eseguiti solo a mano (`pytest -m llm_reale`).
 
-**TST-R08. ANAC.** Test concreti: 1) un trigger SQLite rifiuta l'inserimento di un `messaggi_pec` di tipo `segnalazione_anac` senza due approvazioni registrate da utenti diversi; 2) il trasporto rifiuta quel tipo se manca il flag `anac.invio_abilitato`; 3) un test prova ogni via d'ingresso (API, CLI, task huey, admin) e verifica il rifiuto. Resta [da verificare] se ANAC accetta segnalazioni sulla trasparenza via PEC a `protocollo@pec.anticorruzione.it` o richiede il proprio modulo online: in quel caso la piattaforma prepara solo la bozza e l'invio resta manuale.
+**TST-R08. ANAC.** Test concreti: 1) un trigger SQLite rifiuta l'inserimento di un `messaggio_pec` di tipo `segnalazione_anac` senza due approvazioni registrate da utenti diversi; 2) il trasporto rifiuta quel tipo se manca il flag `anac.invio_abilitato`; 3) un test prova ogni via d'ingresso (API, CLI, task huey, admin) e verifica il rifiuto. Resta [da verificare] se ANAC accetta segnalazioni sulla trasparenza via PEC a `protocollo@pec.anticorruzione.it` o richiede il proprio modulo online: in quel caso la piattaforma prepara solo la bozza e l'invio resta manuale.
 
 **TST-R09. Carico.** Su una macchina come DEP-R01 (2 vCPU, 4 GB, disco SSD), per 30 minuti: 50.000 pratiche, 500 invii/giorno simulati, web a 20 richieste/s in lettura mentre il worker scrive. Nessun `database is locked` che arrivi all'utente; p95 pagine pubbliche < 300 ms; risposte elaborate entro 1 ora (specifica § 11).
 
@@ -360,14 +360,14 @@ Più test con `hypothesis`: la scadenza non cade mai di domenica o in un festivo
 
 Obiettivo: provare la catena completa **richiesta → PEC → ricevute → risposta → scadenza** su un numero piccolo di enti reali, senza campagne pubbliche.
 
-Dentro: import IndicePA; pratica singola creata da admin; template Jinja2 + PDF; invio da una casella PEC; `aco-imap`; parser e verifica delle ricevute; scadenze; limite settimanale nel database; scheduler minimo (04 SCH-R01) che prende le pratiche create da admin, prenota lo slot e le rinvia; archivio sha256; classificazione delle risposte **manuale** da admin; backup giornaliero; `aco controlla`.
+Dentro: import IndicePA; pratica singola creata da admin; template Jinja2 + PDF; invio da una casella PEC; `aco-imap`; parser e verifica delle ricevute; scadenze; limite per ente nel database; scheduler minimo (04 SCH-R01) che prende le pratiche create da admin, prenota lo slot e le rinvia; archivio sha256; classificazione delle risposte **manuale** da admin; backup giornaliero; `aco controlla`.
 
 Fuori: LLM, campagne, API, Telegram, pagine pubbliche, firma PAdES, segnalazioni ANAC.
 
 Criteri di accettazione:
 
 1. 10 richieste reali a 10 enti diversi (scelte con Fabio), tutte con ricevuta di consegna verificata (anche `non_verificabile` con sola verifica crittografica, ARC-R08) e scadenza calcolata uguale a quella calcolata a mano.
-2. Seconda richiesta allo stesso ente nella stessa settimana: rifiutata dal database, rinviata dallo scheduler minimo alla settimana dopo (rispettando LIM-02b).
+2. Seconda richiesta allo stesso ente entro N giorni: rifiutata dal database, rinviata dallo scheduler alla prima data utile.
 3. Ripristino da backup provato una volta.
 4. TST-R02, R03, R04, R06 verdi.
 
@@ -375,7 +375,7 @@ Criteri di accettazione:
 
 Dentro: campagne, prova a secco, scheduler, rampe e sospensioni (04); API privata, webhook, token; LLM con revisione umana (05); metriche e allarmi.
 
-Accettazione: analisi-spesa-ict crea via API una campagna di ≥ 100 enti, riceve tutti gli eventi via webhook, si riallinea via `GET`; nessuna violazione del limite settimanale nei log; accordo LLM–revisore misurato su ≥ 50 risposte (soglia in 05); TST-R05, R07, R09, R10 verdi.
+Accettazione: analisi-spesa-ict crea via API una campagna di ≥ 100 enti, riceve tutti gli eventi via webhook, si riallinea via `GET`; nessuna violazione del limite per ente nei log; accordo LLM–revisore misurato su ≥ 50 risposte (soglia in 05); TST-R05, R07, R09, R10 verdi.
 
 ### Fase 2 — Campagne pubbliche
 
@@ -385,7 +385,7 @@ Accettazione: una campagna pubblica con log consultabile e scaricabile; ogni eve
 
 ### Fase 3 — Seguiti legali
 
-Dentro: solleciti, riesame, difensore civico, potere sostitutivo, bozze di segnalazione ANAC con doppia approvazione; firma PAdES opzionale.
+Dentro: solleciti, riesame, difensore civico, potere sostitutivo, bozze di segnalazione ANAC con approvazione umana; firma PAdES opzionale.
 
 Accettazione: per ogni evento della tabella legale (E1–E12 della ricerca legale, da validare con il revisore) esiste un test; TST-R08 verde; il revisore legale approva i template.
 
@@ -393,8 +393,8 @@ Accettazione: per ogni evento della tabella legale (E1–E12 della ricerca legal
 
 - **Disco pieno**: sotto 5 GB liberi lo scheduler sospende i nuovi invii (i task in corso finiscono), allarme. L'elaborazione delle ricevute continua.
 - **Casella PEC che rifiuta il login**: `aco-imap` riprova con backoff fino a 15 minuti, allarme dopo 3 errori; nessun invio da quella casella finché il login SMTP non torna.
-- **Limite giornaliero del gestore raggiunto** (es. errore SMTP 4xx/5xx di quota): la casella si ferma fino al giorno dopo. Regola attuale (01 LIM-R03): lo slot passa a `non_partito` e **resta consumato**; la pratica va in `errore_invio`. Se Fabio decide che uno slot senza invio non conta, gli indici diventano parziali (`WHERE stato <> 'non_partito'`) senza cambiare il codice [D-07].
-- **Volume**: «1 a settimana» è un massimo, non un obiettivo. Si parte dal tetto: con ~23.000 enti in IndicePA [stima della ricerca PEC] e ≤ 500 invii al giorno per campagna, una campagna nazionale dura ~46 giorni lavorativi (02), circa 54 giorni validi con la rampa di SCH-R20 (04). Il numero di caselle serve a reggere il tetto giornaliero, non a «coprire ogni settimana»: con caselle da ~200/giorno [da verificare] ne servono 3 per 500/giorno (CFG-R04), oppure un contratto «invio massivo». Decisione di Fabio (costi e gestore).
+- **Limite giornaliero del gestore raggiunto** (es. errore SMTP 4xx/5xx di quota): la casella si ferma fino al giorno dopo. Regola attuale (01 LIM-R03): lo slot passa a `non_partito` e **resta consumato**; la pratica va in `errore_invio` (decisione di Fabio D-07, 1/12/2026).
+- **Volume**: «1 ogni N giorni» è un massimo, non un obiettivo. Si parte dal tetto: con ~23.000 enti in IndicePA [stima della ricerca PEC] e ≤ 500 invii al giorno per campagna, una campagna nazionale dura ~46 giorni lavorativi (02), circa 54 giorni validi con la rampa di SCH-R20 (04). Il numero di caselle serve a reggere il tetto giornaliero, non a «coprire ogni settimana»: con caselle da ~200/giorno [da verificare] ne servono 3 per 500/giorno (CFG-R04), oppure un contratto «invio massivo». Decisione di Fabio (costi e gestore).
 - **Ora legale**: tutte le date salvate in UTC con fuso esplicito; le scadenze legali sono date (non orari) nel fuso `Europe/Rome`.
 - **Ricevuta che arriva dopo mesi** o per una pratica sconosciuta: salvata nell'archivio, elencata in una coda «ricevute orfane» da admin.
 - **Risposta dell'ente da una casella non PEC o a un indirizzo diverso**: se arriva nella casella PEC viene collegata per `In-Reply-To`/`References` o per numero di pratica nell'oggetto (`[ACO-812]`); altrimenti va nelle orfane.
@@ -404,7 +404,7 @@ Accettazione: per ogni evento della tabella legale (E1–E12 della ricerca legal
 1. ~~Confermare Django + django-ninja~~: risolta (11 § 2, D-02). Resta la versione: 5.2 LTS o 6.1 (11 § 8).
 2. Gestore e numero di caselle PEC per il volume nazionale (§ 11).
 3. Uso delle CLI in abbonamento solo per istanze personali o di sviluppo, API o modelli locali in produzione (termini d'uso [da verificare]).
-4. Slot settimanale liberato se l'invio non parte per quota del gestore (§ 11, D-07).
+4. ~~Slot liberato se l'invio non parte~~: deciso, non si libera (D-07).
 5. Destinazione dei backup fuori sede (fornitore S3-compatibile, giurisdizione).
 6. Fase 0: accettare ricevute `non_verificabile` con sola verifica crittografica, oppure bloccare la Fase 0 finché non c'è una fonte certa del bundle CA (ARC-R08).
 
@@ -448,3 +448,9 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 ### Registro delle revisioni (0.3)
 
 - **0.3 (1/12/2026).** Allineata a 11-14: uvicorn al posto di gunicorn, imap-tools, fpdf2, verifica firme in Python, Telegram con httpx, extra `[server]` per metriche e Sentry, lock portabile, modalità locale (§ 5bis), comando `accessocivico`. D-02 risolta.
+
+**Allineamento 1/12/2026 (sera).** Limite per ente con un solo parametro `giorni_fra_richieste_per_ente` (predefinito 7, D-01); slot `non_partito` consumato (D-07); riesame in blocco per le mancate risposte (D-05). Fonte unica: 01 § 6.
+
+**Decisione C (1/12/2026).** CFG-R02 allineata a 12 § 6 (rev. 1/12 sera: solo il worker carica i segreti PEC; un solo file per istanza): segreti solo da variabili d'ambiente e `segreti.env` 0600, cifratura facoltativa con passphrase, mai portachiavi del sistema.
+
+**Correzioni 1/12/2026 (revisione).** Parametro `giorni_fra_richieste_per_ente` in TOML, CFG-R03 e testi (D-01); tolto lo stato `annullato_senza_invio` (01 LIM-R03); `messaggio_pec` al singolare; TST-R04 copre giorni diversi entro N; token senza ruoli (07 API-R22); CFG-R02 con file distinti per worker e web.

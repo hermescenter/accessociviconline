@@ -33,7 +33,7 @@ description: "Macchina a stati della pratica di accesso civico e calcolo dei ter
 | stato | significato | chi lo imposta |
 |---|---|---|
 | `bozza` | testo e destinatario in preparazione | utente |
-| `approvata` | approvata da operatore (e revisore legale se template nuovo) | utente |
+| `approvata` | approvata dal proprietario della campagna (con revisione legale del template nuovo, come attività) | utente |
 | `in_coda` | attende uno slot di invio (1/settimana per ente, finestre orarie) | sistema |
 | `inviata` | messaggio consegnato al gestore del mittente, attesa ricevute | sistema |
 | `accettata` | ricevuta di accettazione arrivata | sistema (PEC) |
@@ -54,7 +54,7 @@ description: "Macchina a stati della pratica di accesso civico e calcolo dei ter
 
 `accolta` · `accolta_link` (l'ente indica un link al documento già pubblicato) · `parziale` · `non_detenuto` · `diniego_motivato` · `diniego_non_motivato` · `diniego_irragionevolezza` · `differita` · `rinviata_altro_ente` · `silenzio` · `ritirata` · `non_consegnabile` (errore PEC non risolto). Questo elenco e quello del § 3.1 sono gli elenchi unici: il `CHECK` di 01 § 5.6 li riprende. In 01 c'è in più lo stato `potere_sostitutivo` (accesso semplice, 01 PRA-R05) e `annullata` (prima dell'invio).
 
-- **WF-R09 — Riesame nelle campagne.** Il riesame è sempre **per pratica** (è un atto del singolo richiedente verso il singolo RPCT), ma nelle campagne si **decide in blocco**: l'operatore filtra le pratiche `riesame_da_decidere` (es. «silenzio, regione Lazio, 312 pratiche»), il sistema genera per ciascuna il PDF da un template di riesame **già approvato** dal revisore legale per quella campagna, mostra un campione di 10 PDF e il numero totale, e l'operatore conferma. Ogni pratica riceve il proprio evento `approvazione` (con riferimento al blocco). Restano singoli, fuori dai blocchi, i dinieghi motivati (`diniego_motivato`, `diniego_irragionevolezza`): lì il riesame va argomentato caso per caso. [proposta per Fabio, D-05]
+- **WF-R09 — Riesame nelle campagne.** Il riesame è sempre **per pratica** (è un atto del singolo richiedente verso il singolo RPCT), ma nelle campagne si **decide in blocco**: il proprietario della campagna filtra le pratiche `riesame_da_decidere` (es. «silenzio, regione Lazio, 312 pratiche»), il sistema genera per ciascuna il PDF da un template di riesame **già approvato** dal proprietario della campagna, mostra un campione di 10 PDF e il numero totale, e il proprietario della campagna conferma. Ogni pratica riceve il proprio evento `approvazione` (con riferimento al blocco). Restano singoli, fuori dai blocchi, i dinieghi motivati (`diniego_motivato`, `diniego_irragionevolezza`): lì il riesame va argomentato caso per caso. Decisione di Fabio D-05 (1/12/2026): sì al riesame in blocco per le mancate risposte (silenzio).
 
 - **WF-R07** `esito` ammette un solo valore finale; un cambio successivo (es. documenti arrivati dopo la chiusura per silenzio) è un evento `riapertura` che riporta la pratica a `da_classificare` e poi a un nuovo esito. Lo storico resta negli eventi.
 
@@ -98,7 +98,7 @@ bozza ──approva──▶ approvata ──accoda──▶ in_coda ──slot 
                                                        ▼                                       ▼
                                               stato invariato, flag `segnalata_anac`   difensore_civico ──esito──▶ escalation_da_decidere
 
-* la riformulazione è un nuovo messaggio della stessa pratica; se consumi lo slot settimanale è decisione
+* la riformulazione è un nuovo messaggio della stessa pratica; se consumi lo slot per ente (1 ogni N giorni) è decisione
   di Fabio aperta (WF-R25, § 13 punto 7). Rispetta comunque finestre orarie e limite di dominio.
 ```
 
@@ -108,12 +108,12 @@ Colonne: **evento** (tipo registrato in `evento.tipo`), **da** → **a**, **guar
 
 | # | evento | da | a | guardia | effetti |
 |---|---|---|---|---|---|
-| T01 | `approvazione_richiesta` | bozza | approvata | utente con ruolo `operatore`; se template nuovo anche `revisore_legale` | log |
+| T01 | `approvazione_richiesta` | bozza | approvata | proprietario della campagna (che fa anche la revisione legale del template nuovo) | log |
 | T02 | `accodamento` | approvata | in_coda | destinatario con PEC valida (IndicePA) | calcola `slot_previsto` |
 | T03 | `invio_smtp_ok` | in_coda | inviata | slot libero (WF-R30) e finestra oraria | salva `.eml` + sha256, `Message-ID` generato prima dell'invio |
 | T04 | `pec_accettazione` | inviata | accettata | `X-Riferimento-Message-ID` corrisponde | salva ricevuta |
 | T05 | `pec_consegna` | accettata, inviata¹ | consegnata → in_attesa_risposta | firma gestore verificata (o anomalia registrata) | **G0 = data daticert**; calcola S1, Ssoll; log pubblico |
-| T06 | `pec_non_accettazione` / `pec_mancata_consegna` / `pec_virus` | inviata, accettata | errore_invio | — | allarme; blocco ritentativo 7 giorni (WF-R33) |
+| T06 | `pec_non_accettazione` / `pec_mancata_consegna` / `pec_virus` | inviata, accettata | errore_invio | — | allarme; blocco ritentativo N giorni (`giorni_fra_richieste_per_ente`, WF-R33) |
 | T07 | `timeout_ricevute_24h` | inviata, accettata | errore_invio | nessuna ricevuta di consegna entro 24 h dall'invio | anomalia «senza ricevute» |
 | T08 | `correzione_destinatario` | errore_invio | in_coda | nuova PEC verificata; ≥ 7 giorni dal tentativo precedente | nuovo messaggio |
 | T09 | `abbandono` | errore_invio | chiusa | utente | esito `non_consegnabile` |
@@ -170,7 +170,7 @@ Colonne: **evento** (tipo registrato in `evento.tipo`), **da** → **a**, **guar
 - **WF-R22 — Slittamento per i termini dell'ente.** Se la scadenza cade di **domenica** o in una festività nazionale (`holidays.Italy()`), slitta al primo giorno successivo che non è né l'una né l'altra. Il **sabato non sposta** [da verificare]. Le feste patronali **non** spostano [da verificare]; se la revisione legale le includerà, si useranno `holidays.Italy(subdiv=...)` (patroni per provincia; [da verificare] per comune), senza tabelle nostre. Dal 2026 il **4 ottobre** (San Francesco) è di nuovo festa nazionale [da verificare: legge e data di entrata in vigore]: si impone la versione minima di `holidays` che lo include, con test su un anno in cui cade in un feriale e su un caso di slittamento (il 4/10/2026 è domenica). Configurazione: `termini.ente.sabato_festivo: false`.
 - **WF-R23 — Slittamento prudente per i nostri termini.** Per S_tar la piattaforma mostra la **data più prudente**: non applica la sospensione feriale di agosto [da verificare] e non sposta in avanti per sabato o festivi; avvisa a −10, −5 e −2 giorni. La data mostrata è un promemoria, non un parere legale (testo fisso nella notifica).
 - **WF-R24 — Sospensione per controinteressati.** Durata = da `sospensione_inizio` a `sospensione_fine`. `sospensione_fine` = data comunicata dall'ente (opposizione ricevuta o termine scaduto); se l'ente non la comunica, si usa la stima `sospensione_inizio + 10 gg + margine_consegna` (default 5 gg, configurabile; **[S] stima nostra senza base normativa**, marcata così anche nella pagina pubblica) marcata `stimata=true` e mostrata come «stima». S1 nuova = S1 originale (senza slittamento) + giorni di sospensione, poi si riapplica WF-R22.
-- **WF-R25 — Riformulazione.** Una riformulazione consegnata ha nuova G0 e nuova S1. Se consumi lo slot settimanale è una **decisione di Fabio aperta** (§ 13 punto 7). Le scadenze precedenti restano negli eventi con `superata=true`.
+- **WF-R25 — Riformulazione.** Una riformulazione consegnata ha nuova G0 e nuova S1. Se consumi lo slot per ente (1 ogni N giorni) è una **decisione di Fabio aperta** (§ 13 punto 7). Le scadenze precedenti restano negli eventi con `superata=true`.
 - **WF-R26 — Ricevuta di protocollo.** Non cambia nessun termine (WF-R04).
 - **WF-R27 — Ricalcolo deterministico.** Le scadenze si ricalcolano da eventi + configurazione con una funzione pura `calcola_scadenze(eventi, config) -> dict`; il risultato si salva in `scadenza` (cache) con la versione della configurazione usata. Cambiare la configurazione non riscrive le scadenze di pratiche chiuse.
 - **WF-R28 — Scheduler.** Un `@periodic_task` huey ogni 15 minuti seleziona le scadenze superate e genera gli eventi `scadenza_*`. È idempotente: un evento `scadenza_S1` per pratica e per S1 (vincolo `UNIQUE(pratica_id, tipo, riferimento)` con `riferimento NOT NULL`, es. `S1@2026-04-01`).
@@ -192,7 +192,7 @@ Colonne: **evento** (tipo registrato in `evento.tipo`), **da** → **a**, **guar
 
 ## 7. Sollecito, riesame, escalation
 
-- **WF-R30 — Slot settimanale.** Solo il **primo invio** di una pratica (e la nuova pratica verso un ente indicato per incompetenza) consuma lo slot «1 richiesta a settimana per ente» (tabella `slot_invio` di 01 § 6: settimana ISO **e** 7 giorni mobili, vale la più restrittiva finché Fabio non sceglie, D-01). Sollecito, riesame e segnalazione no ([politica di invio](../limiti-di-invio.md)); risposta a chiarimento esente secondo la spec 04; per la riformulazione vedi WF-R25. Rispettano comunque finestre orarie (lun-ven 9-12) e limite per dominio.
+- **WF-R30 — Slot per ente (1 ogni N giorni).** Solo il **primo invio** di una pratica (e la nuova pratica verso un ente indicato per incompetenza) consuma lo slot (al massimo 1 richiesta ogni N giorni per ente (`giorni_fra_richieste_per_ente`, predefinito 7; 01 LIM-R02, D-01); tabella `slot_invio` di 01 § 6). Sollecito, riesame e segnalazione no ([politica di invio](../limiti-di-invio.md)); risposta a chiarimento esente secondo la spec 04; per la riformulazione vedi WF-R25. Rispettano comunque finestre orarie (lun-ven 9-12) e limite per dominio.
 - **WF-R31 — Sollecito.** Uno solo, a Ssoll, solo se dall'ente non è arrivata una risposta nel merito, cioè una classificazione fra `documenti`, `link`, `parziale`, `diniego*`, `differimento`, `controinteressati`, `chiarimenti`, `richiesta_identificazione`, `incompetenza`; la sola ricevuta di protocollo non blocca il sollecito. Testo da template versionato; tono di promemoria.
 - **WF-R32 — Riesame.** Proposto (stato `riesame_da_decidere`) per silenzio a S1 o per diniego/differimento. Invio solo dopo approvazione dell'utente. Destinatario: RPCT dalla mappatura enti; se manca, PEC istituzionale IndicePA con «alla c.a. del RPCT» e anomalia registrata. Inviarlo entro S_tar è una **scelta di prudenza nostra**, non un obbligo: non risulta un termine normativo per chiederlo [da verificare]. Avviso se l'utente non decide entro 20 gg.
 - **WF-R33 — Errori PEC.** Dopo un errore di invio nessun nuovo tentativo verso lo stesso ente prima di 7 giorni; mai ritentativi automatici: serve `correzione_destinatario`.
@@ -213,7 +213,7 @@ Colonne: **evento** (tipo registrato in `evento.tipo`), **da** → **a**, **guar
 
 ### 8.2 Requisiti
 
-- **WF-R40** Nessuna segnalazione passa a `approvata` (§ 8.3) senza **due** eventi `approvazione` di utenti distinti con ruoli `operatore` e `revisore_legale`. Vincolo anche nel database: trigger `BEFORE INSERT` sul messaggio (un CHECK in SQLite non legge altre righe) che, per `tipo='segnalazione'` (elenco dei valori unico nella spec 02) in stato `in_coda`, conta le approvazioni di utenti distinti con ruoli diversi e fallisce se non sono due. Ogni `approvazione` ha in `riferimento` l'id dell'utente, così il vincolo UNIQUE non blocca la seconda.
+- **WF-R40** Nessuna segnalazione passa a `approvata` (§ 8.3) senza l'evento `approvazione` del proprietario della campagna, da web con 2FA (decisione E; vale anche in locale con un solo utente). Vincolo anche nel database: trigger di 01 ANAC-R01, che fallisce se manca l'approvazione sul PDF attuale.
 - **WF-R41** L'LLM può solo scrivere la bozza; il campo `generato_da_llm` resta visibile al revisore.
 - **WF-R42** Contenuto minimo: fatti, cronologia con le ricevute PEC (sha256), richiesta, risposte, riesame, inadempienze, richiesta di intervento. RPCT dell'ente in copia. Template versionato.
 - **WF-R43** Aggregazione per campagna: più pratiche con lo stesso `inadempienza_sistema` possono confluire in una segnalazione cumulativa (§ 8.3); le pratiche ricevono il flag `segnalata_anac`, il riferimento e un evento (T27).
@@ -222,7 +222,7 @@ Colonne: **evento** (tipo registrato in `evento.tipo`), **da** → **a**, **guar
 
 ### 8.3 Macchina a stati della segnalazione
 
-La segnalazione ha stati propri, non quelli della pratica: `bozza` → `preparata` → `approvata` (WF-R40: **due** approvazioni distinte, `operatore` e `revisore_legale`) → `inviata` → `consegnata`.
+La segnalazione ha stati propri, non quelli della pratica: `bozza` → `preparata` → `approvata` (WF-R40: approvazione del proprietario della campagna) → `inviata` → `consegnata`.
 
 **WF-R44 — RPCT in copia.** All'invio la segnalazione genera **due** messaggi PEC (01 PEC-R10, 02): (1) all'ANAC; (2) all'RPCT dell'ente, con lo stesso PDF e l'indicazione «per conoscenza». Lo stato `consegnata` richiede la ricevuta di consegna di **entrambi**; se manca quella all'RPCT la segnalazione resta `inviata` con anomalia. L'«invio» resta un'azione umana (08 OPS-R04): la persona che invia registra entrambi gli identificativi PEC.
 
@@ -257,7 +257,7 @@ La tabella `evento` è **una sola** ed è definita in [01 § 7](01-dominio-dati.
 12. **Pratica già chiusa per silenzio, arrivano documenti dopo mesi**: riapertura e nuovo esito; nel log pubblico compaiono entrambi gli eventi.
 13. **Risposta mentre la pratica è `in_coda`, `inviata` o `accettata`** (es. ente che risponde a un invio precedente): T10 la accetta; se in `in_coda`, revisione umana per capire a cosa risponde.
 14. **Ente che risponde ripetendo la richiesta a un'altra sua PEC** (inoltro interno): classificata come `ricevuta_protocollo`/inoltro, non sposta G0 né S1; anomalia se il nuovo destinatario non è in IndicePA.
-15. **Seconda pratica verso un ente con una pratica aperta di un'altra campagna**: ammessa, ma consuma lo slot settimanale come ogni primo invio (WF-R30); in pagina si mostra il collegamento fra le due.
+15. **Seconda pratica verso un ente con una pratica aperta di un'altra campagna**: ammessa, ma consuma lo slot dell'ente come ogni primo invio (WF-R30); in pagina si mostra il collegamento fra le due.
 16. **Differimento senza data**: anomalia «differimento senza termine»; revisione umana; la piattaforma propone il riesame (T17).
 17. **Ricevuta di consegna dopo T07**: T32, G0 dalla ricevuta tardiva.
 
@@ -266,14 +266,14 @@ La tabella `evento` è **una sola** ed è definita in [01 § 7](01-dominio-dati.
 - **CA-01** Test parametrizzato (pytest) sulle righe della tabella § 6.3: tutte le scadenze coincidono.
 - **CA-02** Test di proprietà (**hypothesis**): per ogni sequenza casuale di eventi validi, ricostruire lo stato dagli eventi dà lo stesso stato della proiezione incrementale.
 - **CA-03** Ogni transizione non in tabella § 5 solleva errore e non modifica la pratica (WF-R08).
-- **CA-04** Inserire un messaggio di tipo `segnalazione` (elenco della spec 02) in coda senza due approvazioni distinte fallisce **a livello di database** (test SQL diretto, senza passare dal codice applicativo).
+- **CA-04** Inserire un messaggio di tipo `segnalazione` (elenco della spec 02) in coda senza l'approvazione del proprietario fallisce **a livello di database** (test SQL diretto, senza passare dal codice applicativo).
 - **CA-05** Lo scheduler lanciato due volte nello stesso minuto produce un solo evento `scadenza_S1` per pratica.
-- **CA-06** Sollecito, riesame e riformulazione verso un ente già contattato nella settimana partono; una seconda **nuova** pratica verso lo stesso ente slitta alla settimana successiva.
+- **CA-06** Sollecito, riesame e riformulazione verso un ente già contattato negli ultimi N giorni partono; una seconda **nuova** pratica verso lo stesso ente slitta finché non sono passati N giorni.
 - **CA-07** Una ricevuta di protocollo non sposta S1.
 - **CA-08** Sospensione per controinteressati senza data di fine produce una scadenza con `stimata=1`, mostrata come «stima» in pagina e API.
 - **CA-09** Il diagramma Graphviz generato da python-statemachine contiene esattamente gli stati di § 3.1 e le transizioni di § 5 (test di confronto).
 - **CA-10** Cambiare `termini.ente.sabato_festivo` ricalcola solo le scadenze **future** delle pratiche aperte; non tocca le chiuse né le scadenze già superate e non genera eventi retroattivi.
-- **CA-11** Nessun percorso senza due approvazioni umane porta una segnalazione a `inviata`; il sollecito automatico non è mai indirizzato al canale ANAC.
+- **CA-11** Nessun percorso senza approvazione umana porta una segnalazione a `inviata`; il sollecito automatico non è mai indirizzato al canale ANAC.
 - **CA-12** Inserire due eventi con stesso `pratica_id`, `tipo`, `riferimento` fallisce; inserire `riferimento` NULL fallisce.
 - **CA-13** Test `holidays`: il 4 ottobre è festivo in un anno in cui cade di feriale, e una scadenza su quel giorno slitta.
 
@@ -296,7 +296,7 @@ Non applicato o rinviato: la tensione riformulazione/slot non si risolve qui per
 
 ### 0.3 (1/12/2026) — allineamento fra sezioni
 
-`evento` non più ridefinita (fonte: 01 § 7); slot settimanale su `slot_invio` (01); doppia approvazione e RPCT in copia nella macchina a stati della segnalazione (WF-R44); corrispondenza fra tipo LLM ed eventi (WF-R45); riesame in blocco nelle campagne (WF-R09, proposta D-05); elenco unico di stati ed esiti dichiarato come fonte per 01. Resta [da verificare] la sospensione dei termini per i controinteressati.
+`evento` non più ridefinita (fonte: 01 § 7); slot per ente su `slot_invio` (01); doppia approvazione e RPCT in copia nella macchina a stati della segnalazione (WF-R44); corrispondenza fra tipo LLM ed eventi (WF-R45); riesame in blocco nelle campagne (WF-R09, proposta D-05); elenco unico di stati ed esiti dichiarato come fonte per 01. Resta [da verificare] la sospensione dei termini per i controinteressati.
 
 ## Allineamento alle decisioni del 1/12/2026
 
@@ -307,3 +307,9 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 - **WF-R62.** Computer spento: al primo avvio le scadenze superate si elaborano una volta sola (12 LOC-R33); i termini di legge non cambiano.
 
 *Accettazione:* CA-WF-60, il PDF del riesame generato con firma attiva contiene l'immagine e l'evento `firma_apposta`.
+
+**Ruoli (decisione E del 1/12/2026).** Esistono solo `utente` e `amministratore` (01 § 2, 07 § 5.2). Dove questa sezione nomina `operatore` si legge **proprietario della campagna** (chi l'ha creata) o, fuori dalle campagne, il titolare della pratica; dove nomina `revisore_legale` si legge **proprietario della campagna** (approvazione di template, riesami e segnalazione ANAC).
+
+**Allineamento 1/12/2026 (sera).** Limite per ente con un solo parametro `giorni_fra_richieste_per_ente` (predefinito 7, D-01); slot `non_partito` consumato (D-07); riesame in blocco per le mancate risposte (D-05). Fonte unica: 01 § 6.
+
+**Revisione 1/12/2026 (E — ruoli).** Tolti `operatore`/`revisore_legale` dai requisiti: agisce il proprietario della campagna; la revisione legale è un'attività, non un ruolo.

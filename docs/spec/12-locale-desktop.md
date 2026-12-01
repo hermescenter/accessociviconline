@@ -1,6 +1,6 @@
 ---
 title: "Specifica tecnica 12 — Uso locale sul computer di una persona"
-description: "Installazione con un comando su Linux, macOS e Windows, procedura guidata (PEC, anagrafica, documento, firma autografa, enti), cartella dati unica, processo unico contro modalità server, segreti nel portachiavi, aggiornamenti, backup, limiti di invio, LLM locale, nessun servizio esterno obbligatorio."
+description: "Installazione con un comando su Linux, macOS e Windows, procedura guidata (PEC, anagrafica, documento, firma autografa, enti), cartella dati unica, processo unico contro modalità server, segreti in file + variabili d'ambiente come sul server, aggiornamenti, backup, limiti di invio, LLM locale, nessun servizio esterno obbligatorio."
 ---
 
 # 12 — Uso locale sul computer di una persona
@@ -21,14 +21,14 @@ Lo stesso codice gira sul server: cambia solo la configurazione (modalità `serv
 | LOC-R02 | Nessuna libreria di sistema da installare a mano (niente Pango/GTK, ImageMagick, libmagic, compilatori). Per questo il PDF usa **fpdf2** e non WeasyPrint ([doc WeasyPrint](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html)). I modelli di documento restano file di testo versionati (Jinja2 per il testo, impaginazione in codice fpdf2): `write_html` di fpdf2 rende solo HTML semplice, quindi la resa conforme dei modelli di richiesta va provata [da verificare]. La sez. 09 (stack, licenze) va allineata a fpdf2 e la decisione annotata in `DECISIONI.md`. Le dipendenze con parti in C devono avere wheel per Windows, macOS (x86_64 e arm64) e Linux [da verificare per ogni pacchetto in CI]. |
 | LOC-R03 | Le funzioni opzionali sono *extra* pip: `accessocivico[llm,telegram,sentry,ocr]`. L'installazione di base non le porta. |
 | LOC-R04 | Versione minima di Python dichiarata in `pyproject.toml` (proposta: 3.12). `uv` scarica da sé una versione gestita di Python se manca ([guida uv](https://docs.astral.sh/uv/guides/install-python/)) [da verificare su Windows senza Python]. |
-| LOC-R05 | La base installa al massimo 70 pacchetti, contati con `uv pip install --dry-run accessocivico` (o `pip install --dry-run --report`) su Linux, macOS e Windows separatamente, con la versione di Python indicata; l'elenco va allegato in CI. Il numero varia per sistema (keyring porta SecretStorage e jeepney solo su Linux, pywin32-ctypes solo su Windows). Stima attuale circa 66 [S], non una misura. L'SDK MCP porta con sé starlette, uvicorn, pydantic, httpx, sse-starlette e anyio [da verificare con un'installazione di prova]: l'effetto di renderlo un extra va misurato, non stimato. |
+| LOC-R05 | La base installa al massimo 70 pacchetti, contati con `uv pip install --dry-run accessocivico` (o `pip install --dry-run --report`) su Linux, macOS e Windows separatamente, con la versione di Python indicata; l'elenco va allegato in CI. Il numero varia per sistema (es. pywin32 su Windows, portato da mcp). Stima attuale circa 66 [S], non una misura. L'SDK MCP porta con sé starlette, uvicorn, pydantic, httpx, sse-starlette e anyio [da verificare con un'installazione di prova]: l'effetto di renderlo un extra va misurato, non stimato. |
 | LOC-R06 | Un eseguibile unico per Windows (PyInstaller) è **facoltativo** e viene dopo l'MVP. |
 
 **Criteri di accettazione**
 - CA-LOC-01. Prova manuale [S], non ripetibile in CI: su una macchina pulita **Windows 11**, con solo `uv` installato, dalla prima istruzione all'apertura della procedura guidata passano **meno di 10 minuti** con connessione da 20 Mbit/s.
 - CA-LOC-02. Lo stesso su **macOS 14** e **Ubuntu 24.04**, verificato in CI (GitHub Actions su tre sistemi).
 - CA-LOC-03. Nessun passo chiede compilatori o permessi di amministratore.
-- CA-LOC-04. `pip-licenses` in CI: tutte le licenze compatibili con AGPL-3.0. Licenze dei pacchetti nuovi, a memoria [da verificare con pip-licenses] e da aggiungere alla tabella della sez. 09: fpdf2 LGPL-3.0, keyring MIT, platformdirs MIT, Pillow MIT-CMU (ex HPND), PyInstaller GPL-2.0 con eccezione per il bootloader.
+- CA-LOC-04. `pip-licenses` in CI: tutte le licenze compatibili con AGPL-3.0. Licenze dei pacchetti nuovi, a memoria [da verificare con pip-licenses] e da aggiungere alla tabella della sez. 09: fpdf2 LGPL-3.0, platformdirs MIT, Pillow MIT-CMU (ex HPND), PyInstaller GPL-2.0 con eccezione per il bootloader.
 
 ## 3. Procedura guidata (`accessocivico init`)
 
@@ -54,13 +54,13 @@ La procedura si apre nel browser (pagina locale) oppure in terminale (`--testo`)
 
 | # | requisito |
 |---|---|
-| LOC-R20 | Tutto lo stato sta in una cartella, con gli stessi nomi della sez. 01 § 2: `dati.db` (dominio), `coda.db` (huey), `archivio/blobs/sha256/…` (mail grezze, ricevute PEC, PDF; firma e documento d'identità vi stanno **cifrati**, come ogni file privato), `segreti/` (solo in assenza di portachiavi, § 6), `config.toml`, `log/`. Non esiste una cartella `privato/` separata. |
-| LOC-R21 | Il programma non scrive altrove, salvo il portachiavi del sistema (§ 6) e la cache di `uv`. |
+| LOC-R20 | Tutto lo stato sta in una cartella, con gli stessi nomi della sez. 01 § 2: `dati.db` (dominio), `coda.db` (huey), `archivio/blobs/sha256/…` (mail grezze, ricevute PEC, PDF; firma e documento d'identità vi stanno **cifrati a busta**, con nome = sha256 del **cifrato**, mai del chiaro: 14 FIR-R09, 01 RICH-R21), `segreti.env` (§ 6), `config.toml`, `log/`. Non esiste una cartella `privato/` separata. |
+| LOC-R21 | Il programma non scrive altrove, salvo la cache di `uv`. Non usa mai il portachiavi del sistema (§ 6). |
 | LOC-R22 | La cartella si indica con `--dati` o con la variabile `ACCESSOCIVICO_DATI`; più cartelle = più profili indipendenti. |
 | LOC-R23 | Un file di blocco impedisce di aprire la stessa cartella con due processi. |
 
 **Criteri di accettazione**
-- CA-LOC-20. Copiare la cartella (a programma fermo) su un altro computer e lanciare `serve` riproduce lo stesso stato, tranne i segreti nel portachiavi (§ 6), che la procedura richiede di nuovo.
+- CA-LOC-20. Copiare la cartella (a programma fermo) su un altro computer e lanciare `serve` riproduce lo stesso stato; se `segreti.env` è cifrato serve la stessa passphrase, se i segreti stanno in variabili d'ambiente vanno reimpostati (§ 6).
 - CA-LOC-21. Un secondo `serve` sulla stessa cartella esce con un messaggio chiaro.
 
 ## 5. Un solo processo, due modalità
@@ -86,14 +86,16 @@ La procedura si apre nel browser (pagina locale) oppure in terminale (`--testo`)
 
 | # | requisito |
 |---|---|
-| LOC-R40 | Password PEC, chiave di cifratura dei file privati, token API e chiavi LLM stanno nel **portachiavi del sistema** tramite `keyring` (Windows Credential Manager, macOS Keychain, Secret Service su Linux). |
-| LOC-R41 | Senza portachiavi (server headless, Linux senza Secret Service) si usa un file cifrato nella cartella dati, con chiave da passphrase (scrypt) o da variabile d'ambiente. |
-| LOC-R43 | **Eccezione alla sez. 07.** In modalità locale SEC-R02 e SEC-R04 (processo web che non legge i segreti, utenti Unix distinti) non si applicano: c'è un solo utente, il proprietario del computer, e l'ascolto è solo su `127.0.0.1`. In modalità server valgono la 07 e la 09 (CFG-R02, `/etc/aco/segreti.env`); il portachiavi vale solo in locale. |
+| LOC-R40 | **Mai nel portachiavi del sistema** (decisione di Fabio del 1/12/2026). Un solo meccanismo, uguale su server e computer personale: password PEC, chiave master, token API e chiavi LLM si leggono **prima dalle variabili d'ambiente** (`ACO_…`, es. `ACO_PEC1_PASSWORD`, `ACO_CHIAVE_MASTER`), **poi** dal file `segreti.env` (righe `CHIAVE=valore`): in locale nella cartella dati, sul server `/etc/aco/segreti.env` (09 CFG-R02). `config.toml` contiene solo il **nome** della variabile (`password_env = "ACO_PEC1_PASSWORD"`). Lettura con `pydantic-settings` (`env_file`), già nella base. |
+| LOC-R41 | Permessi ristretti: il programma crea `segreti.env` con `0600` (`os.open(..., 0o600)`) in una cartella `0700` (in locale, la cartella dati). All'avvio, se i permessi del file sono più larghi di `0600`, si ferma con un messaggio chiaro («esegui `chmod 600 segreti.env`»). Sul server `/etc/aco` resta `0755` (contiene anche `aco.toml`, 09 CFG-R01); il controllo vale per `segreti.env` e `web.env`: proprietario dell'unità e `0600`. Poiché systemd legge il file come root prima che parta il processo, il controllo lo fanno sia il processo all'avvio (sul percorso noto) sia `aco controlla`. **Windows:** `chmod` e `0600` non hanno senso; il programma verifica con `icacls` che l'ACL del file conceda accesso solo all'utente corrente (e a SYSTEM/Administrators) e altrimenti si ferma; il file sta in `%LOCALAPPDATA%` [da verificare: ACL predefinite di `%LOCALAPPDATA%` e lettura delle ACL da Python senza dipendenze nuove]. |
+| LOC-R41b | **Cifratura facoltativa** con passphrase: `aco segreti cifra` trasforma `segreti.env` in `segreti.env.enc` (AES-256-GCM di `cryptography`, chiave da `hashlib.scrypt` con sale casuale; parametri N=2^17, r=8, p=1, il minimo dell'OWASP Password Storage Cheat Sheet [da verificare sulla versione vigente]; servono 128·r·N = 128 MiB, oltre il `maxmem` predefinito di `hashlib.scrypt` (32 MiB, limite di OpenSSL), quindi la chiamata passa `maxmem=256*1024*1024`, altrimenti fallisce con `ValueError` [da verificare sulla documentazione di `hashlib`]); `aco segreti decifra` fa l'inverso. All'avvio un nostro modulo (`aco/segreti.py`, poche decine di righe) chiede la passphrase **a terminale**, decifra in memoria e passa le coppie a pydantic-settings come sorgente (`env_file` non legge file cifrati); il file in chiaro non tocca il disco. `ACO_PASSPHRASE` in una variabile d'ambiente o in un file accanto annullerebbe la cifratura: è ammessa solo per i test automatici e il programma avvisa quando la trova (limite dichiarato). Default: **non cifrato** (più semplice; su un computer con disco cifrato i permessi bastano); la procedura guidata lo spiega e propone la cifratura. Sul server `segreti.env.enc` **non** è ammesso: `EnvironmentFile=` di systemd non decifra e un servizio non ha un terminale; si usano il file in chiaro, i permessi e (consigliato) il disco cifrato. |
+| LOC-R41c | Nessuna dipendenza nuova: `os`, `hashlib`, `getpass` (stdlib), `pydantic-settings` e `cryptography` (già nella base), più il nostro modulo `aco/segreti.py` (decifratura e controllo dei permessi). `keyring` è tolto dalle dipendenze (11). |
+| LOC-R43 | **Eccezione alla sez. 07.** In modalità locale SEC-R02 e SEC-R04 (processo web che non legge i segreti, utenti Unix distinti) non si applicano: c'è un solo utente, il proprietario del computer, e l'ascolto è solo su `127.0.0.1`. Conseguenza dichiarata: la segnalazione ANAC, che richiede l'approvazione di due persone diverse (07 API-R15), **non è mai approvabile in locale**; la piattaforma prepara solo la bozza e l'invio resta manuale, fuori dal programma. In modalità server valgono la 07 e la 09 (CFG-R02, `/etc/aco/segreti.env`). Il meccanismo di lettura dei segreti (LOC-R40) è lo stesso nelle due modalità. |
 | LOC-R42 | Nessun segreto in `config.toml`, nei log o nei backup in chiaro. |
 
 **Criteri di accettazione**
 - CA-LOC-40. `grep` della password PEC su tutta la cartella dati: zero risultati.
-- CA-LOC-41. Su Ubuntu senza Secret Service il programma chiede la passphrase e funziona.
+- CA-LOC-41. Con `segreti.env.enc` il programma chiede la passphrase e funziona; con `segreti.env` a permessi `0644` si ferma con il messaggio di LOC-R41; dopo un'installazione pulita `pip show keyring` non trova il pacchetto; lo stesso `segreti.env` funziona copiato da un computer personale al server.
 
 ## 7. Aggiornamenti
 
@@ -123,11 +125,11 @@ La procedura si apre nel browser (pagina locale) oppure in terminale (`--testo`)
 
 | # | requisito |
 |---|---|
-| LOC-R70 | In locale valgono gli stessi limiti del server: **massimo 1 richiesta a settimana per ente** (slot settimanale, sez. 01 e 04) e i limiti di campagna. |
-| LOC-R71 | Il limite non si spegne da configurazione. Poiché un'installazione locale non vede le altre, il limite vale per la singola installazione; il coordinamento fra installazioni (consultazione dell'API pubblica del server per sapere se l'ente ha già ricevuto una richiesta nella settimana) è **proposta per Fabio** [da verificare]. |
+| LOC-R70 | In locale valgono gli stessi limiti del server: **al massimo 1 richiesta ogni N giorni per ente** (`giorni_fra_richieste_per_ente`, predefinito 7, 01 LIM-R02: serve a non dare noia all'ente) e i limiti di campagna. |
+| LOC-R71 | Il limite non si spegne da configurazione. Poiché un'installazione locale non vede le altre, il limite vale per la singola installazione; il coordinamento fra installazioni (consultazione dell'API pubblica del server per sapere se l'ente ha già ricevuto una richiesta negli ultimi N giorni) è **proposta per Fabio** [da verificare]. |
 
 **Criteri di accettazione**
-- CA-LOC-70. Due richieste allo stesso ente nella stessa settimana: la seconda va in coda alla settimana dopo, anche in modalità locale.
+- CA-LOC-70. Con N = 7, due richieste allo stesso ente a 3 giorni di distanza: la seconda parte non prima di 7 giorni dalla prima, anche in modalità locale.
 
 ## 10. LLM: locale o a abbonamento
 
@@ -156,7 +158,9 @@ La procedura si apre nel browser (pagina locale) oppure in terminale (`--testo`)
 - uv, installazione di strumenti: https://docs.astral.sh/uv/guides/tools/
 - pipx: https://pipx.pypa.io/
 - huey e SqliteHuey: https://huey.readthedocs.io/en/latest/api.html#SqliteHuey
-- keyring: https://github.com/jaraco/keyring
+- pydantic-settings, file dotenv: https://docs.pydantic.dev/latest/concepts/pydantic_settings/#dotenv-env-support
+- Python `hashlib.scrypt`: https://docs.python.org/3/library/hashlib.html#hashlib.scrypt
+- OWASP Password Storage Cheat Sheet (parametri scrypt): https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - fpdf2: https://py-pdf.github.io/fpdf2/
 - pyHanko: https://github.com/MatthiasValvekens/pyHanko
 - SQLite, backup online: https://www.sqlite.org/backup.html
@@ -174,3 +178,9 @@ La procedura si apre nel browser (pagina locale) oppure in terminale (`--testo`)
 Versione 0.2 (1/12/2026). Correzioni applicate dalla revisione: nomi della cartella dati allineati alla 01 (`dati.db`, `coda.db`, niente `privato/`); fpdf2 con nota sui modelli; Django + django-ninja (D-02); eccezione SEC-R02/R04 in locale (LOC-R43); IMAP IDLE con polling di ripiego e nomi dei processi della 09; backup locale senza Litestream; divieti MCP (LOC-R35) e protezione Host/Origin (LOC-R36) con criteri CA-LOC-33/34; conteggio dipendenze riformulato come stima; licenze dei pacchetti nuovi; LOC-R33 riscritto (huey non recupera da sé); python-pkcs11 in extra; art. 65 CAD collegato a LOC-R11; fonti aggiunte; CA-LOC-01, -30, -90 corretti.
 
 Non applicate in questo file, perché toccano altri file (da fare a parte, nessuna è infondata): aggiornare la 09 (fpdf2, licenze, nome del comando), `index.md` (sezione 12, conteggi, sezione 11 mancante sul perché niente fork di froide/Alaveteli) e `DECISIONI.md` (decisioni del 1/12/2026). Nessuna correzione proposta è stata scartata come infondata; le affermazioni su licenze, wheel e dipendenze restano [da verificare].
+
+## Registro delle revisioni (1/12/2026, decisioni «easy life»)
+
+- § 6 riscritta (decisione C di Fabio): segreti mai nel portachiavi; stesso meccanismo del server (variabili d'ambiente + `segreti.env` 0600, cifratura facoltativa con passphrase); `keyring` tolto da dipendenze, licenze, fonti e conteggi. LOC-R20: firma e documento cifrati nell'archivio con nome = sha256 del cifrato, allineata a 14 FIR-R09 e 01 RICH-R21 (decisione F).
+
+Correzioni del 1/12/2026 (sera): LOC-R70/R71 e CA-LOC-70 portati al parametro N giorni (D-01); LOC-R41 con controllo dei permessi sul server e regola per Windows; LOC-R41b con scrypt N=2^17 e `maxmem`, modulo di decifratura, `ACO_PASSPHRASE` solo per test, `.enc` non ammesso con systemd; LOC-R43 dichiara che la segnalazione ANAC non è approvabile in locale.

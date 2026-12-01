@@ -7,7 +7,7 @@ description: "Per ogni componente la libreria scelta, la licenza, il numero di d
 
 **Versione 0.2 (1/12/2026), bozza per revisione** (0.2: correzioni dalla revisione, vedi nota finale). Applica le decisioni di Fabio del 1/12/2026: si costruisce da zero con un design nostro (niente fork di froide o Alaveteli), con **riuso massimo di librerie esistenti** («non reinventiamo l'acqua calda»); il programma gira anche **in locale** sul computer di una persona, con poche dipendenze, nessun servizio esterno obbligatorio, installazione con un comando e tutto in una cartella dati.
 
-Decisioni fisse: Python, SQLite, AGPL-3.0, solo PEC, al massimo 1 richiesta a settimana per ente.
+Decisioni fisse: Python, SQLite, AGPL-3.0, solo PEC, al massimo 1 richiesta ogni N giorni per ente (predefinito 7).
 
 **Numerazione.** I requisiti di questa sezione usano il prefisso **DEP-R** a partire da **DEP-R50**, perché DEP-R01…DEP-R08 sono già usati in [09](09-architettura-operativita.md) per il deploy. Ciò che non è verificato è marcato [da verificare]; [S] indica una stima.
 
@@ -55,11 +55,11 @@ Allineamento con [09](09-architettura-operativita.md): il framework web resta **
 | OCR (extra) | **ocrmypdf** | 17.14.2 | MPL-2.0 | 12 | Richiede Tesseract e Ghostscript di sistema: per questo è opzionale. |
 | Festività | **holidays** (`holidays.IT`) | 0.109 | MIT | 1 (dateutil) | Lista statica (froide), tabella importata (Alaveteli). Patroni locali per provincia [da verificare la copertura]. |
 | Log ed errori | **logging** (stdlib), JSON su file nella cartella dati; **sentry-sdk** come extra | — / 3.0.2 | PSF / MIT | 0 / 2 | **structlog**: utile ma una dipendenza in più [da decidere]. |
-| Segreti (password PEC, chiave di cifratura) | **keyring**, con ripiego su file cifrato (Fernet di `cryptography`, chiave da scrypt) | 25.7.0 | MIT | 7 | File in chiaro: escluso. Su Linux senza Secret Service vale il ripiego. |
+| Segreti (password PEC, chiave di cifratura) | **nessuna libreria nuova**: variabili d'ambiente + file `segreti.env` (0600) letto con `pydantic-settings` (aggiunge 2 pacchetti: pydantic-settings e python-dotenv; pydantic è già nella base via mcp); cifratura facoltativa con passphrase (AES-256-GCM di `cryptography`, chiave da `hashlib.scrypt`) | — | — | 2 | `keyring` tolto il 1/12/2026 (decisione di Fabio): mai portachiavi del sistema, stesso meccanismo su server e computer personale (12 § 6). |
 | Hash delle password e dei token | **hashlib.scrypt** (stdlib) o hasher di Django | — | — | 0 | **argon2-cffi**: estensione C, non necessaria. |
 | Client HTTP | **httpx** | 0.29.0 | BSD-3 | 4 | **requests**: equivalente. `mcp` 2.3.0 dipende da `httpx2`, non da `httpx`: la base oggi installa due client (httpx+httpcore e httpx2+httpcore2). Proposta: `httpx2` come unico client [da verificare l'API]. |
 | Telegram (extra) | **httpx** diretto sulla [Bot API](https://core.telegram.org/bots/api) | — | — | 0 nuove | **python-telegram-bot** (LGPL, asyncio) e **aiogram** (aiohttp, pydantic): sovradimensionati. |
-| LLM (extra) | **openai** SDK con `base_url` (Ollama, llama.cpp, vLLM, Mistral, OpenRouter) | 3.61.0 | Apache-2.0 | 6 → 14 | **litellm**: 26 dirette, 60 transitive. Possibile ripiego su httpx con JSON a mano (0 nuove). |
+| LLM (extra) | **openai** SDK con `base_url` (Ollama, llama.cpp, vLLM, Mistral, OpenRouter) | 3.61.0 | Apache-2.0 | 6 → 14 | Copre API compatibili OpenAI e modelli locali (Ollama, llama.cpp, LM Studio, vLLM). CLI in abbonamento: `subprocess` (0 nuove). App desktop: via MCP (riga sotto, 13 MCP-R18b). Extra `[llm-tutti]`: **llm** (Apache-2.0) per gli altri fornitori (05 LLM-R11b). Scartati come base: **litellm** 1.111.1 (26 dirette obbligatorie, 60 pacchetti installati in tutto, misura del 1/12/2026), **any-llm** (alternativa [da valutare]). |
 | MCP | **mcp** (SDK ufficiale), stdio in locale e Streamable HTTP montato nell'app ASGI | 2.3.0 | MIT | 16 → 28 | **fastmcp** 4.2.6 (Apache-2.0, 1 dipendenza diretta): alternativa più leggera da valutare; `mcp` porta pydantic, starlette, opentelemetry, jsonschema [da verificare le transitive di fastmcp]. Montaggio dentro Django ASGI [da verificare]. |
 | Installazione | **uv tool install** / **pipx** (wheel puro Python) | — | — | — | **Docker**: non obbligatorio. **PyInstaller** (eseguibile Windows): forse più avanti. **briefcase**: 17 dirette. |
 
@@ -67,9 +67,9 @@ Allineamento con [09](09-architettura-operativita.md): il framework web resta **
 
 In **modalità locale** un solo processo (`accessocivico serve`) esegue web, API, MCP, coda e scheduler (consumer huey in un thread). Alla chiusura (SIGINT/SIGTERM o uscita dall'app) il thread del consumer non prende task nuovi, attende quello in corso fino a 30 s [S] e poi esce; un task interrotto resta in coda e riparte al riavvio (task idempotenti). *Accettazione:* test che invia SIGINT durante un task lungo e verifica che al riavvio il task sia completato una sola volta. In **modalità server** valgono i processi separati di 09 (da riallineare, § 8); dettagli in [12](12-locale-desktop.md). Lo stato sta nella cartella dati: `dati.db`, `coda.db`, archivio sha256, log, file cifrati. Vedi [09](09-architettura-operativita.md) per processi e cartelle.
 
-Base: django, django-ninja, uvicorn, huey, python-statemachine, imap-tools, jinja2, fpdf2 (con pillow e fonttools), cryptography, asn1crypto, pyhanko-certvalidator, holidays, pypdf, keyring, httpx, mcp.
+Base: django, django-ninja, uvicorn, huey, python-statemachine, imap-tools, jinja2, fpdf2 (con pillow e fonttools), cryptography, asn1crypto, pyhanko-certvalidator, holidays, pypdf, httpx, mcp, pydantic-settings.
 
-Conteggio misurato: **65 pacchetti** (`pip install --dry-run --report`, Python 3.12.3, Linux, 1/12/2026); su Windows si aggiunge pywin32 (da mcp). Il margine sul tetto di DEP-R52 (70) è di 5 pacchetti. Le voci più pesanti sono mcp (28, circa 12 condivisi), pyhanko-certvalidator (circa 13, con aiohttp) e keyring (7). Spostare pyHanko negli extra non toglie aiohttp, che resta via certvalidator. Proposta: togliere certvalidator dalla base (extra `[verifica-pec]` o `cryptography`), e valutare `httpx2` unico client e fastmcp.
+Conteggio misurato (`pip install --dry-run --ignore-installed --report`, Python 3.12.3, Linux, 1/12/2026): **58 pacchetti** senza keyring e senza pydantic-settings; **60** con pydantic-settings (più python-dotenv), cioè la base attuale. Prima, con keyring, erano 65. Su Windows si aggiunge pywin32 (da mcp). Il margine sul tetto di DEP-R52 (70) è di 10 pacchetti. Le voci più pesanti sono mcp (28, circa 12 condivisi), pyhanko-certvalidator (circa 13, con aiohttp); keyring (7) è stato tolto. Spostare pyHanko negli extra non toglie aiohttp, che resta via certvalidator. Proposta: togliere certvalidator dalla base (extra `[verifica-pec]` o `cryptography`), e valutare `httpx2` unico client e fastmcp.
 
 ## 4. Dipendenze obbligatorie e opzionali
 
@@ -185,4 +185,8 @@ Tutto il resto (parsing MIME, IMAP, coda, cron, macchina a stati, PDF, crittogra
 
 Correzioni applicate da una revisione su PyPI JSON, `pip install --dry-run --report` (Python 3.12.3, Linux) e `gh api`: firma in froide (`FoiLaw.requires_signature`, app `letter`); `mcp` dipende da `httpx2`, non da `httpx`; dipendenze di pyhanko-certvalidator (6, con aiohttp e oscrypto) e obbligatorietà di aiohttp/lxml in pyHanko; oscrypto contro la regola 3 della § 5; motivo dello scarto di transitions e di django-fsm; licenze di huey, django-ninja, Jinja2 ed eccezioni per `pip-licenses`; versioni di django-ninja, certvalidator, ocrmypdf (17.14.2, 12 dirette); fastmcp; conteggio misurato di 65 pacchetti; chiusura del thread del consumer huey; elenco dei contrasti con 09; nota su `LICENSE.txt` di Alaveteli.
 
-Nessuna correzione scartata: le versioni già dichiarate (Django, uvicorn, huey, python-statemachine, imap-tools, fpdf2, Pillow, pyHanko, pypdf, holidays, sentry-sdk, keyring, httpx, openai, mcp, litellm) sono confermate e restano invariate. Restano [da verificare]: oscrypto con OpenSSL 3, transitive di fastmcp, API di `httpx2`, django-fsm-2.
+Nessuna correzione scartata: le versioni già dichiarate (Django, uvicorn, huey, python-statemachine, imap-tools, fpdf2, Pillow, pyHanko, pypdf, holidays, sentry-sdk, httpx, openai, mcp, litellm) sono confermate e restano invariate. Il 1/12/2026 (decisione C) `keyring` è stato tolto anche dall'elenco delle versioni confermate. Restano [da verificare]: oscrypto con OpenSSL 3, transitive di fastmcp, API di `httpx2`, django-fsm-2.
+
+
+- **Revisione 1/12/2026 (bis).** Riga LLM: tre vie (adattatore OpenAI, CLI via subprocess, app desktop via MCP) ed extra `[llm-tutti]`; riga segreti senza keyring confermata.
+- **Revisione 1/12/2026 (ter).** Conteggi rimisurati: base 60 pacchetti con pydantic-settings (margine 10 su DEP-R52); litellm 1.111.1 con 60 pacchetti; riga segreti con 2 pacchetti nuovi.

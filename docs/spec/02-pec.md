@@ -82,13 +82,13 @@ Ogni casella appartiene a un **richiedente** (specifica § 3): l'invio dalla PEC
 
 - **PEC-R04** I segreti DEVONO stare fuori da SQLite; il campo contiene solo un riferimento. Una casella senza segreto leggibile va in `sospesa` all'avvio, con allarme.
 - **PEC-R05** Prima di ogni invio lo scheduler DEVE controllare il contatore giornaliero della casella (`invii_casella(casella_id, giorno, n)`). Raggiunto il limite, il messaggio resta in coda fino al giorno dopo. Le ricevute in arrivo non contano, salvo gestori che le contano (es. Legalmail massivo conta invii + ricevute) [da verificare per gestore]: il flag `conta_ricevute` in `config/gestori.yaml` lo gestisce.
-- **PEC-R06** Il limite per casella è **in aggiunta** ai limiti della [politica di invio](../limiti-di-invio.md) (1 richiesta a settimana per ente su tutta la piattaforma, ≤ 3 al giorno per dominio PEC destinatario, ≤ 500 al giorno per campagna). Il vincolo settimanale per ente è applicato nel database con `UNIQUE(ente_id, settimana_iso)` e il trigger dei 7 giorni nella tabella `slot_invio` (01 § 6); il sottosistema PEC non lo reimplementa ma DEVE rifiutare un invio di tipo `richiesta` che non abbia la riga corrispondente (difesa in profondità).
+- **PEC-R06** Il limite per casella è **in aggiunta** ai limiti della [politica di invio](../limiti-di-invio.md) (al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma, default N = 7, 01 § 6; ≤ 3 al giorno per dominio PEC destinatario, ≤ 500 al giorno per campagna). Il vincolo per ente è applicato nel database dal trigger `trg_slot_n_giorni` della tabella `slot_invio` (01 § 6); il sottosistema PEC non lo reimplementa ma DEVE rifiutare un invio di tipo `richiesta` che non abbia la riga corrispondente (difesa in profondità).
 - **PEC-R07** Comando `aco pec prova-casella <id>`: login SMTP e IMAP, elenco cartelle, nessun invio. Esito registrato in `evento`.
-- **PEC-R08** Se `e_domicilio_digitale = 0`, l'invio da quella casella non basta da solo come via valida dell'art. 65 CAD: il messaggio DEVE contenere il PDF della richiesta firmato digitalmente oppure la copia del documento d'identità. Il trasporto rifiuta un messaggio di tipo `richiesta`, `sollecito` o `riesame` che non li contiene (errore `via_non_valida`).
+- **PEC-R08** Se `e_domicilio_digitale = 0`, l'invio da quella casella non basta da solo come via valida dell'art. 65 CAD: il messaggio DEVE rispettare 14 FIR-R17: PDF firmato digitalmente (PAdES), oppure firma in immagine **e** copia del documento d'identità. Il trasporto rifiuta un messaggio di tipo `richiesta`, `sollecito`, `riesame` o `segnalazione` che non li contiene (errore `via_non_valida`).
 - **PEC-R09** Si raccomanda al richiedente una **casella dedicata** alle pratiche, non il domicilio digitale personale: la piattaforma legge la casella intera (§ 6) e una casella dedicata riduce i dati estranei trattati.
-- **PEC-R06b** Valgono entrambe le letture di «a settimana» (01 LIM-R02; scelta finale di Fabio, D-01): la difesa in profondità di PEC-R06 DEVE controllare anche la finestra mobile di 7 giorni: rifiuto se esiste un invio `richiesta` allo stesso ente con `inviato_il` negli ultimi 7 giorni. Il vincolo vale per ente su **tutta la piattaforma**: due richiedenti diversi che scrivono allo stesso ente nella stessa settimana non partono entrambi; il secondo slitta alla settimana successiva.
+- **PEC-R06b** Regola unica, al massimo 1 richiesta ogni N giorni per ente (`giorni_fra_richieste_per_ente`, predefinito 7; 01 LIM-R02, D-01): la difesa in profondità di PEC-R06 rifiuta un invio `richiesta` se esiste un invio `richiesta` allo stesso ente (o alla stessa PEC) con `inviato_il` negli ultimi N giorni. Il vincolo vale su **tutta la piattaforma**: due richiedenti diversi che scrivono allo stesso ente entro N giorni non partono entrambi; il secondo slitta.
 
-Esempio di dimensionamento (da spiegare a Fabio, decisione sua): una campagna su ~23.000 enti con 1 richiesta a settimana per ente, distribuita su 5 giorni lavorativi, fa ~4.600 invii al giorno. Con la politica attuale (≤ 500/giorno per campagna) la campagna dura ~46 giorni lavorativi e serve almeno una casella con limite ≥ 500 al giorno, oppure 3 caselle da 200 (valide solo se ciascuna è domicilio digitale di un richiedente o se i messaggi portano firma o documento d'identità, PEC-R08). Il limite di 200/giorno di Poste è riferito da utenti di un forum [da verificare nel manuale operativo Poste].
+Esempio di dimensionamento (da spiegare a Fabio, decisione sua): una campagna su ~23.000 enti con 1 richiesta ogni N giorni per ente (default 7), distribuita su 5 giorni lavorativi, fa ~4.600 invii al giorno. Con la politica attuale (≤ 500/giorno per campagna) la campagna dura ~46 giorni lavorativi e serve almeno una casella con limite ≥ 500 al giorno, oppure 3 caselle da 200 (valide solo se ciascuna è domicilio digitale di un richiedente o se i messaggi rispettano 14 FIR-R17, PEC-R08). Il limite di 200/giorno di Poste è riferito da utenti di un forum [da verificare nel manuale operativo Poste].
 
 ## 5. Invio
 
@@ -238,7 +238,7 @@ errore_invio                                                    (finale, SMTP)
 ```
 
 - **PEC-R55** Le transizioni sono monotone: una ricevuta arrivata tardi non fa tornare indietro uno stato finale (es. `accettazione` dopo `consegna` per ritardi IMAP) ma si registra. `consegna` dopo `preavviso` è valida e porta a `consegnato`.
-- **PEC-R56** Dopo `non_accettato`, `mancata_consegna` o `virus` **non** c'è nuovo invio automatico. La pratica passa a `richiede_revisione`; un nuovo tentativo verso lo stesso ente, anche con indirizzo corretto, è una nuova riga di invio soggetta al limite di 1 a settimana per ente (se il tentativo fallito ha già occupato la settimana, si va alla successiva).
+- **PEC-R56** Dopo `non_accettato`, `mancata_consegna` o `virus` **non** c'è nuovo invio automatico. La pratica passa a `richiede_revisione`; un nuovo tentativo verso lo stesso ente, anche con indirizzo corretto, è una nuova riga di invio soggetta al limite di 1 ogni N giorni per ente (se il tentativo fallito ha già occupato lo slot, si va al successivo: D-07).
 
 ## 10. Anomalie e metriche
 
@@ -252,7 +252,7 @@ errore_invio                                                    (finale, SMTP)
 | `A-DEST` | `consegnato_a` diverso dal destinatario | revisione |
 | `A-NONPEC` | `busta_anomalia` o `posta_ordinaria` da un indirizzo di ente, o `destinatari/@tipo = esterno` | il destinatario non è PEC: segnalare l'indirizzo IndicePA come sospetto |
 | `A-INDICEPA` | mancata consegna per casella inesistente o dominio inesistente | indirizzo IndicePA errato; candidato per `richieste-e-raccomandazioni` |
-| `A-PIENA` | `errore-esteso` che indica casella piena [da verificare i testi dei gestori] | propone un nuovo tentativo dopo 7 giorni; parte **solo** dopo conferma umana, come nuova riga soggetta al limite di 1 a settimana (PEC-R56) |
+| `A-PIENA` | `errore-esteso` che indica casella piena [da verificare i testi dei gestori] | propone un nuovo tentativo dopo 7 giorni; parte **solo** dopo conferma umana, come nuova riga soggetta al limite di 1 ogni N giorni (PEC-R56) |
 | `A-DOMINIO` | ≥ 3 mancate consegne nello stesso dominio destinatario in 7 giorni | sospende gli invii verso quel dominio |
 | `A-SMTP` | errori SMTP ripetuti sulla stessa casella | casella `sospesa` dopo 3 errori in 1 ora |
 | `A-HASH` | hash della ricevuta breve diverso dal nostro | revisione. **Non attiva** finché l'algoritmo non è verificato (§ 7.3) |
@@ -337,7 +337,7 @@ I bytes stanno solo nell'archivio content-addressed; in SQLite solo campi estrat
 3. Lo stesso `.eml` ricevuto due volte (o il worker riavviato a metà) produce **una** busta e **un** evento.
 4. Senza ricevute per 24 h (orologio simulato) si apre `A-24H` e la pratica è `richiede_revisione`.
 5. Una ricevuta con firma della CA non fidata è correlata ma marcata `catena_non_valida` e non utilizzabile come prova senza revisione.
-6. Un secondo invio di tipo `richiesta` allo stesso ente nella stessa settimana ISO è rifiutato dal database (`IntegrityError`) anche lanciando due worker in parallelo.
+6. Un secondo invio di tipo `richiesta` allo stesso ente entro N giorni è rifiutato dal database (`LIMITE_PER_ENTE`) anche lanciando due worker in parallelo.
 7. Dopo una mancata consegna non parte nessun invio automatico verso lo stesso ente.
 8. Nessuna password di casella compare in SQLite, nei log o negli eventi (test che cerca la stringa del segreto di prova in tutto `dati.db` e nei log).
 9. Il collaudo con le caselle reali (PEC-R74) produce ricevute valide da entrambi i gestori e firma `valida` con il fascio `gestori.pem`.
@@ -355,6 +355,7 @@ Scelta dell'indirizzo dell'ente (instradamento: specifica § 6); calcolo delle s
 | versione | data | modifica |
 |---|---|---|
 | 0.1 | 1/12/2026 | prima stesura |
+| 0.3 | 1/12/2026 | PEC-R08 allineata a 14 FIR-R17 e estesa a `segnalazione`; slot «1 ogni N giorni per ente» (decisione D) in PEC-R06, esempio, PEC-R56 |
 | 0.2 | 1/12/2026 | revisione: deduplica in SQLite, serializzazione unica, segnalazione bloccata nei dati, due messaggi per ANAC/RPCT, finestra condivisa, minimizzazione, domicilio digitale, casi limite, fonti marcate |
 
 ## Revisione (0.2)
@@ -376,7 +377,9 @@ Tabella `casella` → `casella_pec` (nome di 01); `invii_ente` → `slot_invio` 
 Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
 
 - **PEC-R90.** Il sottosistema PEC funziona uguale in modalità locale e server (12): stessa casella, stessi limiti, IMAP IDLE con ripiego a polling; al riavvio dopo giorni di computer spento riprende dall'ultimo UID (12 LOC-R33).
-- **PEC-R91.** Le password delle caselle stanno nel portachiavi di sistema in locale, nei segreti del server altrimenti (12 LOC-R40, LOC-R43). La procedura guidata (`accessocivico init`, 12 § 3) prova login IMAP e SMTP prima di salvarle.
+- **PEC-R91.** Le password delle caselle stanno in variabili d'ambiente o nel file `segreti.env`, con lo stesso meccanismo in locale e sul server (12 § 6, LOC-R40); mai nel portachiavi del sistema. La procedura guidata (`accessocivico init`, 12 § 3) prova login IMAP e SMTP prima di salvarle.
 - **PEC-R92.** Nessun invio via MCP (13 § 5). La via valida dell'invio (PEC-R08) si legge insieme a 14 FIR-R17: la firma in immagine si aggiunge, non sostituisce domicilio digitale o documento d'identità.
 
 *Accettazione:* CA-PEC-90, `accessocivico init` con password errata non salva la casella e mostra l'errore del server IMAP.
+
+**Allineamento 1/12/2026 (sera).** Limite per ente con un solo parametro `giorni_fra_richieste_per_ente` (predefinito 7, D-01); slot `non_partito` consumato (D-07); riesame in blocco per le mancate risposte (D-05). Fonte unica: 01 § 6.

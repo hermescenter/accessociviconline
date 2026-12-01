@@ -43,9 +43,10 @@ class EsitoChiamata:
 |---|---|---|
 | `openai_compatibile` | SDK `openai` con `base_url` e `api_key` da variabile d'ambiente | servizi API, gateway, router |
 | `openai_compatibile` locale | stesso codice, `base_url` su `127.0.0.1` | Ollama (`/v1`), llama.cpp server, vLLM |
-| `cli` | `subprocess.run` con timeout; output JSON | `claude -p --output-format json`, `gemini -p --output-format json`, `codex exec --json` [da verificare: per `codex exec` l'opzione è `--json`, non `--output-format json`] |
+| `cli` | `subprocess.run` con timeout; output JSON | `claude -p --output-format json`, `gemini -p --output-format json`, `codex exec --json` (eventi JSON Lines; `--output-schema schema.json`, `-o file`; sandbox predefinita in sola lettura) |
 
-- **LLM-R11** Niente codice per singolo fornitore oltre a questi due adattatori (`openai_compatibile`, `cli`). litellm è un backend opzionale futuro, non una dipendenza [da verificare: stabilità].
+- **LLM-R11** Niente codice per singolo fornitore oltre a questi due adattatori (`openai_compatibile`, `cli`) più la via MCP di § 2.4 (che non è un adattatore: è l'app a chiamare noi). Per i fornitori che non parlano OpenAI c'è l'extra facoltativo di LLM-R11b.
+- **LLM-R11b** Extra `[llm-tutti]` con la libreria **`llm`** di Simon Willison (Apache-2.0, 0.38 su PyPI il 1/12/2026; 29 pacchetti installati in tutto, misurati con `pip install --dry-run --report`, Python 3.12.3, Linux, 1/12/2026) come terzo adattatore `tipo: llm_plugin`: un'unica interfaccia Python (`llm.get_model(nome).prompt(...)`) e plugin già pronti per molti fornitori e modelli locali (es. `llm-ollama`, `llm-gguf`, `llm-anthropic`, `llm-gemini`, `llm-mistral`) [da verificare: elenco e manutenzione dei plugin nella directory ufficiale]. Scartati come base: **litellm** (MIT, 1.111.1: 26 dipendenze dirette obbligatorie su 121 voci di `requires_dist` con gli extra, **60 pacchetti** installati in tutto con la stessa misura: troppo pesante per l'uso locale, 12 LOC-R05) e **any-llm** di Mozilla (Apache-2.0, 1.55.2), valida alternativa [da valutare se `llm` non basta].
 - **LLM-R12** Output strutturato: se il fornitore supporta `response_format={"type":"json_schema",...}` lo si usa (flag `json_schema: true` in configurazione); altrimenti lo schema va nelle istruzioni e si valida dopo. **Sempre** validazione con `jsonschema` (o pydantic) lato nostro.
 - **LLM-R13** Una risposta non valida si ritenta **una volta** sullo stesso fornitore, aggiungendo l'errore di validazione; poi si passa al fornitore successivo in `ordine`. Dopo l'ultimo: stato `da_classificare` + revisione umana.
 - **LLM-R14** Il `modello` registrato è quello che il fornitore dichiara nella risposta (campo `model` dell'API; per le CLI il campo corrispondente del JSON, se c'è, altrimenti quello configurato marcato `dichiarato: false`).
@@ -85,7 +86,27 @@ llm:
     ict-2027: {ordine: [locale]}   # override per campagna
 ```
 
-- **LLM-R19** La configurazione si valida all'avvio (pydantic). Chiavi API solo da variabili d'ambiente (`api_key_env`), mai nel file né nel database. L'attributo `locale` è **obbligatorio** per ogni fornitore (nessun default); un fornitore `cli` con `locale: true` è rifiutato.
+- **LLM-R19** La configurazione si valida all'avvio (pydantic). Le chiavi API si leggono con il meccanismo standard dei segreti (07 SEC-R01b, 12 LOC-R40): variabile d'ambiente indicata da `api_key_env` oppure file `segreti.env` con permessi 0600, eventualmente cifrato con passphrase; mai nel file di configurazione, mai nel database, mai nel portachiavi del sistema operativo. L'attributo `locale` è **obbligatorio** per ogni fornitore (nessun default); un fornitore `cli` con `locale: true` è rifiutato.
+
+### 2.4 Tutte le vie, in una tabella (decisione di Fabio del 1/12/2026)
+
+Principio «easy life»: chi installa usa **quello che ha già**. Nessuna via è obbligatoria; si possono combinare in `ordine`.
+
+| via | come si collega | esempi | configurazione |
+|---|---|---|---|
+| API compatibile OpenAI | adattatore `openai_compatibile` (SDK `openai`, `base_url`) | OpenAI, OpenRouter, Groq, Mistral; Gemini e Anthropic offrono anche un endpoint compatibile OpenAI [da verificare limiti di `response_format` su ciascuno] | `base_url`, `api_key_env`, `model` |
+| modello locale leggero | stesso adattatore su `127.0.0.1` | Ollama (`:11434/v1`), llama.cpp `llama-server` (`:8080/v1`), LM Studio (`:1234/v1`), vLLM, Jan [da verificare porte predefinite] | `base_url`, `locale: true` |
+| altri fornitori nativi | adattatore `llm_plugin` (LLM-R11b, extra) | plugin di `llm` | `modello` come lo chiama `llm` |
+| CLI in abbonamento | adattatore `cli` (§ 2.2) | `claude -p`, `codex exec`, `gemini -p` | `comando`, `timeout_s` |
+| **app desktop** | l'app si collega al **nostro server MCP** (13 MCP-R18b): legge la coda, scrive la classificazione | Claude Desktop (stdio locale e HTTP remoto); ChatGPT «developer mode» (solo server **remoti** SSE/Streamable HTTP; piani ammessi e app desktop [da verificare]): non raggiunge `127.0.0.1`, serve l'endpoint HTTPS pubblico; LM Studio dalla 0.3.17 (`mcp.json`, locali e remoti) [da verificare]; Grok desktop: nessuna prova di supporto MCP; un supporto MCP lato xAI è documentato per le API, non per l'app [da verificare] | nessuna nel nostro TOML: si aggiunge il server `aco mcp` nella configurazione dell'app |
+
+- **LLM-R24 — App desktop via MCP.** Le app desktop non si chiamano da programma: è la persona che, nell'app, chiede «classifica le risposte in coda». L'app usa due soli strumenti MCP (13 MCP-R18b): `coda_da_classificare` (legge i messaggi in stato `da_classificare` con il testo **pseudonimizzato** come per un fornitore esterno, LLM-R70..R72, perché il testo esce verso il fornitore dell'app) e `classifica_risposta` (scrive un JSON con lo schema del § 3). Il server tratta la classificazione **esattamente** come quella di un adattatore: validazione con `jsonschema`, controlli di citazioni, link, date e allegati (LLM-R20..R22), registrazione in `llm_chiamate` con `fornitore = "mcp:<nome del client>"`, `modello` = il nome passato dal client in `modello_dichiarato` (non verificabile dal server, quindi sempre `dichiarato: false`, come in LLM-R14), `istruzioni_versione` = quella mostrata dalla risorsa `aco://istruzioni/interpreta` (le istruzioni versionate del § 4 si danno all'app come risorsa MCP, così la classificazione è confrontabile). Un client `mcp:*` vale **sempre** come fornitore `locale: false` (il testo esce verso il fornitore dell'app): gli si applicano LLM-R70..R72 e l'opzione `consenti_fornitori_esterni`. Se Presidio trova dati personali o la pratica è privata, il messaggio **non compare** in `coda_da_classificare`.
+- **LLM-R24b — Prenotazione nella coda MCP.** `coda_da_classificare` **prenota** ogni messaggio restituito per il client che lo legge, con scadenza di 15 minuti [S]: finché la prenotazione vale, il messaggio non va ad altri client né agli adattatori. `classifica_risposta` è accettata solo con prenotazione valida e `sha256_input` uguale; alla scadenza il messaggio torna libero. Una seconda classificazione dello stesso messaggio è rifiutata (`errori: ["già classificato"]`).
+- **LLM-R24c — Costi della via MCP.** Le classificazioni via MCP non costano all'istanza (le paga l'abbonamento della persona): si registrano in `llm_chiamate` con `costo_eur: 0` e `stimato: false`, non consumano `budget_mensile_eur` (LLM-R61) e non sono escluse quando il budget è finito. Ritmo: al massimo `limite` ≤ 20 messaggi per chiamata (13) e i limiti di API-R22 sul token.
+- **LLM-R25 — Revisione umana anche via MCP.** I tipi critici e i casi sotto soglia di LLM-R41 vanno **sempre** in coda di revisione, da chiunque arrivino. Per i tipi non critici valgono soglie e misure del § 5 e § 6: un fornitore `mcp:*` entra in automatico solo dopo aver superato LLM-R52 sull'insieme di riferimento come gli altri; fino ad allora ogni sua classificazione è una **proposta** in coda. Nessuna transizione di stato è eseguita dallo strumento MCP: la applica il workflow (03), come in LLM-R23.
+
+- **LLM-R26 — CLI e termini d'uso.** Invocazioni: `claude -p --output-format json`; `codex exec --json`; `gemini -p … --output-format json` (secondo la documentazione restituisce `{response, stats, error}`; codici d'uscita [da verificare]). Termini Anthropic, riferiti dalla pagina «legal and compliance» e non citati alla lettera [da verificare]: l'abbonamento copre l'uso ordinario della CLI da parte del titolare; non ammette che terzi instradino sui piani Pro/Max richieste dei propri utenti. Quindi: CLI in abbonamento pensate per uso personale (`ambiente: sviluppo|personale`); in `produzione` solo con l'eccezione esplicita di LLM-R18 (`consenti_cli_in_produzione: true`), sotto la responsabilità di chi la attiva; un servizio pubblico usa di norma chiavi API o modelli locali (D-09). Termini di OpenAI e Google [da verificare].
+
 
 ## 3. Schema JSON di output
 
@@ -231,6 +252,8 @@ Limite di **ricorsione complessivo** 3 livelli per qualunque combinazione di con
 17. Due worker huey che chiamano la CLI insieme: le chiamate sono in serie (LLM-R17). Una CLI con versione diversa da `versione_ammessa` viene disattivata all'avvio (LLM-R15).
 18. Una chiamata il cui costo massimo stimato supera il residuo del budget non parte (LLM-R61).
 19. Il modulo LLM non importa il modulo delle segnalazioni (LLM-R02).
+20. Via MCP: un messaggio con un `PERSON` trovato da Presidio non compare in `coda_da_classificare`; un `diniego` scritto con `classifica_risposta` va in revisione e non cambia stato; una classificazione con citazione assente dal testo inviato ha confidenza effettiva 0 (LLM-R24, R25).
+21. Due client leggono la coda insieme: nessun messaggio è restituito a entrambi; `classifica_risposta` senza prenotazione valida è rifiutata (LLM-R24b).
 10. `aco llm valuta` produce il report con le metriche di LLM-R51 e rifiuta l'attivazione se i criteri di LLM-R52 non sono soddisfatti.
 11. Al superamento del budget mensile i fornitori a pagamento non vengono più chiamati.
 
@@ -252,6 +275,22 @@ Il progetto è AGPL-3.0: ogni dipendenza e **ogni modello** deve avere una licen
 
 - **LLM-R90** In CI si genera la tabella completa con `pip-licenses` e la build **fallisce** se compare una licenza non commerciale (NC) o proprietaria. Le licenze dei modelli (che `pip-licenses` non vede) si elencano a mano in `NOTICE`.
 
+## Fonti (vie LLM, 1/12/2026)
+
+- `llm` (Apache-2.0): <https://llm.datasette.io/>, directory dei plugin: <https://llm.datasette.io/en/stable/plugins/directory.html>, PyPI: <https://pypi.org/project/llm/>
+- litellm (MIT): <https://github.com/BerriAI/litellm>, <https://docs.litellm.ai/docs/providers>, PyPI: <https://pypi.org/project/litellm/>
+- any-llm (Apache-2.0): <https://github.com/mozilla-ai/any-llm>
+- codex exec: <https://learn.chatgpt.com/docs/non-interactive-mode> [da verificare: URL insolito]; gemini headless: <https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/headless.md>
+- Termini Claude Code: <https://code.claude.com/docs/en/legal-and-compliance>
+- ChatGPT developer mode e connettori MCP: <https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors>, <https://developers.openai.com/api/docs/guides/developer-mode.md> [da verificare]
+- LM Studio MCP: <https://lmstudio.ai/docs/app/mcp>; endpoint compatibili OpenAI: <https://lmstudio.ai/docs/app/api/endpoints/openai> [da verificare]
+- xAI MCP: <https://docs.x.ai/build/features/mcp-servers>
+- Ollama, API compatibile OpenAI: <https://github.com/ollama/ollama/blob/main/docs/openai.md> [da verificare percorso]
+- llama.cpp server: <https://github.com/ggml-org/llama.cpp/tree/master/tools/server>
+- Gemini, compatibilità OpenAI: <https://ai.google.dev/gemini-api/docs/openai>
+- Anthropic, SDK OpenAI: <https://docs.claude.com/en/api/openai-sdk>
+- Claude Desktop e server MCP locali: <https://modelcontextprotocol.io/quickstart/user>
+
 ## Revisione
 
 Revisione del 2026-12-01. Accolte: licenza del modello NER (LLM-R71, § 11.1, LLM-R90); scelta del fornitore prima dell'invio con Presidio (R70); riconoscitori Presidio al posto delle regex (R71); citazioni confrontate con il testo pseudonimizzato (R20); normalizzazione NFKC e `rapidfuzz` (R20); `dateparser` con DMY (R21); R40 riscritto con gli stati di 03 (T11/T12), senza introdurre `in_attesa_conferma`; promemoria legato alle scadenze (R44); criterio 5 reso deterministico; criteri statistici con intervallo di Wilson e minimo 60 dinieghi (R50/R52); motivi `richiesta_generica` e `rielaborazione_necessaria`; `locale` obbligatorio e CLI sempre esterne (R18/R19); isolamento della CLI e test di versione (R15); lock con `filelock` (R17); controllo del budget prima della chiamata (R61); PEC dell'ufficio indicato verificata su IPA/INI-PEC e bozza via scheduler; nuovi casi di estrazione e ricorsione complessiva (§ 9); motivo dell'esclusione di Tika e dipendenze di sistema (R80); filtro su tutti i campi pubblici (R73); R02 ridotto a rimando e test di import.
@@ -261,6 +300,9 @@ Precisazioni rispetto alla revisione: il limite del recall è stato portato a 0,
 
 ## Registro delle revisioni
 
+- **0.6 (1/12/2026).** Revisione avversaria: LLM-R19 riportato in § 2.3 e allineato alla decisione C (`segreti.env`); LLM-R24 (modello non verificabile, client MCP = `locale: false`), R24b (prenotazione nella coda), R24c (costi); R25 rimanda a R41; R26 allineato a R18; fatti esterni non citati marcati [da verificare]; litellm e `llm` misurati; fonti unificate; criteri 20 e 21.
+- **0.5 (1/12/2026).** Flag verificati di `codex exec` in LLM-R10; supporto MCP delle app desktop precisato in § 2.4; LLM-R26 (CLI e termini d'uso); fonti.
+- **0.4 (1/12/2026).** Decisione A di Fabio («tutte le vie»): § 2.4 con tabella delle vie, app desktop via MCP (LLM-R24, R25), extra `[llm-tutti]` con `llm` (LLM-R11b); litellm scartato per peso.
 - **0.3 (1/12/2026).** Aggiunto LLM-R23: il legame fra `tipo` e transizione di stato sta in 03 WF-R45. Le notifiche email citate in LLM-R44 seguono 10 § 9.
 
 ## Allineamento alle decisioni del 1/12/2026

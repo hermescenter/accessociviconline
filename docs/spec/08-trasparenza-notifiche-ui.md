@@ -69,7 +69,7 @@ CREATE TABLE elemento_revisione (      -- stato mutabile delle code (§ 8)
   scadenza TEXT, creato_il TEXT NOT NULL
 );
 -- segnalazioni ANAC: tabelle `segnalazione` e `segnalazione_pratica` di 01 § 5.11 e 03 § 8.3.
--- Approvazione: DUE eventi `approvazione` di utenti distinti (operatore + revisore_legale), 03 WF-R40.
+-- Approvazione: DUE eventi `approvazione` di utenti distinti (proprietario della campagna + amministratore), 03 WF-R40.
 -- Qui si aggiungono solo i campi dell'invio manuale:
 --   segnalazione.inviata_da, segnalazione.inviata_il, motivazione NOT NULL <> ''
 ```
@@ -163,8 +163,8 @@ Libreria: **`httpx` diretto sulla Bot API** (11 § 2, extra `[telegram]`, nessun
 | scadenza dell'ente fra 3 giorni / scaduta | proprietario | quotidiano |
 | scadenza **nostra** (riesame, TAR) fra 7, 3, 1 giorni | proprietario, revisore legale | subito |
 | elemento nuovo in coda di revisione | revisori del ruolo | quotidiano |
-| anomalia PEC (non accettazione, mancata consegna, nessuna ricevuta in 24 h) | operatore della campagna | subito |
-| campagna sospesa in automatico | operatore, amministratori | subito |
+| anomalia PEC (non accettazione, mancata consegna, nessuna ricevuta in 24 h) | proprietario della campagna | subito |
+| campagna sospesa in automatico | proprietario della campagna, amministratori | subito |
 | proposta di segnalazione ANAC pronta | revisore legale | subito (mai invio automatico) |
 | errore di sistema (casella PEC non raggiungibile, LLM non disponibile) | amministratori | subito |
 
@@ -174,14 +174,14 @@ Libreria: **`httpx` diretto sulla Bot API** (11 § 2, extra `[telegram]`, nessun
 - **NOT-R07** Telegram: le chat con i bot non hanno cifratura end-to-end, quindi le notifiche personali Telegram contengono solo l'id della pratica, il tipo di evento e il link all'interfaccia autenticata, nessun contenuto. Le email possono contenere dati della pratica, ma mai il documento d'identità né le credenziali PEC. Conservazione: `chat_id`, righe di `consegna_notifica` e iscrizioni si cancellano quando l'utente viene rimosso; i tempi si indicano nell'informativa [da verificare: tempi con la revisione legale].
 - **NOT-R08** Webhook per i sistemi esterni (es. analisi-spesa-ict) sono definiti nella sezione API; qui si riusa lo stesso flusso di eventi.
 
-**Casi limite.** Utente che blocca il bot: l'errore `Forbidden` scollega la chat e notifica per email. Mille risposte arrivate in un'ora sulla stessa campagna: per l'operatore si invia un unico messaggio aggregato ogni 15 minuti.
+**Casi limite.** Utente che blocca il bot: l'errore `Forbidden` scollega la chat e notifica per email. Mille risposte arrivate in un'ora sulla stessa campagna: per il proprietario della campagna si invia un unico messaggio aggregato ogni 15 minuti.
 
 ## 7. Fasi
 
 | fase | cosa è attivo | criterio per passare oltre |
 |---|---|---|
 | **F0 sviluppo** | bot di sviluppo (token separato), notifiche solo agli sviluppatori su eventi di test e errori; nessuna pagina pubblica indicizzabile (`noindex`) | test end-to-end su caselle PEC di prova verdi |
-| **F1 prima campagna pilota** | pagine pubbliche e log della sola campagna pilota; canale Telegram pubblico; notifiche personali agli operatori | 2 settimane senza invii duplicati; a fine F1, revisione a campione di N documenti pubblicati [proposta per Fabio: N = 50] fatta da una persona diversa dall'operatore, con zero rilievi |
+| **F1 prima campagna pilota** | pagine pubbliche e log della sola campagna pilota; canale Telegram pubblico; notifiche personali ai proprietari delle campagne | 2 settimane senza invii duplicati; a fine F1, revisione a campione di N documenti pubblicati [proposta per Fabio: N = 50] fatta da una persona diversa dal proprietario della campagna, con zero rilievi |
 | **F2 campagne** | tutte le campagne pubbliche, riepiloghi, API pubbliche, download | decisione di Fabio |
 
 - **FAS-R01** La fase è un'impostazione dell'istanza (`FASE=F0|F1|F2`); in F0 il bot pubblico rifiuta di pubblicare su canali non marcati «test».
@@ -194,12 +194,12 @@ Server-rendered con Django + template Bootstrap Italia; **htmx** per le azioni s
 
 | coda | origine | chi | azioni |
 |---|---|---|---|
-| `classificazione` | LLM con confidenza bassa o disaccordo (sezione 05) | operatore | conferma / correggi stato ed esito |
-| `pubblicazione` | documento o risposta prima della pubblicazione (oscuramento) | operatore | pubblica / oscura area / tieni privato |
-| `anomalie_pec` | non accettazione, mancata consegna, nessuna ricevuta | operatore di campagna | riprova (rispettando il limite settimanale), cambia PEC da IndicePA, chiudi |
+| `classificazione` | LLM con confidenza bassa o disaccordo (sezione 05) | proprietario della campagna | conferma / correggi stato ed esito |
+| `pubblicazione` | documento o risposta prima della pubblicazione (oscuramento) | proprietario della campagna | pubblica / oscura area / tieni privato |
+| `anomalie_pec` | non accettazione, mancata consegna, nessuna ricevuta | proprietario della campagna | riprova (rispettando il limite di 1 richiesta ogni N giorni per ente; la PEC non partita ha già consumato lo slot, D-07), cambia PEC da IndicePA, chiudi |
 | `bozze_legali` | sollecito, riesame, istanza al potere sostitutivo | revisore legale | approva / modifica / rifiuta |
 | `segnalazioni_anac` | proposte (specifica § 10.2) | revisore legale | approva con nome e motivazione / scarta |
-| `mappatura_enti` | ufficio accesso civico incerto (sezione 06) | operatore | conferma indirizzo |
+| `mappatura_enti` | ufficio accesso civico incerto (sezione 06) | proprietario della campagna | conferma indirizzo |
 
 - **OPS-R01** Ogni elemento ha: pratica, ente, motivo dell'ingresso in coda, proposta (se c'è), evidenze (messaggio originale, allegati, sha256), età in coda. Ordinamento predefinito per **scadenza più vicina**, poi età.
 - **OPS-R02** Presa in carico: chi apre un elemento lo blocca per 30 minuti (`preso_da`, `preso_il` in `elemento_revisione`); gli altri lo vedono come occupato. Evita doppie decisioni. `elemento_revisione` è stato mutabile, eccezione dichiarata al principio 1: ogni decisione genera comunque un evento (OPS-R03).
@@ -207,16 +207,16 @@ Server-rendered con Django + template Bootstrap Italia; **htmx** per le azioni s
 - **OPS-R04** Le code `segnalazioni_anac`, `pubblicazione` e `bozze_legali` non hanno azioni di massa; `segnalazioni_anac` nemmeno scorciatoie da tastiera per «approva»: un elemento alla volta, con conferma esplicita. Approvare una segnalazione ANAC **non** la invia: l'invio è un'azione manuale separata, fatta da una persona fuori dalla piattaforma e registrata (`inviata_a_mano`, `inviata_da`, `inviata_il`). Nessun task huey né endpoint API invia segnalazioni.
 - **OPS-R05** Le code `classificazione`, `anomalie_pec` e `mappatura_enti` permettono azioni di massa su selezione filtrata, con anteprima del numero e un evento per pratica. La confidenza dichiarata dall'LLM non è calibrata: per le `classificazione` in blocco, prima di confermare si revisiona a mano un campione (es. il 5 %, almeno 5 elementi); se il campione ha errori, niente conferma in blocco.
 - **OPS-R06** Scorciatoie da tastiera nella coda `classificazione` (j/k per scorrere, numeri per l'esito) per smaltire volumi alti.
-- **OPS-R07** Ruoli (gruppi Django): `operatore`, `operatore (ambito campagna)`, `revisore_legale`, `amministratore`. Un utente vede solo le code delle campagne a cui è assegnato.
-- **OPS-R08** Cruscotto operatore: numero di elementi per coda, i più vecchi, scadenze **nostre** nei prossimi 7 giorni, stato delle caselle PEC, uso del limite settimanale (slot occupati/disponibili per la settimana corrente).
+- **OPS-R07** Ruoli: solo `utente` e `amministratore` (decisione E, 07 § 5.2). Ogni utente vede e decide le code delle **proprie** campagne (ne fa anche la revisione legale, come attività); l'amministratore vede tutte le code. Qualunque utente può creare campagne pubbliche (D-11). Nelle campagne il riesame per mancata risposta si decide in blocco (D-05, 03 WF-R09).
+- **OPS-R08** Cruscotto del proprietario della campagna: numero di elementi per coda, i più vecchi, scadenze **nostre** nei prossimi 7 giorni, stato delle caselle PEC, uso del limite per ente (enti contattati negli ultimi N giorni, `giorni_fra_richieste_per_ente`, predefinito 7).
 
-**Esempio.** Arriva una risposta del Comune X con un PDF; l'LLM la classifica «parziale» con confidenza 0,55. Entra in `classificazione`; l'operatore apre, legge il PDF accanto alla proposta, corregge in «rifiutata», scrive «diniego motivato con art. 5-bis c. 2 lett. c». La pratica passa a esito `rifiutata`, nasce in `bozze_legali` la bozza del riesame, l'utente riceve la notifica «scadenza riesame consigliata il …».
+**Esempio.** Arriva una risposta del Comune X con un PDF; l'LLM la classifica «parziale» con confidenza 0,55. Entra in `classificazione`; il proprietario della campagna apre, legge il PDF accanto alla proposta, corregge in «rifiutata», scrive «diniego motivato con art. 5-bis c. 2 lett. c». La pratica passa a esito `rifiutata`, nasce in `bozze_legali` la bozza del riesame, l'utente riceve la notifica «scadenza riesame consigliata il …».
 
 ### 8.2 Casi limite
 
 - Due operatori decidono insieme nonostante il blocco (blocco scaduto): vince la prima transazione (`UPDATE elemento_revisione SET versione = versione + 1, … WHERE id = ? AND versione = ?`), il secondo riceve «elemento già deciso, ricarica».
 - Correzione di un esito già pubblicato: nuovo evento pubblico `esito.corretto` con il valore precedente e il nuovo.
-- Operatore rimosso dalla campagna con elementi presi: i blocchi decadono subito.
+- Utente sospeso dall'amministratore con elementi presi: i blocchi decadono subito.
 
 ## 9. Criteri di accettazione
 
@@ -252,13 +252,13 @@ Server-rendered con Django + template Bootstrap Italia; **htmx** per le azioni s
 
 **0.2 (1/12/2026).** Accolte tutte le correzioni della revisione, con questi adattamenti:
 - Catena hash: tabella `log_pubblico` per campagna, catena sulle foglie; sale e contenuto spostati in `contenuto_pubblico`, l'unica tabella da cui si cancella (solo con `pubblicazione.ritirata`), perché i trigger su `evento` vietano qualunque UPDATE. Tolta la frase «ridotto a».
-- SCH-R03 (motivo generico «slot settimanale non disponibile» nel log pubblico, per non rivelare richieste private): la correzione riguarda la sezione 04, non questo file; da applicare lì o da decidere con Fabio.
+- SCH-R03 (motivo generico «slot per ente non disponibile» nel log pubblico, per non rivelare richieste private): la correzione riguarda la sezione 04, non questo file; da applicare lì o da decidere con Fabio.
 - Nessuna correzione scartata come infondata. Restano [da verificare]: limiti della Bot API, computo esatto di decorrenza (CAD) e sospensione per controinteressati, regime di riuso dei documenti degli enti, tempi di conservazione, quota WCAG coperta dai test automatici.
 
 
 ### 0.3 (1/12/2026) — allineamento fra sezioni
 
-Nomi delle tabelle al singolare (convenzione di 01 § 1): `evento` (non più ridefinita qui), `contenuto_pubblico`, `iscrizione_notifica`, `collegamento_telegram`, `consegna_notifica`, `cursore`, `elemento_revisione`; segnalazioni ANAC con doppia approvazione (03 WF-R40) invece di un solo `approvato_da`; ruolo `operatore` con ambito campagna al posto di `operatore_campagna`; Chart.js come unica libreria dei grafici; indicatori da `statistica_campagna` (10 § 8). La coda `bozze_legali` resta senza azioni di massa, tranne il riesame in blocco su template già approvato (03 WF-R09, proposta D-05).
+Nomi delle tabelle al singolare (convenzione di 01 § 1): `evento` (non più ridefinita qui), `contenuto_pubblico`, `iscrizione_notifica`, `collegamento_telegram`, `consegna_notifica`, `cursore`, `elemento_revisione`; segnalazioni ANAC con approvazione del proprietario (03 WF-R40, decisione E); `operatore_campagna` tolto (solo `utente` e `amministratore`); Chart.js come unica libreria dei grafici; indicatori da `statistica_campagna` (10 § 8). La coda `bozze_legali` resta senza azioni di massa, tranne il riesame in blocco su template già approvato (03 WF-R09, proposta D-05).
 
 ## Allineamento alle decisioni del 1/12/2026
 
@@ -268,3 +268,7 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 - **PUB-R61.** Le versioni pubbliche dei PDF non contengono mai la firma autografa né i dati personali (14 § 3.7); l'evento `firma_apposta` è privato e non entra in `log_pubblico`.
 - **PUB-R62.** Le stesse informazioni pubbliche sono leggibili via MCP pubblico in sola lettura (13 § 6.1).
 - **UI-R60.** Nel profilo del richiedente c'è la pagina **Firma** (`/io/richiedenti/<id>/firma/`): caricamento della foto, anteprima ritagliata, conferma, revoca (14 § 3.1-3.3, 10 PRF-R04).
+
+**Ruoli (decisione E del 1/12/2026).** Esistono solo `utente` e `amministratore` (01 § 2, 07 § 5.2). Dove questa sezione nomina `operatore` si legge **proprietario della campagna** (chi l'ha creata) o, fuori dalle campagne, il titolare della pratica; dove nomina `revisore_legale` si legge **proprietario della campagna** (approvazione di template, riesami e segnalazione ANAC).
+
+**Revisione 1/12/2026 (D, E — ruoli).** OPS-R07 a due ruoli; code e notifiche al proprietario della campagna; limite per ente a parametro unico N giorni (D-01), slot non partito consumato (D-07), riesame in blocco (D-05).

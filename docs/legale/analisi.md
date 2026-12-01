@@ -49,7 +49,7 @@ Da fare (ticket «ricerca giurisprudenziale»): testi integrali, massime, eventu
 Il criterio delle fonti è il **carico sul singolo ente**, non il numero totale di enti coinvolti. Diecimila enti che ricevono **una** richiesta piccola ciascuno non subiscono un carico diverso da quello di una richiesta individuale. La piattaforma è costruita perché ogni richiesta, vista dall'ente, sia ordinaria:
 
 1. **Una richiesta, un oggetto, un arco temporale**: documenti individuati (es. «contratto e capitolato del CIG X»), mai «tutti gli atti di…». Contrasta il caso di Cons. Stato 9470/2024.
-2. **Limiti di frequenza per ente** pubblici e conservativi ([Politica di invio](../limiti-di-invio.md)): al massimo **una richiesta a settimana per ente destinatario**, contando tutte le campagne e tutti i richiedenti della piattaforma. Risponde al criterio delle «richieste multiple in un periodo limitato».
+2. **Limiti di frequenza per ente** pubblici e conservativi ([Politica di invio](../limiti-di-invio.md)): al massimo **una richiesta ogni N giorni per ente (predefinito 7) destinatario**, contando tutte le campagne e tutti i richiedenti della piattaforma. Risponde al criterio delle «richieste multiple in un periodo limitato».
 3. **Stima del carico** dichiarata nella richiesta (numero di documenti, formato già esistente, nessuna elaborazione): applica i criteri 1-2 della circolare a favore dell'ente.
 4. **Preferenza per il link**: si chiede di indicare il link se il documento è già pubblicato (es. Amministrazione trasparente o BDNCP) o di pubblicarlo; è il modo meno oneroso di rispondere.
 5. **Dialogo cooperativo**: ogni risposta che chiede di ridefinire è riconosciuta (LLM + revisione umana) e porta a una riformulazione, non a un sollecito.
@@ -86,7 +86,7 @@ L'esposto ad ANAC **non è automatico**: la piattaforma lo prepara, un umano lo 
 
 ## 7. Domande aperte per la revisione legale
 
-1. Il limite di una richiesta a settimana per ente va reso più prudente per gli enti molto piccoli (comuni < 1.000 abitanti)?
+1. Il limite di una richiesta ogni N giorni per ente va reso più prudente per gli enti molto piccoli (comuni < 1.000 abitanti)?
 2. L'esposto ad ANAC per il solo silenzio sull'accesso generalizzato è opportuno, o meglio limitarlo alle inadempienze di sistema?
 3. Pubblicazione dei documenti ricevuti: serve un'informativa all'ente nella richiesta (si propone di sì)?
 4. Campagne con più richiedenti (es. associazione + volontari): come evitare che sembrino frammentazione?

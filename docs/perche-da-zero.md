@@ -17,7 +17,7 @@ Costruire da zero non vuol dire scrivere tutto: usiamo il più possibile libreri
 2. Gira anche sul computer di una persona: installazione con un comando (`pipx` o `uv tool`), tutto in una cartella dati, nessun servizio esterno obbligatorio (niente Redis, database server o Docker).
 3. Solo PEC, inviata dalla casella del richiedente, con ricevute come prova.
 4. Procedura dell'accesso civico generalizzato (art. 5 d.lgs. 33/2013).
-5. Al massimo 1 richiesta a settimana per ente.
+5. Al massimo 1 richiesta ogni N giorni per ente (predefinito 7, configurabile).
 6. Fotografia della firma autografa caricata nel profilo, apposta in richiesta, sollecito, riesame e segnalazione; mai pubblica (vedi [spec/14-firma-autografa.md](spec/14-firma-autografa.md)).
 
 7. API e MCP con le stesse funzioni e gli stessi permessi: pubblico in sola lettura, privato autenticato; invio, approvazioni e segnalazioni ANAC mai via MCP.

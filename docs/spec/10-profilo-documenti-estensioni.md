@@ -5,7 +5,7 @@ description: "Profilo utente, uso di più caselle PEC, documenti per tipo di rap
 
 # 10. Profilo, documenti e parti mancanti
 
-**Versione 0.1 (1/12/2026), bozza per revisione.** Questa sezione copre le lacune trovate nella revisione delle sezioni 01-09. Le tabelle seguono le convenzioni di [01 § 1](01-dominio-dati.md#1-convenzioni) e fanno parte dello stesso schema. Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio D-nn]** (elenco in [index § 6](index.md#6-decisioni-aperte-per-fabio)).
+**Versione 0.4 (1/12/2026), bozza rivista.** Questa sezione copre le lacune trovate nella revisione delle sezioni 01-09. Le tabelle seguono le convenzioni di [01 § 1](01-dominio-dati.md#1-convenzioni) e fanno parte dello stesso schema. Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio D-nn]** (elenco in [index § 6](index.md#6-decisioni-aperte-per-fabio)).
 
 ## 1. Profilo utente
 
@@ -27,13 +27,13 @@ CREATE TABLE profilo (
 | pagina | contenuto |
 |---|---|
 | `/io/pratiche/` | le mie pratiche (filtri: stato, ente, scadenza più vicina) |
-| `/io/campagne/` | campagne in cui ho un ruolo, con stato e numeri |
+| `/io/campagne/` | campagne che possiedo, con stato e numeri |
 | `/io/richiedenti/` | richiedenti che gestisco, documenti e scadenze (§ 3) |
 | `/io/caselle/` | caselle PEC che posso usare e loro stato (§ 2) |
 | `/io/notifiche/` | iscrizioni, Telegram, ore silenziose |
 | `/io/esporta/` | esportazione dei miei dati (§ 10, art. 20 GDPR) |
 | `/io/token/` | token API e MCP personali (07 § 5.1, 13 MCP-R13) |
-| `/io/richiedenti/<id>/firma/` | firma autografa in immagine: carica, anteprima, conferma, revoca (§ 1bis, 14) |
+| `/io/richiedenti/<id>/firma/` | firma autografa in immagine: carica foto, genera o disegna, anteprima, conferma, revoca (§ 1bis, 14 § 3.9) |
 
 ## 1bis. Profilo del richiedente: dati e firma
 
@@ -46,9 +46,9 @@ Il **richiedente** (01 § 5) ha un profilo che serve a comporre i PDF. Dati, dov
 | domicilio digitale (PEC) | `richiedente` | sì | mai | PEC-R08 |
 | documento d'identità | `documento_richiedente` (§ 3) | sì | mai | allegato al PDF |
 | delega, visura | `documento_richiedente` (§ 3) | sì | mai | allegato al PDF |
-| **firma autografa in immagine** | `firma_autografa` (01 RICH-R20, 14 FIR-R10) | sì | **mai** | richiesta, sollecito, riesame, segnalazione |
+| **firma autografa in immagine** | `firma_autografa` (01 RICH-R21, 14 FIR-R10) | sì | **mai** | richiesta, sollecito, riesame, segnalazione |
 
-- **PRF-R04** Firma: si carica una foto (JPEG/PNG/HEIC [da verificare HEIC senza dipendenze]) della firma su carta bianca; Pillow raddrizza, ritaglia, rende trasparente lo sfondo e colora l'inchiostro (14 § 3.2); l'utente conferma l'anteprima. Una sola firma attiva per richiedente; sostituirla revoca la precedente (14 § 3.8).
+- **PRF-R04** Firma, tre modi (14 § 3.9, FIR-R26): 1) **foto** (JPEG/PNG; HEIC solo con l'extra `aco[heic]` (pillow-heif), altrimenti messaggio «esporta in JPEG», 14 FIR-R01) della firma su carta bianca, che Pillow raddrizza, ritaglia, rende trasparente e colora (14 § 3.2); 2) **genera** da nome e cognome con un font calligrafico OFL e anteprima animata a tratto di penna (FIR-R28..R30), con l'avvertenza legale di FIR-R27 sempre visibile [da verificare con revisione legale]; 3) **disegna** a mano libera con signature_pad (FIR-R31). L'utente conferma l'anteprima. Una sola firma attiva per richiedente; sostituirla revoca la precedente (14 § 3.8). Il file sta nell'archivio cifrato a busta (14 FIR-R09, 12 LOC-R20): non esiste una cartella `privato/`.
 - **PRF-R05** La procedura guidata di primo avvio (12 § 3) chiede la firma dopo anagrafica e documenti; si può saltare e aggiungere dopo.
 - **PRF-R06** La firma non è mai restituita da API o MCP, mai inviata a un LLM, mai nei log (14 FIR-R11).
 
@@ -72,7 +72,7 @@ CREATE TABLE casella_autorizzazione (
 - **CAS-R02** Scelta della casella: per la pratica singola la sceglie l'utente fra quelle autorizzate (predefinita: la prima `attiva`); per le campagne la sceglie lo scheduler fra le caselle della campagna con più capacità residua (09 CFG-R04). La scelta si fissa in `pratica.casella_id` **al primo invio** e non cambia più.
 - **CAS-R03** Tutti i seguiti (sollecito, riesame, riformulazione) partono dalla **stessa** casella del primo invio: l'ente risponde lì e il richiedente resta riconoscibile. Se quella casella è `dismessa`, il seguito parte da un'altra casella autorizzata con una frase nel PDF («le comunicazioni successive vanno a …») e un evento `pratica.casella_cambiata`.
 - **CAS-R04** `aco-imap` legge **tutte le caselle non dismesse da meno di 180 giorni** [proposta]. Una casella dismessa resta in lettura finché ha pratiche aperte; la dismissione è bloccata se il segreto non è più leggibile e ci sono pratiche aperte (allarme).
-- **CAS-R05** Casella condivisa da più richiedenti (es. associazione con più soci richiedenti): ammessa solo se nel PDF compare il richiedente formale e la casella non è il suo domicilio digitale; allora serve la copia del documento d'identità o la firma (02 PEC-R08). Il nome del richiedente sta nell'oggetto del PDF, non nell'oggetto della PEC.
+- **CAS-R05** Casella condivisa da più richiedenti (es. associazione con più soci richiedenti): ammessa solo se nel PDF compare il richiedente formale e la casella non è il suo domicilio digitale; allora vale la regola di invio di 14 FIR-R17 (prevalente su 02 PEC-R08): firma in immagine **e** copia del documento d'identità, oppure PDF firmato digitalmente PAdES. Il nome del richiedente sta nell'oggetto del PDF, non nell'oggetto della PEC.
 
 ## 3. Richiedenti: documenti per tipo di rapporto
 
@@ -88,7 +88,7 @@ CREATE TABLE casella_autorizzazione (
 In pratica `socio` e `dipendente` agiscono come delegati: il rapporto resta registrato per sapere chi è la persona, ma il PDF usa la formula della delega.
 
 - **RAP-R02** Scadenze: documento d'identità alla data indicata; visura con età massima **6 mesi** [proposta, da verificare]; delega alla data `valido_al` se indicata, altrimenti 12 mesi [proposta]. Lo scheduler blocca l'invio con un documento scaduto (estende 01 RICH-R02) e manda una notifica 30 e 7 giorni prima della scadenza.
-- **RAP-R03** Caricamento: modulo web con tipo, scadenza, file (PDF, JPG, PNG; massimo 10 MB); il file si cifra subito (01 GDPR-R01) e si mostra solo un'anteprima a bassa risoluzione al proprietario. Il tipo MIME si controlla con `python-magic`.
+- **RAP-R03** Caricamento: modulo web con tipo, scadenza, file (PDF, JPG, PNG; massimo 10 MB); il file si cifra subito (01 GDPR-R01) e si mostra solo un'anteprima a bassa risoluzione al proprietario. Il tipo MIME si controlla con la libreria standard di Python (firma iniziale del file, come nel registro 0.2 di 01), senza `python-magic`.
 - **RAP-R04** Persona giuridica senza persona fisica attiva collegata: non può creare pratiche.
 
 ## 4. PDF unico: composizione, anteprima, approvazione
@@ -96,18 +96,18 @@ In pratica `socio` e `dipendente` agiscono come delegati: il rapporto resta regi
 - **PDF-R01** Ordine delle parti del PDF unico, sempre lo stesso:
   1. richiesta (dal template, [modello di richiesta](../legale/modello-richiesta.md)), con la firma autografa in immagine se presente;
   2. eventuale modulo dell'ente compilato (solo dalla fase 8, § 7);
-  3. documento d'identità della persona fisica (se serve, 02 PEC-R08);
+  3. documento d'identità della persona fisica (se serve, 14 FIR-R17);
   4. delega o visura (se persona giuridica, § 3).
   Ogni parte inizia su una pagina nuova; la prima pagina riporta l'elenco degli allegati con il numero di pagina. Unione con **pypdf** [da verificare licenza BSD]. Limite: 5 parti e la dimensione massima della casella (02, `limite_mb_messaggio`).
-- **PDF-R02** Pratica singola: l'utente vede l'**anteprima** del PDF (stesso file che partirà), può modificare solo le variabili del template (oggetto, documenti, periodo, finalità) e approva. Ogni modifica genera un nuovo PDF con nuovo sha256; l'approvazione (T01 di 03) riguarda lo sha256 mostrato. Il revisore legale entra solo se il testo esce dal template (testo libero aggiunto): la pratica va nella coda `bozze_legali`.
-- **PDF-R03** Firma: v1 con **firma autografa in immagine** apposta da fpdf2 in fondo alla richiesta, al sollecito, al riesame e alla segnalazione ANAC (14 § 3.5); vale comunque la via di 02 PEC-R08 (domicilio digitale o copia del documento), la firma in immagine si aggiunge e non la sostituisce (14 FIR-R17). Firma digitale PAdES con **pyHanko** nell'extra `[firma-digitale]`, fuori dall'MVP.
+- **PDF-R02** Pratica singola: l'utente vede l'**anteprima** del PDF (stesso file che partirà), può modificare solo le variabili del template (oggetto, documenti, periodo, finalità) e approva. Ogni modifica genera un nuovo PDF con nuovo sha256; l'approvazione (T01 di 03) riguarda lo sha256 mostrato. Se il testo esce dal template (testo libero aggiunto) la pratica va nella coda `bozze_legali`, che rivede il proprietario della campagna o, per la pratica singola, un `amministratore`.
+- **PDF-R03** Firma: v1 con **firma autografa in immagine** apposta da fpdf2 in fondo alla richiesta, al sollecito, al riesame e alla segnalazione ANAC (14 § 3.5); la via valida è quella di 14 FIR-R17 (domicilio digitale iscritto, oppure firma in immagine **e** copia del documento, oppure PAdES): la firma in immagine si aggiunge e non sostituisce il documento. Firma digitale PAdES con **pyHanko** nell'extra `[firma-digitale]`, fuori dall'MVP.
 
 ## 5. Invito a pubblicare
 
 L'invito a pubblicare è già **dentro la richiesta** (modello di richiesta: «Si invita inoltre codesta amministrazione… a pubblicare i documenti sul proprio sito»). Qui si aggiunge il seguito.
 
-- **INV-R01** Dopo T12 (`accolta`/`parziale` con documenti inviati per PEC, non come link), la piattaforma propone un **messaggio di invito**: ringrazia, chiede di pubblicare i documenti in Amministrazione trasparente (o nella sezione del d.lgs. 33/2013 pertinente) e di comunicare il link. Template `invito_pubblicazione`, approvato dal revisore legale.
-- **INV-R02** Non parte mai da solo: l'utente (o l'operatore della campagna, in blocco come WF-R09) lo approva. È un **seguito** della pratica: non consuma lo slot settimanale (01 LIM-R04) ma rispetta finestra oraria e limite per dominio.
+- **INV-R01** Dopo T12 (`accolta`/`parziale` con documenti inviati per PEC, non come link), la piattaforma propone un **messaggio di invito**: ringrazia, chiede di pubblicare i documenti in Amministrazione trasparente (o nella sezione del d.lgs. 33/2013 pertinente) e di comunicare il link. Template `invito_pubblicazione`, approvato da un `amministratore`.
+- **INV-R02** Non parte mai da solo: l'utente (o il proprietario della campagna, in blocco come WF-R09) lo approva. È un **seguito** della pratica: non consuma lo slot «1 richiesta ogni N giorni per ente» (01 § 6, LIM-R04) ma rispetta finestra oraria e limite per dominio.
 - **INV-R03** Stato: la pratica resta `chiusa` (esito invariato); si registra l'evento `invito.inviato`. Se arriva un link, l'evento `invito.pubblicato` con URL e sha256 della pagina; se dopo 60 giorni non arriva nulla, `invito.senza_seguito`. Nessun sollecito, nessuna escalation.
 - **INV-R04** Massimo **un** invito per pratica [decisione di Fabio D-04: se farlo anche quando l'ente risponde con un link, per chiedere di spostarlo in AT].
 
@@ -135,14 +135,14 @@ CREATE TABLE modulo_ente_versione (
 );
 ```
 
-- **MAP-R01** Chiunque abbia un account può segnalare un dato sbagliato (link «segnala un errore» sulla pagina dell'ente), con una prova (URL o file). La segnalazione entra nella coda `mappatura_enti` (08 § 8.1). Un operatore la accoglie o la respinge con motivazione; se accolta diventa un valore con `fonte=correzione_manuale`, che vince sulle altre fonti (06 ENT-R54).
+- **MAP-R01** Chiunque abbia un account può segnalare un dato sbagliato (link «segnala un errore» sulla pagina dell'ente), con una prova (URL o file). La segnalazione entra nella coda `mappatura_enti` (08 § 8.1). Un `amministratore` (i dati dell'ente sono condivisi da tutti) la accoglie o la respinge con motivazione; se accolta diventa un valore con `fonte=correzione_manuale`, che vince sulle altre fonti (06 ENT-R54).
 - **MAP-R02** Limite anti-abuso: 20 segnalazioni al giorno per utente [proposta].
 - **MAP-R03** Ogni versione di un modulo resta (content-addressed); la pagina dell'ente mostra lo storico con le date. Una pratica cita sempre lo sha256 della versione vista.
 
 ## 7. Moduli degli enti: uso futuro (fase 8)
 
 - **MOD-R01** Rappresentazione: `modulo_ente_versione.campi` è un JSON con `{"tipo":"pdf_acroform"|"pdf_piatto"|"docx"|"online", "campi":[{"nome","etichetta","tipo":"testo|data|scelta|firma","obbligatorio","mappa_a":"richiedente.nome|..."}]}`. I campi AcroForm si leggono con pypdf; i PDF piatti e i DOCX richiedono una mappatura manuale.
-- **MOD-R02** Criterio: si usa il modulo dell'ente solo se (a) è `pdf_acroform` o ha una mappatura revisionata, (b) tutti i campi obbligatori sono mappati, (c) il revisore legale ha approvato quella versione. Altrimenti si usa il nostro modello e si cita il modulo (06 ENT-R32). Il modulo online non si usa mai in automatico.
+- **MOD-R02** Criterio: si usa il modulo dell'ente solo se (a) è `pdf_acroform` o ha una mappatura revisionata, (b) tutti i campi obbligatori sono mappati, (c) un `amministratore` ha approvato quella versione. Altrimenti si usa il nostro modello e si cita il modulo (06 ENT-R32). Il modulo online non si usa mai in automatico.
 - **MOD-R03** Il modulo compilato si mette **in aggiunta** alla nostra richiesta, come parte 2 del PDF unico (PDF-R01), mai al posto suo.
 
 ## 8. Statistiche per campagne grandi
@@ -164,8 +164,8 @@ CREATE TABLE statistica_campagna (
 
 ## 9. Registrazione, abusi, termini d'uso, email
 
-- **ACC-R01** Registrazione con email e conferma (link monouso, 24 h), con `django-allauth` [da verificare la licenza MIT]. Account nuovo = ruolo `utente`: può creare pratiche singole (massimo 10 pratiche al mese [proposta]) e campagne **private** fino a 20 enti.
-- **ACC-R02** Una campagna **pubblica** o sopra 20 enti richiede l'approvazione di un `amministratore` e un revisore legale assegnato. Chi crea la campagna deve avere un richiedente con documento valido.
+- **ACC-R01** Registrazione con email e conferma (link monouso, 24 h), con `django-allauth` [da verificare la licenza MIT]. Account nuovo = ruolo `utente`: può creare pratiche singole (massimo 10 pratiche al mese [proposta]) e campagne private o pubbliche (ACC-R02).
+- **ACC-R02** **Qualunque utente** può creare una campagna pubblica (decisione di Fabio D-11, 1/12/2026), senza approvazione preventiva. Chi crea la campagna ne è il proprietario e fa le revisioni (07 § 5.2). Condizioni: un richiedente con documento valido, 2FA attiva (07 SEC-R18), prova a secco degli ultimi 7 giorni. I limiti di invio (01 LIM-R02, 04 § 1) valgono uguali per tutti. L'`amministratore` interviene solo dopo, per abuso (ACC-R03).
 - **ACC-R03** Abusi: un `amministratore` può sospendere un account (tutte le sue pratiche non inviate si fermano, i seguiti di legge continuano). Segnali automatici in coda `anomalie`: tasso di dinieghi per irragionevolezza > 2 % (04 SCH-R40), testo libero con insulti o dati personali di terzi (filtro a parole chiave + revisione).
 - **ACC-R04** Termini d'uso versionati (`docs/termini.md`), accettati alla registrazione e a ogni nuova versione; testo [da scrivere con la revisione legale].
 - **ACC-R05** Email non PEC: solo per notifiche e conferme, da un server SMTP normale configurato in `aco.toml` (`[email]`), con `django.core.mail`. Mai per comunicare con gli enti (solo PEC), mai con allegati, contenuti come 08 NOT-R07.
@@ -190,15 +190,19 @@ CREATE TABLE statistica_campagna (
 5. Dashboard di una campagna con 50.000 pratiche sotto 300 ms; `aco statistiche ricostruisci` dà gli stessi valori della cache.
 6. ZIP di una pratica: ogni sha256 in `manifest.json` corrisponde al file.
 7. Campagna con variabili `cig`: una riga senza `cig` valido secondo lo schema è rifiutata con errore 422.
-8. Account nuovo che crea una campagna pubblica: rifiutata finché un amministratore non approva.
+8. Account qualunque che crea una campagna pubblica: creata senza approvazione (decisione E, D-11; ACC-R02, 07 § 5.2); il creatore ne è proprietario e fa le revisioni; gli invii restano soggetti ai limiti di 01 § 6.
 9. Richiedente con firma attiva: il PDF di richiesta, sollecito, riesame e segnalazione contiene l'immagine; la versione pubblica (08) no; la pagina `/io/richiedenti/<id>/firma/` non è raggiungibile da altri utenti (403).
 10. In modalità locale (12) i passi 1-9 funzionano senza servizi esterni.
 
 ## Registro delle revisioni
 
+- **0.4 (1/12/2026).** Ruoli solo `utente`/`amministratore` scritti nelle regole (PRF-R03, PDF-R02, INV-R01/R02, MAP-R01 all'amministratore, MOD-R02) e criterio 8 (decisione E, D-11); CAS-R05, PDF-R01, PDF-R03 rimandano a 14 FIR-R17; INV-R02 con slot «1 ogni N giorni» (decisione D); HEIC come 14 FIR-R01; RICH-R21; RAP-R03 senza python-magic. La 0.3 conteneva già ACC-R02 e la nota sui ruoli (decisione E).
+- **0.3 (1/12/2026).** PRF-R04: tre modi per la firma (foto, generata, disegnata) e avvertenza legale, dal generatore di 14 § 3.9 (decisione B); firma nell'archivio cifrato, niente `privato/` (decisione F).
 - **0.2 (1/12/2026).** Allineata a 11-14: § 1bis profilo e firma, PDF-R03 con firma in immagine, token MCP, criteri 9-10.
 - **0.1 (1/12/2026).** Prima stesura, dalle lacune A1-A6, A8, A10-A12, A15 della revisione delle sezioni 01-09.
 
 ## Allineamento alle decisioni del 1/12/2026
 
 Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
+
+**Ruoli (decisione E del 1/12/2026).** Esistono solo `utente` e `amministratore` (01 § 2, 07 § 5.2). Le regole sono scritte con questi due ruoli; i dati condivisi (mappatura enti, moduli, template comuni) li decide l'`amministratore`, le campagne il loro proprietario.
