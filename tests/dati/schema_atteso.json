@@ -1,0 +1,109 @@
+{
+ "nota": "CA-01 (01 § 10). 'rinviati': oggetti di 01 che arrivano con le milestone che li usano (index § 5): LLM e revisione (05), ANAC (M5), API/webhook/Telegram/notifiche (M4/M6), FTS (08). 'indici_vincoli': indici creati dai UNIQUE di tabella di 01, con nome. 'colonne_in_piu': colonne richieste da altre sezioni (06 § 2). Gli indici evento_* sono quelli automatici di Django sulle FK di evento (core 0001/0003): toglierli ricreerebbe evento, si lascia [da verificare].",
+ "rinviati": {
+  "motivo": "fuori da M1 (spec index § 5)",
+  "tabelle": [
+   "api_token",
+   "approvazione",
+   "chiamata_llm",
+   "collegamento_telegram",
+   "consegna_webhook",
+   "impostazione",
+   "interpretazione",
+   "notifica",
+   "revisione",
+   "ricerca",
+   "segnalazione_anac",
+   "segnalazione_pratica",
+   "webhook"
+  ],
+  "indici": [
+   "ix_revisione_aperte",
+   "ux_interpretazione_applicata"
+  ]
+ },
+ "tabelle": [
+  "blob",
+  "campagna",
+  "campagna_riga",
+  "casella_pec",
+  "documento_ricevuto",
+  "documento_richiedente",
+  "ente",
+  "ente_recapito",
+  "evento",
+  "festivita",
+  "firma_autografa",
+  "messaggio_pec",
+  "parametro_istanza",
+  "pratica",
+  "rappresentanza",
+  "ricevuta_pec",
+  "richiedente",
+  "ruolo_utente",
+  "scadenza",
+  "slot_invio",
+  "template",
+  "template_versione",
+  "utente"
+ ],
+ "indici": [
+  "firma_attiva_unica",
+  "ix_campagna_riga_ente",
+  "ix_documento_pratica",
+  "ix_ente_dominio_pec",
+  "ix_ente_recapito",
+  "ix_ente_regione",
+  "ix_evento_campagna_pub",
+  "ix_evento_pratica",
+  "ix_evento_tipo",
+  "ix_messaggio_attesa",
+  "ix_messaggio_pratica",
+  "ix_pratica_campagna_stato",
+  "ix_pratica_ente",
+  "ix_pratica_revisione",
+  "ix_ricevuta_rif",
+  "ix_scadenza_aperte",
+  "ix_slot_ente_giorno",
+  "ix_slot_pec_giorno",
+  "ux_campagna_riga_ente_ok",
+  "ux_evento_idem"
+ ],
+ "viste": [
+  "v_pratica_ritardo"
+ ],
+ "trigger": [
+  "trg_campagna_approvazione",
+  "trg_documento_pubblico",
+  "trg_documento_pubblico_agg",
+  "trg_evento_no_delete",
+  "trg_evento_no_update",
+  "trg_evento_pubblico",
+  "trg_pratica_nasce_bozza",
+  "trg_pratica_potere_sostitutivo_solo_semplice",
+  "trg_pratica_semplice_no_riesame",
+  "trg_pratica_stato_con_evento",
+  "trg_pratica_stato_precedente",
+  "trg_pratica_tipo_immutabile",
+  "trg_pratica_transizione",
+  "trg_rappresentanza_tipi",
+  "trg_rappresentanza_tipi_agg",
+  "trg_richiedente_tipo_immutabile",
+  "trg_slot_chiave_immutabile",
+  "trg_slot_immutabile",
+  "trg_slot_n_giorni",
+  "trg_template_versione_immutabile"
+ ],
+ "colonne_in_piu": {
+  "ente": [
+   "sito_url",
+   "pec_tipo",
+   "fonte"
+  ]
+ },
+ "indici_vincoli": [
+  "evento_blob_sha256_8a57a182",
+  "evento_ente_id_8b636aca",
+  "evento_utente_id_f930f1de"
+ ]
+}

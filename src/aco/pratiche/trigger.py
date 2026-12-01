@@ -2,9 +2,12 @@
 """Trigger e viste di 01 per le tabelle di dominio, per tabella.
 
 Un registro unico serve due volte: la migrazione 0002 li crea, e ``ricrea(tabella)``
-li rimette dopo una migrazione che ricrea la tabella (01 MIG-R03, CA-07), perché in
-SQLite Django ricrea la tabella e i suoi trigger spariscono.
+``sospesi(tabella)`` li toglie e li rimette intorno a una migrazione che ricrea la
+tabella (01 MIG-R03, CA-07).
 """
+import re
+from contextlib import contextmanager
+
 from aco.pratiche.transizioni import sql_trigger_transizione
 
 _IN_CAMPAGNA_PUBBLICA = """EXISTS (SELECT 1 FROM campagna c WHERE c.pubblica = 1 AND c.id = coalesce({campagna},
@@ -148,8 +151,25 @@ def sql_indietro() -> list[str]:
     return [f"DROP TRIGGER IF EXISTS {n};" for n in tutti()] + [f"DROP VIEW IF EXISTS {n};" for n in VISTE]
 
 
-def ricrea(cursor, tabella: str) -> None:
-    """Rimette i trigger di una tabella ricreata (MIG-R03): da chiamare in coda alla migrazione."""
-    for nome, sql in TRIGGER.get(tabella, {}).items():
-        cursor.execute(f"DROP TRIGGER IF EXISTS {nome}")
-        cursor.execute(sql.strip())
+@contextmanager
+def sospesi(cursor, tabella: str):
+    """Per una migrazione che ricrea ``tabella`` (01 MIG-R03, CA-07).
+
+    In SQLite Django ricrea la tabella (CREATE new__, copia, DROP, RENAME): i trigger della
+    tabella spariscono e il RENAME fallisce se un trigger di un'altra tabella la nomina
+    (es. trg_documento_pubblico interroga pratica). Si tolgono tutti i trigger e le viste
+    che nominano la tabella, si esegue il blocco, e si rimettono con lo stesso SQL.
+    """
+    parola = re.compile(rf"\b{re.escape(tabella)}\b")
+    righe = cursor.execute("SELECT type, name, tbl_name, sql FROM sqlite_schema "
+                           "WHERE type IN ('trigger','view') ORDER BY type DESC").fetchall()
+    tolti = [(t, n, sql) for t, n, tb, sql in righe if tb == tabella or parola.search(sql)]
+    for t, n, _ in tolti:
+        cursor.execute(f"DROP {t.upper()} {n}")
+    try:
+        yield
+    finally:
+        presenti = {r[0] for r in cursor.execute("SELECT name FROM sqlite_schema")}
+        for _, n, sql in tolti:
+            if n not in presenti:
+                cursor.execute(sql)
