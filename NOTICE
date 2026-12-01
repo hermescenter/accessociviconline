@@ -12,3 +12,8 @@ in testa al file che contiene il codice.
 - Alaveteli (https://github.com/mysociety/alaveteli),
   app/models/censor_rule/diacritics/diacritic_expander.rb: tabella degli accenti.
   AGPL-3.0 o successiva, Copyright (c) UK Citizens Online Democracy. Commit: [da fissare].
+
+Font inclusi nel pacchetto (src/aco/firme/font/, licenza accanto a ciascuno, 14 FIR-R28):
+- Mrs Saint Delafield, Allura, Alex Brush, Sacramento (firma generata) e
+  Titillium Web Regular e Bold (testo dei PDF), dal repository google/fonts
+  (cartella ofl/), scaricati il 1/12/2026. SIL Open Font License 1.1.
