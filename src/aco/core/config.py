@@ -85,6 +85,13 @@ class Configurazione(BaseSettings):
     secret_key: SecretStr | None = None
     api_token: SecretStr | None = None
     telegram_token: SecretStr | None = None
+    # 02 PEC-R23b, decisione di Fabio del 1/12/2026: impostazione DISATTIVATA di default.
+    # Se attiva, il contenuto della posta estranea alle pratiche si cancella dopo 24 h
+    # (restano mittente, data e sha256). ACO_CANCELLA_POSTA_ESTRANEA=true per attivarla.
+    cancella_posta_estranea: bool = False
+    # 03 WF-R22: il sabato non sposta i termini dell'ente [da verificare con la revisione legale]
+    termini_sabato_festivo: bool = False
+    luogo_firma: str = ""  # luogo predefinito del riquadro firma (14 FIR-R13)
 
     @classmethod
     def settings_customise_sources(

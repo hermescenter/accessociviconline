@@ -90,6 +90,21 @@ def salva(contenuto: bytes, *, tipo_mime: str = "application/octet-stream",
     return blob
 
 
+def cancella(sha: str, motivo: str) -> bool:
+    """Eccezione esplicita all'append-only (14 FIR-R23, 02 PEC-R23b): toglie il file,
+    la riga resta con ``cancellato_il`` (sha256, dimensione e tipo restano come prova)."""
+    from aco.core import eventi
+
+    blob = Blob.objects.get(sha256=sha)
+    if blob.cancellato_il is not None:
+        return False
+    percorso(sha).unlink(missing_ok=True)
+    blob.cancellato_il = datetime.now(timezone.utc)
+    blob.save(update_fields=["cancellato_il"])
+    eventi.scrivi("archivio.cancellato", dati={"sha256": sha, "motivo": motivo, "byte": blob.byte})
+    return True
+
+
 def leggi(sha: str) -> bytes:
     return percorso(sha).read_bytes()
 

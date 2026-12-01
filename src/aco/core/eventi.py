@@ -11,7 +11,7 @@ from aco.core.models import Evento
 HASH_ZERO = "0" * 64
 
 # Elenco chiuso dei tipi (01 § 7), versionato: aggiungere, mai rinominare
-VERSIONE_TIPI = 2  # 2: tipi pec.* di M2
+VERSIONE_TIPI = 3  # 2: tipi pec.* di M2; 3: firma e minimizzazione di M3
 TIPI = frozenset({
     "pratica.creata", "pratica.stato_cambiato",
     "pec.inviata", "pec.accettata", "pec.consegnata", "pec.errore", "pec.anomalia",
@@ -24,6 +24,8 @@ TIPI = frozenset({
     # M2, sottosistema PEC (02): aggiunti, mai rinominati
     "pec.ricevuta", "pec.casella_stato", "pec.limite_fornitore", "pec.prova_casella",
     "pec.uidvalidity_cambiato", "pec.non_collegato",
+    # M3, pratica singola (03, 14, 02 PEC-R23b)
+    "pratica.approvazione", "firma.confermata", "firma.revocata", "firma.apposta", "pdf.generato", "archivio.cancellato",
 })
 
 

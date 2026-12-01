@@ -288,7 +288,8 @@ def test_errore_5xx_consuma_lo_slot(gestore):
     g.smtp.risposte = ["550 5.1.1 Mailbox unavailable"]
     invio.invia_casella(g.casella, ora=ORA_TEST)
     _ricarica(p, m)
-    assert m.stato_pec == "errore_invio" and p.richiede_revisione and p.stato == "in_coda"
+    # T33 (Fabio, 1/12/2026): la pratica passa a errore_invio
+    assert m.stato_pec == "errore_invio" and p.richiede_revisione and p.stato == "errore_invio"
     assert SlotInvio.objects.get(messaggio=m).stato == "non_partito"  # D-07
 
 

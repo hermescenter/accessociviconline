@@ -56,6 +56,8 @@ TRANSIZIONI: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("T30", ("inviata", "accettata"), "chiusa"),
     ("T31", ("chiusa",), "da_classificare"),
     ("T32", ("errore_invio",), "in_attesa_risposta"),
+    # T33: errore SMTP definitivo (5xx o tentativi esauriti) prima di ogni ricevuta (Fabio, 1/12/2026)
+    ("T33", ("in_coda",), "errore_invio"),
     ("ANN", _PRIMA_DELL_INVIO, "annullata"),  # PRA-R01
     # Accesso semplice (PRA-R05): dopo il silenzio il potere sostitutivo, non il riesame.
     # Le transizioni non sono nella tabella di 03 [da verificare con la revisione legale].
@@ -109,7 +111,8 @@ def _evento_per(da: str, a: str):
     return None
 
 
-def transita(pratica, nuovo_stato: str, causa: str, *, attore: str = "sistema", **campi):
+def transita(pratica, nuovo_stato: str, causa: str, *, attore: str = "sistema", dettagli: dict | None = None,
+             **campi):
     """Cambia stato in una transazione: verifica, evento ``pratica.stato_cambiato``, UPDATE.
 
     L'evento si scrive prima dell'UPDATE perché il trigger ``trg_pratica_stato_con_evento``
@@ -142,7 +145,8 @@ def transita(pratica, nuovo_stato: str, causa: str, *, attore: str = "sistema", 
             setattr(pratica, k, v)
         campagna = pratica.campagna
         eventi.scrivi("pratica.stato_cambiato", attore=attore,
-                      dati={"da": da, "a": nuovo_stato, "causa": causa, "transizione": ev.upper()},
+                      dati={"da": da, "a": nuovo_stato, "causa": causa, "transizione": ev.upper(),
+                            **(dettagli or {})},
                       pratica_id=pratica.id, campagna_id=pratica.campagna_id, ente_id=pratica.ente_id,
                       pubblico=bool(campagna and campagna.pubblica))
         pratica.save()

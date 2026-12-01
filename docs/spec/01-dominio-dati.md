@@ -1000,6 +1000,9 @@ CREATE TABLE firma_autografa (
   sha256_png       TEXT NOT NULL,              -- resta dopo la revoca, per gli eventi passati
   colore           TEXT NOT NULL DEFAULT 'blu' CHECK (colore IN ('nero','blu')),
   soglia           INTEGER NOT NULL,
+  origine          TEXT NOT NULL DEFAULT 'foto' CHECK (origine IN ('foto','generata','disegnata')), -- 14 § 3.9
+  font             TEXT,                       -- solo per 'generata'
+  seme             INTEGER,                    -- solo per 'generata': rigenera la stessa immagine
   creata_il        TEXT NOT NULL,
   confermata_il    TEXT,
   revocata_il      TEXT                        -- NULL = attiva

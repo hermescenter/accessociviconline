@@ -103,6 +103,9 @@ class FirmaAutografa(models.Model):
     sha256_png = models.TextField()
     colore = models.TextField(default="blu")
     soglia = models.IntegerField()
+    origine = models.TextField(default="foto")  # 14 FIR-R10, § 3.9
+    font = models.TextField(null=True, blank=True)
+    seme = models.IntegerField(null=True, blank=True)
     creata_il = models.DateTimeField()
     confermata_il = models.DateTimeField(null=True, blank=True)
     revocata_il = models.DateTimeField(null=True, blank=True)
@@ -111,6 +114,7 @@ class FirmaAutografa(models.Model):
         db_table = "firma_autografa"
         constraints = [
             _in("colore", ["nero", "blu"], "firma_colore"),
+            _in("origine", ["foto", "generata", "disegnata"], "firma_origine"),
             models.UniqueConstraint(fields=["richiedente"], condition=Q(revocata_il__isnull=True),
                                     name="firma_attiva_unica"),
         ]

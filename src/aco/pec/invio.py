@@ -158,6 +158,8 @@ def _esito_ok(m, ora, casella):
         _evento("pec.inviata", m, ora, sha256=m.eml_blob_id, tentativo=m.smtp_tentativi)
         if m.tipo == "richiesta" and m.pratica.stato == "in_coda":
             tr.transita(m.pratica, "inviata", "invio_smtp_ok")  # T03
+        elif m.tipo == "sollecito" and m.pratica.stato == "in_attesa_risposta":
+            tr.transita(m.pratica, "sollecitata", "sollecito_inviato")  # T19
 
 
 def _errore_definitivo(m, ora, esito, codice_anomalia=None):
@@ -169,6 +171,10 @@ def _errore_definitivo(m, ora, esito, codice_anomalia=None):
         if m.pratica_id:
             m.pratica.richiede_revisione = True
             m.pratica.save(update_fields=["richiede_revisione"])
+            if m.tipo == "richiesta" and m.pratica.stato == "in_coda":
+                # T33 (Fabio, 1/12/2026): la pratica mostra l'errore; nessun ritentativo automatico (WF-R33)
+                tr.transita(m.pratica, "errore_invio", "errore_smtp_definitivo",
+                            dettagli={"messaggio_id": m.id, "risposta": esito.descrizione})
 
 
 def _errore_temporaneo(m, ora, esito, casella):
