@@ -1,0 +1,97 @@
+# Preset facoltativi dei gestori PEC (spec 02 PEC-R05c, versione 0.11 del 2/12/2026; analisi docs/analisi/limiti-gestori-pec.md, #6).
+# SOLO DATI: servono a precompilare la procedura guidata della casella; la casella salva i valori, non il preset, e
+# funziona anche se il preset sparisce. Nessuna logica per gestore nel codice.
+# Ogni riga: limiti contrattuali come pubblicati (`limiti_gestore`), valori proposti con margine (`proposta`), fonte
+# (URL), data di verifica e livello: V = fonte primaria del gestore, R = riferita, null = non pubblicato.
+# `uso_automatizzato`: cosa dice il contratto dell'invio da programma (Accesso Civico Online invia via SMTP da programma).
+formato: aco.preset-pec/1
+versione: "0.1"
+verificato_il: 2026-12-02
+predefinito_istanza:        # 02 PEC-R05b: gestore sconosciuto
+  max_per_minuto: 5         # sotto i 6 al minuto di Legalmail ordinaria
+  max_per_ora: 60
+  max_per_giorno: 150       # 75 % dei 200 al giorno di Postecertifica Base (limite pubblicato più stretto)
+preset:
+  - id: legalmail-massiva-essential
+    gestore: InfoCert
+    piano: "Legalmail Massiva / Maxi Essential"
+    smtp: {host: null, porta: null, tls: null}   # [da verificare]: accesso SMTP/IMAP della casella massiva
+    limiti_gestore: {max_per_minuto: 60, max_per_ora: null, max_per_giorno: 10000, per_anno: 200000, ricevute_contano: false}
+    proposta: {max_per_minuto: 30, max_per_ora: 1000, max_per_giorno: 5000}
+    uso_automatizzato: "previsto («usualmente effettuato mediante l'impiego di sistemi automatizzati»)"
+    prezzo_annuo: "450 EUR + IVA"
+    fonti:
+      - https://www.infocert.it/pec/legalmail-maxi
+      - https://qtsp.infocert.it/pdf/Allegato_Tecnico_LegalMail.pdf   # v7 11/5/2026, § 2; sha256 eaf6b8e008f00f1dd327dd83789199d65200e35630478746c2a39a78ba66c812
+    livello: V
+  - id: legalmail-ordinaria
+    gestore: InfoCert
+    piano: "Legalmail Personal / Professional / Bronze / Silver / Gold"
+    smtp: {host: null, porta: null, tls: null}   # [da verificare] sulla guida del gestore
+    limiti_gestore: {max_per_minuto: 6, max_per_ora: null, max_per_giorno: null}
+    proposta: {max_per_minuto: 5, max_per_ora: 60, max_per_giorno: 150}
+    uso_automatizzato: "vietato («programmi software automatizzati», Allegato tecnico § 3.1)"
+    prezzo_annuo: "da 7,90 EUR + IVA"
+    fonti:
+      - https://tinextainfocert.infocert.it/pec
+      - https://qtsp.infocert.it/pdf/Allegato_Tecnico_LegalMail.pdf
+    livello: V
+  - id: postecertifica-base
+    gestore: Postel (Poste Italiane)
+    piano: "Postecertifica Base"
+    smtp: {host: mail.postecertifica.it, porta: 465, tls: ssl}
+    limiti_gestore: {max_per_minuto: null, max_per_ora: null, max_per_giorno: 200}
+    proposta: {max_per_minuto: 5, max_per_ora: 60, max_per_giorno: 150}
+    uso_automatizzato: "vietato salvo accordi («senza l'uso di software automatici», CGS art. 11.3 d)"
+    prezzo_annuo: "7 EUR IVA inclusa"
+    fonti:
+      - https://www.poste.it/prodotti/pec-postecertifica.html
+      - https://www.media.poste.it/9339f6ff-d199-40e2-8322-abcc7d2b9788/file/pec_postecertifica_cgc_privati
+    livello: V
+  - id: postecertifica-top
+    gestore: Postel (Poste Italiane)
+    piano: "Postecertifica TOP"
+    smtp: {host: mail.postecertifica.it, porta: 465, tls: ssl}
+    limiti_gestore: {max_per_minuto: null, max_per_ora: null, max_per_giorno: 1000}
+    proposta: {max_per_minuto: 5, max_per_ora: 250, max_per_giorno: 750}
+    uso_automatizzato: "vietato salvo accordi (CGS art. 11.3 d)"
+    prezzo_annuo: "40 EUR IVA inclusa"
+    fonti:
+      - https://www.poste.it/prodotti/pec-postecertifica.html
+    livello: V
+  - id: aruba-pec
+    gestore: Aruba PEC
+    piano: "Standard / Pro / Premium"
+    smtp: {host: null, porta: null, tls: null}   # [da verificare] sulla guida del gestore
+    limiti_gestore: {max_per_minuto: null, max_per_ora: null, max_per_giorno: null, destinatari_per_messaggio: 500}
+    proposta: {max_per_minuto: 5, max_per_ora: 60, max_per_giorno: 150}
+    uso_automatizzato: "applicazioni software solo previa approvazione del gestore e con OAuth 2.0 (MO 3.9 § 7.3.4)"
+    prezzo_annuo: "da 9,90 EUR + IVA"
+    fonti:
+      - https://www.pec.it/comparazione-pec.aspx
+      - https://www.pec.it/documents/tc-files/it/3_manualeoperativo.pdf
+      - https://www.pec.it/documents/tc-files/it/2_arubapolicyutilizzo.pdf
+    livello: V
+  - id: register-pec
+    gestore: Register S.p.A.
+    piano: "PEC Agile / Unica"
+    smtp: {host: null, porta: null, tls: null}
+    limiti_gestore: {max_per_minuto: null, max_per_ora: null, max_per_giorno: 500, destinatari_per_messaggio: 300}   # 500: esempio di «invio massivo» nel MO § 8
+    proposta: {max_per_minuto: 5, max_per_ora: 60, max_per_giorno: 150}
+    uso_automatizzato: "non regolato esplicitamente [da verificare]"
+    prezzo_annuo: "da 54,15 EUR + IVA"
+    fonti:
+      - https://www.register.it/pec/Manuale_Operativo_PEC_Register_it.pdf
+    livello: V
+  - id: tim-pec
+    gestore: TI Trust Technologies
+    piano: "TIM PEC"
+    smtp: {host: smtp.pectim.it, porta: 465, tls: ssl}
+    limiti_gestore: {max_per_minuto: null, max_per_ora: null, max_per_giorno: null, destinatari_per_messaggio: 1000}
+    proposta: {max_per_minuto: 5, max_per_ora: 60, max_per_giorno: 150}
+    uso_automatizzato: "non regolato nelle condizioni lette; esiste una «casella applicativa» business a tagli giornalieri non pubblicati"
+    prezzo_annuo: "9,99 EUR IVA inclusa"
+    fonti:
+      - https://www.tim.it/tim-pec
+      - https://www.trusttechnologies.it/media/wysiwyg/Documents/pec/CERTPECE.TT_.SOMO14000.07-Manuale-Operativo-PEC-signed.pdf
+    livello: V

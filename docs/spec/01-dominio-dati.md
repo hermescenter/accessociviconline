@@ -5,7 +5,7 @@ description: "Modello di dominio e schema SQLite completo di Accesso Civico Onli
 
 # 01. Modello di dominio e dati
 
-**Versione 0.7 (2/12/2026), bozza; schema attuato in M1-M4 (`src/aco/*/models.py` e migrazioni).** Questa sezione traduce in tabelle la [specifica funzionale](../specifica.md) (§ 3 oggetti, § 4 stati), la [politica di invio](../limiti-di-invio.md) e le decisioni in `DECISIONI.md`. Basta per implementare senza chiedere. Dove una regola dipende da una verifica legale o da una decisione aperta è scritto **[da verificare]** o **[decisione di Fabio]**.
+**Versione 0.8 (2/12/2026), bozza; schema attuato in M1-M4 (`src/aco/*/models.py` e migrazioni).** Questa sezione traduce in tabelle la [specifica funzionale](../specifica.md) (§ 3 oggetti, § 4 stati), la [politica di invio](../limiti-di-invio.md) e le decisioni in `DECISIONI.md`. Basta per implementare senza chiedere. Dove una regola dipende da una verifica legale o da una decisione aperta è scritto **[da verificare]** o **[decisione di Fabio]**.
 
 Decisioni fisse che questa sezione rispetta:
 
@@ -222,7 +222,7 @@ CREATE TABLE casella_pec (
   -- limiti di invio della casella (decisione I, 02 PEC-R05); si sommano a giorni_fra_richieste_per_ente
   max_per_minuto INTEGER CHECK (max_per_minuto IS NULL OR max_per_minuto > 0),
   max_per_ora    INTEGER CHECK (max_per_ora IS NULL OR max_per_ora > 0),
-  max_per_giorno INTEGER NOT NULL DEFAULT 100 CHECK (max_per_giorno > 0),
+  max_per_giorno INTEGER NOT NULL DEFAULT 150 CHECK (max_per_giorno > 0),  -- default 5 / 60 / 150 (02 PEC-R05b), lato applicazione
   pausa_fino_a   TEXT,              -- pausa dopo un errore di limite del fornitore (02 PEC-R18c)
   limite_dimensione_mb  INTEGER NOT NULL DEFAULT 30,
   tipo_ricevuta  TEXT NOT NULL DEFAULT 'completa' CHECK (tipo_ricevuta IN ('completa','breve','sintetica')),
@@ -1065,6 +1065,7 @@ CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE 
 
 ### Registro delle revisioni
 
+- **0.8 (2/12/2026, #6).** `casella_pec`: default dei limiti 5 / 60 / **150** (era `max_per_giorno` 100, senza fonte), dai limiti pubblicati dei gestori PEC ([analisi](../analisi/limiti-gestori-pec.md), 02 PEC-R05b); i default sono lato applicazione (migrazione `0009` di solo stato, nessuna ricostruzione della tabella).
 - **0.7 (2/12/2026).** `invii_giorno_dominio` = 0 (nessun limite) di default, decisione di Fabio del 2/12/2026; LIM-R05 e CA-14 aggiornati.
 - **0.6 (2/12/2026, superata dalla 0.7).** `invii_giorno_dominio` torna a 3 di default (scenario prudente; toglierlo è una proposta in attesa di Fabio, non una decisione); spegnimento d'istanza con 0; CAMP-R01, LIM-R05, CA-14 ed esempio dei limiti aggiornati.
 - **0.5 (2/12/2026, corretta dalla 0.6).** Limite per dominio PEC disattivo di default (decisione di Fabio: il limite vale per ente, non per gestore): chiave `invii_giorno_dominio` = `null` nei limiti (prima `invii_giorno_per_dominio_pec` = 3), accendibile da istanza (`parametro_istanza`) o campagna; LIM-R05, CAMP-R01 e CA-14 aggiornati; nell'esempio dei limiti anche `tipi_documento_per_richiesta` e `cig_per_richiesta`.

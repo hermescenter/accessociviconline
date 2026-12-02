@@ -5,7 +5,7 @@ description: "Come si carica una campagna, la prova a secco, il calendario di in
 
 # 04 — Campagne e scheduler
 
-**Versione 0.12 (2/12/2026), attuata in M4; invii reali da fare (#9, #10).** Riferimenti: [Politica di invio](../limiti-di-invio.md) (fonte dei limiti numerici), [Specifica](../specifica.md) § 7-8, `DECISIONI.md` (1/12/2026: al massimo 1 richiesta ogni N giorni per ente, predefinito 7, su tutta la piattaforma; 2/12/2026: nessun limite per dominio PEC). Se un numero qui e nella politica di invio non coincide, vale la politica di invio e questo file va corretto.
+**Versione 0.13 (2/12/2026), attuata in M4; invii reali da fare (#9, #10).** Riferimenti: [Politica di invio](../limiti-di-invio.md) (fonte dei limiti numerici), [Specifica](../specifica.md) § 7-8, `DECISIONI.md` (1/12/2026: al massimo 1 richiesta ogni N giorni per ente, predefinito 7, su tutta la piattaforma; 2/12/2026: nessun limite per dominio PEC). Se un numero qui e nella politica di invio non coincide, vale la politica di invio e questo file va corretto.
 
 Prefisso dei requisiti: **CAM-** (campagne), **SCH-** (scheduler), **LIM-** (limiti).
 
@@ -105,7 +105,7 @@ Tutti i limiti numerici stanno in una tabella di configurazione dell'istanza (`l
 | LIM-07 | finestra oraria | lun-ven 9:00-12:00 Europe/Rome | scheduler |
 | LIM-08 | giorni vietati | festivi nazionali, giorno prima di un festivo, 5-25 agosto | scheduler |
 | LIM-09 | sollecito | 1, al giorno 25 dalla consegna | scheduler (seguito) |
-| LIM-10 | invii per casella PEC mittente: `max_per_minuto`, `max_per_ora`, `max_per_giorno` (01 `casella_pec`) | configurabili per casella; default dell'istanza 5 / 60 / 100 [proposta]; capacità giornaliera con la formula di SCH-R42 | scheduler, nella transazione dello slot (02 PEC-R05) |
+| LIM-10 | invii per casella PEC mittente: `max_per_minuto`, `max_per_ora`, `max_per_giorno` (01 `casella_pec`) | configurabili per casella; default dell'istanza 5 / 60 / 150 (02 PEC-R05b, dai limiti pubblicati dei gestori: [analisi](../analisi/limiti-gestori-pec.md)); capacità giornaliera con la formula di SCH-R42 | scheduler, nella transazione dello slot (02 PEC-R05) |
 | LIM-11 | pausa della casella dopo un errore di limite del fornitore | 5, 15, 45 min, 2 h 15, poi giorno dopo (02 PEC-R18c) | trasporto + scheduler |
 
 **LIM-R01.** Il limite si garantisce in due modi, entrambi obbligatori:
@@ -192,7 +192,7 @@ L'elenco dei domini condivisi è una tabella di configurazione con la fonte di o
 - dinieghi motivati da «irragionevolezza» o carico eccessivo > **2 %** delle risposte classificate (sui 30 giorni mobili, almeno 50 risposte; sotto 50: 2 dinieghi del genere). La classificazione viene dall'LLM, ma se la confidenza è bassa la risposta conta solo dopo conferma umana;
 - la casella PEC mittente restituisce errori di autenticazione, oppure va in `sospesa` (02 § 4.2) dopo 5 pause consecutive per limite del fornitore (02 PEC-R18e): sospende **tutte** le campagne su quella casella. Una singola pausa per limite del fornitore **non** sospende la campagna: la rallenta.
 
-**SCH-R42.** I limiti si sommano: un invio parte solo se rispetta insieme LIM-01 (`giorni_fra_richieste_per_ente`), LIM-05 (solo se attivo), LIM-06 (con rampa), LIM-07/08, LIM-10 e se la casella non è in pausa (LIM-11). Nel calcolo del prossimo invio (§ 6) il budget di oggi di una campagna è anche limitato dalla capacità residua delle sue caselle. Capacità giornaliera di una casella = min(`max_per_giorno`, `max_per_ora` × ore della finestra, `max_per_minuto` × minuti della finestra), con finestra 9-12 (LIM-07) = 3 ore, 180 minuti; un limite `NULL` non conta. Esempio: 5 / 60 / 100 → min(100, 180, 900) = 100; 10 / 20 / 500 → min(500, 60, 1800) = 60. Residuo di oggi = capacità − invii di oggi. La prova a secco (§ 3) usa la stessa formula per stimare la durata e segnala quale limite fa da collo di bottiglia.
+**SCH-R42.** I limiti si sommano: un invio parte solo se rispetta insieme LIM-01 (`giorni_fra_richieste_per_ente`), LIM-05 (solo se attivo), LIM-06 (con rampa), LIM-07/08, LIM-10 e se la casella non è in pausa (LIM-11). Nel calcolo del prossimo invio (§ 6) il budget di oggi di una campagna è anche limitato dalla capacità residua delle sue caselle. Capacità giornaliera di una casella = min(`max_per_giorno`, `max_per_ora` × ore della finestra, `max_per_minuto` × minuti della finestra), con finestra 9-12 (LIM-07) = 3 ore, 180 minuti; un limite `NULL` non conta. Esempio: 5 / 60 / 150 (default) → min(150, 180, 900) = 150; 10 / 20 / 500 → min(500, 60, 1800) = 60; 30 / 1000 / 5000 (casella per invii automatizzati con margine) → min(5000, 3000, 5400) = 3000. Residuo di oggi = capacità − invii di oggi. La prova a secco (§ 3) usa la stessa formula per stimare la durata e segnala quale limite fa da collo di bottiglia.
 
 **SCH-R41.** Effetti della sospensione: nessun nuovo invio; i task `invia_pec` già accodati ma non partiti vengono annullati (non hanno slot: lo slot si prenota solo subito prima dell'SMTP, 01 LIM-R01); i **seguiti continuano** (le scadenze di legge non si fermano). Notifica al proprietario della campagna via **Telegram personale e notifica in app** (non per email: la casella PEC campagne non si usa per notifiche; un'email da SMTP non PEC è decisione da chiedere a Fabio) e, per le campagne pubbliche, riga nel log pubblico con il motivo e le cifre.
 
@@ -326,6 +326,9 @@ CAM-R01b: campagna con categoria di richiesta (17 § 4); i documenti della categ
 
 ### 0.7 (2/12/2026) — fino a 10 CIG per richiesta (decisione di Fabio)
 CAM-R04 riscritta: il limite di 5 conta i **tipi** di documento, non i contratti. Nuova CAM-R04b: fino a 10 CIG dello stesso ente per richiesta, ciascuno con gli stessi tipi; variabili `cig` e `contratti` (colonne `cig`, `oggetto_gara`, `anno_gara`); senza categoria i CIG sono un solo tipo di documento. Limiti `tipi_documento_per_richiesta` (LIM-04, 5) e `cig_per_richiesta` (LIM-04b, 10) fra i limiti d'istanza, stringibili per campagna (CAM-R05); le campagne create prima li ereditano dai default. Modello `richiesta_generalizzato` v3 con l'elenco dei contratti (17 CAT-R23). Rapporto di caricamento: per ente anche `tipi_documento` e `cig`.
+
+### 0.13 (2/12/2026) — limiti della casella dai gestori PEC (#6)
+LIM-10: default dell'istanza 5 / 60 / 150 al posto di 5 / 60 / 100, che non aveva fonte ([analisi dei limiti dei gestori PEC](../analisi/limiti-gestori-pec.md)); SCH-R42 con gli esempi aggiornati. Nessun cambio di logica.
 
 ### 0.12 (2/12/2026) — prima richiesta singola, poi aggregate ogni 30 giorni (decisione di Fabio)
 Nuove CAM-R04c (`richiesta_singola`: un tipo di documento per al massimo un CIG) e CAM-R04d (`prima_richiesta_singola`: la pratica parte solo dopo la richiesta singola all'ente); limiti sì/no LIM-04c e LIM-04d fra i limiti d'istanza (default no, «sì» sempre più stretto, CAM-R05); con `giorni_fra_richieste_per_ente` = 30 di campagna danno «una richiesta al mese per ente, la prima singola». Test in `tests/test_richiesta_singola.py`. Politica di invio 0.8.

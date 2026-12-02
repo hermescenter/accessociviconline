@@ -18,6 +18,7 @@ Sito: <https://hermescenter.github.io/accessociviconline/> · Chat Telegram: <ht
 | [Modello di richiesta](docs/legale/modello-richiesta.md) | versione 0.3, in revisione legale: testo base, blocchi di categoria, ripiego per i motivi ostativi, blocco «Ambito di applicazione» |
 | [API REST e MCP](docs/api.md) · [Campagna via API](docs/campagna-via-api.md) | esempi per i programmi che creano campagne e leggono gli esiti |
 | [Modelli decisionali](docs/analisi/modelli-decisionali-email.md) | Laya, Jev, Nev per classificare le PEC di risposta (#8) |
+| [Limiti dei gestori PEC](docs/analisi/limiti-gestori-pec.md) | Quanti invii al minuto e al giorno per gestore e piano, divieti di uso automatizzato, casella proposta per le campagne (#6) |
 | [Roadmap](docs/roadmap.md) | fasi, criteri di uscita, stato reale |
 | [Prototipo interfacce](docs/mockup/index.html) | schermate con dati fittizi |
 | [Decisioni](DECISIONI.md) | decisioni prese e aperte |

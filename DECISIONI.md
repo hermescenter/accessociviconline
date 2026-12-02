@@ -65,6 +65,7 @@
 
 | tema | proposta | chi decide |
 |---|---|---|
+| casella PEC per le campagne e default della casella (D-27, #6; 2/12/2026) | default dell'istanza 5 / 60 / 150 al posto di 100, che non aveva fonte (attuato come default prudente, si cambia con un numero); per le campagne una casella Legalmail Massiva/Maxi Essential (450 € + IVA l'anno, 60 al minuto e 10.000 al giorno da contratto) configurata a 30 / 1.000 / 5.000, perché Poste/Postel e Legalmail ordinaria vietano per contratto l'invio da programma ([analisi](docs/analisi/limiti-gestori-pec.md); spec 02 PEC-R05b, PEC-R05c) | Fabio (costo e gestore) |
 | limiti secondari (rampa; il limite per dominio PEC è disattivo dal 2/12/2026) | valori della [politica di invio](docs/limiti-di-invio.md) | revisione legale |
 | transizioni dell'accesso semplice verso il potere sostitutivo | proposta in 01 PRA-R01b, fuori dalla tabella di 03 | revisione legale |
 | template di base | modulo «tipo» degli enti, derivato da Linee guida ANAC / Circolare 2/2017 | revisione legale |

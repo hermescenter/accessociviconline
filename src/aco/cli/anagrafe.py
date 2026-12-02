@@ -178,7 +178,7 @@ def _casella(args, u) -> int:
     if args.azione == "aggiungi":
         r, istanza = _di(u, args.richiedente), None
         iniziali = {"indirizzo": args.indirizzo, "utente": args.indirizzo, "smtp_porta": 465, "imap_porta": 993,
-                    "smtp_tls": "ssl", "imap_tls": "ssl", "max_per_giorno": 100}
+                    "smtp_tls": "ssl", "imap_tls": "ssl", "max_per_giorno": 150}
     else:
         istanza = trova(args.casella)
         if istanza.richiedente.utente_id != u.id:

@@ -8,10 +8,11 @@ Sito: https://hermescenter.github.io/accessociviconline/
 - [Specifica funzionale](https://hermescenter.github.io/accessociviconline/specifica.html): attori, oggetti, stati PEC, workflow legale, LLM, API, architettura (Python, Django, SQLite)
 - [Perché da zero](https://hermescenter.github.io/accessociviconline/perche-da-zero.html): perché non un fork di froide o Alaveteli, considerazioni tecniche e funzionali verificate sul codice
 - [Roadmap](https://hermescenter.github.io/accessociviconline/roadmap.html): fasi, criteri di uscita e stato reale
-- [Politica di invio](https://hermescenter.github.io/accessociviconline/limiti-di-invio.html): limiti per ente, per tipo di documento e CIG, per casella e per tempo
+- [Politica di invio](https://hermescenter.github.io/accessociviconline/limiti-di-invio.html): limiti per ente, per tipo di documento e CIG, per casella (dal contratto del gestore; se ignoto 5 / 60 / 150) e per tempo
 - [Analisi legale](https://hermescenter.github.io/accessociviconline/legale/analisi.html): richieste massive, Circolare FOIA 2/2017, Linee guida ANAC 1309/2016, giurisprudenza
 - [Modello di richiesta](https://hermescenter.github.io/accessociviconline/legale/modello-richiesta.html): versione 0.3, generico e parametrico, blocchi di categoria, ripiego per i motivi ostativi, blocco «Ambito di applicazione»; in revisione legale
 - [Modelli decisionali per le PEC di risposta](https://hermescenter.github.io/accessociviconline/analisi/modelli-decisionali-email.html): Laya, Jev, Nev e proposta di architettura in alternativa a un LLM intero (#8)
+- [Limiti di invio dei gestori PEC](https://hermescenter.github.io/accessociviconline/analisi/limiti-gestori-pec.html): gestori accreditati AgID, limiti al minuto e al giorno per piano con fonti, divieti di uso automatizzato, casella proposta per le campagne e default 5 / 60 / 150 (#6)
 - [API REST e MCP: esempi](https://hermescenter.github.io/accessociviconline/api.html): token, campagne, categorie, ambito soggettivo, webhook, MCP
 - [Programmare una campagna via API](https://hermescenter.github.io/accessociviconline/campagna-via-api.html): client Python, righe, prova a secco, PDF di prova; approvazione e invio restano a una persona
 - [Prototipo interfacce](https://hermescenter.github.io/accessociviconline/mockup/): dati fittizi
