@@ -35,7 +35,7 @@
 <button class="btn btn-primary">Riesame in blocco</button></form></section>
 {% endif %}
 <section><h2 class="h4">Righe</h2>
-<div class="tabella-scorre"><table class="table table-sm"><thead><tr><th scope="col">#</th><th scope="col">Ente</th><th scope="col">Validazione</th><th scope="col">Pratica</th></tr></thead>
+<div class="tabella-scorre" tabindex="0" role="region" aria-label="Tabella scorrevole"><table class="table table-sm"><thead><tr><th scope="col">#</th><th scope="col">Ente</th><th scope="col">Validazione</th><th scope="col">Pratica</th></tr></thead>
 <tbody>{% for r in righe %}<tr><td>{{ r.numero_riga }}</td><td>{{ r.codice_ipa_origine }}{% if r.ente %} · {{ r.ente.denominazione }}{% endif %}</td><td>{{ r.esito_validazione }}</td><td>{% if r.pratica %}<a href="{% url 'web:pratica' r.pratica.codice %}">{{ r.pratica.codice }}</a> ({{ r.pratica.stato }}){% endif %}</td></tr>{% empty %}<tr><td colspan="4">Nessuna riga.</td></tr>{% endfor %}</tbody></table></div>
 {% with pagina=righe %}{% include "web/_pagine.html" %}{% endwith %}</section>
 {% endblock %}

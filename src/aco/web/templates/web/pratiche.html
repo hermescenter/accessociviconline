@@ -3,7 +3,7 @@
 <h1>Pratiche</h1>
 <p><a class="btn btn-primary" href="{% url 'web:pratica_nuova' %}">Nuova richiesta</a></p>
 <form method="get" class="mb-3 d-flex flex-wrap gap-2"><label class="visually-hidden" for="f-stato">Stato</label><input id="f-stato" name="stato" placeholder="stato" value="{{ filtro.stato }}"><label class="visually-hidden" for="f-camp">Campagna</label><input id="f-camp" name="campagna" placeholder="campagna" value="{{ filtro.campagna }}"><button class="btn btn-sm btn-outline-primary">Filtra</button></form>
-<div class="tabella-scorre"><table class="table table-sm">
+<div class="tabella-scorre" tabindex="0" role="region" aria-label="Tabella scorrevole"><table class="table table-sm">
 <thead><tr><th scope="col">Codice</th><th scope="col">Ente</th><th scope="col">Stato</th><th scope="col">Esito</th><th scope="col">Campagna</th></tr></thead>
 <tbody>{% for p in pagina %}<tr><td><a href="{% url 'web:pratica' p.codice %}">{{ p.codice }}</a></td><td>{{ p.ente.denominazione }}</td><td>{{ p.stato }}</td><td>{{ p.esito|default:"" }}</td><td>{{ p.campagna.codice|default:"" }}</td></tr>{% empty %}<tr><td colspan="5">Nessuna pratica.</td></tr>{% endfor %}</tbody>
 </table></div>

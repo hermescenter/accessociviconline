@@ -185,6 +185,41 @@ def pratica_invia(request, codice):
     return redirect("web:pratica", codice=codice)
 
 
+@login_required
+@require_POST
+def pratica_azione(request, codice, azione):
+    """Azioni manuali dalla pagina della pratica: T14 (fine sospensione) e T22 (Garante sentito)."""
+    from aco.pratiche import manuali
+
+    p = _pratica(request, codice, titolare=True)
+    form = moduli.DataFacoltativa(request.POST)
+    if azione not in ("riprendi-termine", "garante") or not form.is_valid():
+        messages.error(request, "Azione o data non valida.")
+        return redirect("web:pratica", codice=codice)
+    try:
+        if azione == "riprendi-termine":
+            manuali.riprendi_termine(p, form.cleaned_data["data"], attore=_attore(request))
+            messages.success(request, "Sospensione chiusa: termine ricalcolato.")
+        else:
+            manuali.garante_sentito(p, form.cleaned_data["data"], attore=_attore(request))
+            messages.success(request, "Registrato il parere del Garante: termine del riesame prorogato.")
+    except tr.TransizioneNonAmmessa as e:
+        messages.error(request, str(e))
+    return redirect("web:pratica", codice=codice)
+
+
+@login_required
+def pratica_zip(request, codice):
+    """ZIP della pratica come prova (10 DLP-R01): solo al titolare, mai in cache (DLP-R02)."""
+    from aco.pratiche import esporta
+
+    p = _pratica(request, codice, titolare=True)
+    r = HttpResponse(esporta.zip_pratica(p, attore=_attore(request)), content_type="application/zip")
+    r["Content-Disposition"] = f'attachment; filename="{p.codice}.zip"'
+    r["Cache-Control"] = "no-store"
+    return r
+
+
 # ---------------------------------------------------------------- campagne (04)
 
 @login_required
@@ -310,8 +345,11 @@ def revisione(request, messaggio_id):
             form.add_error("sintesi", "scrivi il motivo della correzione (OPS-R03)")
         else:
             try:
-                dati = {"tipo": d["tipo"], **({"sintesi": d["sintesi"]} if d["sintesi"] else {})} if corregge else None
-                interpreta.conferma(m, u, dati=dati)
+                dati = {"tipo": d["tipo"], **({"sintesi": d["sintesi"]} if d["sintesi"] else {})} if corregge else {}
+                if d["motivi_diniego"]:
+                    dati["motivi_diniego"] = d["motivi_diniego"]
+                dettagli = {k: d[k].isoformat() for k in ("sospensione_inizio", "sospensione_fine") if d[k]}
+                interpreta.conferma(m, u, dati=dati or None, dettagli=dettagli)
                 messages.success(request, "Classificazione registrata.")
                 return redirect("web:revisioni")
             except ValueError as e:

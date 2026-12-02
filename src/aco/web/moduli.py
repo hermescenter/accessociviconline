@@ -154,3 +154,23 @@ CLASSI = [(t, t.replace("_", " ")) for t in TIPI_INTERPRETAZIONE]
 class Classifica(forms.Form):
     tipo = forms.ChoiceField(label="Classificazione", choices=CLASSI)
     sintesi = forms.CharField(label="Nota (obbligatoria se correggi)", required=False)
+    motivi_diniego = forms.MultipleChoiceField(
+        label="Motivi del diniego (solo per diniego o differimento)", required=False,
+        widget=forms.CheckboxSelectMultiple, choices=[])
+    sospensione_inizio = forms.DateField(
+        label="Controinteressati: inizio della sospensione", required=False,
+        widget=forms.DateInput(attrs={"type": "date"}),
+        help_text="data della comunicazione ai controinteressati indicata dall'ente; vuota = oggi (T13)")
+    sospensione_fine = forms.DateField(label="Controinteressati: fine della sospensione, se nota", required=False,
+                                       widget=forms.DateInput(attrs={"type": "date"}))
+
+    def __init__(self, *a, **k):
+        from aco.risposte.registro import MOTIVI
+
+        super().__init__(*a, **k)
+        self.fields["motivi_diniego"].choices = [(m, m.replace("_", " ")) for m in sorted(MOTIVI)]
+
+
+class DataFacoltativa(forms.Form):
+    data = forms.DateField(label="Data", required=False, widget=forms.DateInput(attrs={"type": "date"}),
+                           help_text="vuota = oggi")

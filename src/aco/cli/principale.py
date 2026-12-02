@@ -10,7 +10,7 @@ import sys
 
 SOTTOCOMANDI = {"init", "serve", "enti", "archivio", "backup", "stato", "pec", "pratica", "firma", "scadenze", "eventi",
                "campagna", "token", "risposte", "mcp",
-               "verifica-audit", "conservazione", "webhook"}
+               "verifica-audit", "conservazione", "webhook", "richiedente", "casella"}
 
 
 def _django():
@@ -63,6 +63,9 @@ def _parser() -> argparse.ArgumentParser:
     from aco.cli import m4
 
     m4.aggiungi_parser(sub)
+    from aco.cli import anagrafe
+
+    anagrafe.aggiungi_parser(sub)
     return p
 
 
@@ -115,6 +118,10 @@ def main(argv: list[str] | None = None) -> int:
         from aco.cli import m4
 
         return m4.esegui(args)
+    if args.comando in ("richiedente", "casella"):
+        from aco.cli import anagrafe
+
+        return anagrafe.esegui(args)
     if args.comando == "backup":
         comandi.backup(args.destinazione)
         return 0

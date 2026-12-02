@@ -286,7 +286,7 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 - **Pagine pubbliche** solo in modalità server (PUB-R60, altrimenti 404): `/campagne/`, `/campagne/<codice>/` (conteggi per stato ed esito, pratiche paginate), `/pratiche/<codice>/`, `/registro/`; dati dalle letture dell'API pubblica, privato = 404 (PUB-R02), link al sorgente nel piè di pagina (PUB-R10).
 - **Test** `tests/test_web.py` (13) con il client di Django su ogni pagina principale.
 
-Non ancora fatto: dashboard completa di PUB-R03 (tempi di risposta, regioni, grafici Chart.js), pagina ente e `/limiti/`, log pubblico per campagna con catena (LOG), presa in carico con blocco di 30 minuti (OPS-R02), scorciatoie da tastiera (OPS-R06), code `anomalie_pec`, `bozze_legali`, `pubblicazione`, `mappatura_enti`, firma disegnata (signature_pad, FIR-R31), cursore della soglia e sfondo a scacchi (FIR-R07), pa11y-ci/axe-core in CI e verifica manuale (PUB-R08), `id_pubblico` casuale (oggi l'URL usa il codice della pratica, PUB-R01), commit nel link al sorgente.
+Non ancora fatto: dashboard completa di PUB-R03 (tempi di risposta, regioni, grafici Chart.js), pagina ente e `/limiti/`, log pubblico per campagna con catena (LOG), presa in carico con blocco di 30 minuti (OPS-R02), scorciatoie da tastiera (OPS-R06), code `anomalie_pec`, `bozze_legali`, `pubblicazione`, `mappatura_enti`, firma disegnata (signature_pad, FIR-R31), cursore della soglia e sfondo a scacchi (FIR-R07), verifica manuale da tastiera e screen reader (PUB-R08; axe-core in CI fatto in 0.5), `id_pubblico` casuale (oggi l'URL usa il codice della pratica, PUB-R01), commit nel link al sorgente.
 
 **0.4 (2/12/2026), correzioni dalle revisioni di M5** (9 test nuovi):
 - primo account dalla pagina `/benvenuto/` solo in modalità locale e da 127.0.0.1/::1, controllo e creazione in un'unica transazione; in modalità server si crea con `aco createsuperuser` (403 con istruzioni);
@@ -299,3 +299,11 @@ Non ancora fatto: dashboard completa di PUB-R03 (tempi di risposta, regioni, gra
 - foto della firma non confermate cancellate dopo un'ora (FIR-R07);
 - `ACO_ALLOWED_HOSTS` (nomi separati da virgola) per il dominio in modalità server; codice di campagna duplicato riconosciuto da `IntegrityError`.
 Verificato e non cambiato: il doppio clic su «Approva e invia» è già protetto da `transita` (rilettura dello stato dentro la transazione IMMEDIATE). Resta aperto: SRI o file locali per il CSS (D-20).
+
+**0.5 (2/12/2026), collaudo in browser e accessibilità di base** (#14):
+- `tests/test_browser.py`: Playwright (Apache-2.0) con Chromium, a schermo da computer (1280×900) e da telefono (375×740, touch): accesso, pratica, coda di revisione, classificazione di un diniego **con le etichette** come farebbe una persona, download dello ZIP; le richieste del browser le serve il client di test di Django nello stesso thread (il registro eventi append-only non permette un database transazionale), il foglio di stile arriva dal CDN;
+- accessibilità con axe-core (MPL-2.0, tramite `axe-playwright-python`) su accesso, cruscotto, pratiche, nuova pratica, campagne, nuova campagna, revisioni, revisione, impostazioni: **zero violazioni «critical» e «serious»**, `lang="it"`, un solo `h1`, nessuno scorrimento orizzontale sul telefono. Corrette: tabelle scorrevoli raggiungibili da tastiera (`tabindex="0"`, `role="region"`), gruppi di caselle in `fieldset` con `legend`;
+- extra `[browser]` e job `browser` in CI su Linux (`playwright install --with-deps chromium`); senza l'extra il test si salta. Scostamento: axe-core via Playwright invece di pa11y-ci (stesso motore, nessun Node);
+- pratica: riquadri per T14 (fine della sospensione) e T22 (parere del Garante) e link allo ZIP (10 § 10).
+
+Ancora da fare per PUB-R08: verifica manuale da tastiera e con screen reader per ogni modello di pagina (prima di F1), pagine pubbliche e procedura guidata nel test del browser, criteri «moderate».

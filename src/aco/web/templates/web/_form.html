@@ -2,7 +2,9 @@
 {% for f in form.hidden_fields %}{{ f }}{% endfor %}
 {% for f in form.visible_fields %}
 <div class="mb-3">
-  {% if f.field.widget.input_type == "checkbox" %}
+  {% if f.field.widget.allow_multiple_selected %}
+  <fieldset><legend class="form-label fs-6">{{ f.label }}</legend>{% for c in f %}<div class="form-check">{{ c.tag }} <label for="{{ c.id_for_label }}">{{ c.choice_label }}</label></div>{% endfor %}</fieldset>
+  {% elif f.field.widget.input_type == "checkbox" %}
   <div class="form-check">{{ f }} <label for="{{ f.id_for_label }}">{{ f.label }}</label></div>
   {% else %}
   <label for="{{ f.id_for_label }}" class="form-label d-block">{{ f.label }}</label>

@@ -41,6 +41,8 @@ visione = ["onnxruntime>=1.18", "opencv-python-headless>=4.10"]
 ner = ["gliner>=0.2"]
 vlm = []
 firma-digitale = ["pyhanko[pkcs11]>=0.25,<1"]
+# collaudo in un browser vero e accessibilità (08 PUB-R08): poi «playwright install chromium»
+browser = ["playwright>=1.45,<2", "axe-playwright-python>=0.1.4,<1"]
 test = ["mcp>=2,<3", "pytest>=8,<10", "pytest-django>=4.9,<5", "aiosmtpd>=1.4,<2"]
 
 [project.scripts]

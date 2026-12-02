@@ -140,7 +140,7 @@ def interpreta_tutti(limite: int = 100) -> dict:
 ESITO_CHIUSURA = {"documenti": "accolta", "link": "accolta_link", "incompetenza": "rinviata_altro_ente"}
 
 
-def _effetto(p: Pratica, i: Interpretazione, attore: str):
+def _effetto(p: Pratica, i: Interpretazione, attore: str, dettagli: dict | None = None):
     if p.stato != "da_classificare":
         return
     d = i.dati
@@ -152,7 +152,8 @@ def _effetto(p: Pratica, i: Interpretazione, attore: str):
     elif i.tipo in ESITO_CHIUSURA:
         tr.transita(p, "chiusa", f"risposta_{i.tipo}", attore=attore, esito=ESITO_CHIUSURA[i.tipo])  # T12/T18
     elif i.tipo == "controinteressati":
-        tr.transita(p, "sospesa_controinteressati", "controinteressati", attore=attore)  # T13
+        tr.transita(p, "sospesa_controinteressati", "controinteressati", attore=attore,
+                    dettagli=dettagli)  # T13: sospensione_inizio/fine indicate dalla persona, se note
     elif i.tipo == "chiarimenti":
         tr.transita(p, "chiarimento_richiesto", "chiarimenti", attore=attore)  # T15
     elif i.tipo in ("diniego", "diniego_parziale", "differimento"):
@@ -163,7 +164,7 @@ def _effetto(p: Pratica, i: Interpretazione, attore: str):
     # richiesta_pagamento, altro: nessuna transizione, decide la persona dalla pratica
 
 
-def applica(i: Interpretazione, *, attore: str) -> Interpretazione:
+def applica(i: Interpretazione, *, attore: str, dettagli: dict | None = None) -> Interpretazione:
     """Applica una interpretazione (automatica o confermata) e chiude le revisioni del messaggio."""
     with transaction.atomic():
         m = i.messaggio
@@ -171,7 +172,7 @@ def applica(i: Interpretazione, *, attore: str) -> Interpretazione:
         Interpretazione.objects.filter(id=i.id).update(applicata=True)
         i.applicata = True
         p = m.pratica
-        _effetto(p, i, attore)
+        _effetto(p, i, attore, dettagli)
         ora = datetime.now(timezone.utc)
         for r in Revisione.objects.filter(messaggio=m, tipo="interpretazione").exclude(stato="chiusa"):
             Revisione.objects.filter(id=r.id).update(stato="chiusa", chiusa_il=ora, decisione=i.tipo)
@@ -188,8 +189,11 @@ def applica(i: Interpretazione, *, attore: str) -> Interpretazione:
     return i
 
 
-def conferma(m: MessaggioPec, utente, *, dati: dict | None = None) -> Interpretazione:
-    """Decisione umana (LLM-R42): conferma l'ultima proposta o la corregge; riga separata con l'autore."""
+def conferma(m: MessaggioPec, utente, *, dati: dict | None = None, dettagli: dict | None = None) -> Interpretazione:
+    """Decisione umana (LLM-R42): conferma l'ultima proposta o la corregge; riga separata con l'autore.
+
+    ``dettagli`` vanno nell'evento della transizione (T13: ``sospensione_inizio``/``sospensione_fine``, ISO).
+    """
     proposta = m.interpretazioni.order_by("-id").first()
     if dati is None and proposta is None:
         raise ValueError("nessuna proposta da confermare: indica il tipo")
@@ -204,4 +208,4 @@ def conferma(m: MessaggioPec, utente, *, dati: dict | None = None) -> Interpreta
     d["confidenza"] = 1.0
     i = Interpretazione.objects.create(messaggio=m, autore=utente, tipo=d["tipo"], dati=d, confidenza=1.0,
                                        creata_il=datetime.now(timezone.utc))
-    return applica(i, attore=f"utente:{utente.id}")
+    return applica(i, attore=f"utente:{utente.id}", dettagli=dettagli)

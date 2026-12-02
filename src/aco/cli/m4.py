@@ -64,6 +64,9 @@ def aggiungi_parser(sub):
     x.add_argument("messaggio", type=int)
     x.add_argument("--tipo", help="correzione del tipo (05 § 3)")
     x.add_argument("--motivo", action="append", help="motivo di diniego (05 § 3), ripetibile")
+    x.add_argument("--nota", help="nota della correzione (OPS-R03)")
+    x.add_argument("--sospensione-inizio", help="controinteressati (T13): AAAA-MM-GG, predefinito oggi")
+    x.add_argument("--sospensione-fine", help="controinteressati (T13): AAAA-MM-GG, se già nota")
 
     m = sub.add_parser("mcp", help="server MCP su stdio per gli assistenti (spec 13)")
     m.add_argument("--utente")
@@ -139,11 +142,24 @@ def _risposte(args) -> int:
     m = MessaggioPec.objects.filter(id=args.messaggio, direzione="entrata").first()
     if m is None:
         raise SystemExit("messaggio non trovato")
-    dati = {k: v for k, v in {"tipo": args.tipo, "motivi_diniego": args.motivo}.items() if v}
-    i = interpreta.conferma(m, u, dati=dati or None)
+    dati = {k: v for k, v in {"tipo": args.tipo, "motivi_diniego": args.motivo, "sintesi": args.nota}.items() if v}
+    dettagli = _sospensione(args.sospensione_inizio, args.sospensione_fine)
+    try:
+        i = interpreta.conferma(m, u, dati=dati or None, dettagli=dettagli)
+    except ValueError as e:
+        print(f"Errore: {e}")
+        return 1
     m.pratica.refresh_from_db()
     print(f"{m.pratica.codice}: {i.tipo} → {m.pratica.stato}")
     return 0
+
+
+def _sospensione(inizio, fine) -> dict:
+    """T13: date ISO validate prima di arrivare all'evento."""
+    from datetime import date
+
+    return {k: date.fromisoformat(v).isoformat() for k, v in (("sospensione_inizio", inizio),
+                                                              ("sospensione_fine", fine)) if v}
 
 
 def _campagna(args) -> int:

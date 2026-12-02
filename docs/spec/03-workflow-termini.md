@@ -309,15 +309,20 @@ Nuova transizione **T33** `in_coda → errore_invio` per l'errore SMTP definitiv
 
 PS1 e PS2 (accesso semplice) nella tabella di § 5; T13/T14 ricalcolano S1 e spostano il sollecito (§ 14); errori per singola pratica nel job delle scadenze.
 
+### 0.6 (2/12/2026) — classificazione manuale, T14 e T22 (#14)
+
+Comandi e moduli per la classificazione manuale, la ripresa del termine (T14) e il parere del Garante (T22); dettaglio in § 14.
+
 ## 14. Attuazione (M3, 1/12/2026)
 
 - Tabella delle transizioni unica in `aco/pratiche/transizioni.py` (T01-T33, PS1-PS2), trigger generato da lì.
 - Calendario `aco/pratiche/termini.py`: `holidays.Italy()` + domeniche, sabato configurabile (`termini_sabato_festivo`, predefinito no), giorno in Europe/Rome; test sulle righe di § 6.3 (CA-01) e sul 4 ottobre (CA-13).
 - Alla ricevuta di consegna: S1 (G0+30) e Ssoll (G0+25 anticipato al feriale precedente). Job huey `scadenze` ogni 15 minuti: sollecito (T19 all'invio SMTP), S1 superata → `riesame_da_decidere` con `esito_parziale = silenzio` e promemoria TAR non slittato (WF-R23), S2 superata → `escalation_da_decidere` (T24), S_ps superata → `escalation_da_decidere` (PS2). Evento `scadenza.superata` idempotente con riferimento `tipo@data` (CA-05).
 - Riesame singolo o **in blocco per i silenzi** (D-05), con evento `pratica.approvazione` per ogni pratica; T21 alla consegna del riesame, S2 = G0r+20. Accesso semplice: istanza al titolare del potere sostitutivo, PS1 alla consegna, S_ps = 15 giorni.
-- Sospensione per controinteressati (WF-R24) collegata alle transizioni: T13 (con `sospensione_inizio`, predefinito oggi, e `sospensione_fine` se nota) sposta S1, stimata se manca la fine; T14 la ricalcola con la fine vera (predefinito oggi). Il sollecito non ancora partito si sposta a 5 giorni prima della nuova S1 e, se cade mentre la pratica è sospesa o da classificare, resta aperto invece di essere annullato **[proposta, da confermare da Fabio]**. Garante (T22): funzione pronta, senza comando. I comandi arrivano con la classificazione manuale.
+- Sospensione per controinteressati (WF-R24) collegata alle transizioni: T13 (con `sospensione_inizio`, predefinito oggi, e `sospensione_fine` se nota) sposta S1, stimata se manca la fine; T14 la ricalcola con la fine vera (predefinito oggi). Il sollecito non ancora partito si sposta a 5 giorni prima della nuova S1 e, se cade mentre la pratica è sospesa o da classificare, resta aperto invece di essere annullato **[proposta, da confermare da Fabio]**. Garante (T22) e comandi: vedi la voce sotto (#14).
 - Job `scadenze`: un errore su una pratica (es. documento d'identità scaduto al momento del sollecito) non ferma le altre; si registra l'anomalia `SOLLECITO-NON-PREPARATO` una volta sola e la scadenza resta aperta finché la pratica non torna valida. Preparazione del sollecito e chiusura della scadenza in una sola transazione.
-- Non ancora: classificazione manuale delle risposte (T11-T18) da CLI o web, T22, difensore civico, CA-02 (hypothesis), CA-09 (Graphviz), CA-10.
+- Classificazione manuale (2/12/2026, #14): dalla web (`/io/revisioni/<id>/`, con motivi di diniego e date della sospensione) e dalla CLI (`aco risposte conferma <messaggio> --tipo ... --motivo ... --nota ... --sospensione-inizio/--sospensione-fine`) passano tutte da `interpreta.conferma` e dalla corrispondenza fissa di WF-R45 (T11, T12, T13, T15, T17, T17c, T18, T23). T14 con `aco pratica riprendi-termine <codice> [--fine]` o dal riquadro della pratica; T22 con `aco pratica garante <codice> [--il]` o dal riquadro della pratica in `riesame_inviato`: S2 sostituita da S2 + 10 giorni (`GARANTE`, slittata al feriale), una volta sola, evento `pratica.garante_sentito` (stato invariato).
+- Non ancora: T17b come tipo dedicato (resta `chiarimenti`, WF-R45 [da verificare]), difensore civico, CA-02 (hypothesis), CA-09 (Graphviz), CA-10.
 
 ## Allineamento alle decisioni del 1/12/2026
 

@@ -74,6 +74,15 @@ def aggiungi_parser(sub):
     ch = ps.add_parser("chiudi", help="chiusura manuale con esito (T29)")
     ch.add_argument("codice")
     from aco.pratiche.transizioni import ESITI
+    rt = ps.add_parser("riprendi-termine", help="fine della sospensione per controinteressati (T14)")
+    rt.add_argument("codice")
+    rt.add_argument("--fine", help="AAAA-MM-GG indicata dall'ente (predefinito oggi)")
+    g = ps.add_parser("garante", help="il RPCT ha chiesto il parere del Garante: S2 + 10 giorni (T22)")
+    g.add_argument("codice")
+    g.add_argument("--il", help="AAAA-MM-GG della comunicazione (predefinito oggi)")
+    z = ps.add_parser("zip", help="ZIP della pratica come prova: PDF, .eml, ricevute, eventi, manifest (10 DLP-R01)")
+    z.add_argument("codice")
+    z.add_argument("--out", help="file di destinazione (predefinito <dati>/esportazioni/<codice>.zip)")
     ch.add_argument("--esito", required=True, choices=ESITI)
 
     f = sub.add_parser("firma", help="firma autografa in immagine (spec 14)")
@@ -203,6 +212,26 @@ def pratica(args) -> int:
                 return 0
             m = seguiti.potere_sostitutivo(p, attore=attore, destinatario=args.pec)
             print(f"{p.codice}: istanza in coda (messaggio {m.id})")
+            return 0
+        if args.azione in ("riprendi-termine", "garante"):
+            from datetime import date
+
+            from aco.pratiche import manuali
+
+            if args.azione == "riprendi-termine":
+                manuali.riprendi_termine(p, date.fromisoformat(args.fine) if args.fine else None, attore=attore)
+            else:
+                manuali.garante_sentito(p, date.fromisoformat(args.il) if args.il else None, attore=attore)
+            _stampa({"codice": p.codice, "stato": p.stato, "scadenze": termini.riepilogo(p)})
+            return 0
+        if args.azione == "zip":
+            from aco.pratiche import esporta
+
+            out = Path(args.out) if args.out else settings.DATI / "esportazioni" / f"{p.codice}.zip"
+            out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            out.write_bytes(esporta.zip_pratica(p, attore=attore))
+            out.chmod(0o600)  # dati personali (DLP-R02)
+            print(out)
             return 0
         if args.azione == "chiudi":
             tr.transita(p, "chiusa", "chiusura_manuale", attore=attore, esito=args.esito, chiusa_il=timezone.now())
