@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Colla davanti all'API /api/v1/: limiti di frequenza, Idempotency-Key, audit (07 API-R07, R11, R21, SEC-R12)."""
 import hashlib
+import json
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -13,6 +14,7 @@ from aco.pratiche.models import Idempotenza
 
 GIORNI_IDEMPOTENZA = 7  # 04 SCH-R53 (la 07 API-R07 diceva 24 h: prevale la 04, più recente)
 PREFISSO = "/api/v1/"
+IN_CORSO = 0  # stato_http della chiave prenotata e non ancora completata
 
 
 def _bearer(request) -> str | None:
@@ -35,16 +37,21 @@ class ApiMiddleware:
             return self.get_response(request)
         ip = F.ip_client(request)
         bearer = _bearer(request)
-        if bearer and (s := F.bloccato(ip)):
-            return _troppe(s, "troppi tentativi falliti")
-        if bearer:
-            attesa = F.conta("token:" + hashlib.sha256(bearer.encode()).hexdigest()[:24],
-                             settings.CONF.limite_token_minuto)
-        else:
+        # credenziale anche in query (API-R19): l'IP bloccato non passa né di qui né col Bearer (API-R21)
+        credenziale = bearer or any(request.GET.get(k) for k in ("token", "access_token", "api_key"))
+        pubblica = request.path.startswith(PREFISSO + "pub/")
+        if credenziale and (s := F.bloccato(ip)):
+            return self._audit(request, ip, _troppe(s, "troppi tentativi falliti"), True)
+        # sulle rotte pubbliche un token non dà 401: si conta sempre l'IP, altrimenti un token
+        # inventato a ogni richiesta darebbe un contatore nuovo (API-R11)
+        if pubblica or not bearer:
             attesa = F.conta("ip:" + F.gruppo(ip), settings.CONF.limite_pubblico_minuto,
                              10 if request.path.endswith(".jsonl") else 1)
+        else:  # rotte private: un token non valido dà 401 e conta come tentativo fallito
+            attesa = F.conta("token:" + hashlib.sha256(bearer.encode()).hexdigest()[:24],
+                             settings.CONF.limite_token_minuto)
         if attesa:
-            return _troppe(attesa, "limite al minuto")
+            return self._audit(request, ip, _troppe(attesa, "limite al minuto"), bool(credenziale))
 
         chiave = request.META.get("HTTP_IDEMPOTENCY_KEY")
         if chiave and bearer and request.method == "POST":
@@ -52,9 +59,14 @@ class ApiMiddleware:
         else:
             resp = self.get_response(request)
 
-        if bearer and resp.status_code == 401:
-            F.fallimento(ip)
-        if bearer and (request.method != "GET" or resp.status_code in (401, 403)):
+        if credenziale and (resp.status_code == 401 or (not bearer and resp.status_code == 400)):
+            F.fallimento(ip)  # 400 senza Bearer = token in query (revocato se valido)
+        return self._audit(request, ip, resp, bool(credenziale))
+
+    @staticmethod
+    def _audit(request, ip, resp, credenziale):
+        """SEC-R12: con una credenziale, scritture, rifiuti e 429 (anche i blocchi per forza bruta, API-R21)."""
+        if credenziale and (request.method != "GET" or resp.status_code in (400, 401, 403, 429)):
             t = getattr(request, "auth", None)
             audit.scrivi(f"{request.method} {request.path[len(PREFISSO) - 1:]}", canale="api", ip=ip,
                          attore=f"token:{t.prefisso}" if hasattr(t, "prefisso") else "token:non_valido",
@@ -70,27 +82,45 @@ class ApiMiddleware:
         mp = f"POST {request.path}"
         hc = hashlib.sha256((request.content_type or "").encode() + b"\n" + request.body).hexdigest()
         ora = datetime.now(timezone.utc)
-        prec = Idempotenza.objects.filter(token_hash=th, chiave=chiave).first()
-        if prec and prec.scade_il <= ora:
-            prec.delete()  # oltre la scadenza la chiave è nuova (07 § 8)
-            prec = None
-        if prec:
+        Idempotenza.objects.filter(token_hash=th, chiave=chiave, scade_il__lte=ora).delete()  # 07 § 8
+        # prenotazione prima della vista (stato_http=0 = in corso): due POST paralleli non passano entrambi
+        try:
+            with transaction.atomic():
+                riga = Idempotenza.objects.create(
+                    chiave=chiave, token_hash=th, metodo_percorso=mp, hash_corpo=hc, stato_http=IN_CORSO,
+                    tipo_contenuto="", risposta=b"", scade_il=ora + timedelta(days=GIORNI_IDEMPOTENZA))
+        except IntegrityError:
+            prec = Idempotenza.objects.filter(token_hash=th, chiave=chiave).first()
+            if prec is None or prec.stato_http == IN_CORSO:
+                return JsonResponse({"detail": "richiesta con la stessa Idempotency-Key in corso"}, status=409)
             if prec.hash_corpo != hc or prec.metodo_percorso != mp:
                 return JsonResponse({"detail": "Idempotency-Key già usata con un'altra richiesta"}, status=422)
             r = HttpResponse(bytes(prec.risposta), status=prec.stato_http, content_type=prec.tipo_contenuto)
             r["Idempotency-Replayed"] = "true"
             return r
-        resp = self.get_response(request)
-        if resp.status_code < 500 and resp.status_code not in (401, 429) and not resp.streaming:
-            try:
-                with transaction.atomic():
-                    Idempotenza.objects.create(
-                        chiave=chiave, token_hash=th, metodo_percorso=mp, hash_corpo=hc,
-                        stato_http=resp.status_code, tipo_contenuto=resp.get("Content-Type", "application/json"),
-                        risposta=resp.content, scade_il=ora + timedelta(days=GIORNI_IDEMPOTENZA))
-            except IntegrityError:
-                pass  # due richieste parallele con la stessa chiave: vince la prima salvata
+        resp = None
+        try:
+            resp = self.get_response(request)
+        finally:
+            if resp is None or resp.status_code >= 500 or resp.status_code in (401, 429) or resp.streaming:
+                Idempotenza.objects.filter(id=riga.id).delete()  # chiave libera per un nuovo tentativo
+            else:
+                Idempotenza.objects.filter(id=riga.id).update(
+                    stato_http=resp.status_code, tipo_contenuto=resp.get("Content-Type", "application/json"),
+                    risposta=_senza_segreti(resp.content))
         return resp
+
+
+def _senza_segreti(corpo: bytes) -> bytes:
+    """Il segreto del webhook compare solo nella prima risposta (07 § 4.3): mai salvato né ripetuto."""
+    try:
+        d = json.loads(corpo)
+    except ValueError:
+        return corpo
+    if isinstance(d, dict) and "segreto" in d:
+        d["segreto"] = None
+        return json.dumps(d).encode()
+    return corpo
 
 
 def pulisci_idempotenza() -> int:

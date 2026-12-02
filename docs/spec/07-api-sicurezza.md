@@ -5,7 +5,7 @@ description: "API pubbliche e private (risorse, endpoint, token, ruoli, webhook,
 
 # 07 — API, sicurezza e privacy
 
-**Versione 0.6 (1/12/2026), bozza per revisione; M4 in corso.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
+**Versione 0.8 (2/12/2026), bozza per revisione; M4 in corso.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
 
 Convenzioni:
 - i requisiti hanno un codice: `API-Rnn` (API), `SEC-Rnn` (sicurezza), `PRIV-Rnn` (privacy);
@@ -357,6 +357,7 @@ Da fare in altre spec: 01 resta la fonte dei ruoli (solo `utente` e `amministrat
 | 0.1 | 1/12/2026 | prima stesura |
 | 0.2 | 1/12/2026 | revisione di coerenza con 01, 04, 08: ruoli, stati e percorsi unificati, `data_prevista`, audit IP separato, ritiro e backup, SSRF, basi giuridiche (vedi «Revisione») |
 | 0.7 | 2/12/2026 | attuati webhook, Idempotency-Key (7 giorni, come SCH-R53), limiti di frequenza, tabella `audit` (issue #12; dettaglio in fondo) |
+| 0.8 | 2/12/2026 | correzioni dalla revisione di #12: segreto del webhook mai salvato nell'idempotenza, chiave prenotata prima della vista (409 se in corso), limite per IP sulle rotte pubbliche anche con token, 429 e blocchi in audit, token in query bloccato e contato, webhook su più IP, eliminazione con evento e audit |
 
 
 ### 0.3 (1/12/2026)
@@ -409,4 +410,10 @@ Attuati con codice di sola colla (stdlib `hmac`, `ipaddress`, `socket`; `httpx`;
 - **Idempotency-Key** (API-R07): middleware su ogni `POST` privato; UUID obbligatorio (altrimenti 422), stessa chiave e stesso corpo → stessa risposta con `Idempotency-Replayed: true`, corpo diverso → 422. Durata **7 giorni** come 04 SCH-R53 (più recente delle 24 h scritte qui). Nessun pacchetto adottato: quelli trovati per Django sono legati a DRF; tabella `idempotenza` con `token_hash` (sha256 del token, come `api_token.hash`) al posto di `token_id`.
 - **Limiti di frequenza** (API-R11, R21, R29): tabella `contatore_frequenza`, finestra fissa di un minuto con `INSERT … ON CONFLICT DO UPDATE … RETURNING`; 60/min per IP (export `.jsonl` = 10), 600/min per token, 429 con `Retry-After`; oltre 5 token non validi al minuto per IP, blocco di 15 minuti; `X-Forwarded-For` solo da `proxy_fidati`; IPv6 per /64. Valori in configurazione (`limite_pubblico_minuto`, `limite_token_minuto`, 0 = spento). Il limite nel reverse proxy resta consigliato (09).
 - **Audit** (SEC-R12..R16, API-R63, MCP-R25): tabella `audit` con colonna `canale` (api, mcp, cli, sistema) e catena di hash come gli eventi, trigger append-only; `audit_ip` fuori dalla catena. Si registrano le chiamate private non GET e i 401/403 con token, e ogni chiamata MCP. `aco verifica-audit` (codice 1 se alterata) e `aco conservazione` / job notturno: IP oltre 90 giorni, contatori, chiavi scadute, verifica della catena e ancora giornaliera in `stato/audit-AAAA-MM-GG.txt` con evento `audit.ancora` (non pubblico finché il log pubblico non esiste).
+### 0.8 (2/12/2026) — correzioni dalla revisione di #12
+- **Idempotenza:** la chiave si prenota (`stato_http = 0`) prima di eseguire la vista; una seconda richiesta con la stessa chiave mentre la prima è in corso riceve `409`. Se la vista fallisce (eccezione, 5xx, 401, 429) la prenotazione si cancella. Nella risposta salvata il campo `segreto` diventa `null`: il segreto `whsec_` compare solo nella prima risposta (§ 4.3) e non finisce nei backup.
+- **Limiti (API-R11, R21):** sulle rotte `/pub/` si conta sempre l'IP, anche se c'è un `Bearer` (lì un token falso non dà 401, quindi token inventati non danno più un contatore nuovo); il contatore per token vale solo sulle rotte private, dove un token falso dà 401 e conta come tentativo fallito. Un IP bloccato è respinto anche con il token in query (API-R19), e un token in query conta come tentativo fallito.
+- **Audit (SEC-R12):** con una credenziale si registrano anche i 429 (limite e blocco per forza bruta) e i 400. La scrittura dell'audit parte con transazione `IMMEDIATE` (opzione `transaction_mode` del backend SQLite, già attiva): due scritture concorrenti non leggono lo stesso ultimo id.
+- **Webhook:** se la connessione al primo IP risolto non parte si prova il successivo (host misti IPv4/IPv6; tutti gli IP restano controllati prima). Due esecuzioni sovrapposte di `consegna_tutte` possono consegnare due volte: ammesso dalla consegna «almeno una volta» (API-R27), il cliente deduplica su `webhook-id`. `DELETE /webhook/{id}` scrive l'evento `webhook.eliminato` e la riga di audit `webhook.elimina`.
+
 Restano da fare: cache/ETag (API-R10), ambiti dei token, PATCH della campagna, riesame in blocco via API, profilo MCP HTTP con token, lettura dei documenti d'identità registrata in audit (SEC-R09), pubblicazione dell'ancora nel log pubblico, notifica al proprietario per webhook disattivato (M6), allarme all'amministratore oltre il log.

@@ -8,12 +8,14 @@ con un token risponde 403 (07 § 4.2, API-R22).
 from datetime import datetime
 from typing import Any
 
+from django.db import transaction
 from django.http import HttpRequest
 from ninja import NinjaAPI, Query, Router, Schema, Status
 from ninja.errors import HttpError
 from ninja.pagination import LimitOffsetPagination, paginate
 from ninja.security import HttpBearer
 
+from aco.api import frequenza as F
 from aco.api import letture as L
 from aco.api import token as tok
 
@@ -444,8 +446,15 @@ def elimina_webhook(request, wid: int):
     w = Webhook.objects.filter(id=wid, campagna__creata_da=request.utente).first()
     if w is None:
         raise L.NonTrovato(wid)
-    w.consegne.all().delete()
-    w.delete()
+    from aco.api import audit
+    from aco.core import eventi
+
+    with transaction.atomic():
+        w.consegne.all().delete()
+        eventi.scrivi("webhook.eliminato", campagna_id=w.campagna_id, dati={"webhook_id": w.id, "url": w.url})
+        audit.scrivi("webhook.elimina", attore=f"utente:{request.utente.pk}", canale="api",
+                     oggetto=f"webhook:{w.id}", ip=F.ip_client(request))
+        w.delete()
     return Status(204, None)
 
 

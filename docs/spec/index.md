@@ -5,7 +5,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 
 # Specifica tecnica
 
-**Versione 0.14 (2/12/2026), bozza per revisione; M1 e M2 implementati, M3, M4 e M5 in corso, M6 provata fino alla prova a secco e senza invii reali (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.15 (2/12/2026), bozza per revisione; M1 e M2 implementati, M3, M4 e M5 in corso, M6 provata fino alla prova a secco e senza invii reali (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -192,6 +192,8 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 | D-21 | primo account in modalità server: solo da terminale (`aco createsuperuser`, oggi) o codice monouso stampato da `aco init` da inserire in `/benvenuto/`? | solo da terminale | 08 § 11 |
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
+
+**Revisione 0.15 (2/12/2026, revisione di #12).** 07 0.8: segreto del webhook non salvato nelle risposte idempotenti, chiave prenotata prima della vista (409 se in corso), limite per IP sulle rotte pubbliche anche con token inventati, 429 e blocchi in audit, token in query bloccato e contato come fallimento, webhook su più IP, evento e audit all'eliminazione del webhook (338 test).
 
 **Revisione 0.14 (2/12/2026, issue #12).** 07 0.7: webhook (firma Standard Webhooks, consegna huey con 6 tentativi, SSRF con risoluzione unica), `Idempotency-Key` 7 giorni, limiti di frequenza in SQLite (60/min IP, 600/min token, blocco dopo 5 token falsi), tabella `audit` append-only con catena, `aco verifica-audit`, `aco conservazione`. Stato di M4 aggiornato.
 

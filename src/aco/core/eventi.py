@@ -32,7 +32,7 @@ TIPI = frozenset({
     # M5, interfaccia web (08 § 8)
     "impostazione.cambiata",
     # M4, webhook e audit (07 API-R27, SEC-R15)
-    "webhook.disattivato", "audit.ancora",
+    "webhook.eliminato", "webhook.disattivato", "audit.ancora",
 })
 
 

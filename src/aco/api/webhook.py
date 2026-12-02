@@ -150,11 +150,19 @@ def invia(url: str, intestazioni: dict, dati: bytes, *, trasporto=None) -> int:
     vietati = [ip for ip in ips if _ip_vietato(ipaddress.ip_address(ip))]
     if vietati:
         raise WebhookNonValido(f"{host} risolve in indirizzi non ammessi: {', '.join(vietati)}")
-    ip = ips[0]
-    dest = f"https://{'[' + ip + ']' if ':' in ip else ip}:{porta}{percorso}"
-    with httpx.Client(transport=trasporto, timeout=TIMEOUT_S, follow_redirects=False) as c:
-        r = c.post(dest, content=dati, headers={**intestazioni, "Host": host if porta == 443 else f"{host}:{porta}"},
-                   extensions={"sni_hostname": host})
+    ultimo = None
+    for ip in ips:  # host misti IPv4/IPv6: si prova l'indirizzo successivo se la connessione non parte
+        dest = f"https://{'[' + ip + ']' if ':' in ip else ip}:{porta}{percorso}"
+        try:
+            with httpx.Client(transport=trasporto, timeout=TIMEOUT_S, follow_redirects=False) as c:
+                r = c.post(dest, content=dati,
+                           headers={**intestazioni, "Host": host if porta == 443 else f"{host}:{porta}"},
+                           extensions={"sni_hostname": host})
+            break
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            ultimo = e
+    else:
+        raise ultimo
     return r.status_code
 
 
@@ -189,6 +197,8 @@ def consegna(c: ConsegnaWebhook, *, trasporto=None) -> bool:
 
 
 def consegna_tutte(*, trasporto=None, limite: int = 200) -> dict:
+    """Due esecuzioni sovrapposte possono consegnare due volte: ammesso, la consegna è «almeno una volta»
+    e il cliente deduplica su ``webhook-id`` (API-R27)."""
     accodate = accoda()
     ora = datetime.now(timezone.utc)
     esiti = {"accodate": accodate, "consegnate": 0, "fallite": 0}

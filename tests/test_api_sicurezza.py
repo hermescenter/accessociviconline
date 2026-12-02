@@ -183,3 +183,117 @@ def test_webhook_dns_rebinding(base, monkeypatch):
         with pytest.raises(W.WebhookNonValido):
             W.invia("https://cattivo.esempio.it/", {}, b"{}", trasporto=trasporto)
     assert [q.url.host for q in ricevute] == ["93.184.216.34"]
+
+
+# ---------------------------------------------------------------- correzioni dalla revisione di #12
+
+def test_idempotenza_webhook_non_salva_il_segreto(base, monkeypatch):
+    from aco.pratiche.models import Idempotenza
+
+    monkeypatch.setattr(W, "risolvi", lambda h, p: ["93.184.216.34"])
+    c = _campagna(base)
+    t, k = tok.crea(base.u, "c"), str(uuid.uuid4())
+    corpo = {"campagna": c.codice, "url": "https://ricevente.esempio.it/"}
+    r1 = _post("/webhook", t, corpo, k)
+    assert r1.json()["segreto"].startswith("whsec_")
+    assert b"whsec_" not in bytes(Idempotenza.objects.get().risposta)
+    r2 = _post("/webhook", t, corpo, k)
+    assert r2["Idempotency-Replayed"] == "true" and r2.json()["segreto"] is None
+    assert Webhook.objects.count() == 1
+
+
+def test_idempotenza_chiave_in_corso_409(base):
+    from datetime import datetime, timedelta, timezone
+
+    from aco.pratiche.models import Idempotenza
+
+    t, k = tok.crea(base.u, "c"), str(uuid.uuid4())
+    corpo = {"codice": "par-2027", "titolo": "P"}
+    # la prima richiesta ha prenotato la chiave e la sua vista non è ancora finita
+    Idempotenza.objects.create(chiave=k, token_hash=hashlib.sha256(t.encode()).hexdigest(),
+                               metodo_percorso="POST /api/v1/campagne", hash_corpo="x", stato_http=0,
+                               tipo_contenuto="", risposta=b"",
+                               scade_il=datetime.now(timezone.utc) + timedelta(days=1))
+    assert _post("/campagne", t, corpo, k).status_code == 409
+    assert not Campagna.objects.filter(codice="par-2027").exists()
+
+
+def test_idempotenza_errore_libera_la_chiave(base, monkeypatch):
+    from aco.pratiche.models import Idempotenza
+
+    t, k = tok.crea(base.u, "c"), str(uuid.uuid4())
+    assert _post("/campagne", t, {"codice": "a"}, k).status_code == 422  # 4xx salvato
+    assert Idempotenza.objects.get().stato_http == 422
+    k2 = str(uuid.uuid4())
+    monkeypatch.setattr("aco.api.middleware.ApiMiddleware.__init__",
+                        lambda self, g: setattr(self, "get_response", lambda r: (_ for _ in ()).throw(RuntimeError)))
+    from django.test import Client
+    with pytest.raises(RuntimeError):
+        Client(raise_request_exception=True).post("/api/v1/campagne", data="{}", content_type="application/json",
+                                                  HTTP_AUTHORIZATION=f"Bearer {t}", HTTP_IDEMPOTENCY_KEY=k2)
+    assert not Idempotenza.objects.filter(chiave=k2).exists()
+
+
+def test_token_inventati_non_aggirano_il_limite_per_ip(base, monkeypatch):
+    monkeypatch.setattr(settings.CONF, "limite_pubblico_minuto", 3)
+    stati = [_api("get", "/pub/campagne", f"aco_loc_{i:08d}_" + "y" * 40).status_code for i in range(4)]
+    assert stati == [200, 200, 200, 429]
+    assert Audit.objects.filter(esito="429").count() == 1  # il 429 con credenziale finisce nell'audit
+
+
+def test_blocco_e_429_in_audit_e_token_in_query(base):
+    falso = "aco_loc_abcdefgh_" + "x" * 40
+    for _ in range(7):
+        _api("get", "/campagne", falso)
+    assert Audit.objects.filter(esito="429").exists()  # blocco per forza bruta tracciato (API-R21)
+    r = _api("get", f"/campagne?token={falso}")  # stesso IP, token in query: respinto anche lui
+    assert r.status_code == 429
+    assert Audit.objects.filter(esito="429").count() == 2
+
+
+def test_token_in_query_conta_come_fallimento(base):
+    falso = "aco_loc_abcdefgh_" + "z" * 40
+    stati = [_api("get", f"/campagne?token={falso}").status_code for _ in range(7)]
+    assert stati[:6] == [400] * 6 and stati[6] == 429
+
+
+def test_xff_falsificato_e_catena_di_proxy(monkeypatch):
+    from types import SimpleNamespace
+
+    from aco.api import frequenza as F
+
+    falso = SimpleNamespace(META={"REMOTE_ADDR": "5.6.7.8", "HTTP_X_FORWARDED_FOR": "1.1.1.1"})
+    assert F.ip_client(falso) == "5.6.7.8"  # nessun proxy fidato configurato: XFF ignorato
+    monkeypatch.setattr(settings.CONF, "proxy_fidati", "10.0.0.1, 10.0.0.2")
+    assert F.ip_client(falso) == "5.6.7.8"  # chi chiama non è un proxy fidato
+    catena = SimpleNamespace(META={"REMOTE_ADDR": "10.0.0.2",
+                                   "HTTP_X_FORWARDED_FOR": "9.9.9.9, 1.2.3.4, 10.0.0.1"})
+    assert F.ip_client(catena) == "1.2.3.4"  # l'ultimo non fidato, non il primo (falsificabile)
+
+
+def test_audit_con_transazione_immediate():
+    """Due scritture concorrenti dell'audit non leggono lo stesso ultimo id: la transazione parte già in scrittura."""
+    assert settings.DATABASES["default"]["OPTIONS"]["transaction_mode"] == "IMMEDIATE"
+
+
+def test_webhook_ripiega_sull_ip_successivo(monkeypatch):
+    monkeypatch.setattr(W, "risolvi", lambda h, p: ["2606:4700::1111", "93.184.216.34"])
+
+    def gestore(req):
+        if req.url.host == "2606:4700::1111":
+            raise httpx.ConnectError("rete IPv6 non raggiungibile")
+        return httpx.Response(200)
+
+    assert W.invia("https://misto.esempio.it/", {}, b"{}", trasporto=httpx.MockTransport(gestore)) == 200
+
+
+def test_elimina_webhook_evento_e_audit(base, monkeypatch):
+    from aco.core.models import Evento
+
+    monkeypatch.setattr(W, "risolvi", lambda h, p: ["93.184.216.34"])
+    c = _campagna(base)
+    w, _ = W.crea(c, base.u, "https://ricevente.esempio.it/")
+    t = tok.crea(base.u, "c")
+    assert _api("delete", f"/webhook/{w.id}", t).status_code == 204
+    assert Evento.objects.filter(tipo="webhook.eliminato").exists()
+    assert Audit.objects.filter(azione="webhook.elimina", oggetto=f"webhook:{w.id}").exists()
