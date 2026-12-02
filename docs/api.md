@@ -33,7 +33,7 @@ Content-Type: application/json
  "casella": "ricerca@pec.esempio.it", "limiti": {"invii_giorno_campagna": 200}}
 ```
 
-I limiti possono solo essere più stretti di quelli dell'istanza (1 richiesta ogni 7 giorni per ente, 500 invii al giorno per campagna, 3 al giorno per dominio PEC destinatario): `{"invii_giorno_campagna": 900}` o `{"invii_giorno_dominio": 5}` ricevono 422. Se l'istanza ha spento il limite per dominio (scenario «senza limite», proposta in attesa di decisione), una campagna può riaccenderlo, per esempio `{"invii_giorno_dominio": 3}`.
+I limiti possono solo essere più stretti di quelli dell'istanza (1 richiesta ogni 7 giorni per ente, 500 invii al giorno per campagna; nessun limite per dominio PEC destinatario di default, decisione di Fabio del 2/12/2026): `{"invii_giorno_campagna": 900}` riceve 422. Una campagna può accendere il limite per dominio, per esempio `{"invii_giorno_dominio": 3}`; se l'istanza l'ha riacceso, una campagna può solo stringerlo (`{"invii_giorno_dominio": 5}` con l'istanza a 3 riceve 422).
 
 2. Carica gli enti, da CSV o da JSON. Le righe dello stesso ente diventano **una** pratica: al massimo 5 **tipi** di documento, chiesti per ciascuno di al massimo 10 CIG dello stesso ente (04 CAM-R04, CAM-R04b); le righe non valide tornano con il motivo (per esempio `variabili_non_valide: 11 CIG, massimo 10`). Colonne per i contratti: `cig` (uno o più, separati da `,` o `;`), `oggetto_gara`, `anno_gara`. I limiti `tipi_documento_per_richiesta` (5) e `cig_per_richiesta` (10) si possono solo stringere in `limiti`.
 

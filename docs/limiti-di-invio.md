@@ -5,7 +5,7 @@ title: Politica di invio
 
 # Politica di invio: limiti per non pesare sugli enti
 
-**Versione 0.5 (2/12/2026).** Questi limiti sono **pubblici** e sono il default della piattaforma. Una campagna può renderli più restrittivi; una **campagna pubblica non può allentarli**. Un'istanza privata può cambiarli, ma la dashboard pubblica mostra sempre i limiti effettivi di ogni campagna.
+**Versione 0.7 (2/12/2026).** Questi limiti sono **pubblici** e sono il default della piattaforma. Una campagna può renderli più restrittivi; una **campagna pubblica non può allentarli**. Un'istanza privata può cambiarli, ma la dashboard pubblica mostra sempre i limiti effettivi di ogni campagna.
 
 ## Il parametro principale: 1 richiesta ogni N giorni per ente
 
@@ -24,7 +24,7 @@ title: Politica di invio
 | richieste aperte per ente, per campagna | 1 | una richiesta alla volta per lo stesso tema |
 | tipi di documento per richiesta (`tipi_documento_per_richiesta`) | ≤ 5, individuati per nome (es. «contratto con il capitolato», «offerta economica aggiudicata») | carico prevedibile, niente «tutti gli atti» |
 | contratti (CIG) dello stesso ente per richiesta (`cig_per_richiesta`) | ≤ 10, ciascuno con gli stessi tipi di documento | meno richieste allo stesso ente; i contratti dello stesso ente si cercano negli stessi archivi |
-| invii per giorno, stesso dominio PEC destinatario (`invii_giorno_dominio`) | **≤ 3** (default prudente; un'istanza lo può spegnere con il valore 0, una campagna lo può solo stringere) | antispam dei gestori e prudenza verso le reti condivise; togliere il limite è una proposta in attesa di decisione: vedi sotto |
+| invii per giorno, stesso dominio PEC destinatario (`invii_giorno_dominio`) | **nessun limite** (default, decisione di Fabio del 2/12/2026; valore 0); un'istanza lo può accendere con un valore positivo, una campagna lo può accendere o stringere | il limite vale per ente, non per gestore o dominio PEC: vedi sotto |
 | invii per casella mittente (`max_per_minuto`, `max_per_ora`, `max_per_giorno`) | quelli della casella | rispettare i limiti e l'antispam del gestore PEC mittente |
 | invii per giorno, totale della campagna | ≤ 500 (rampa: 50 → 200 → 500 nelle prime tre settimane) | assorbire risposte e anomalie |
 | orario di invio | lun-ven 9:00-12:00 | protocollo presidiato |
@@ -34,12 +34,12 @@ title: Politica di invio
 
 **Perché i tipi e non i contratti** (decisione di Fabio Pietrosanti, 2/12/2026). Il lavoro dell'ufficio cresce soprattutto con i **tipi** di documento da cercare (contratto, offerta, documentazione tecnica): per i contratti dello stesso ente si aprono gli stessi archivi e gli stessi fascicoli. Esempio: 3 tipi di documento per 10 CIG del Comune X sono **una** richiesta, invece di 10 richieste che, con 1 richiesta ogni 7 giorni, durerebbero più di due mesi. Oltre 10 CIG la richiesta non si spezza: i contratti restanti vanno in una campagna o in un giro successivo, che rispetta il limite per ente.
 
-**Limite per dominio PEC: due scenari, decisione aperta** (proposta del 2/12/2026, **in attesa di decisione di Fabio Pietrosanti**; il 2/12 era stata registrata per errore come decisione). Finché Fabio non decide vale lo scenario prudente.
+**Nessun limite per dominio PEC** (decisione di Fabio Pietrosanti del 2/12/2026; la 0.6 la indicava ancora come proposta). Il limite di invio vale per **ente** destinatario (1 richiesta ogni N giorni), non per gestore o dominio PEC: molti enti condividono il dominio di un gestore (`pec.it`, `legalmail.it`) o di una rete regionale (`pec.regione.lombardia.it`) e un limite per dominio rallenterebbe le campagne senza proteggere il singolo ente. L'antispam dei gestori si governa con i limiti della casella mittente. Esempio: 10 comuni con PEC `@pec.it` partono lo stesso giorno, se la rampa e la casella lo consentono.
 
-- **Con limite (default):** al massimo 3 invii al giorno verso lo stesso dominio PEC destinatario, oltre a 1 richiesta ogni N giorni per ente. Protegge dall'antispam dei gestori e dalle reti condivise, ma rallenta le campagne: molti enti condividono il dominio di un gestore (`pec.it`, `legalmail.it`) o di una rete regionale (`pec.regione.lombardia.it`). Esempio: 10 comuni con PEC `@pec.it` ricevono la richiesta in 4 giorni (3+3+3+1).
-- **Senza limite (proposta):** il limite vale solo per ente; l'antispam dei gestori si governa con i limiti della casella mittente. Gli stessi 10 comuni partono lo stesso giorno, se la rampa e la casella lo consentono. Si attiva con la riga `invii_giorno_dominio` = 0 di `parametro_istanza`.
+- Default: `invii_giorno_dominio` = 0 (nessun limite).
+- Un'istanza può riaccenderlo con un valore positivo nella riga `invii_giorno_dominio` di `parametro_istanza` (es. 3: i 10 comuni partono in 4 giorni, 3+3+3+1); una campagna lo può accendere o stringere, mai allargarlo.
 
-In entrambi i casi la prova a secco mostra il carico per dominio e una campagna può solo stringere il limite.
+In ogni caso la prova a secco mostra il carico per dominio e una campagna può solo stringere il limite.
 
 Solleciti, riesami e segnalazioni relativi a una richiesta già inviata **non** contano nel limite: sono il seguito della stessa pratica. Il riesame è previsto dall'art. 5 c. 7 d.lgs. 33/2013 (<https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2013-03-14;33>); il sollecito non ha una norma specifica ed è una nostra scelta di prassi; la segnalazione ad ANAC segue la sua disciplina [da verificare la base normativa precisa]. Se una campagna vorrebbe scrivere a un ente contattato negli ultimi N giorni, l'invio slitta e la dashboard lo mostra.
 
@@ -55,4 +55,4 @@ La stima del carico è scritta nella richiesta: «si chiedono N documenti già e
 
 ---
 
-*Registro delle revisioni.* 0.6 (2/12/2026): il limite per dominio PEC torna a 3 al giorno di default (scenario prudente); toglierlo è una proposta in attesa di decisione di Fabio, non una decisione (correzione della 0.5); due scenari descritti; spegnimento d'istanza con il valore 0 (04 LIM-05, LIM-R07). 0.5 (2/12/2026, superata dalla 0.6): tolto il limite di 3 invii al giorno per dominio PEC destinatario, ora disattivo di default (`invii_giorno_dominio` = null) e attivabile solo come limite più stretto; il limite vale per ente; resi espliciti i limiti per casella mittente (04 LIM-05, LIM-R07; decisione di Fabio). 0.4 (2/12/2026): il limite di 5 conta i tipi di documento; fino a 10 CIG dello stesso ente per richiesta, ciascuno con gli stessi tipi (04 CAM-R04, CAM-R04b; decisione di Fabio). 0.3 (1/12/2026): parametro unico `giorni_fra_richieste_per_ente` (default 7) al posto di «1 a settimana»; PEC non partita consuma lo slot; riesame in blocco per i silenzi; solo ruoli utente/amministratore; campagne pubbliche aperte a tutti. 0.2 (1/12/2026): prima versione pubblica.
+*Registro delle revisioni.* 0.7 (2/12/2026): nessun limite per dominio PEC di default (`invii_giorno_dominio` = 0), decisione di Fabio del 2/12/2026; un'istanza o una campagna lo possono accendere (04 LIM-05, LIM-R07). 0.6 (2/12/2026, superata dalla 0.7): il limite per dominio PEC torna a 3 al giorno di default (scenario prudente); toglierlo è una proposta in attesa di decisione di Fabio, non una decisione (correzione della 0.5); due scenari descritti; spegnimento d'istanza con il valore 0 (04 LIM-05, LIM-R07). 0.5 (2/12/2026, superata dalla 0.6): tolto il limite di 3 invii al giorno per dominio PEC destinatario, ora disattivo di default (`invii_giorno_dominio` = null) e attivabile solo come limite più stretto; il limite vale per ente; resi espliciti i limiti per casella mittente (04 LIM-05, LIM-R07; decisione di Fabio). 0.4 (2/12/2026): il limite di 5 conta i tipi di documento; fino a 10 CIG dello stesso ente per richiesta, ciascuno con gli stessi tipi (04 CAM-R04, CAM-R04b; decisione di Fabio). 0.3 (1/12/2026): parametro unico `giorni_fra_richieste_per_ente` (default 7) al posto di «1 a settimana»; PEC non partita consuma lo slot; riesame in blocco per i silenzi; solo ruoli utente/amministratore; campagne pubbliche aperte a tutti. 0.2 (1/12/2026): prima versione pubblica.

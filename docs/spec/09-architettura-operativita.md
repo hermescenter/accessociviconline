@@ -167,7 +167,7 @@ cartella_dati = "/var/lib/aco"          # dati.db, coda.db, archivio/
 
 [limiti]                                 # valori della politica di invio; un'istanza può solo restringerli per le campagne pubbliche
 giorni_fra_richieste_per_ente = 7      # al massimo 1 richiesta ogni N giorni per ente: serve a non dare noia all'ente (01 LIM-R02, D-01)
-invii_giorno_dominio = 3               # limite per dominio PEC destinatario, default prudente (04 LIM-05, LIM-R07); 0 = nessun limite (scenario proposto, in attesa di Fabio)
+invii_giorno_dominio = 0               # limite per dominio PEC destinatario: 0 = nessun limite (default, decisione di Fabio del 2/12/2026; 04 LIM-05, LIM-R07)
 invii_giorno_campagna = [50, 200, 500]   # rampa per settimana (04 SCH-R20); 500 è il tetto
 finestra_invio = "lun-ven 09:00-12:00"
 
@@ -412,7 +412,8 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 
 ### Registro delle revisioni (0.3)
 
-- **0.7 (2/12/2026).** CFG-R03: `invii_giorno_dominio` = 3 di default (scenario prudente; 0 lo spegne); la 0.6 l'aveva commentato come decisione di Fabio, che invece è ancora aperta.
+- **0.8 (2/12/2026).** CFG-R03: `invii_giorno_dominio` = 0 di default (nessun limite), decisione di Fabio del 2/12/2026.
+- **0.7 (2/12/2026, superata dalla 0.8).** CFG-R03: `invii_giorno_dominio` = 3 di default (scenario prudente; 0 lo spegne); la 0.6 l'aveva commentato come decisione di Fabio, che invece è ancora aperta.
 - **0.6 (2/12/2026, corretta dalla 0.7).** CFG-R03: `invii_giorno_dominio` commentato, disattivo di default (04 LIM-R07, decisione di Fabio).
 - **0.5 (2/12/2026).** CLI-R01: `aco richiedente organizzazione` (10 RAP-R05).
 - **0.4 (2/12/2026, #14).** CLI-R01: righe per `aco pratica zip|riprendi-termine|garante`, `aco risposte conferma`, `aco richiedente`, `aco casella` (attuati).

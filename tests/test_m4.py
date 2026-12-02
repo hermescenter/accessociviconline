@@ -65,27 +65,32 @@ def test_limiti_solo_piu_restrittivi(base):
     with pytest.raises(S.CampagnaNonAmmessa):
         _campagna(base, limiti={"giorni_fra_richieste_per_ente": 3})
     c = _campagna(base, limiti={"giorni_fra_richieste_per_ente": 14, "invii_giorno_campagna": 20})
-    # LIM-05 acceso di default a 3 (scenario prudente; togliere il limite è una proposta in attesa di Fabio)
-    assert c.limiti["giorni_fra_richieste_per_ente"] == 14 and c.limiti["invii_giorno_dominio"] == 3
+    # LIM-05 disattivo di default (decisione di Fabio del 2/12/2026): nessun limite per dominio PEC
+    assert S.INVII_GIORNO_DOMINIO == 0
+    assert c.limiti["giorni_fra_richieste_per_ente"] == 14 and c.limiti["invii_giorno_dominio"] is None
 
 
 def test_limite_dominio_solo_piu_stretto(base):
-    """Default d'istanza 3 (prudente): una campagna può solo stringerlo, non allargarlo né spegnerlo (CAM-R05).
-    Con l'istanza a 0 (scenario «senza limite») il limite è spento e una campagna lo può accendere; un None salvato
-    nella campagna non spegne un limite riacceso dopo nell'istanza (LIM-R07)."""
+    """Default d'istanza senza limite per dominio (decisione di Fabio del 2/12/2026): una campagna può accenderlo
+    (più stretto) o lasciarlo spento, ma non con 0. Con l'istanza a 3 (limite riacceso) una campagna può solo
+    stringerlo, non allargarlo né spegnerlo; un None salvato nella campagna non spegne un limite riacceso dopo
+    nell'istanza (CAM-R05, LIM-R07). Il valore 0 d'istanza lascia il limite spento."""
     assert _campagna(base, codice="dom-2", limiti={"invii_giorno_dominio": 2}).limiti["invii_giorno_dominio"] == 2
-    for v in (5, None, 0):
-        with pytest.raises(S.CampagnaNonAmmessa):
-            _campagna(base, codice=f"dom-x{v}", limiti={"invii_giorno_dominio": v})
-    p = ParametroIstanza.objects.create(nome="invii_giorno_dominio", valore=0, spiegazione="scenario senza limite")
-    assert _campagna(base, codice="dom-i").limiti["invii_giorno_dominio"] is None
     assert _campagna(base, codice="dom-n", limiti={"invii_giorno_dominio": None}).limiti["invii_giorno_dominio"] is None
     assert _campagna(base, codice="dom-5", limiti={"invii_giorno_dominio": 5}).limiti["invii_giorno_dominio"] == 5
+    with pytest.raises(S.CampagnaNonAmmessa):
+        _campagna(base, codice="dom-0", limiti={"invii_giorno_dominio": 0})
+    p = ParametroIstanza.objects.create(nome="invii_giorno_dominio", valore=0, spiegazione="esplicito: nessun limite")
+    assert _campagna(base, codice="dom-z").limiti["invii_giorno_dominio"] is None
     p.valore = 3
     p.save()
+    assert _campagna(base, codice="dom-i").limiti["invii_giorno_dominio"] == 3
     assert S.limiti_della(S.Campagna.objects.get(codice="dom-n"))["invii_giorno_dominio"] == 3
     assert S.limiti_della(S.Campagna.objects.get(codice="dom-5"))["invii_giorno_dominio"] == 3
     assert S.limiti_della(S.Campagna.objects.get(codice="dom-2"))["invii_giorno_dominio"] == 2
+    for v in (5, None, 0):
+        with pytest.raises(S.CampagnaNonAmmessa):
+            _campagna(base, codice=f"dom-x{v}", limiti={"invii_giorno_dominio": v})
 
 
 def test_righe_accorpate_scartate_e_filtri(base):
@@ -139,21 +144,9 @@ def _enti_stesso_dominio(n=10, dominio="pec.it"):
                                 categoria_ipa="L6", pec_istituzionale=f"ente{i}@{dominio}") for i in range(n)]
 
 
-def test_default_limite_per_dominio(base):
-    """Default prudente: 10 enti diversi sullo stesso dominio di gestore partono 3 al giorno (LIM-05 = 3)."""
-    enti = _enti_stesso_dominio()
-    c = _campagna(base)
-    S.carica_righe(c, [{"codice_ipa": e.codice_ipa, "cig": "1234567890"} for e in enti])
-    cal = S.calendario(c, oggi=date(2027, 3, 2))
-    per_giorno = Counter(cal["date"].values())
-    assert max(per_giorno.values()) == 3 and len(per_giorno) == 4
-    assert cal["collo_dominio"] == {"dominio": "pec.it", "pratiche": 10, "limite": 3, "giorni_minimi": 4}
-
-
-def test_scenario_senza_limite_per_dominio(base):
-    """Scenario «senza limite» (istanza con invii_giorno_dominio = 0): 10 enti sullo stesso dominio partono lo stesso
+def test_default_nessun_limite_per_dominio(base):
+    """Default (decisione di Fabio del 2/12/2026): 10 enti diversi sullo stesso dominio di gestore partono lo stesso
     giorno se rampa e casella lo consentono; il carico per dominio resta nel rapporto solo come informazione."""
-    ParametroIstanza.objects.create(nome="invii_giorno_dominio", valore=0, spiegazione="scenario senza limite")
     enti = _enti_stesso_dominio()
     c = _campagna(base)
     S.carica_righe(c, [{"codice_ipa": e.codice_ipa, "cig": "1234567890"} for e in enti])
@@ -165,6 +158,18 @@ def test_scenario_senza_limite_per_dominio(base):
     S.avvia(c, attore="utente:1")
     esito = S.giro(ora=datetime.now(timezone.utc), per_giro=20, forza_finestra=True)
     assert esito["accodate"] == 10 and esito["slittate"] == 0
+
+
+def test_limite_dominio_acceso_da_istanza(base):
+    """Un'istanza che riaccende il limite (invii_giorno_dominio = 3): 10 enti sullo stesso dominio partono 3 al giorno."""
+    ParametroIstanza.objects.create(nome="invii_giorno_dominio", valore=3, spiegazione="limite riacceso")
+    enti = _enti_stesso_dominio()
+    c = _campagna(base)
+    S.carica_righe(c, [{"codice_ipa": e.codice_ipa, "cig": "1234567890"} for e in enti])
+    cal = S.calendario(c, oggi=date(2027, 3, 2))
+    per_giorno = Counter(cal["date"].values())
+    assert max(per_giorno.values()) == 3 and len(per_giorno) == 4
+    assert cal["collo_dominio"] == {"dominio": "pec.it", "pratiche": 10, "limite": 3, "giorni_minimi": 4}
 
 
 def test_limite_dominio_esplicito_e_limite_per_ente(base):

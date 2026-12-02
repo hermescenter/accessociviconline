@@ -5,7 +5,7 @@ description: "Profilo utente, uso di più caselle PEC, documenti per tipo di rap
 
 # 10. Profilo, documenti e parti mancanti
 
-**Versione 0.11 (2/12/2026), bozza rivista; § 4 attuato in M3.** Questa sezione copre le lacune trovate nella revisione delle sezioni 01-09. Le tabelle seguono le convenzioni di [01 § 1](01-dominio-dati.md#1-convenzioni) e fanno parte dello stesso schema. Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio D-nn]** (elenco in [index § 6](index.md#6-decisioni-aperte-per-fabio)).
+**Versione 0.12 (2/12/2026), bozza rivista; § 4 attuato in M3.** Questa sezione copre le lacune trovate nella revisione delle sezioni 01-09. Le tabelle seguono le convenzioni di [01 § 1](01-dominio-dati.md#1-convenzioni) e fanno parte dello stesso schema. Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio D-nn]** (elenco in [index § 6](index.md#6-decisioni-aperte-per-fabio)).
 
 ## 1. Profilo utente
 
@@ -200,6 +200,7 @@ CREATE TABLE statistica_campagna (
 
 ## Registro delle revisioni
 
+- **0.12 (2/12/2026).** INV-R02: limite per dominio disattivo di default (04 LIM-05 0.10, decisione di Fabio del 2/12/2026).
 - **0.11 (2/12/2026).** INV-R02: limite per dominio solo se acceso (04 LIM-05; dalla correzione 04 0.9 acceso a 3 di default, toglierlo è una proposta in attesa di Fabio).
 - **0.10 (2/12/2026).** RAP-R05: come si configura un'organizzazione richiedente con il legale rappresentante; nuovo comando `aco richiedente organizzazione` (stesso modulo della procedura guidata); la frase del PDF segue il `rapporto` registrato. Nella CLI un codice fiscale numerico di 11 cifre (persona giuridica) si cerca prima come codice fiscale e poi come id. PDF-R01: nuove pratiche generalizzate con il modello v3 (17 CAT-R23).
 - **0.9 (2/12/2026, spec 17).** PDF-R01: la richiesta generalizzata nuova usa il modello v2 (modello di richiesta 0.2), le pratiche esistenti restano sulla v1; § 5 annota che la v2 non contiene più l'invito a pubblicare.
