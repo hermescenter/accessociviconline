@@ -21,10 +21,12 @@ from aco.campagne import categorie as cat_mod
 from aco.core import archivio, eventi
 from aco.core.models import Evento, ParametroIstanza
 from aco.enti.models import Ente
-from aco.pec.finestra import giorno_roma, giorno_utile, in_finestra
+from aco.pec import pool
+from aco.pec.finestra import FINESTRA_ISTANZA, giorno_roma, giorno_utile, in_finestra, normalizza, quota_giro
 from aco.pratiche import pdf as pdf_mod
 from aco.pratiche import seguiti
-from aco.pratiche.models import Campagna, CampagnaRiga, Interpretazione, MessaggioPec, Pratica, Revisione, SlotInvio
+from aco.pratiche.models import (Campagna, CampagnaCasella, CampagnaRiga, Interpretazione, MessaggioPec, Pratica,
+                                 Revisione, SlotInvio)
 from aco.pratiche.servizi import crea_pratica
 
 RAMPA = (50, 200, 500)  # SCH-R20: invii al giorno per settimana 1, 2, dalla 3
@@ -32,7 +34,6 @@ MAX_DOCUMENTI = 5  # CAM-R04, LIM-04: al massimo 5 TIPI di documento per richies
 MAX_CIG = 10  # CAM-R04b, LIM-04b: al massimo 10 contratti (CIG) dello stesso ente per richiesta
 VALIDITA_PROVA = timedelta(days=7)  # CAM-R12
 MOTIVI_IRRAGIONEVOLEZZA = {"richiesta_massiva", "richiesta_generica"}  # 03 WF-R45 (T17c), 04 SCH-R40
-GIRI_AL_GIORNO = 36  # SCH-R02.5: 3 ore, un giro ogni 5 minuti
 
 
 class CampagnaNonAmmessa(Exception):
@@ -65,7 +66,8 @@ def limiti_istanza() -> dict:
     return {"giorni_fra_richieste_per_ente": _n_giorni(), "invii_giorno_campagna": RAMPA[-1],
             "invii_giorno_dominio": _invii_giorno_dominio(), "soglia_irragionevolezza": 0.02,
             "tipi_documento_per_richiesta": MAX_DOCUMENTI, "cig_per_richiesta": MAX_CIG,
-            "richiesta_singola": False, "prima_richiesta_singola": False}
+            "richiesta_singola": False, "prima_richiesta_singola": False,
+            "finestra_oraria": list(FINESTRA_ISTANZA)}  # LIM-07: 0-24 dal 2/12/2026 (D-27)
 
 
 def valida_limiti(limiti: dict | None) -> dict:
@@ -83,8 +85,20 @@ def valida_limiti(limiti: dict | None) -> dict:
     if limiti.get("richiesta_singola") and limiti.get("prima_richiesta_singola"):
         raise CampagnaNonAmmessa("richiesta_singola e prima_richiesta_singola insieme: la campagna aspetterebbe se stessa "
                                  "(CAM-R04d)")
+    if "finestra_oraria" in limiti:  # LIM-07 (D-27): [inizio, fine] dentro quella dell'istanza
+        f = limiti["finestra_oraria"]
+        try:
+            if isinstance(f, (str, bytes)) or len(f) != 2 or any(isinstance(x, bool) or int(x) != x for x in f):
+                raise ValueError
+            ini, fin = normalizza(f)
+        except (TypeError, ValueError) as e:
+            raise CampagnaNonAmmessa(f"finestra_oraria: attesa [inizio, fine] in ore intere 0-24, non {f!r}") from e
+        if ini < base["finestra_oraria"][0] or fin > base["finestra_oraria"][1]:
+            raise CampagnaNonAmmessa(f"finestra_oraria {f} più larga di quella d'istanza {base['finestra_oraria']} "
+                                     "(CAM-R05)")
+        limiti["finestra_oraria"] = [ini, fin]
     for k, v in limiti.items():
-        if k in LIMITI_SI_NO or (v is None and base[k] is None):
+        if k in LIMITI_SI_NO or k == "finestra_oraria" or (v is None and base[k] is None):
             continue
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             raise CampagnaNonAmmessa(f"limite {k}: atteso un numero, non {v!r}")
@@ -122,30 +136,71 @@ def categoria_della(rif, tipo: str | None):
     return cv
 
 
+def _casella_del(richiedente, rif, *, ruolo: str):
+    """Casella del richiedente per id o indirizzo, adatta al ruolo (``invio`` o ``ricezione``, 02 PEC-R03f)."""
+    from aco.pratiche.models import CasellaPec
+
+    if isinstance(rif, CasellaPec):
+        cas = rif
+        if cas.richiedente_id != richiedente.id:
+            raise CampagnaNonAmmessa("la casella non appartiene al richiedente")
+    else:
+        q, v = richiedente.caselle.all(), str(rif)
+        cas = (q.filter(indirizzo__iexact=v) if "@" in v else q.filter(id=int(v)) if v.isdigit() else q.none()).first()
+        if cas is None:
+            raise CampagnaNonAmmessa(f"casella PEC non trovata fra quelle del richiedente: {v}")
+    if cas.stato == "dismessa":
+        raise CampagnaNonAmmessa(f"casella dismessa: {cas.indirizzo}")
+    if ruolo == "invio" and not cas.invia:
+        raise CampagnaNonAmmessa(f"la casella {cas.indirizzo} ha ruolo «{cas.ruolo}»: non invia (PEC-R03f)")
+    if ruolo == "ricezione" and not cas.riceve:
+        raise CampagnaNonAmmessa(f"la casella {cas.indirizzo} ha ruolo «{cas.ruolo}»: non riceve (PEC-R03f)")
+    return cas
+
+
+def _imposta_pool(c: Campagna, altre) -> list[str]:
+    """CAM-R03b: caselle di invio in più (la principale è ``campagna.casella``)."""
+    altre = [_casella_del(c.richiedente, x, ruolo="invio") for x in (altre or [])]
+    ids = [x.id for x in altre if x.id != c.casella_id]
+    c.pool.exclude(casella_id__in=ids).delete()
+    ora = datetime.now(timezone.utc)
+    for i in ids:
+        CampagnaCasella.objects.get_or_create(campagna=c, casella_id=i, defaults={"aggiunta_il": ora})
+    return [x.indirizzo for x in pool.caselle_invio(c)]
+
+
 def crea(*, utente, codice: str, titolo: str, richiedente, casella, pubblica: bool = False,
          tipo: str | None = None, limiti: dict | None = None, descrizione: str | None = None,
-         ident_esterno: str | None = None, attore: str | None = None, categoria=None) -> Campagna:
+         ident_esterno: str | None = None, attore: str | None = None, categoria=None,
+         caselle_invio=None, casella_ricezione=None) -> Campagna:
     """Campagna in bozza (CAM-R01). Chiunque può crearne di pubbliche (D-11); casella e richiedente suoi.
-    ``categoria``: categoria di richiesta (``codice`` o ``codice@n``, 17 CAT-R10); senza ``tipo`` vale il suo."""
+    ``categoria``: categoria di richiesta (``codice`` o ``codice@n``, 17 CAT-R10); senza ``tipo`` vale il suo.
+    ``caselle_invio``: altre caselle di invio del pool (CAM-R03b); ``casella_ricezione``: domicilio digitale per le
+    risposte (CAM-R03c), altrimenti quella dell'istanza o la casella di invio della pratica."""
     if richiedente.utente_id != utente.id:
         raise CampagnaNonAmmessa("il richiedente non appartiene all'utente")
-    if casella.richiedente_id != richiedente.id:
-        raise CampagnaNonAmmessa("la casella non appartiene al richiedente")
+    casella = _casella_del(richiedente, casella, ruolo="invio")
+    ricezione = _casella_del(richiedente, casella_ricezione, ruolo="ricezione") if casella_ricezione else None
     cv = categoria_della(categoria, tipo)
     tipo = tipo or (cv.dati.get("tipo_accesso") if cv else None) or "generalizzato"
     tv = pdf_mod.template_versione(seguiti.TIPO_TEMPLATE[tipo])
     with transaction.atomic():
         c = Campagna.objects.create(codice=codice, ident_esterno=ident_esterno, titolo=titolo, descrizione=descrizione,
                                     pubblica=pubblica, creata_da=utente, richiedente=richiedente, casella=casella,
+                                    casella_ricezione=ricezione,
                                     template_versione=tv, categoria_versione=cv, limiti=valida_limiti(limiti),
                                     creata_il=datetime.now(timezone.utc))
+        invio = _imposta_pool(c, caselle_invio)
         _ev("campagna.creata", c, attore=attore or f"utente:{utente.id}",
             dati={"titolo": titolo, "pubblica": pubblica, "limiti": c.limiti,
+                  **({"caselle_invio": invio} if len(invio) > 1 else {}),
+                  **({"casella_ricezione": ricezione.indirizzo} if ricezione else {}),
                   **({"categoria": f"{cv.categoria.codice}@{cv.versione}"} if cv else {})})
     return c
 
 
-CAMPI_MODIFICABILI = ("titolo", "descrizione", "pubblica", "limiti", "ident_esterno", "casella", "categoria_richiesta")
+CAMPI_MODIFICABILI = ("titolo", "descrizione", "pubblica", "limiti", "ident_esterno", "casella", "categoria_richiesta",
+                      "caselle_invio", "casella_ricezione")
 
 
 def modifica(c: Campagna, campi: dict, *, attore: str) -> Campagna:
@@ -162,28 +217,40 @@ def modifica(c: Campagna, campi: dict, *, attore: str) -> Campagna:
         if "limiti" in nuovi:
             nuovi["limiti"] = valida_limiti(nuovi["limiti"])
         if "casella" in nuovi:
-            cas = c.richiedente.caselle.all()
-            v = str(nuovi["casella"])
-            cas = cas.filter(indirizzo__iexact=v) if "@" in v else cas.filter(id=int(v)) if v.isdigit() else cas.none()
-            if not cas.exists():
-                raise CampagnaNonAmmessa("casella PEC non trovata fra quelle del richiedente")
-            nuovi["casella"] = cas.first()
+            nuovi["casella"] = _casella_del(c.richiedente, nuovi["casella"], ruolo="invio")
+        if "casella_ricezione" in nuovi:
+            v = nuovi["casella_ricezione"]
+            nuovi["casella_ricezione"] = _casella_del(c.richiedente, v, ruolo="ricezione") if v else None
+        pool_prima = [x.id for x in pool.caselle_invio(c)]
+        altre = nuovi.pop("caselle_invio", None)
+        if altre is not None or "casella" in nuovi:
+            if "casella" in nuovi:
+                c.casella = nuovi["casella"]
+            _imposta_pool(c, altre if altre is not None else [x.casella for x in c.pool.all()])
+        pool_dopo = [x.id for x in pool.caselle_invio(c)]
         if "categoria_richiesta" in nuovi:  # 17 CAT-R10: cambiarla invalida la prova (CAM-R12), le righe restano
             nuovi["categoria_versione"] = categoria_della(nuovi.pop("categoria_richiesta"), tipo_accesso(c))
         if not nuovi.get("titolo", c.titolo):
             raise CampagnaNonAmmessa("il titolo non può essere vuoto")
+        c.refresh_from_db(fields=["casella"])
         cambiati = {k: v for k, v in nuovi.items() if getattr(c, k) != v}
+        if pool_dopo != pool_prima:
+            cambiati["caselle_invio"] = None
         if not cambiati:
             return c
         for k, v in cambiati.items():
-            setattr(c, k, v)
+            if k != "caselle_invio":
+                setattr(c, k, v)
         stato_prima = c.stato
         c.stato = "bozza"
-        c.save(update_fields=[*cambiati, "stato"])
+        c.save(update_fields=[*(k for k in cambiati if k != "caselle_invio"), "stato"])
+        if "caselle_invio" in cambiati:
+            cambiati["caselle_invio"] = [x.indirizzo for x in pool.caselle_invio(c)]
         _ev("campagna.modificata", c, attore=attore,
             dati={"campi": sorted(cambiati), "stato_prima": stato_prima,
-                  **{k: (v.indirizzo if k == "casella" else v) for k, v in cambiati.items()
-                     if k in ("titolo", "pubblica", "limiti", "casella")},
+                  **{k: (getattr(v, "indirizzo", None) if k in ("casella", "casella_ricezione") else v)
+                     for k, v in cambiati.items()
+                     if k in ("titolo", "pubblica", "limiti", "casella", "casella_ricezione", "caselle_invio")},
                   **({"categoria": f"{v.categoria.codice}@{v.versione}" if v else None}
                      if (v := cambiati.get("categoria_versione", False)) is not False else {})})
     return c
@@ -367,13 +434,6 @@ def carica_righe(c: Campagna, righe: list[dict], *, variabili_comuni: dict | Non
 
 # ---------------------------------------------------------------- calendario (04 § 4-6, simulato)
 
-def _capacita_casella(casella) -> int:
-    """SCH-R42: min(max_per_giorno, max_per_ora × 3, max_per_minuto × 180); NULL non conta."""
-    v = [x for x in (casella.max_per_giorno, casella.max_per_ora and casella.max_per_ora * 3,
-                     casella.max_per_minuto and casella.max_per_minuto * 180) if x]
-    return min(v) if v else RAMPA[-1]
-
-
 def _ultimi_slot(enti_ids, pec) -> tuple[dict, dict]:
     per_ente = dict(SlotInvio.objects.filter(ente_id__in=enti_ids).values("ente_id")
                     .annotate(g=Max("giorno")).values_list("ente_id", "g"))
@@ -408,7 +468,7 @@ def calendario(c: Campagna, oggi: date | None = None) -> dict:
         righe = [r for r in righe if r.ente_id in ok]
     pec = {r.ente.pec_istituzionale.lower() for r in righe}
     per_ente, per_pec = _ultimi_slot([r.ente_id for r in righe], pec)
-    capacita = min(lim["invii_giorno_campagna"], _capacita_casella(c.casella))
+    capacita = min(lim["invii_giorno_campagna"], pool.capacita_pool(c, lim.get("finestra_oraria")))
     lim_dom = lim["invii_giorno_dominio"]  # None = nessun limite per dominio (LIM-05 disattivo)
     da_fare = list(righe)
     date_, slittati, per_dominio = {}, dict(in_attesa), Counter()
@@ -469,6 +529,10 @@ def impronta(c: Campagna) -> str:
             "casella": c.casella_id, "righe": righe}
     if c.categoria_versione_id:  # 17 CAT-R10: cambiare categoria invalida la prova
         dati["categoria"] = c.categoria_versione.sha256
+    if c.pool.exists():  # CAM-R03b: cambiare il pool invalida la prova
+        dati["caselle_invio"] = [x.id for x in pool.caselle_invio(c)]
+    if c.casella_ricezione_id:  # CAM-R03c
+        dati["casella_ricezione"] = c.casella_ricezione_id
     return hashlib.sha256(json.dumps(dati, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -493,7 +557,8 @@ def prova_a_secco(c: Campagna, *, attore: str = "sistema", oggi: date | None = N
     if v is not None:
         for r in ok:
             finta = SimpleNamespace(codice="ACO-PROVA", ente=r.ente, pec_destinatario=r.ente.pec_istituzionale,
-                                    casella=c.casella, variabili=r.variabili)
+                                    casella=c.casella, variabili=r.variabili, campagna=c,
+                                    richiedente_id=c.richiedente_id)
             try:
                 ctx = pdf_mod.contesto(finta, v)
                 ctx["allegati_testo"] = "come da elenco"
@@ -539,7 +604,7 @@ def anteprima_pdf(c: Campagna, codice_ipa: str, *, oggi: date | None = None) -> 
         raise CampagnaNonAmmessa(f"ente {codice_ipa} non fra le righe valide della campagna")
     finta = SimpleNamespace(id=None, codice="ACO-PROVA", ente=r.ente, ente_id=r.ente_id, campagna_id=c.id,
                             pec_destinatario=r.ente.pec_istituzionale, richiedente=c.richiedente,
-                            casella=c.casella, variabili=r.variabili)
+                            casella=c.casella, variabili=r.variabili, campagna=c)
     tv = c.template_versione
     return pdf_mod.genera(finta, tv.template.tipo, oggi=oggi, salva=False, facsimile=True, tv=tv)
 
@@ -672,9 +737,11 @@ def passo_rampa(c: Campagna, ora: datetime) -> int:
 
 
 def budget_oggi(c: Campagna, ora: datetime) -> int:
-    """min(rampa, limite di campagna, capacità della casella) − pratiche della campagna già in coda oggi."""
+    """min(rampa, limite di campagna, capacità delle caselle di invio del pool) − pratiche della campagna già in coda
+    oggi (SCH-R42, CAM-R03b)."""
     lim = limiti_della(c)
-    tetto = min(RAMPA[passo_rampa(c, ora)], lim["invii_giorno_campagna"], _capacita_casella(c.casella))
+    tetto = min(RAMPA[passo_rampa(c, ora)], lim["invii_giorno_campagna"],
+                pool.capacita_pool(c, lim.get("finestra_oraria")))
     return max(0, tetto - _accodate_oggi(ora, campagna_id=c.id).count())
 
 
@@ -692,19 +759,25 @@ def _ente_libero(p: Pratica, oggi: date, n: int) -> bool:
         tipo="richiesta", direzione="uscita", stato_pec="in_coda", slot__isnull=True, a__iexact=pec).exists()
 
 
-def giro(*, ora: datetime | None = None, per_giro: int | None = None, forza_finestra: bool = False) -> dict:
+def giro(*, ora: datetime | None = None, per_giro: int | None = None, forza_finestra: bool = False, rng=None) -> dict:
     """Mette in coda le pratiche delle campagne in invio rispettando rampa, limite per ente, per casella e,
-    se attivo, per dominio (LIM-05, disattivo di default); distribuisce nella finestra (ceil(budget/36) per
-    giro). Un ente che slitta non blocca gli altri."""
+    se attivo, per dominio (LIM-05, disattivo di default); distribuisce il residuo di oggi in modo uniforme sui giri
+    rimasti nella finestra della campagna, con variazione casuale (SCH-R02.5, D-27). Ogni pratica va alla casella
+    del pool con la capacità residua più alta (CAM-R03b). Un ente che slitta non blocca gli altri."""
+    import random
+
     ora = ora or datetime.now(timezone.utc)
+    rng = rng or random
     esito = {"accodate": 0, "slittate": 0, "errori": 0}
-    if not forza_finestra and not in_finestra(ora):
-        return esito
     oggi = giorno_roma(ora)
     for c in Campagna.objects.filter(stato="in_invio").order_by("id"):
         lim = limiti_della(c)
+        finestra = lim.get("finestra_oraria")
+        if not forza_finestra and not in_finestra(ora, finestra):
+            continue
         budget = budget_oggi(c, ora)
-        quota = min(budget, per_giro or math.ceil(min(budget, lim["invii_giorno_campagna"]) / GIRI_AL_GIORNO) or 0)
+        quota = min(budget, per_giro or quota_giro(budget, ora, finestra, rng))
+        caselle = pool.caselle_invio(c)
         lim_dom = lim["invii_giorno_dominio"]
         dominio_oggi = defaultdict(int, Counter(x.rpartition("@")[2].lower() for x in
                                                 _accodate_oggi(ora).values_list("pec_destinatario", flat=True)))
@@ -722,6 +795,13 @@ def giro(*, ora: datetime | None = None, per_giro: int | None = None, forza_fine
             if (lim_dom and dominio_oggi[dom] >= lim_dom) or not _ente_libero(p, oggi, lim["giorni_fra_richieste_per_ente"]):
                 esito["slittate"] += 1
                 continue
+            scelta = pool.scegli(caselle, ora, finestra)
+            if scelta is None:  # nessuna casella del pool può inviare ora (pausa, sospesa, residuo finito)
+                esito["slittate"] += 1
+                break
+            if p.casella_id != scelta.id:
+                Pratica.objects.filter(id=p.id).update(casella=scelta)
+                p.casella = scelta
             try:
                 g = seguiti.anteprima(p, oggi)
                 seguiti.approva(p, g.blob.sha256, attore=f"campagna:{c.codice}")

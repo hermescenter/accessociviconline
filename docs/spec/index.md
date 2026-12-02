@@ -5,7 +5,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 
 # Specifica tecnica
 
-**Versione 0.27 (2/12/2026), bozza per revisione; M1-M6 implementati e provati senza invii reali; mancano il collaudo con caselle PEC reali (#9), la revisione legale del modello (#1) e il lancio della prima campagna (#10) (stato in § 5.0).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (predefinito 7), nessun limite per dominio PEC (2/12/2026), LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Decisioni del 2/12/2026: **categorie di richiesta** riusabili (17), **fino a 10 CIG dello stesso ente** per richiesta con al massimo 5 tipi di documento, **ambito soggettivo** e blocco «Ambito di applicazione» (18), modello di richiesta 0.3 con revisione legale in un documento separato, richiedente anche **persona giuridica** con il legale rappresentante (10 RAP-R05), **prima richiesta singola e poi una aggregata al mese** per ente (04 CAM-R04c, CAM-R04d). Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.28 (2/12/2026), bozza per revisione; M1-M6 implementati e provati senza invii reali; mancano il collaudo con caselle PEC reali (#9), la revisione legale del modello (#1) e il lancio della prima campagna (#10) (stato in § 5.0).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (predefinito 7), nessun limite per dominio PEC (2/12/2026), LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Decisioni del 2/12/2026: **categorie di richiesta** riusabili (17), **fino a 10 CIG dello stesso ente** per richiesta con al massimo 5 tipi di documento, **ambito soggettivo** e blocco «Ambito di applicazione» (18), modello di richiesta 0.3 con revisione legale in un documento separato, richiedente anche **persona giuridica** con il legale rappresentante (10 RAP-R05), **prima richiesta singola e poi una aggregata al mese** per ente (04 CAM-R04c, CAM-R04d), **più caselle PEC economiche** invece di una casella «massiva», con pool di invio, taratura dei limiti, invii nelle 24 ore e casella di ricezione separata (D-27; 02 PEC-R03f, PEC-R05d; 04 CAM-R03b, CAM-R03c, SCH-R43). Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -63,9 +63,9 @@ Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio rig
 | sezione | prefissi principali | requisiti |
 |---|---|---|
 | 01 | UTE, RICH, PRA, LIM, EVT, MIG, GDPR, DATI, DOC… | 71 |
-| 02 | PEC | 74 |
+| 02 | PEC | 78 |
 | 03 | WF | 39 |
-| 04 | CAM, LIM, SCH | 49 |
+| 04 | CAM, LIM, SCH | 51 |
 | 05 | LLM | 61 |
 | 06 | ENT | 38 |
 | 07 | API, SEC, PRIV | 67 |
@@ -80,7 +80,7 @@ Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio rig
 | 16 | TST | 44 |
 | 17 | CAT | 26 |
 | 18 | AMB | 9 |
-| **totale** | | **772** |
+| **totale** | | **778** |
 
 Il prefisso `LIM` compare in 01 e in 04, `DEP` in 09 e in 11, con numeri diversi: per citarli si scrive sempre la sezione (`01 LIM-R03`, `11 DEP-R50`).
 
@@ -111,12 +111,12 @@ Ordine di costruzione (ogni passo si chiude con i suoi criteri di accettazione p
 
 ### 5.0 Stato reale
 
-**Al 2/12/2026.** Riepilogo aggiornato a ogni commit che cambia lo stato (regola in `AGENTS.md`); il dettaglio storico di ogni passo segue sotto. 436 test pytest raccolti; CI su Linux, macOS e Windows (test, installazione con `uv tool` e `pipx`, collaudo in Chromium).
+**Al 2/12/2026.** Riepilogo aggiornato a ogni commit che cambia lo stato (regola in `AGENTS.md`); il dettaglio storico di ogni passo segue sotto. 460 test pytest raccolti (3/12/2026, `pytest --collect-only`); CI su Linux, macOS e Windows (test, installazione con `uv tool` e `pipx`, collaudo in Chromium).
 
 | passo | stato | criterio di uscita | cosa manca |
 |---|---|---|---|
 | M1 fondamenta | **fatto** | CA-01 verde; installazione pulita su tre sistemi | installazione con `uv tool`/`pipx` verde in CI su Linux, macOS e Windows ([#11](https://github.com/hermescenter/accessociviconline/issues/11), chiusa); restano CA-02 e CA-09 |
-| M2 nucleo PEC | **fatto con server finti** | 100 messaggi fra caselle proprie | collaudo con le due caselle PEC reali di Fabio e fascio CA dei gestori ([#9](https://github.com/hermescenter/accessociviconline/issues/9)); raccolta dei testi d'errore dei fornitori ([#6](https://github.com/hermescenter/accessociviconline/issues/6): nessun gestore li pubblica; limiti dei gestori studiati nell'[analisi](../analisi/limiti-gestori-pec.md), default della casella 5 / 60 / 150) |
+| M2 nucleo PEC | **fatto con server finti** | 100 messaggi fra caselle proprie | pool di caselle, ruoli invio/ricezione, taratura dei limiti e finestra 0-24 fatti (D-27, 2/12/2026); collaudo con le due caselle PEC reali di Fabio e fascio CA dei gestori ([#9](https://github.com/hermescenter/accessociviconline/issues/9)); raccolta dei testi d'errore dei fornitori ([#6](https://github.com/hermescenter/accessociviconline/issues/6): nessun gestore li pubblica; limiti dei gestori studiati nell'[analisi](../analisi/limiti-gestori-pec.md), default della casella 5 / 60 / 150) |
 | M3 pratica singola | **fatto senza invii reali** | 10 richieste reali a 10 enti | invii reali dopo #9; classificazione manuale, ZIP, richiedenti e caselle da CLI fatti ([#14](https://github.com/hermescenter/accessociviconline/issues/14), chiusa) |
 | M4 campagne, API, MCP | **fatto senza invii reali** | campagna di ≥ 100 enti creata e seguita via API | webhook, idempotenza, ETag, ambiti dei token fatti ([#12](https://github.com/hermescenter/accessociviconline/issues/12), chiusa); decisioni D-23, D-24 e notifica del webhook disattivato ([#15](https://github.com/hermescenter/accessociviconline/issues/15)); invio della campagna pilota ([#10](https://github.com/hermescenter/accessociviconline/issues/10)) |
 | M5 interfaccia web | **fatto** (collaudo axe-core in Chromium) | pagine riservate usabili su computer e telefono | verifica con screen reader, dashboard pubblica completa, code `anomalie_pec`/`bozze_legali` |
@@ -218,12 +218,14 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 | D-24 | riesame in blocco: confermabile anche con un token API o solo da web e CLI (oggi: l'API mostra l'anteprima, la conferma risponde 403)? | solo web e CLI, come le altre approvazioni (API-R22) | 07 § 4.2, 03 WF-R09 |
 | D-25 | invito a pubblicare nella richiesta: la v2 (modello 0.2) non lo contiene più; rimetterlo in una v3 o lasciarlo solo al seguito INV-R01? | rimetterlo come frase facoltativa dopo la revisione legale | 10 § 5, 17 CAT-R22 |
 | D-26 | «parziale, utile»: basta l'esito `parziale` con il dettaglio dalla valutazione del ripiego (oggi) o serve un nuovo esito in 03 (migrazione della tabella `pratica`)? | dettaglio dalla valutazione, nessun nuovo esito | 03 § 3.2, 17 CAT-R34 |
-| D-27 | casella PEC per le campagne: quale gestore e piano (per contratto molte caselle ordinarie vietano l'invio da programma) | una casella Legalmail Massiva/Maxi Essential (450 € + IVA l'anno, 60 al minuto e 10.000 al giorno da contratto), configurata a 30 / 1.000 / 5.000 ([analisi](../analisi/limiti-gestori-pec.md)) | 02 PEC-R05b, PEC-R05c |
+| D-27 | casella PEC per le campagne: quale gestore e piano (per contratto molte caselle ordinarie vietano l'invio da programma) | **decisa da Fabio il 2/12/2026**: niente Legalmail Massiva (troppo costosa); più caselle economiche, anche di gestori diversi, con limiti misurati per casella e invii nelle 24 ore; caselle di invio e di ricezione separate. Restano aperte la scelta dei gestori e la domanda legale sull'invio notturno e sul domicilio di ricezione ([analisi](../analisi/limiti-gestori-pec.md) 0.2, `DECISIONI.md`) | 02 PEC-R03f, PEC-R05d, PEC-R20, PEC-R21b; 04 CAM-R03b, CAM-R03c, SCH-R43 |
 | D-21 | primo account in modalità server: solo da terminale (`aco createsuperuser`, oggi) o codice monouso stampato da `aco init` da inserire in `/benvenuto/`? | solo da terminale | 08 § 11 |
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
 
 ## 7. Registro delle revisioni
+
+**Revisione 0.28 (2/12/2026, decisione di Fabio D-27, #6).** Più caselle PEC economiche invece di Legalmail Massiva: 02 0.12 (PEC-R03f ruoli delle caselle, PEC-R05d taratura dei limiti, PEC-R20 finestra 0-24, PEC-R21b lettura di tutte le caselle, PEC-R50b correlazione fra caselle, PEC-R13 `Reply-To` alla casella di ricezione), 04 0.14 (CAM-R03b pool di invio, CAM-R03c casella di ricezione, LIM-07 0-24, SCH-R02.5 distribuzione uniforme, SCH-R43 pausa e sospensione nel pool), 01 0.9 (`casella_pec.ruolo`, `casella_pec.taratura`, `campagna.casella_ricezione_id`, `campagna_casella`; migrazione `0010`), 09 0.9 (job `pec_taratura`); modello di richiesta 0.4 (`{pec_ricezione}`, modelli v5 e semplice v2), analisi legale 0.3 (domande 7 e 8), politica di invio 0.10, analisi dei gestori 0.2 con le prove archiviate (sha256) in `docs/analisi/prove-gestori-pec/`; D-27 decisa; conteggio dei requisiti rifatto (778).
 
 **Revisione 0.27 (2/12/2026, #6).** [Analisi dei limiti dei gestori PEC](../analisi/limiti-gestori-pec.md) 0.1: default della casella 5 / 60 / **150** al posto di 100, che non aveva fonte (02 0.11 PEC-R05b, 01 0.8, 04 0.13 LIM-10 e SCH-R42); preset dei gestori come dati in `config/preset-pec.yaml` (02 PEC-R05c) con `tests/test_preset_pec.py`; migrazione `0009` di solo stato; nuova decisione aperta D-27 (quale casella per le campagne); politica di invio 0.9.
 

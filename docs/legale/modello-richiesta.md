@@ -5,7 +5,7 @@ title: Modello di richiesta
 
 # Modello di richiesta (generico)
 
-**Versione 0.3 (2/12/2026), in revisione legale.** Il testo modificabile per gli avvocati è nel [documento condiviso del modello](https://claude.ai/artifact/5USNu1gdLnSWpTPNdiGtNe). Le domande per la revisione sono raccolte a parte, nella [richiesta di revisione legale](https://claude.ai/artifact/LC6NW82PoHpPqzB2HTunSe). Questa pagina riporta la versione corrente; nessuna richiesta parte prima della revisione.
+**Versione 0.4 (2/12/2026), in revisione legale.** Il testo modificabile per gli avvocati è nel [documento condiviso del modello](https://claude.ai/artifact/5USNu1gdLnSWpTPNdiGtNe). Le domande per la revisione sono raccolte a parte, nella [richiesta di revisione legale](https://claude.ai/artifact/LC6NW82PoHpPqzB2HTunSe). Questa pagina riporta la versione corrente; nessuna richiesta parte prima della revisione.
 
 Ogni richiesta è fatta di un **testo base**, uguale per tutti, e di un **blocco di categoria** che la campagna definisce: destinatari, documenti richiesti, documenti esclusi, ripiego in caso di motivi ostativi. Il software riempie i parametri tra parentesi graffe. Le categorie delle campagne dell'osservatorio sulla spesa ICT sono descritte nella [pagina delle campagne](https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/).
 
@@ -22,6 +22,7 @@ Ogni richiesta è fatta di un **testo base**, uguale per tutti, e di un **blocco
 | `{ripiego}` | sottoinsieme utile se ci sono motivi ostativi | elenco dei servizi e paese dei dati |
 | `{finalita}` | finalità dichiarata, facoltativa per legge | ricerca e controllo della spesa ICT |
 | `{richiedente}`, `{qualita}` | persona fisica, o legale rappresentante / delegato di una persona giuridica | Mario Rossi, presidente di Associazione X |
+| `{pec_ricezione}` | domicilio digitale per le risposte: la casella di ricezione della campagna o dell'istanza; se non è impostata, la casella da cui parte la richiesta (come fino alla 0.3) | risposte@pec.esempio.it |
 | `{codice_pratica}`, `{impronta}` | identificativo univoco e sha256 del testo | ACO-2026-000123 |
 | `{ambito_categoria}` | categoria dell'art. 2-bis d.lgs. 33/2013 del destinatario, dal record di ambito soggettivo (spec 18) | società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013) |
 | `{ambito_controllo}` | chi controlla la società e con quale quota | 99,56 % Ministero dell'economia e delle finanze |
@@ -44,13 +45,13 @@ Regole applicate sempre dal software:
 **PEC:** {pec_destinatario}
 **Oggetto:** Istanza di accesso civico generalizzato (art. 5 c. 2 d.lgs. 33/2013) — {riferimento} — rif. {codice_pratica}
 
-Il/la sottoscritto/a {richiedente}, {qualita}, chiede ai sensi dell'art. 5 c. 2 del d.lgs. 33/2013 l'accesso ai seguenti documenti, già detenuti da codesta amministrazione e relativi a {riferimento}, periodo {periodo}:
+Il/la sottoscritto/a {richiedente}, {qualita}, **domicilio digitale per ogni comunicazione relativa alla presente istanza: {pec_ricezione}**, chiede ai sensi dell'art. 5 c. 2 del d.lgs. 33/2013 l'accesso ai seguenti documenti, già detenuti da codesta amministrazione e relativi a {riferimento}, periodo {periodo}:
 
 {documenti_richiesti}
 
 **Non si chiedono:** {documenti_esclusi}. Non si chiedono dati personali: dove presenti, si accetta l'oscuramento.
 
-**Modalità.** Copia in formato elettronico via PEC a questo indirizzo, nel formato in cui i documenti sono già detenuti. Se un documento è già pubblicato, è sufficiente indicarne il link. La richiesta non comporta elaborazione di dati né creazione di documenti nuovi.
+**Modalità.** Copia in formato elettronico via PEC al domicilio digitale sopra indicato, nel formato in cui i documenti sono già detenuti. Se un documento è già pubblicato, è sufficiente indicarne il link. La richiesta non comporta elaborazione di dati né creazione di documenti nuovi.
 
 **Accesso parziale.** Se per uno o più documenti ricorrono i limiti dell'art. 5-bis, si chiede l'accesso parziale (art. 5-bis c. 4) con oscuramento delle sole parti escluse e, in subordine, quanto indicato qui: {ripiego}. Si chiede che l'eventuale diniego indichi, per ciascun documento, il limite applicato e la motivazione.
 
@@ -105,6 +106,7 @@ Nel software il blocco di categoria è un oggetto riusabile e versionato (spec 1
 
 | versione | data | cambiamento |
 |---|---|---|
+| 0.4 | 2026-12-02 | parametro `{pec_ricezione}`: «Domicilio digitale per ogni comunicazione relativa alla presente istanza: {pec_ricezione}», casella di ricezione separata dalla casella di invio (decisione di Fabio D-27; modelli `richiesta_generalizzato` v5 e `richiesta_semplice` v2; il messaggio PEC ha `Reply-To` uguale a quella casella); «Modalità» rimanda al domicilio indicato. Domanda per la revisione: validità e opponibilità di un domicilio diverso dalla PEC mittente ([analisi legale](analisi.md) § 7, domanda 8) |
 | 0.3 | 2026-12-02 | blocco facoltativo «Ambito di applicazione» per le società che hanno emesso obbligazioni quotate: categoria dell'art. 2-bis, controllo, titoli (ISIN, emissione, mercato, scadenza, rimborso, fonte), URL dell'analisi, conclusione, richiesta di motivare l'eventuale esclusione titolo per titolo; inserito in automatico dal modello `richiesta_generalizzato` v4 (spec 18). Da sottoporre alla revisione legale |
 | 0.2 | 2026-12-02 | modello generico e parametrico: blocchi di categoria definiti dalla campagna, clausola di ripiego per i motivi ostativi, accesso parziale; revisione legale separata |
 | 0.1 | 2026-12-01 | prima bozza basata sul modulo tipo degli enti |

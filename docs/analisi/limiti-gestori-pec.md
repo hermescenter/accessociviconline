@@ -1,11 +1,11 @@
 ---
 title: Limiti di invio dei gestori PEC
-description: "Quanti messaggi al giorno, all'ora e al minuto si possono davvero inviare da una casella PEC italiana: gestori accreditati AgID, offerte ordinarie e «massive», clausole contro l'uso automatizzato, da dove veniva il default di 100 al giorno e quale casella usare per la prima campagna."
+description: "Quanti messaggi al giorno, all'ora e al minuto si possono davvero inviare da una casella PEC italiana: gestori accreditati AgID, offerte ordinarie e «massive», clausole contro l'uso automatizzato, da dove veniva il default di 100 al giorno, la decisione di usare più caselle economiche con limiti misurati e le copie dei documenti dei gestori con sha256."
 ---
 
 # Limiti di invio dei gestori PEC
 
-**Versione 0.1 (2/12/2026).** Analisi per l'issue [#6](https://github.com/hermescenter/accessociviconline/issues/6). Fonti consultate il 2/12/2026, solo pagine pubbliche: nessun contatto con gestori o enti. Livelli: **[V]** letto su fonte primaria del gestore (pagina prodotto, manuale operativo, condizioni di contratto) con URL; **[R] riferita** (rivenditore, forum, snippet di ricerca); **[da verificare]** non trovato su fonte primaria. Ciò che segue come raccomandazione è una **proposta per Fabio**.
+**Versione 0.2 (2/12/2026).** Analisi per l'issue [#6](https://github.com/hermescenter/accessociviconline/issues/6). Fonti consultate il 2/12/2026, solo pagine pubbliche: nessun contatto con gestori o enti. Livelli: **[V]** letto su fonte primaria del gestore (pagina prodotto, manuale operativo, condizioni di contratto) con URL; **[R] riferita** (rivenditore, forum, snippet di ricerca); **[da verificare]** non trovato su fonte primaria. La raccomandazione del § 4 era una **proposta per Fabio**: è **sostituita dalla sua decisione del 2/12/2026** (§ 4bis).
 
 ## In breve
 
@@ -13,7 +13,7 @@ description: "Quanti messaggi al giorno, all'ora e al minuto si possono davvero 
 - **Solo due gestori pubblicano un tetto giornaliero per le caselle ordinarie:** Poste/Postel (200, 500 o 1.000 invii al giorno secondo il piano) e, come esempio di «invio massivo», Register (500 al giorno). Aruba e Legalmail ordinarie non hanno un tetto giornaliero pubblicato.
 - **Il vincolo che conta non è il numero ma l'uso da programma.** Le condizioni di Poste/Postel vietano l'uso «di software automatici»; quelle di Legalmail ordinaria limitano a **6 messaggi al minuto** con divieto di «programmi software automatizzati»; Aruba ammette applicazioni software solo dopo **approvazione del gestore** e con OAuth 2.0. Accesso Civico Online invia da programma (SMTP, 02 PEC-R17): una casella ordinaria usata per una campagna rischia la sospensione per contratto, qualunque sia il ritmo.
 - **Esistono caselle fatte per gli invii automatizzati** con limiti contrattuali pubblici: **Legalmail Massiva/Maxi** di InfoCert, da 60 messaggi al minuto e 10.000 al giorno (Essential, 450 € + IVA l'anno), ricevute escluse dal conteggio. TI Trust Technologies ha una «casella applicativa» a tagli giornalieri non pubblicati.
-- **Proposta per la prima campagna:** **una** casella Legalmail Massiva/Maxi Essential, intestata al richiedente (Associazione Hermes), configurata con margine a 30 al minuto, 1.000 all'ora, 5.000 al giorno. Più caselle ordinarie non servono e Aruba vieta espressamente di aggirare i limiti con più account.
+- **Decisione di Fabio (2/12/2026, D-27), al posto della proposta della 0.1:** niente Legalmail Massiva (450 € + IVA l'anno, **troppo costosa**); **più caselle PEC economiche**, anche di gestori diversi, con i limiti di ciascuna **misurati** dalla taratura prudente (da 2 / 20 / 50, +25 % dopo ogni giorno provato, ritorno all'ultimo valore sicuro al primo segnale) e invii distribuiti nelle **24 ore**; una casella di **ricezione** separata da quelle di invio. I rischi contrattuali sotto (uso automatizzato vietato su alcune caselle, policy Aruba contro più account, sospensione che blocca anche la ricezione) sono registrati come informazione nella decisione (§ 4bis, § 5).
 - **Nuovi default di Accesso Civico Online per una casella di gestore sconosciuto:** 5 al minuto, 60 all'ora, **150 al giorno** (sotto i 6 al minuto di Legalmail e i 200 al giorno di Poste Base, i limiti pubblicati più stretti), al posto di 5 / 60 / 100. Preset per gestore facoltativi come **dati** in `config/preset-pec.yaml`, mai logica nel codice (02 PEC-R05c).
 
 ## 1. Chi è gestore (elenco AgID)
@@ -73,21 +73,37 @@ Prezzi annui come pubblicati (IVA indicata). «—» = non pubblicato.
 
 ## 3. Copie dei documenti (sha256)
 
+Le copie lette il 2/12/2026 sono archiviate in [`prove-gestori-pec/`](https://github.com/hermescenter/accessociviconline/tree/main/docs/analisi/prove-gestori-pec), con l'elenco delle impronte in `SHA256SUMS` (`sha256sum -c SHA256SUMS` le verifica). Diciassette vengono dalla lettura della 0.1; sei (Poste e Postel, TI Trust Technologies, Intesi, condizioni Namirial) sono state riscaricate il 2/12/2026 dagli URL della tabella del § 2, perché della 0.1 restava solo il testo estratto. Le pagine web dei prodotti (prezzi) non sono archiviate: si rileggono dagli URL.
+
 | documento | sha256 |
 |---|---|
-| Allegato tecnico Legalmail v7 (11/5/2026) | `eaf6b8e008f00f1dd327dd83789199d65200e35630478746c2a39a78ba66c812` |
-| Manuale operativo InfoCert ICERT-PEC-MO 2.24 | `893b3502e2cb1166720a0ada780ffcf56bea0083a1e13983da9df68d2ebd4bdb` |
-| Manuale operativo Aruba PEC 3.9 | `5995a8bd42abb9dcbf7264ddfb434e8c4bb86757331e55604eb6fa5d100c9380` |
-| Policy d'uso Aruba 2.2 | `d3592ae79fa37b39431f78a0e617c7375f7501b0986e0a8707323b66d4ac7899` |
-| Manuale operativo Register 6.3 | `b49f21f61e7a68273297c09fe3720f2f19ea9b6aa1d8af6bc876f439cb616779` |
-| Ordine di servizio PEC Agile Register | `1b81b9249675e2542588af03cdc08d330e479f7ee0df13793e2b8c0008ac3a01` |
-| Manuale operativo Postecert 3.4 | `59105f137a2bc80bc8959c24d225c7ea130edd6fbaabebef82fc95870488a48b` |
-| DM 2/11/2005 | `bd61c1e22c4836fb921737fec87228fed0764809db11bf920f71baf7d3e00154` |
-| Consip PELPEC1, risposte ai chiarimenti | `fff02613c55a21a17fa0d9b163e2325040dbe3cb975c3e3a3378bbad939e5026` |
+| [AgID, statistiche sull'utilizzo della PEC 2025](prove-gestori-pec/agid-statistiche-pec-2025.pdf) | `766fac3fa935fa13aed4a231863e45bf32408c209cdb89f68394783d04ad932f` |
+| [Aruba PEC, condizioni di fornitura dei servizi PEC e trust services](prove-gestori-pec/aruba-condizioni-fornitura-pec.pdf) | `e5959e32b94ffaa0f5862918578eb7847c5a3a051e0dd45d3c13906d09e3f86c` |
+| [Aruba PEC, manuale operativo 3.9](prove-gestori-pec/aruba-pec-manuale-operativo-3.9.pdf) | `5995a8bd42abb9dcbf7264ddfb434e8c4bb86757331e55604eb6fa5d100c9380` |
+| [Aruba, policy d'uso 2.2 (§ 5: più account per aggirare i limiti)](prove-gestori-pec/aruba-policy-utilizzo-2.2.pdf) | `d3592ae79fa37b39431f78a0e617c7375f7501b0986e0a8707323b66d4ac7899` |
+| [Consip PELPEC1, risposte ai chiarimenti](prove-gestori-pec/consip-pelpec1-risposte-chiarimenti.pdf) | `fff02613c55a21a17fa0d9b163e2325040dbe3cb975c3e3a3378bbad939e5026` |
+| [DM 2/11/2005](prove-gestori-pec/dm-2-novembre-2005.pdf) | `bd61c1e22c4836fb921737fec87228fed0764809db11bf920f71baf7d3e00154` |
+| [InfoCert, Allegato tecnico Legalmail v7 (11/5/2026)](prove-gestori-pec/infocert-legalmail-allegato-tecnico-v7.pdf) | `eaf6b8e008f00f1dd327dd83789199d65200e35630478746c2a39a78ba66c812` |
+| [InfoCert, condizioni generali Legalmail](prove-gestori-pec/infocert-legalmail-condizioni-generali.pdf) | `8dcd0286df30876610a9e7fb0df95db3d83163c75227ba47f354be2b72043913` |
+| [InfoCert, scheda Legalmail Massiva 2.1 (luglio 2026)](prove-gestori-pec/infocert-legalmail-massiva-scheda-2.1.pdf) | `66db194b414c7313f28e40743163f7c5a3b197519c78970f2c62cba8dbb06e31` |
+| [InfoCert, scheda PEC Legalmail 2.0 (aprile 2025)](prove-gestori-pec/infocert-legalmail-scheda-2.0.pdf) | `dfcc1f1e4f5c81b6880a18c0130806e1991f3ee86ce63ccc426fc56bcfe5e554` |
+| [InfoCert, manuale operativo ICERT-PEC-MO 2.24](prove-gestori-pec/infocert-pec-manuale-operativo-2.24.pdf) | `893b3502e2cb1166720a0ada780ffcf56bea0083a1e13983da9df68d2ebd4bdb` |
+| [Intesi Group, termini e condizioni PEC 1.3](prove-gestori-pec/intesi-pec-termini-condizioni-1.3.pdf) | `817c8807f2a9fb3f2e88b88bf4a7cf0588fad3b058b3ac6990d4909db0c87582` |
+| [Namirial, condizioni generali PEC](prove-gestori-pec/namirial-pec-condizioni-generali.pdf) | `6d307a0699d7098dbded13f48e5253bab2db2113ef07ee8a1e1b56f058cf15d7` |
+| [Namirial, scheda PECMailer](prove-gestori-pec/namirial-pecmailer.pdf) | `eb5680fa350d2ac44689cdfaebf88b69f200df6b330895016c7129165eeed927` |
+| [Postel, condizioni generali Postecertifica per privati (art. 11.3 d)](prove-gestori-pec/poste-postecertifica-condizioni-privati.pdf) | `813f37751cfb30c1493f690480071b5fb99b3f4378c66dcf26a1d68020aaea17` |
+| [Postel, manuale operativo Postecertifica](prove-gestori-pec/poste-postecertifica-manuale-operativo-1.2.pdf) | `92592cb3adcd6ec08b64945bd20ce60e8241b6664160677feeeb2ef2c456bbae` |
+| [Poste, condizioni generali Postemail Certificata business (art. 4.1, 4.5)](prove-gestori-pec/poste-postemail-certificata-cgs-business.pdf) | `e6ae942a8f98ddaebc1042d360b5177e3141a719a42891a8a9303aa801cadb87` |
+| [Poste, manuale operativo Postecert 3.4](prove-gestori-pec/postecert-manuale-operativo-3.4.pdf) | `59105f137a2bc80bc8959c24d225c7ea130edd6fbaabebef82fc95870488a48b` |
+| [Register, condizioni generali di servizio (27/4/2026)](prove-gestori-pec/register-condizioni-generali-2026-04-27.pdf) | `9c907b227f9094a68398b273f232cd7ac971d56456c3df7437866b49ac86c804` |
+| [Register, ordine di servizio PEC Agile](prove-gestori-pec/register-ordine-servizio-pec-agile.pdf) | `1b81b9249675e2542588af03cdc08d330e479f7ee0df13793e2b8c0008ac3a01` |
+| [Register, manuale operativo PEC 6.3](prove-gestori-pec/register-pec-manuale-operativo-6.3.pdf) | `b49f21f61e7a68273297c09fe3720f2f19ea9b6aa1d8af6bc876f439cb616779` |
+| [Regole tecniche PEC (allegato al DM 2/11/2005)](prove-gestori-pec/regole-tecniche-pec-allegato-dm-2-novembre-2005.pdf) | `5f3a9772880e4b7cc07cd15d1d5763db8ed445d2a0c900fe2acc5df58ea8f6ae` |
+| [TI Trust Technologies, manuale operativo PEC](prove-gestori-pec/titrust-pec-manuale-operativo.pdf) | `4736a944bd4b0ee1067b3d286767c947d60d8644a27d9bc957552adbff329dc3` |
 
-Gli sha256 si rifanno scaricando gli URL della tabella sopra (`sha256sum`); se il gestore pubblica una versione nuova, l'impronta cambia e la riga va aggiornata.
+Se il gestore pubblica una versione nuova, l'impronta cambia: si aggiunge la nuova copia accanto alla vecchia e si aggiorna la riga.
 
-## 4. Raccomandazione per la prima campagna (proposta per Fabio)
+## 4. Raccomandazione per la prima campagna (proposta della 0.1, sostituita dalla decisione del § 4bis)
 
 **Il fabbisogno.** La programmazione dell'osservatorio (8.066 enti, 20.978 richieste in tutto, prima richiesta singola e poi una al mese per ente; [campagne ICT](https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/)) chiede al massimo circa 2.200 PEC al mese con una casella da 100 al giorno; per far partire **tutte le 8.066 prime richieste nel mese 1** servono circa 370 invii al giorno nei 22 giorni di invio, più seguiti (solleciti, riesami) e risposte. In un anno restano molto sotto le 200.000 della Legalmail Massiva Essential. Il limite vero è la **politica di invio** (rampa 50 → 200 → 500 al giorno per campagna, 1 richiesta ogni N giorni per ente), non la casella.
 
@@ -119,6 +135,22 @@ Gli sha256 si rifanno scaricando gli URL della tabella sopra (`sha256sum`); se i
 
 Con la casella consigliata a frenare è la rampa per campagna, non la casella: il giorno più carico ha 1.000 PEC (due campagne di richieste singole a 500), un terzo del tetto configurato e un decimo di quello contrattuale. La fine non dipende dalla casella: la decide la coda degli enti con molte richieste (una al mese). Una seconda casella Massiva servirebbe solo come riserva in caso di sospensione, e va decisa per costo.
 
+## 4bis. Decisione di Fabio (2/12/2026, D-27): più caselle economiche
+
+**Niente Legalmail Massiva**: troppo costosa. Si attivano **più caselle PEC economiche**, anche di gestori diversi, e se ne **misurano** i limiti effettivi, distribuendo gli invii nelle 24 ore. Come lo fa Accesso Civico Online:
+
+| cosa | come | dove |
+|---|---|---|
+| pool di caselle di invio per campagna | ogni nuova richiesta alla casella con la quota di capacità libera più alta; la pratica resta legata alla sua casella; seguiti dalla stessa casella o, se sospesa, da un'altra del pool; limite per ente invariato | spec 04 CAM-R03b |
+| taratura dei limiti per casella | da 2 al minuto, 20 all'ora, 50 al giorno; +25 % dopo ogni giorno provato (invii ≥ 80 % del limite) senza segnali; al primo segnale (limite del fornitore, errore SMTP, non accettazione, accettazione dopo più di 10 minuti) ritorno all'ultimo valore sicuro, con il testo SMTP registrato; mai sopra il massimo configurato (default 500 al giorno) né sopra i limiti pubblicati del preset | spec 02 PEC-R05d, `aco pec taratura` |
+| finestra di invio | 0-24 nei giorni utili, distribuzione uniforme con variazione casuale; una campagna può restringerla (es. 9-12) | spec 04 LIM-07, SCH-R02.5 |
+| pausa o sospensione di una casella | i nuovi invii vanno sulle altre caselle; avviso `campagna.casella_esclusa`; la campagna si sospende solo senza caselle di invio attive | spec 04 SCH-R43 |
+| casella di ricezione separata | domicilio digitale per le risposte nel testo della richiesta e `Reply-To`; si leggono sempre tutte le caselle | spec 02 PEC-R03f, PEC-R21b; 04 CAM-R03c |
+
+**Capacità a regime stimata dai limiti pubblicati** (da verificare con la taratura): Postecertifica Base 200 al giorno (preset `postecertifica-base`, tetto della taratura); per gestori senza tetto pubblicato vale il massimo configurato. Gli scenari con 2, 3 e 5 caselle di invio sono calcolati nella [programmazione dell'osservatorio](https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/).
+
+**Rischi, come informazione** (non cambiano la decisione): le clausole del § 2 restano. Poste/Postel e Legalmail ordinaria vietano per contratto l'invio da software; Aruba lo ammette solo con la sua approvazione e vieta di aggirare i limiti con più account (policy 2.2 § 5); una sospensione può bloccare anche la ricezione. La taratura misura il ritmo ma non rende lecito un uso che il contratto vieta: la scelta dei gestori resta di Fabio (`DECISIONI.md`, voce aperta «quali caselle economiche comprare»).
+
 ## 5. Rischi
 
 - **Clausole contrattuali.** Il rischio maggiore non è il numero ma il divieto di uso automatizzato nelle caselle ordinarie (Poste, Legalmail) e l'approvazione richiesta da Aruba. Una sospensione «senza preavviso» a campagna avviata blocca anche la ricezione delle risposte, con termini di legge che corrono.
@@ -136,4 +168,4 @@ Con la casella consigliata a frenare è la rampa per campagna, non la casella: i
 
 ---
 
-*Registro delle revisioni.* 0.1 (2/12/2026): prima versione: elenco AgID, 17 righe per gestore e piano con fonti, origine del default 100, proposta di una casella Legalmail Massiva/Maxi Essential (30 / 1.000 / 5.000) e nuovi default dell'istanza 5 / 60 / 150 (#6).
+*Registro delle revisioni.* 0.2 (2/12/2026): decisione di Fabio D-27 (§ 4bis) al posto della raccomandazione della 0.1: niente Legalmail Massiva, più caselle economiche con limiti misurati, invii nelle 24 ore, casella di ricezione separata; «In breve» aggiornato; § 3 con le copie dei documenti archiviate in `prove-gestori-pec/` (23 file, `SHA256SUMS`; sei riscaricate il 2/12/2026). 0.1 (2/12/2026): prima versione: elenco AgID, 17 righe per gestore e piano con fonti, origine del default 100, proposta di una casella Legalmail Massiva/Maxi Essential (30 / 1.000 / 5.000) e nuovi default dell'istanza 5 / 60 / 150 (#6).

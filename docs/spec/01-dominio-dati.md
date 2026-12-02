@@ -5,7 +5,7 @@ description: "Modello di dominio e schema SQLite completo di Accesso Civico Onli
 
 # 01. Modello di dominio e dati
 
-**Versione 0.8 (2/12/2026), bozza; schema attuato in M1-M4 (`src/aco/*/models.py` e migrazioni).** Questa sezione traduce in tabelle la [specifica funzionale](../specifica.md) (§ 3 oggetti, § 4 stati), la [politica di invio](../limiti-di-invio.md) e le decisioni in `DECISIONI.md`. Basta per implementare senza chiedere. Dove una regola dipende da una verifica legale o da una decisione aperta è scritto **[da verificare]** o **[decisione di Fabio]**.
+**Versione 0.9 (2/12/2026), bozza; schema attuato in M1-M4 (`src/aco/*/models.py` e migrazioni).** Questa sezione traduce in tabelle la [specifica funzionale](../specifica.md) (§ 3 oggetti, § 4 stati), la [politica di invio](../limiti-di-invio.md) e le decisioni in `DECISIONI.md`. Basta per implementare senza chiedere. Dove una regola dipende da una verifica legale o da una decisione aperta è scritto **[da verificare]** o **[decisione di Fabio]**.
 
 Decisioni fisse che questa sezione rispetta:
 
@@ -232,7 +232,9 @@ CREATE TABLE casella_pec (
   ultimo_imap_uidvalidity INTEGER,
   ultima_lettura_imap_il TEXT,      -- ultima lettura IMAP riuscita: misura le 24 h di PEC-R08
   pause_consecutive INTEGER NOT NULL DEFAULT 0,   -- pause per limite del fornitore senza invii riusciti (02 PEC-R18c-e)
-  verificata_il  TEXT
+  verificata_il  TEXT,
+  ruolo          TEXT NOT NULL DEFAULT 'invio_ricezione' CHECK (ruolo IN ('invio','ricezione','invio_ricezione')),  -- 02 PEC-R03f (D-27)
+  taratura       TEXT               -- JSON: stato della taratura prudente dei limiti (02 PEC-R05d), NULL = mai tarata
 );
 ```
 
@@ -361,7 +363,8 @@ CREATE TABLE campagna (
   stato         TEXT NOT NULL DEFAULT 'bozza' CHECK (stato IN ('bozza','prova_a_secco','approvata','in_invio','sospesa','completata','archiviata')),
   creata_da     INTEGER NOT NULL REFERENCES utente(id),
   richiedente_id INTEGER NOT NULL REFERENCES richiedente(id),
-  casella_id    INTEGER NOT NULL REFERENCES casella_pec(id),
+  casella_id    INTEGER NOT NULL REFERENCES casella_pec(id),   -- casella di invio principale (04 CAM-R03b)
+  casella_ricezione_id INTEGER REFERENCES casella_pec(id),      -- domicilio per le risposte (04 CAM-R03c), NULL = casella di invio
   template_versione_id INTEGER NOT NULL REFERENCES template_versione(id),
   categoria_versione_id INTEGER REFERENCES categoria_richiesta_versione(id),  -- facoltativa (17 CAT-R10)
   limiti        TEXT NOT NULL CHECK (json_valid(limiti)),   -- limiti effettivi, vedi CAMP-R01
@@ -370,6 +373,15 @@ CREATE TABLE campagna (
   creata_il     TEXT NOT NULL,
   approvata_il  TEXT,
   motivo_sospensione TEXT
+);
+
+-- pool di caselle di invio della campagna oltre alla principale (04 CAM-R03b, D-27)
+CREATE TABLE campagna_casella (
+  id          INTEGER PRIMARY KEY,
+  campagna_id INTEGER NOT NULL REFERENCES campagna(id),
+  casella_id  INTEGER NOT NULL REFERENCES casella_pec(id),
+  aggiunta_il TEXT NOT NULL,
+  UNIQUE (campagna_id, casella_id)
 );
 
 -- una riga del CSV/JSON caricato = un ente con le sue variabili
@@ -421,7 +433,7 @@ CREATE TABLE pratica (
   campagna_id   INTEGER REFERENCES campagna(id), -- NULL = pratica singola
   ente_id       INTEGER NOT NULL REFERENCES ente(id),
   richiedente_id INTEGER NOT NULL REFERENCES richiedente(id),
-  casella_id    INTEGER NOT NULL REFERENCES casella_pec(id),
+  casella_id    INTEGER NOT NULL REFERENCES casella_pec(id), -- casella da cui è partita la richiesta: risposte, solleciti e riesami (04 CAM-R03b)
   template_versione_id INTEGER NOT NULL REFERENCES template_versione(id),
   tipo_accesso  TEXT NOT NULL CHECK (tipo_accesso IN ('generalizzato','semplice')),
   oggetto       TEXT NOT NULL,                   -- testo breve, pubblico se la campagna è pubblica
@@ -847,7 +859,7 @@ BEGIN SELECT RAISE(ABORT, 'SLOT_IMMUTABILE'); END;
 
 **LIM-R04.** Solleciti, riesami, riformulazioni, istanze al potere sostitutivo e segnalazioni **non** prendono slot (seguito della stessa pratica).
 
-**LIM-R05.** Gli altri limiti della politica di invio (rampa 50→200→500, fascia 9-12 lun-ven, niente prefestivi e 5-25 agosto, limiti della casella mittente, e il limite per dominio PEC se acceso: `invii_giorno_dominio`, 0 = nessun limite di default, decisione di Fabio del 2/12/2026, 04 LIM-R07) si controllano nello scheduler con query di conteggio sulla tabella `messaggio_pec` dentro la stessa transazione `BEGIN IMMEDIATE`; essendoci un solo scrittore alla volta, il conteggio è affidabile. Query di riferimento per il dominio (solo con il limite acceso):
+**LIM-R05.** Gli altri limiti della politica di invio (rampa 50→200→500, finestra oraria lun-ven 0-24 o quella della campagna, niente prefestivi e 5-25 agosto, limiti della casella mittente, e il limite per dominio PEC se acceso: `invii_giorno_dominio`, 0 = nessun limite di default, decisione di Fabio del 2/12/2026, 04 LIM-R07) si controllano nello scheduler con query di conteggio sulla tabella `messaggio_pec` dentro la stessa transazione `BEGIN IMMEDIATE`; essendoci un solo scrittore alla volta, il conteggio è affidabile. Query di riferimento per il dominio (solo con il limite acceso):
 
 ```sql
 SELECT count(*) FROM messaggio_pec m JOIN pratica p ON p.id = m.pratica_id JOIN ente e ON e.id = p.ente_id
@@ -1065,6 +1077,7 @@ CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE 
 
 ### Registro delle revisioni
 
+- **0.9 (2/12/2026, D-27).** Più caselle economiche (decisione di Fabio del 2/12/2026): `casella_pec.ruolo` (`invio`, `ricezione`, `invio_ricezione`, 02 PEC-R03f) e `casella_pec.taratura` (JSON, 02 PEC-R05d); `campagna.casella_ricezione_id` (04 CAM-R03c); nuova tabella `campagna_casella` per il pool di invio (04 CAM-R03b); LIM-R05 con la finestra 0-24 di default. Migrazione `aco_pratiche 0010` (`ruolo` con ALTER TABLE ADD COLUMN, senza ricreare `casella_pec`).
 - **0.8 (2/12/2026, #6).** `casella_pec`: default dei limiti 5 / 60 / **150** (era `max_per_giorno` 100, senza fonte), dai limiti pubblicati dei gestori PEC ([analisi](../analisi/limiti-gestori-pec.md), 02 PEC-R05b); i default sono lato applicazione (migrazione `0009` di solo stato, nessuna ricostruzione della tabella).
 - **0.7 (2/12/2026).** `invii_giorno_dominio` = 0 (nessun limite) di default, decisione di Fabio del 2/12/2026; LIM-R05 e CA-14 aggiornati.
 - **0.6 (2/12/2026, superata dalla 0.7).** `invii_giorno_dominio` torna a 3 di default (scenario prudente; toglierlo è una proposta in attesa di Fabio, non una decisione); spegnimento d'istanza con 0; CAMP-R01, LIM-R05, CA-14 ed esempio dei limiti aggiornati.

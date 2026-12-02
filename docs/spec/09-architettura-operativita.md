@@ -5,7 +5,7 @@ description: "Processi (web, worker, scheduler, IMAP, bot), struttura del reposi
 
 # 09 — Architettura e operatività
 
-**Versione 0.8 (2/12/2026), bozza per revisione; CLI e processo unico attuati (M1-M6).** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
+**Versione 0.9 (2/12/2026), bozza per revisione; CLI e processo unico attuati (M1-M6).** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
 
 Decisioni fisse (`DECISIONI.md`, 1/12/2026): Python; SQLite autocontenuto, niente server di database; AGPL-3.0; solo PEC; al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (`giorni_fra_richieste_per_ente`, predefinito 7, D-01); LLM configurabili; segnalazioni ANAC mai automatiche; riuso massimo, poco codice nostro.
 
@@ -45,7 +45,8 @@ Si richiede **Django ≥ 5.1** [da verificare sulle note di rilascio], che avreb
 
 | job | frequenza | sezione |
 |---|---|---|
-| giro dello scheduler di invio | ogni 5 minuti, solo lun-ven 9-12 | 04 SCH-R01 |
+| giro dello scheduler di invio | ogni 5 minuti, nei giorni utili (lun-ven) e nella finestra della campagna (0-24 di default, D-27) | 04 SCH-R01, SCH-R02.5 |
+| taratura dei limiti delle caselle (`pec_taratura`) | ogni giorno alle 0:07 | 02 PEC-R05d |
 | scadenze, solleciti, timeout ricevute 24 h | ogni 15 minuti | 03, 02 |
 | controllo anomalie e sospensioni | ogni 15 minuti + fine giornata | 04 SCH-R40 |
 | ricalcolo `statistica_campagna` | ogni 10 minuti (solo campagne con eventi nuovi) | 10 § 8 |
@@ -169,7 +170,7 @@ cartella_dati = "/var/lib/aco"          # dati.db, coda.db, archivio/
 giorni_fra_richieste_per_ente = 7      # al massimo 1 richiesta ogni N giorni per ente: serve a non dare noia all'ente (01 LIM-R02, D-01)
 invii_giorno_dominio = 0               # limite per dominio PEC destinatario: 0 = nessun limite (default, decisione di Fabio del 2/12/2026; 04 LIM-05, LIM-R07)
 invii_giorno_campagna = [50, 200, 500]   # rampa per settimana (04 SCH-R20); 500 è il tetto
-finestra_invio = "lun-ven 09:00-12:00"
+finestra_invio = "lun-ven 00-24"         # 04 LIM-07: 0-24 di default (D-27, 2/12/2026); una campagna può restringerla (finestra_oraria)
 
 # le caselle PEC non si configurano qui: stanno in dati.db (02 § 4.1), con password,
 # host/porta/TLS di SMTP e IMAP e limiti max_per_minuto / max_per_ora / max_per_giorno
@@ -412,6 +413,7 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 
 ### Registro delle revisioni (0.3)
 
+- **0.9 (2/12/2026).** D-27: finestra di invio 0-24 di default nell'esempio di configurazione; job giornaliero `pec_taratura` (02 PEC-R05d) nella tabella dei job.
 - **0.8 (2/12/2026).** CFG-R03: `invii_giorno_dominio` = 0 di default (nessun limite), decisione di Fabio del 2/12/2026.
 - **0.7 (2/12/2026, superata dalla 0.8).** CFG-R03: `invii_giorno_dominio` = 3 di default (scenario prudente; 0 lo spegne); la 0.6 l'aveva commentato come decisione di Fabio, che invece è ancora aperta.
 - **0.6 (2/12/2026, corretta dalla 0.7).** CFG-R03: `invii_giorno_dominio` commentato, disattivo di default (04 LIM-R07, decisione di Fabio).

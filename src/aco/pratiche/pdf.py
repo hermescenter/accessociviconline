@@ -28,8 +28,10 @@ VERSIONI = {  # tipo di template -> versione corrente del file in modelli/ (TPL-
     # v4: v3 + blocco facoltativo «Ambito di applicazione» quando l'ente ha un record di ambito soggettivo con titoli
     # (18 AMB-R10); v3: v2 + elenco dei contratti (CIG) per i quali si chiedono gli stessi tipi di documento (17 CAT-R23, 04
     # CAM-R04b); v2: modello di richiesta 0.2 (CAT-R20); v1 e v2 restano per le pratiche già create
-    "richiesta_generalizzato": 4,
-    "richiesta_semplice": 1, "sollecito": 1, "riesame": 1,
+    # v5 (D-27, 2/12/2026): frase esplicita «Domicilio digitale per ogni comunicazione relativa alla presente istanza:
+    # {pec_ricezione}», la casella di ricezione separata da quella di invio (04 CAM-R03c); v4 resta per le pratiche già create
+    "richiesta_generalizzato": 5,
+    "richiesta_semplice": 2, "sollecito": 1, "riesame": 1,
     "istanza_potere_sostitutivo": 1,
 }
 DOCUMENTI_IDENTITA = ("carta_identita", "passaporto", "patente")
@@ -74,6 +76,8 @@ SCHEMA_VARIABILI = {
         "ambito_titoli": "lista di {isin, data_emissione, mercato, scadenza, data_rimborso, fonte}",
         "ambito_analisi_url": "URL", "ambito_conclusione": "testo; senza titoli o conclusione il blocco non compare"},
 }
+# v5 (D-27): le variabili della v4; il domicilio per le risposte {pec_ricezione} viene dalla casella di ricezione
+SCHEMA_VARIABILI[5] = {**SCHEMA_VARIABILI[4], "pec_ricezione": "dalla casella di ricezione (04 CAM-R03c), non dalla riga"}
 
 
 def template_versione(tipo: str, versione: int | None = None) -> TemplateVersione:
@@ -85,8 +89,8 @@ def template_versione(tipo: str, versione: int | None = None) -> TemplateVersion
     tv = TemplateVersione.objects.filter(template=t, versione=n).first()
     if tv is None:
         blob = archivio.salva(corpo, tipo_mime="text/plain", nome_origine=f"{tipo}-v{n}.j2")
-        tv = TemplateVersione.objects.create(template=t, versione=n, corpo_blob=blob,
-                                             schema_variabili=SCHEMA_VARIABILI.get(n, SCHEMA_VARIABILI[1]),
+        schema = SCHEMA_VARIABILI.get(n if tipo == "richiesta_generalizzato" else 1, SCHEMA_VARIABILI[1])
+        tv = TemplateVersione.objects.create(template=t, versione=n, corpo_blob=blob, schema_variabili=schema,
                                              approvato_il=datetime.now(timezone.utc))
     elif tv.corpo_blob_id != hashlib.sha256(corpo).hexdigest():
         raise RuntimeError(f"il modello {tipo}-v{n} è cambiato senza nuova versione (TPL-R01)")
@@ -148,8 +152,22 @@ def contesto(pratica, v: Via, **extra) -> dict:
         var.update(ambito.variabili_richiesta(ambito.per_ente(getattr(pratica.ente, "codice_fiscale", None)))
                    or {"ambito_titoli": [], "ambito_conclusione": None})
     var["ripiego_voci"] = categorie.ripiego_per_testo(categorie.ripiego_di(var))
+    ricezione = casella_ricezione_di(pratica)
+    # «casella» nei modelli è il domicilio digitale per le risposte (04 CAM-R03c): la casella di ricezione se c'è
     return {"codice": pratica.codice, "ente": pratica.ente, "pec": extra.pop("pec", pratica.pec_destinatario),
-            "casella": pratica.casella, "r": r, "v": var, "g0": None, "s1": None, "motivo": None, **extra}
+            "casella": ricezione, "pec_ricezione": ricezione.indirizzo, "r": r, "v": var, "g0": None, "s1": None,
+            "motivo": None, **extra}
+
+
+def casella_ricezione_di(pratica):
+    """Casella di ricezione della pratica, anche per le pratiche finte della prova a secco (``campagna`` facoltativa)."""
+    from aco.pec import pool
+
+    c = getattr(pratica, "campagna", None)
+    if c is not None and c.casella_ricezione_id:
+        return c.casella_ricezione
+    richiedente_id = getattr(pratica, "richiedente_id", None) or pratica.casella.richiedente_id
+    return pool.casella_ricezione_istanza(richiedente_id) or pratica.casella
 
 
 def rendi(tipo: str, ctx: dict, versione: int | None = None) -> str:

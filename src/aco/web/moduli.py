@@ -56,6 +56,28 @@ class Casella(forms.ModelForm):
     password = forms.CharField(label="Password", required=False, widget=forms.PasswordInput(render_value=False),
                                help_text="lascia vuoto per non cambiarla")
 
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        from aco.pec import taratura
+
+        scelte = [("", "non indicato")]
+        try:
+            import yaml
+
+            dati = yaml.safe_load(taratura.PRESET.read_text(encoding="utf-8")) or {}
+            scelte += [(p["id"], f"{p['gestore']}: {p['piano']}") for p in dati.get("preset", [])]
+        except (OSError, ValueError, KeyError, ImportError):
+            pass
+        self.fields["preset"] = forms.ChoiceField(label=self.fields["preset"].label, choices=scelte, required=False)
+        self.fields["ruolo"].required = False  # vuoto = resta quello salvato, o «invio e ricezione» (PEC-R03f)
+
+    def clean_ruolo(self):
+        return self.cleaned_data.get("ruolo") or (self.instance.ruolo if self.instance and self.instance.pk
+                                                   else "invio_ricezione")
+
+    def clean_preset(self):
+        return self.cleaned_data.get("preset") or None
+
     def clean_password(self):
         pw = self.cleaned_data.get("password")
         if not pw and not (self.instance and self.instance.pk):
@@ -65,13 +87,17 @@ class Casella(forms.ModelForm):
     class Meta:
         model = CasellaPec
         fields = ["indirizzo", "utente", "password", "smtp_host", "smtp_porta", "smtp_tls", "imap_host",
-                  "imap_porta", "imap_tls", "max_per_giorno", "e_domicilio_digitale"]
+                  "imap_porta", "imap_tls", "max_per_giorno", "ruolo", "preset", "e_domicilio_digitale"]
         labels = {"indirizzo": "Indirizzo PEC", "utente": "Nome utente (di solito l'indirizzo)",
                   "smtp_host": "Server SMTP (invio)", "smtp_porta": "Porta SMTP", "smtp_tls": "Sicurezza SMTP",
                   "imap_host": "Server IMAP (ricezione)", "imap_porta": "Porta IMAP", "imap_tls": "Sicurezza IMAP",
                   "max_per_giorno": "Invii al giorno al massimo",
+                  "ruolo": "Ruolo (invio, ricezione o entrambi)",
+                  "preset": "Gestore e piano (facoltativo: tetto della taratura dei limiti)",
                   "e_domicilio_digitale": "È il mio domicilio digitale iscritto in INAD o INI-PEC"}
         widgets = {"smtp_tls": forms.Select(choices=[(x, x) for x in CasellaPec.TLS]),
+                   "ruolo": forms.Select(choices=[("invio_ricezione", "invio e ricezione"), ("invio", "solo invio"),
+                                                  ("ricezione", "solo ricezione (domicilio per le risposte)")]),
                    "imap_tls": forms.Select(choices=[(x, x) for x in CasellaPec.TLS]),
                    "indirizzo": forms.EmailInput, "utente": forms.TextInput,
                    "smtp_host": forms.TextInput, "imap_host": forms.TextInput}
@@ -130,7 +156,16 @@ class Campagna(forms.Form):
     tipo = forms.ChoiceField(label="Tipo di accesso", choices=[("generalizzato", "generalizzato"),
                                                               ("semplice", "semplice")])
     pubblica = forms.BooleanField(label="Campagna pubblica (pagina e registro visibili a tutti)", required=False)
-    casella = forms.ModelChoiceField(label="Casella PEC", queryset=CasellaPec.objects.none())
+    casella = forms.ModelChoiceField(label="Casella PEC di invio principale", queryset=CasellaPec.objects.none())
+    caselle_invio = forms.ModelMultipleChoiceField(
+        label="Altre caselle di invio (pool, facoltative)", queryset=CasellaPec.objects.none(), required=False,
+        help_text="le nuove richieste vanno alla casella con più capacità residua (04 CAM-R03b)")
+    casella_ricezione = forms.ModelChoiceField(
+        label="Casella di ricezione (domicilio per le risposte, facoltativa)", queryset=CasellaPec.objects.none(),
+        required=False, help_text="vuota = la casella da cui parte la richiesta (04 CAM-R03c)")
+    finestra_inizio = forms.IntegerField(label="Ora di inizio degli invii (facoltativa)", required=False,
+                                         min_value=0, max_value=23, help_text="vuota = tutto il giorno (0-24)")
+    finestra_fine = forms.IntegerField(label="Ora di fine degli invii", required=False, min_value=1, max_value=24)
     giorni_fra_richieste_per_ente = forms.IntegerField(label="Giorni fra richieste allo stesso ente",
                                                        required=False, min_value=7)
     invii_giorno_campagna = forms.IntegerField(label="Invii al giorno al massimo", required=False, min_value=1)
@@ -144,7 +179,9 @@ class Campagna(forms.Form):
 
         super().__init__(*a, **k)
         if caselle is not None:
-            self.fields["casella"].queryset = caselle
+            self.fields["casella"].queryset = caselle.exclude(ruolo="ricezione")
+            self.fields["caselle_invio"].queryset = caselle.exclude(ruolo="ricezione")
+            self.fields["casella_ricezione"].queryset = caselle.exclude(ruolo="invio")
         self.fields["categoria_richiesta"].choices = [("", "nessuna")] + [
             (c["codice"], f"{c['nome']} (v{c['versione']})") for c in categorie.elenco()]
 

@@ -1,0 +1,26 @@
+{% import "_intestazione.j2" as i %}{# D-27 (2/12/2026): domicilio digitale per le risposte separato dalla casella di invio (04 CAM-R03c) #}
+{% macro generalita_ricezione(r, pec_ricezione) -%}
+Il/la sottoscritto/a **{{ r.nome_completo }}**{% if r.luogo_nascita %}, nato/a a {{ r.luogo_nascita }}{% endif %}{% if r.data_nascita %} il {{ r.data_nascita }}{% endif %}, codice fiscale {{ r.codice_fiscale }}{% if r.residenza %}, residente in {{ r.residenza }}{% endif %},
+{%- if r.ente_rappresentato %} in qualità di {{ r.rapporto }} di **{{ r.ente_rappresentato.denominazione }}**, C.F./P.IVA {{ r.ente_rappresentato.codice_fiscale }}{% if r.ente_rappresentato.sede %}, con sede in {{ r.ente_rappresentato.sede }}{% endif %},{% endif %}
+**Domicilio digitale per ogni comunicazione relativa alla presente istanza: {{ pec_ricezione }}**,
+{%- endmacro %}{{ i.destinatario(ente, v.ufficio or "Responsabile della prevenzione della corruzione e della trasparenza", pec) }}
+
+**Oggetto: richiesta di accesso civico semplice ai sensi dell'art. 5, comma 1, del d.lgs. 33/2013 — pratica {{ codice }}**
+
+{{ generalita_ricezione(r, pec_ricezione) }}
+
+considerata l'omessa pubblicazione, nella sezione «Amministrazione trasparente», dei documenti / informazioni / dati di seguito indicati, oggetto di pubblicazione obbligatoria,
+
+## CHIEDE
+
+la pubblicazione di:
+
+{% for d in v.documenti %}{{ loop.index }}. {{ d }}{% if v.norma %} ({{ v.norma }}){% endif %}
+{% endfor %}
+e la comunicazione dell'avvenuta pubblicazione, con il relativo collegamento, all'indirizzo PEC sopra indicato.
+
+Si ricorda che il procedimento deve concludersi entro 30 giorni (art. 5, comma 6) e che, in caso di ritardo o mancata risposta, è possibile ricorrere al titolare del potere sostitutivo (art. 2, comma 9-bis, l. 241/1990).
+
+Il/la sottoscritto/a dichiara di essere informato/a che i dati personali saranno trattati ai soli fini del procedimento.
+
+Allegati: {{ allegati_testo }}.

@@ -16,7 +16,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 
 from aco.core import archivio, eventi
-from aco.pec import trasporto
+from aco.pec import pool, taratura, trasporto
 from aco.pec.caselle import cambia_stato
 from aco.pec.finestra import ROMA, giorno_roma, in_finestra, prossima_apertura
 from aco.pratiche import transizioni as tr
@@ -54,7 +54,10 @@ def prepara(pratica, tipo: str, testo: str, *, allegati=(), destinatario: str | 
     if tipo == "segnalazione_anac" and not manuale:
         raise InvioRifiutato("segnalazione_non_manuale")  # PEC-R15b: solo dal comando manuale
     ora = _ora(ora)
-    casella = pratica.casella
+    # CAM-R03b: la richiesta parte dalla casella della pratica; i seguiti preferibilmente dalla stessa, altrimenti da
+    # un'altra casella di invio del pool. Il domicilio per le risposte è sempre la casella di ricezione (CAM-R03c).
+    casella = pratica.casella if tipo == "richiesta" else pool.casella_seguito(pratica, ora)
+    ricezione = pool.casella_ricezione(pratica)
     destinatario = (destinatario or pratica.pec_destinatario).strip()
     oggetto = oggetto or pratica.oggetto
     if f"[{pratica.codice}]" not in oggetto:
@@ -62,7 +65,7 @@ def prepara(pratica, tipo: str, testo: str, *, allegati=(), destinatario: str | 
     msg = EmailMessage(policy=policy.default)
     msg["From"] = casella.indirizzo
     msg["To"] = destinatario
-    msg["Reply-To"] = casella.indirizzo
+    msg["Reply-To"] = ricezione.indirizzo
     msg["Subject"] = oggetto
     msg["Date"] = format_datetime(ora)
     # corto (niente folding a 78 colonne) e unico: codice pratica + 64 bit casuali (PEC-R11)
@@ -83,6 +86,14 @@ def prepara(pratica, tipo: str, testo: str, *, allegati=(), destinatario: str | 
 
 
 # ---------------------------------------------------------------- limiti (PEC-R05)
+
+def finestra_di(m):
+    """Finestra oraria del messaggio: quella della campagna (limite ``finestra_oraria``) o quella dell'istanza."""
+    p = m.pratica
+    if p is None or p.campagna_id is None:
+        return None
+    return (p.campagna.limiti or {}).get("finestra_oraria")
+
 
 def conteggi(casella, ora: datetime) -> dict:
     """Messaggi della casella con ``smtp_iniziato_il`` nell'ultimo minuto, ora e nel giorno (Europe/Rome)."""
@@ -168,6 +179,8 @@ def _errore_definitivo(m, ora, esito, codice_anomalia=None):
         m.stato_pec, m.smtp_esito = "errore_invio", esito.descrizione
         m.save(update_fields=["stato_pec", "smtp_esito"])
         _slot(m, "non_partito")  # D-07: lo slot resta consumato
+        if esito.tipo not in ("credenziali", "rete"):  # PEC-R05d: ogni rifiuto SMTP ferma la taratura
+            taratura.segnale(m.casella, tipo=f"smtp_{esito.tipo}", risposta=esito.descrizione, ora=ora)
         _evento("pec.errore", m, ora, classe=esito.tipo, risposta=esito.descrizione, anomalia=codice_anomalia)
         if m.pratica_id:
             m.pratica.richiede_revisione = True
@@ -187,11 +200,13 @@ def _errore_temporaneo(m, ora, esito, casella):
         else:
             prossimo = ora + timedelta(minutes=ATTESE_4XX[m.smtp_tentativi - 1])
             if m.tipo == "richiesta":
-                prossimo = prossima_apertura(prossimo)  # PEC-R18, PEC-R20
+                prossimo = prossima_apertura(prossimo, finestra_di(m))  # PEC-R18, PEC-R20
             m.prossimo_tentativo_il = prossimo
             m.save(update_fields=["smtp_esito", "prossimo_tentativo_il"])
             _evento("pec.errore", m, ora, classe=esito.tipo, risposta=esito.descrizione,
                     prossimo_tentativo=prossimo.isoformat())
+    if esito.tipo != "rete":  # PEC-R05d: un 4xx ferma la taratura; un guasto di rete no
+        taratura.segnale(casella, tipo=f"smtp_{esito.tipo}", risposta=esito.descrizione, ora=ora)
     # A-SMTP sulla casella: 3 errori 4xx o di rete in 1 ora (i limiti del fornitore non contano)
     from aco.core.models import Evento
     n = Evento.objects.filter(tipo="pec.errore", avvenuto_il__gt=ora - timedelta(hours=1),
@@ -221,6 +236,9 @@ def _pausa_fornitore(m, ora, esito, casella, rng):
             "casella_id": casella.id, "codice": esito.codice, "risposta": esito.descrizione,
             "invii_minuto": c["minuto"], "invii_ora": c["ora"], "invii_giorno": c["giorno"],
             "pausa_fino_a": fino.isoformat(), "pause_consecutive": n})
+    log.warning("casella %s in pausa fino a %s: i nuovi invii delle campagne vanno sulle altre caselle del pool",
+                casella.indirizzo, fino.isoformat())  # SCH-R43
+    taratura.segnale(casella, tipo="limite_fornitore", risposta=esito.descrizione, ora=ora)  # PEC-R05d
     if n >= PAUSE_PER_SOSPENSIONE:
         cambia_stato(casella, "sospesa", "limite_fornitore", dettaglio=f"{n} pause consecutive (PEC-R18e)")
 
@@ -240,7 +258,7 @@ def invia_casella(casella, *, ora: datetime | None = None, rng=random) -> dict:
     conn = None
     try:
         for m in list(da_inviare(casella, ora)[:massimo]):
-            if m.tipo == "richiesta" and not in_finestra(ora):
+            if m.tipo == "richiesta" and not in_finestra(ora, finestra_di(m)):
                 stat["rinviati"] += 1
                 continue
             scala = limite_raggiunto(casella, ora)
@@ -303,4 +321,6 @@ def invia_casella(casella, *, ora: datetime | None = None, rng=random) -> dict:
 
 
 def invia_tutte(*, ora: datetime | None = None) -> dict:
-    return {c.indirizzo: invia_casella(c, ora=ora) for c in CasellaPec.objects.filter(stato="attiva")}
+    """Le caselle attive che inviano (ruolo ``invio`` o ``invio_ricezione``, PEC-R03f)."""
+    return {c.indirizzo: invia_casella(c, ora=ora)
+            for c in CasellaPec.objects.filter(stato="attiva").exclude(ruolo="ricezione")}

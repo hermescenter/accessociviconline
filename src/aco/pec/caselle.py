@@ -25,6 +25,10 @@ def cambia_stato(casella, stato: str, motivo: str | None, *, attore: str = "sist
         eventi.scrivi("pec.casella_stato", attore=attore,
                       dati={"casella_id": casella.id, "da": da, "a": stato, "motivo": motivo,
                             "dettaglio": dettaglio[:500]})
+    if stato in ("sospesa", "dismessa"):  # 04 SCH-R43: avviso e ridistribuzione sulle altre caselle del pool
+        from aco.pec import pool
+
+        pool.casella_sospesa(casella, motivo or stato)
 
 
 def prova(casella) -> dict:

@@ -326,8 +326,8 @@ def test_finestra_solo_per_le_richieste(gestore):
     g = gestore
     _richiesta(g)
     _solleciti(g, 1)
-    sera = datetime(2027, 3, 2, 18, 0, tzinfo=timezone.utc)
-    stat = invio.invia_casella(g.casella, ora=sera)
+    sabato = datetime(2027, 3, 6, 18, 0, tzinfo=timezone.utc)  # fuori dai giorni utili; le ore sono 0-24 (D-27)
+    stat = invio.invia_casella(g.casella, ora=sabato)
     assert (stat["inviati"], stat["rinviati"]) == (1, 1)
     assert MessaggioPec.objects.get(tipo="richiesta").stato_pec == "in_coda"
 
@@ -489,7 +489,7 @@ def test_cli_pec(gestore, capsys):
 
     g = gestore
     assert main(["pec", "caselle"]) == 0
-    assert "ricerca@pec.esempio.it\tattiva" in capsys.readouterr().out
+    assert "ricerca@pec.esempio.it\tinvio_ricezione\tattiva" in capsys.readouterr().out
     assert main(["pec", "prova-casella", str(g.casella.id)]) == 0
     esito = json.loads(capsys.readouterr().out)
     assert esito["ok"] and g.password not in json.dumps(esito)

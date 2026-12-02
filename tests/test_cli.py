@@ -77,7 +77,7 @@ def test_lavori_disattivabili(dati, monkeypatch):
     assert tasks.esegui_indicepa() is False
     monkeypatch.delenv("ACO_LAVORI_DISATTIVATI")
     (dati / "config.toml").write_text("[lavori]\nindicepa_settimanale = false\n")
-    assert tasks.lavori_attivi() == ["pec_invia", "pec_leggi", "pec_anomalie", "scadenze", "pec_minimizza",
+    assert tasks.lavori_attivi() == ["pec_invia", "pec_leggi", "pec_anomalie", "scadenze", "pec_minimizza", "pec_taratura",
                                     "campagne_giro", "campagne_controlli", "risposte_interpreta",
                                     "webhook_consegna", "conservazione"]
     monkeypatch.setenv("ACO_LAVORI_DISATTIVATI", "pec_invia")

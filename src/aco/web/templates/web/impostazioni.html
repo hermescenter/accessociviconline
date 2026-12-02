@@ -9,7 +9,7 @@
 {% else %}<p>Solo l'amministratore modifica questi parametri.</p>{% endif %}
 </section>
 <section class="mb-4"><h2 class="h4">Caselle PEC</h2>
-<ul>{% for c in caselle %}<li>{{ c.indirizzo }} · {{ c.stato }} <form method="post" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" name="prova" value="{{ c.id }}">Prova (nessun invio)</button></form></li>{% empty %}<li>Nessuna casella.</li>{% endfor %}</ul>
+<ul>{% for c in caselle %}<li>{{ c.indirizzo }} · {{ c.ruolo }} · {{ c.stato }} · limiti {{ c.max_per_minuto|default:"-" }}/min {{ c.max_per_ora|default:"-" }}/ora {{ c.max_per_giorno }}/giorno{% if c.taratura %} · taratura {{ c.taratura.stato }}{% if c.taratura.sicuro %} (ultimo valore sicuro {{ c.taratura.sicuro.max_per_giorno }}/giorno){% endif %}{% if c.taratura.ultimo_segnale %}, ultimo segnale: {{ c.taratura.ultimo_segnale.tipo }} «{{ c.taratura.ultimo_segnale.risposta|truncatechars:120 }}»{% endif %}{% endif %} <form method="post" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" name="prova" value="{{ c.id }}">Prova (nessun invio)</button></form></li>{% empty %}<li>Nessuna casella.</li>{% endfor %}</ul>
 <p><a href="{% url 'web:guidata' 'anagrafica' %}">Rivedi la procedura guidata</a> (anagrafica, casella, documenti, firma).</p></section>
 <section><h2 class="h4">Dalla configurazione</h2>
 <p>Si cambiano in <code>config.toml</code> o con le variabili <code>ACO_*</code>.</p>

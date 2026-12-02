@@ -5,7 +5,7 @@ description: "Come un programma (per esempio analisi-spesa-ict) crea una campagn
 
 # API REST e MCP: esempi
 
-**Versione 0.5 (2/12/2026), M4, categorie di richiesta, fino a 10 CIG per richiesta, ambito soggettivo.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
+**Versione 0.6 (2/12/2026), M4, più caselle PEC per campagna, categorie di richiesta, fino a 10 CIG per richiesta, ambito soggettivo.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
 
 ## Token
 
@@ -30,8 +30,11 @@ Authorization: Bearer aco_loc_…
 Content-Type: application/json
 
 {"codice": "spesaict-cloud-2027", "titolo": "Contratti cloud 2025", "pubblica": true,
- "casella": "ricerca@pec.esempio.it", "limiti": {"invii_giorno_campagna": 200}}
+ "casella": "invio1@pec.esempio.it", "caselle_invio": ["invio2@pec.esempio.it", "invio3@pec.esempio.it"],
+ "casella_ricezione": "risposte@pec.esempio.it", "limiti": {"invii_giorno_campagna": 200}}
 ```
+
+Caselle (decisione di Fabio del 2/12/2026, D-27): `casella` è la casella di invio principale, `caselle_invio` le altre del pool (ogni nuova richiesta va a quella con più capacità libera, 04 CAM-R03b), `casella_ricezione` il domicilio digitale per le risposte scritto nella richiesta e in `Reply-To` (04 CAM-R03c); tutte del richiedente, con il ruolo giusto (una casella di sola ricezione nel pool riceve 422). Facoltativi: senza, la campagna invia e riceve da `casella` come prima. La lettura privata della campagna li restituisce. Orario: `{"finestra_oraria": [9, 12]}` restringe la finestra 0-24 dell'istanza.
 
 I limiti possono solo essere più stretti di quelli dell'istanza (1 richiesta ogni 7 giorni per ente, 500 invii al giorno per campagna; nessun limite per dominio PEC destinatario di default, decisione di Fabio del 2/12/2026): `{"invii_giorno_campagna": 900}` riceve 422. Una campagna può accendere il limite per dominio, per esempio `{"invii_giorno_dominio": 3}`; se l'istanza l'ha riacceso, una campagna può solo stringerlo (`{"invii_giorno_dominio": 5}` con l'istanza a 3 riceve 422).
 
@@ -67,7 +70,7 @@ POST /api/v1/campagne/spesaict-cloud-2027/prova
 
 Il PDF che partirebbe a un ente, in fac-simile (codice `ACO-PROVA`, senza firma né documento d'identità, non archiviato; solo dopo una prova riuscita, altrimenti 409): `GET /api/v1/campagne/spesaict-cloud-2027/prova/c_h501.pdf`. Client Python e guida passo passo: [Programmare una campagna via API](campagna-via-api.md).
 
-Finché la campagna è in `bozza` o `prova_a_secco` si modifica con `PATCH /api/v1/campagne/{codice}` (titolo, descrizione, pubblica, limiti, ident_esterno, casella), con l'`ETag` dell'ultima lettura in `If-Match`: senza → 428, se la campagna è cambiata nel frattempo → 412 (API-R08). La modifica riporta la campagna in `bozza`: la prova va ripetuta.
+Finché la campagna è in `bozza` o `prova_a_secco` si modifica con `PATCH /api/v1/campagne/{codice}` (titolo, descrizione, pubblica, limiti, ident_esterno, casella, caselle_invio, casella_ricezione), con l'`ETag` dell'ultima lettura in `If-Match`: senza → 428, se la campagna è cambiata nel frattempo → 412 (API-R08). La modifica riporta la campagna in `bozza`: la prova va ripetuta.
 
 ```http
 GET /api/v1/campagne/spesaict-cloud-2027          → ETag: "9c1f…"
@@ -80,7 +83,7 @@ Content-Type: application/json
 
 4. **Approvazione: solo da persona.** `POST …/approvazione` con un token risponde **403**; si approva dalla CLI locale (`aco campagna approva spesaict-cloud-2027`) o, quando ci sarà, dalla sessione web. La prova vale 7 giorni e solo per le righe e il template su cui è stata fatta.
 
-5. Avvio: `POST …/attivazione` porta la campagna `approvata` in `in_invio`. Non invia nulla: lo scheduler (job `campagne_giro` ogni 5 minuti, solo lun-ven 9-12) mette in coda le pratiche con la rampa (50, 200, 500 al giorno), 1 richiesta ogni N giorni per ente e i limiti della casella. Una campagna `sospesa` riprende solo con `{"nota": "…"}`.
+5. Avvio: `POST …/attivazione` porta la campagna `approvata` in `in_invio`. Non invia nulla: lo scheduler (job `campagne_giro` ogni 5 minuti, nei giorni lun-ven, distribuendo gli invii nelle 24 ore o nella `finestra_oraria` della campagna) mette in coda le pratiche con la rampa (50, 200, 500 al giorno), 1 richiesta ogni N giorni per ente e i limiti della casella. Una campagna `sospesa` riprende solo con `{"nota": "…"}`.
 
 6. Esiti, ogni notte:
 
@@ -166,6 +169,7 @@ Le consegne hanno le intestazioni `webhook-id`, `webhook-timestamp`, `webhook-si
 
 ## Registro delle revisioni
 
+- **0.6 (2/12/2026).** Pool di caselle di invio, casella di ricezione e `finestra_oraria` (D-27).
 - **0.5 (2/12/2026).** Ambito soggettivo (spec 18) e nessun limite per dominio PEC di default.
 - **0.4 (2/12/2026).** Categorie di richiesta (spec 17) e fino a 10 CIG dello stesso ente per richiesta.
 - **0.3 (2/12/2026).** Webhook, `Idempotency-Key`, limiti di frequenza, ETag, ambiti dei token, pratica singola in bozza (#12).

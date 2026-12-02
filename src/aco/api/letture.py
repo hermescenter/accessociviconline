@@ -31,7 +31,11 @@ def campagna(c: Campagna, *, privata: bool = False) -> dict:
          "categoria_richiesta": (f"{c.categoria_versione.categoria.codice}@{c.categoria_versione.versione}"
                                  if c.categoria_versione_id else None)}
     if privata:
+        from aco.pec import pool
+
         d.update(ident_esterno=c.ident_esterno, casella=c.casella.indirizzo,
+                 caselle_invio=[x.indirizzo for x in pool.caselle_invio(c)],
+                 casella_ricezione=c.casella_ricezione.indirizzo if c.casella_ricezione_id else None,
                  righe={"ok": c.righe.filter(esito_validazione="ok").count(),
                         "scartate": c.righe.exclude(esito_validazione="ok").count()})
     return d

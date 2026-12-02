@@ -21,7 +21,11 @@ def aggiungi_parser(sub):
     x = cs.add_parser("crea", help="crea una campagna in bozza")
     x.add_argument("codice")
     x.add_argument("titolo")
-    x.add_argument("--casella", required=True, help="id o indirizzo della casella PEC")
+    x.add_argument("--casella", required=True, help="id o indirizzo della casella PEC di invio principale")
+    x.add_argument("--casella-invio", dest="caselle_invio", action="append", default=[],
+                   help="altra casella di invio del pool (ripetibile, 04 CAM-R03b)")
+    x.add_argument("--casella-ricezione", dest="casella_ricezione",
+                   help="domicilio digitale per le risposte (04 CAM-R03c); predefinita la casella di invio")
     x.add_argument("--pubblica", action="store_true")
     x.add_argument("--semplice", action="store_true", help="accesso civico semplice")
     x.add_argument("--limiti", help='JSON, solo più restrittivi: {"invii_giorno_campagna": 100}')
@@ -46,7 +50,7 @@ def aggiungi_parser(sub):
     x.add_argument("codice")
     x.add_argument("--motivo", default="sospensione manuale")
     x = cs.add_parser("giro", help="un giro dello scheduler (normalmente il job campagne_giro)")
-    x.add_argument("--fuori-finestra", action="store_true", help="ignora la finestra 9-12 (solo prove locali)")
+    x.add_argument("--fuori-finestra", action="store_true", help="ignora la finestra oraria e i giorni (solo prove locali)")
 
     t = sub.add_parser("token", help="token API (07 § 5.1)")
     t.add_argument("--utente")
@@ -264,7 +268,8 @@ def _campagna(args) -> int:
             c = S.crea(utente=u, codice=args.codice, titolo=args.titolo, richiedente=cas.richiedente, casella=cas,
                        pubblica=args.pubblica, tipo="semplice" if args.semplice else None,
                        limiti=json.loads(args.limiti) if args.limiti else None, attore=attore,
-                       categoria=args.categoria_richiesta)
+                       categoria=args.categoria_richiesta, caselle_invio=args.caselle_invio,
+                       casella_ricezione=args.casella_ricezione)
             print(f"{c.codice}: {c.stato}")
             return 0
         c = letture.campagna_privata(u, args.codice)

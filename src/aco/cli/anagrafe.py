@@ -13,7 +13,7 @@ from pathlib import Path
 
 COMANDI = {"richiedente", "casella"}
 _CAMPI_CASELLA = ("indirizzo", "utente", "smtp_host", "smtp_porta", "smtp_tls", "imap_host", "imap_porta",
-                  "imap_tls", "max_per_giorno")
+                  "imap_tls", "max_per_giorno", "ruolo", "preset")
 
 
 def aggiungi_parser(sub):
@@ -63,6 +63,9 @@ def aggiungi_parser(sub):
         x.add_argument("--smtp-tls", choices=("ssl", "starttls"))
         x.add_argument("--imap-tls", choices=("ssl", "starttls"))
         x.add_argument("--max-per-giorno", type=int)
+        x.add_argument("--ruolo", choices=("invio", "ricezione", "invio_ricezione"),
+                       help="ruolo della casella (02 PEC-R03f); predefinito invio_ricezione")
+        x.add_argument("--preset", help="id di config/preset-pec.yaml: tetto della taratura (02 PEC-R05c, PEC-R05d)")
         x.add_argument("--domicilio-digitale", action="store_true", help="è il domicilio digitale INAD/INI-PEC")
         x.add_argument("--password-da-stdin", action="store_true",
                        help="legge la password da stdin (altrimenti ACO_PEC_PASSWORD o richiesta a terminale)")
@@ -178,7 +181,7 @@ def _casella(args, u) -> int:
     if args.azione == "aggiungi":
         r, istanza = _di(u, args.richiedente), None
         iniziali = {"indirizzo": args.indirizzo, "utente": args.indirizzo, "smtp_porta": 465, "imap_porta": 993,
-                    "smtp_tls": "ssl", "imap_tls": "ssl", "max_per_giorno": 150}
+                    "smtp_tls": "ssl", "imap_tls": "ssl", "max_per_giorno": 150, "ruolo": "invio_ricezione"}
     else:
         istanza = trova(args.casella)
         if istanza.richiedente.utente_id != u.id:
@@ -188,7 +191,8 @@ def _casella(args, u) -> int:
         iniziali["e_domicilio_digitale"] = istanza.e_domicilio_digitale
     nuovi = {"utente": args.utente_pec, "smtp_host": args.smtp_host, "imap_host": args.imap_host,
              "smtp_porta": args.smtp_porta, "imap_porta": args.imap_porta, "smtp_tls": args.smtp_tls,
-             "imap_tls": args.imap_tls, "max_per_giorno": args.max_per_giorno}
+             "imap_tls": args.imap_tls, "max_per_giorno": args.max_per_giorno, "ruolo": args.ruolo,
+             "preset": args.preset}
     dati = {**iniziali, **{k: v for k, v in nuovi.items() if v is not None}, "password": _password(args)}
     if args.domicilio_digitale:
         dati["e_domicilio_digitale"] = True

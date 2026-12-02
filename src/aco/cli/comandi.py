@@ -311,8 +311,26 @@ def pec(args) -> int:
     if args.azione == "caselle":
         for c in CasellaPec.objects.order_by("id"):
             pausa = f", in pausa fino a {c.pausa_fino_a:%d/%m %H:%M}" if c.pausa_fino_a else ""
-            print(f"{c.id}\t{c.indirizzo}\t{c.stato}{' (' + c.motivo_sospensione + ')' if c.motivo_sospensione else ''}"
-                  f"\tlimiti {c.max_per_minuto or '-'}/min {c.max_per_ora or '-'}/ora {c.max_per_giorno}/giorno{pausa}")
+            tar = f", taratura {(c.taratura or {}).get('stato')}" if c.taratura else ""
+            print(f"{c.id}\t{c.indirizzo}\t{c.ruolo}\t{c.stato}"
+                  f"{' (' + c.motivo_sospensione + ')' if c.motivo_sospensione else ''}"
+                  f"\tlimiti {c.max_per_minuto or '-'}/min {c.max_per_ora or '-'}/ora {c.max_per_giorno}/giorno{pausa}{tar}")
+        return 0
+    if args.azione == "taratura":
+        from aco.pec import taratura
+
+        tutte = [_casella(args.casella)] if args.casella else list(CasellaPec.objects.exclude(stato="dismessa")
+                                                                    .exclude(ruolo="ricezione").order_by("id"))
+        for c in tutte:
+            if args.avvia:
+                massimi = {f"max_per_{k}": v for k in ("minuto", "ora", "giorno")
+                           if (v := getattr(args, f"massimo_{k}")) is not None}
+                taratura.avvia(c, massimi=massimi, passo=args.passo, attore="utente:cli")
+            elif args.ferma:
+                taratura.ferma(c)
+            elif args.controlla:
+                taratura.controlla(c)
+        stampa([taratura.riepilogo(CasellaPec.objects.get(id=c.id)) for c in tutte])
         return 0
     if args.azione == "prova-casella":
         esito = caselle.prova(_casella(args.casella))

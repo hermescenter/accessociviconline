@@ -153,8 +153,9 @@ def _ricevuta(casella, b, blob, firma, ora, uid) -> str:
 def correla(casella, b) -> tuple[Pratica | None, str, list]:
     """PEC-R50-R52: (pratica, livello, candidati)."""
     k = chiavi_risposta(b)
-    for rif in k["riferimenti"]:  # chiave 3
-        m = MessaggioPec.objects.filter(casella=casella, direzione="uscita", message_id=rif).first()
+    for rif in k["riferimenti"]:  # chiave 3, su tutte le caselle del richiedente (PEC-R50b: invio e ricezione separate)
+        m = MessaggioPec.objects.filter(casella__richiedente_id=casella.richiedente_id, direzione="uscita",
+                                        message_id=rif).first()
         if m and m.pratica_id:
             return m.pratica, "forte", []
     for codice in k["codici"]:  # chiave 4
@@ -231,7 +232,7 @@ def leggi_casella(casella, *, ora: datetime | None = None) -> dict:
     ora = ora or datetime.now(timezone.utc)
     stat = {"letti": 0, "esiti": {}}
     casella.refresh_from_db()
-    if casella.stato != "attiva":
+    if not leggibile(casella):
         stat["errore"] = f"casella {casella.stato}"
         return stat
     try:
@@ -278,6 +279,15 @@ def leggi_casella(casella, *, ora: datetime | None = None) -> dict:
     return stat
 
 
+def leggibile(casella) -> bool:
+    """PEC-R21b (D-27): si leggono **tutte** le caselle, di invio e di ricezione (le ricevute arrivano al mittente,
+    alcuni enti rispondono al mittente); anche una casella sospesa per i limiti di invio o per errori SMTP, perché
+    la sospensione dell'invio non deve far perdere risposte. Non si legge una casella dismessa o con le credenziali
+    rifiutate."""
+    return casella.stato == "attiva" or (casella.stato == "sospesa" and casella.motivo_sospensione != "credenziali")
+
+
 def leggi_tutte(*, ora: datetime | None = None) -> dict:
-    return {c.indirizzo: leggi_casella(c, ora=ora) for c in CasellaPec.objects.filter(stato="attiva")}
+    return {c.indirizzo: leggi_casella(c, ora=ora) for c in CasellaPec.objects.exclude(stato="dismessa")
+            if leggibile(c)}
 

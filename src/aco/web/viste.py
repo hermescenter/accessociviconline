@@ -302,10 +302,14 @@ def campagna_nuova(request):
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         limiti = {k: d[k] for k in ("giorni_fra_richieste_per_ente", "invii_giorno_campagna") if d.get(k)}
+        if d.get("finestra_inizio") is not None or d.get("finestra_fine") is not None:  # LIM-07 (D-27)
+            limiti["finestra_oraria"] = [d.get("finestra_inizio") or 0, d.get("finestra_fine") or 24]
         try:
             c = S.crea(utente=u, codice=d["codice"], titolo=d["titolo"], descrizione=d["descrizione"] or None,
                        richiedente=d["casella"].richiedente, casella=d["casella"], pubblica=d["pubblica"],
-                       tipo=d["tipo"], limiti=limiti, categoria=d.get("categoria_richiesta") or None)
+                       tipo=d["tipo"], limiti=limiti, categoria=d.get("categoria_richiesta") or None,
+                       caselle_invio=list(d.get("caselle_invio") or []),
+                       casella_ricezione=d.get("casella_ricezione"))
             return redirect("web:campagna", codice=c.codice)
         except S.CampagnaNonAmmessa as e:
             form.add_error(None, str(e))
@@ -318,8 +322,12 @@ def campagna_nuova(request):
 def campagna(request, codice):
     c = _campagna(request, codice)
     prova = S.ultima_prova(c)
+    from datetime import datetime, timezone
+
+    from aco.pec import pool
     return render(request, "web/campagna.html", {
-        "c": c, "righe": _pagina(request, c.righe.select_related("ente", "pratica").order_by("numero_riga")),
+        "c": c, "pool": pool.riepilogo(c, datetime.now(timezone.utc), (c.limiti or {}).get("finestra_oraria")),
+        "ricezione": pool.casella_ricezione_istanza(c.richiedente_id) if not c.casella_ricezione_id else c.casella_ricezione, "righe": _pagina(request, c.righe.select_related("ente", "pratica").order_by("numero_riga")),
         "form_righe": moduli.Righe(), "prova": prova.dati if prova else None,
         "per_stato": c.pratiche.values("stato").annotate(n=Count("id")).order_by("stato"),
         "per_esito": c.pratiche.exclude(esito=None).values("esito").annotate(n=Count("id")).order_by("esito"),

@@ -200,6 +200,8 @@ class CampagnaIn(Schema):
     descrizione: str | None = None
     ident_esterno: str | None = None
     categoria_richiesta: str | None = None  # 17 CAT-R10: «codice» o «codice@n»
+    caselle_invio: list[str] | None = None  # 04 CAM-R03b: altre caselle di invio del pool (id o indirizzo)
+    casella_ricezione: str | None = None  # 04 CAM-R03c: domicilio digitale per le risposte
 
 
 class CampagnaPatch(Schema):
@@ -210,6 +212,8 @@ class CampagnaPatch(Schema):
     ident_esterno: str | None = None
     casella: str | None = None
     categoria_richiesta: str | None = None
+    caselle_invio: list[str] | None = None
+    casella_ricezione: str | None = None
 
 
 class RipiegoIn(Schema):
@@ -293,6 +297,8 @@ def crea_campagna(request, dati: CampagnaIn):
     cas = CasellaPec.objects.filter(richiedente=rich)
     if dati.casella:
         cas = cas.filter(indirizzo__iexact=dati.casella) if "@" in dati.casella else cas.filter(id=int(dati.casella))
+    else:  # senza indicazione, una casella che invia (02 PEC-R03f)
+        cas = cas.exclude(ruolo="ricezione").order_by("id")
     cas = cas.first()
     if cas is None:
         raise HttpError(422, "casella PEC non trovata fra quelle del richiedente")
@@ -300,7 +306,8 @@ def crea_campagna(request, dati: CampagnaIn):
         c = S.crea(utente=u, codice=dati.codice, titolo=dati.titolo, richiedente=rich, casella=cas,
                    pubblica=dati.pubblica, tipo=dati.tipo, limiti=dati.limiti, descrizione=dati.descrizione,
                    ident_esterno=dati.ident_esterno, attore=f"token:{request.auth.prefisso}",
-                   categoria=dati.categoria_richiesta)
+                   categoria=dati.categoria_richiesta, caselle_invio=dati.caselle_invio,
+                   casella_ricezione=dati.casella_ricezione)
     except S.CampagnaNonAmmessa as e:
         raise HttpError(422, str(e)) from e
     except Exception as e:

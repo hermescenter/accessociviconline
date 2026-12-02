@@ -157,6 +157,20 @@ class CasellaPec(models.Model):
     ultima_lettura_imap_il = models.DateTimeField(null=True, blank=True)
     pause_consecutive = models.IntegerField(default=0)
     verificata_il = models.DateTimeField(null=True, blank=True)
+    # 02 PEC-R03f (decisione di Fabio del 2/12/2026): invio, ricezione o entrambi (default, come prima)
+    ruolo = models.TextField(default="invio_ricezione")
+    # 02 PEC-R05d: taratura prudente dei limiti (JSON, NULL = mai tarata), aco.pec.taratura
+    taratura = models.JSONField(null=True, blank=True)
+
+    RUOLI = ("invio", "ricezione", "invio_ricezione")
+
+    @property
+    def invia(self) -> bool:
+        return self.ruolo in ("invio", "invio_ricezione")
+
+    @property
+    def riceve(self) -> bool:
+        return self.ruolo in ("ricezione", "invio_ricezione")
 
     class Meta:
         db_table = "casella_pec"
@@ -172,6 +186,7 @@ class CasellaPec(models.Model):
             _in("stato", ["attiva", "sospesa", "dismessa"], "casella_stato"),
             _in("motivo_sospensione", ["credenziali", "errori_smtp", "limite_fornitore", "manuale"],
                 "casella_motivo_sospensione", null=True),
+            _in("ruolo", ["invio", "ricezione", "invio_ricezione"], "casella_ruolo"),
         ]
 
 
@@ -285,7 +300,9 @@ class Campagna(models.Model):
     stato = models.TextField(default="bozza")
     creata_da = _fk("aco_core.Utente", db_column="creata_da", related_name="campagne")
     richiedente = _fk(Richiedente)
-    casella = _fk(CasellaPec)
+    casella = _fk(CasellaPec)  # casella di invio principale (la prima del pool, 04 CAM-R03b)
+    # 04 CAM-R03c: domicilio digitale per le risposte (NULL = la casella di invio della pratica, come prima)
+    casella_ricezione = _fk(CasellaPec, null=True)
     template_versione = _fk(TemplateVersione)
     categoria_versione = _fk(CategoriaRichiestaVersione, null=True)  # 17 CAT-R10, facoltativa
     limiti = models.JSONField()
@@ -304,6 +321,17 @@ class Campagna(models.Model):
                 output_field=models.BooleanField()), name="campagna_codice"),
             _in("stato", _CAMPAGNA_STATI, "campagna_stato"),
         ]
+
+
+class CampagnaCasella(models.Model):
+    """04 CAM-R03b: caselle di invio in più della campagna (pool); la principale è ``campagna.casella``."""
+    campagna = _fk(Campagna, related_name="pool")
+    casella = _fk(CasellaPec)
+    aggiunta_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "campagna_casella"
+        constraints = [models.UniqueConstraint(fields=["campagna", "casella"], name="ux_campagna_casella")]
 
 
 _CAMPAGNARIGA_ESITI = ["ok", "ente_sconosciuto", "variabili_non_valide", "duplicata", "ente_inattivo", "ente_senza_pec"]

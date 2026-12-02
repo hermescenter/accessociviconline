@@ -102,11 +102,11 @@ def test_variabili_solo_con_titoli_e_conclusione(db):
 
 
 def test_modello_v4_inserisce_il_blocco_solo_per_gli_enti_con_titoli(base):
-    assert pdf_mod.VERSIONI["richiesta_generalizzato"] == 4
+    assert pdf_mod.VERSIONI["richiesta_generalizzato"] == 5  # v5 (D-27) contiene il blocco della v4
     A.importa(istantanea=True)
     Ente.objects.filter(codice_ipa="c_000").update(codice_fiscale=RAI, denominazione="RAI")
     c = _campagna(base)
-    assert c.template_versione.versione == 4
+    assert c.template_versione.versione == 5
     from aco.campagne import servizi as S
 
     S.carica_righe(c, [{"codice_ipa": "c_000", "cig": "1234567890"}, {"codice_ipa": "c_001", "cig": "2234567890"}])

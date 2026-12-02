@@ -61,6 +61,15 @@ def _parser() -> argparse.ArgumentParser:
     psub.add_parser("anomalie", help="regole a tempo: A-24H, A-ACC-30M, invii interrotti")
     pr = psub.add_parser("riprendi", help="riporta attiva una casella sospesa (02 § 4.2)")
     pr.add_argument("casella", help="id o indirizzo della casella")
+    pt = psub.add_parser("taratura", help="taratura prudente dei limiti di invio (02 PEC-R05d): stato, avvio, fermo")
+    pt.add_argument("--casella", help="id o indirizzo; predefinito tutte")
+    g = pt.add_mutually_exclusive_group()
+    g.add_argument("--avvia", action="store_true", help="parte da 2/20/50 e cresce del passo dopo ogni giorno provato")
+    g.add_argument("--ferma", action="store_true", help="smette di aumentare, tiene i limiti attuali")
+    g.add_argument("--controlla", action="store_true", help="controllo giornaliero adesso (normalmente il job)")
+    for k in ("minuto", "ora", "giorno"):
+        pt.add_argument(f"--massimo-{k}", type=int, help=f"tetto per {k} (mai sopra i limiti pubblicati del preset)")
+    pt.add_argument("--passo", type=float, default=0.25, help="aumento dopo un giorno provato (0.25 = +25 %%)")
     from aco.cli import pratica
 
     sub.add_parser("verifica-audit", help="ricalcola la catena dell'audit (07 SEC-R16)")

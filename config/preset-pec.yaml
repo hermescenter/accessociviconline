@@ -5,8 +5,9 @@
 # (URL), data di verifica e livello: V = fonte primaria del gestore, R = riferita, null = non pubblicato.
 # `uso_automatizzato`: cosa dice il contratto dell'invio da programma (Accesso Civico Online invia via SMTP da programma).
 formato: aco.preset-pec/1
-versione: "0.1"
+versione: "0.2"
 verificato_il: 2026-12-02
+# 0.2 (2/12/2026, decisione di Fabio D-27): più caselle economiche con limiti misurati; esempio di pool in fondo.
 predefinito_istanza:        # 02 PEC-R05b: gestore sconosciuto
   max_per_minuto: 5         # sotto i 6 al minuto di Legalmail ordinaria
   max_per_ora: 60
@@ -95,3 +96,19 @@ preset:
       - https://www.tim.it/tim-pec
       - https://www.trusttechnologies.it/media/wysiwyg/Documents/pec/CERTPECE.TT_.SOMO14000.07-Manuale-Operativo-PEC-signed.pdf
     livello: V
+
+# Esempio di configurazione di una campagna con più caselle economiche (decisione di Fabio del 2/12/2026, D-27;
+# spec 02 PEC-R03f, PEC-R05d; 04 CAM-R03b, CAM-R03c). Solo un esempio: le caselle si creano con «aco casella
+# aggiungi --ruolo …» e la campagna con «aco campagna crea --casella … --casella-invio … --casella-ricezione …».
+esempio_pool:
+  ricezione:                       # domicilio digitale per le risposte: non invia mai, si legge sempre
+    - {indirizzo: risposte@pec.esempio.it, ruolo: ricezione}
+  invio:                           # ogni casella parte dalla taratura e sale fino al tetto
+    - {indirizzo: invio1@pec.esempio.it, ruolo: invio, preset: postecertifica-base}   # tetto 200/giorno pubblicato
+    - {indirizzo: invio2@pec.esempio.it, ruolo: invio, preset: postecertifica-base}
+    - {indirizzo: invio3@pec.esempio.it, ruolo: invio}                                # tetto = massimo configurato
+  taratura:
+    inizio: {max_per_minuto: 2, max_per_ora: 20, max_per_giorno: 50}
+    passo: 0.25                    # +25 % dopo ogni giorno provato senza segnali
+    massimo: {max_per_minuto: 10, max_per_ora: 120, max_per_giorno: 500}   # mai sopra i limiti_gestore del preset
+  finestra_oraria: [0, 24]         # default dell'istanza; una campagna può restringerla, es. [9, 12]

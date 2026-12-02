@@ -15,7 +15,7 @@ from huey.contrib.djhuey import db_periodic_task
 
 log = logging.getLogger(__name__)
 
-LAVORI = ("indicepa_settimanale", "pec_invia", "pec_leggi", "pec_anomalie", "scadenze", "pec_minimizza",
+LAVORI = ("indicepa_settimanale", "pec_invia", "pec_leggi", "pec_anomalie", "scadenze", "pec_minimizza", "pec_taratura",
           "campagne_giro", "campagne_controlli", "risposte_interpreta",
           "webhook_consegna", "conservazione")
 
@@ -64,12 +64,12 @@ def esegui_pec(nome: str):
     if not attivo(nome):
         log.info("Job %s disattivato", nome)
         return None
-    from aco.pec import anomalie, invio, minimizza, ricezione
+    from aco.pec import anomalie, invio, minimizza, ricezione, taratura
     from aco.pratiche import termini
 
     return {"pec_invia": invio.invia_tutte, "pec_leggi": ricezione.leggi_tutte,
             "pec_anomalie": anomalie.controlla, "scadenze": termini.controlla,
-            "pec_minimizza": minimizza.esegui}[nome]()
+            "pec_minimizza": minimizza.esegui, "pec_taratura": taratura.controlla_tutte}[nome]()
 
 
 @db_periodic_task(crontab(minute="*"))
@@ -97,6 +97,11 @@ def scadenze():
 @db_periodic_task(crontab(minute="23"))  # 02 PEC-R23b: agisce solo se cancella_posta_estranea è attiva
 def pec_minimizza():
     return esegui_pec("pec_minimizza")
+
+
+@db_periodic_task(crontab(hour="0", minute="7"))  # 02 PEC-R05d: controllo giornaliero della taratura dei limiti
+def pec_taratura():
+    return esegui_pec("pec_taratura")
 
 
 @db_periodic_task(crontab(minute="*/5"))
