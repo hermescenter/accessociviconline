@@ -5,7 +5,7 @@ description: "Come si carica una campagna, la prova a secco, il calendario di in
 
 # 04 — Campagne e scheduler
 
-**Versione 0.7 (2/12/2026), M4 in corso.** Riferimenti: [Politica di invio](../limiti-di-invio.md) (fonte dei limiti numerici), [Specifica](../specifica.md) § 7-8, `DECISIONI.md` (1/12/2026: al massimo 1 richiesta a settimana per ente, su tutta la piattaforma). Se un numero qui e nella politica di invio non coincide, vale la politica di invio e questo file va corretto.
+**Versione 0.8 (2/12/2026), M4 in corso.** Riferimenti: [Politica di invio](../limiti-di-invio.md) (fonte dei limiti numerici), [Specifica](../specifica.md) § 7-8, `DECISIONI.md` (1/12/2026: al massimo 1 richiesta a settimana per ente, su tutta la piattaforma). Se un numero qui e nella politica di invio non coincide, vale la politica di invio e questo file va corretto.
 
 Prefisso dei requisiti: **CAM-** (campagne), **SCH-** (scheduler), **LIM-** (limiti).
 
@@ -16,7 +16,7 @@ Prefisso dei requisiti: **CAM-** (campagne), **SCH-** (scheduler), **LIM-** (lim
 | **Campagna** | stessa richiesta (template) a molti enti. Ha `slug` e `ident` stabili (ripresi da froide, MIT), visibilità pubblica/privata, limiti, calendario. |
 | **Pratica** | una richiesta verso un ente dentro una campagna (o singola, fuori campagna). |
 | **Invio** | un messaggio PEC che *apre* una pratica. Conta nel limite per ente (1 ogni N giorni). |
-| **Seguito** | sollecito, riesame, risposta a chiarimento, istanza al potere sostitutivo della stessa pratica. **Non** conta nel limite per ente (1 ogni N giorni); settimanale (politica di invio), ma rispetta orario e limite per dominio. |
+| **Seguito** | sollecito, riesame, risposta a chiarimento, istanza al potere sostitutivo della stessa pratica. **Non** conta nel limite per ente (1 ogni N giorni); settimanale (politica di invio), ma rispetta orario, limiti della casella e, se attivo, il limite per dominio (LIM-05). |
 | **Slot** | la riserva di un invio verso un ente: (ente, PEC normalizzata, giorno di invio, messaggio); un ente ha al massimo uno slot ogni N giorni. |
 | **Settimana** | 7 giorni di calendario, come dice la politica di invio. |
 | **Giorno valido** | lun-ven, non festivo nazionale, non prefestivo, fuori dal 5-25 agosto. Fuso `Europe/Rome`. |
@@ -58,7 +58,7 @@ r_lazio,"{""cig"": [""Z1234567AB"", ""Z7654321BA""], ""anno"": 2024}"
 
 **CAM-R04b.** Una richiesta può riferirsi a **fino a 10 contratti (CIG) dello stesso ente**, limite `cig_per_richiesta` (LIM-04b); per **ciascun** CIG si chiedono gli stessi tipi di documento della richiesta (della categoria, 17 CAT-R11, o della riga). Le righe dello stesso ente si accorpano: i CIG distinti di tutte le righe vanno nella variabile `cig` (elenco) e in `contratti` (elenco di `{cig, oggetto, anno}` dalle colonne `cig`, `oggetto_gara`, `anno_gara`); senza `riferimento` vale «CIG a, b, …». Oltre 10 CIG → errore di validazione (`variabili_non_valide: N CIG, massimo 10`), mai spezzata (come CAM-R04): chi ha più contratti con lo stesso ente li divide in campagne o giri successivi, che rispettano LIM-01. Senza categoria e senza documenti propri, i CIG diventano **un** tipo di documento («Contratto e atti relativi ai CIG …»), non un documento per CIG. Il modello `richiesta_generalizzato` v3 elenca i contratti uno per riga (17 CAT-R23). Decisione di Fabio Pietrosanti del 2/12/2026: riduce il numero di richieste verso lo stesso ente (10 contratti in una richiesta invece di 2-10 richieste a N giorni di distanza, LIM-01); il carico per l'ente cresce con i **tipi** di documento, mentre i contratti dello stesso ente si cercano negli stessi archivi e negli stessi fascicoli. Entrambi i limiti, come gli altri, una campagna li può solo stringere (CAM-R05).
 
-**CAM-R05.** I limiti di campagna possono solo essere **più restrittivi** dei default di istanza. Una campagna pubblica con un limite più largo è rifiutata al caricamento. In istanza privata l'amministratore può cambiare i default; la pagina pubblica mostra sempre i **limiti effettivi** di ogni campagna.
+**CAM-R05.** I limiti di campagna possono solo essere **più restrittivi** dei default di istanza. Una campagna pubblica con un limite più largo è rifiutata al caricamento. In istanza privata l'amministratore può cambiare i default; la pagina pubblica mostra sempre i **limiti effettivi** di ogni campagna. Un limite che l'istanza non ha (valore `null`, come LIM-05 di default) una campagna lo può **accendere** con qualunque valore positivo (è più stretto di «nessun limite»); se l'istanza lo ha acceso, la campagna non lo può né allargare né spegnere.
 
 **CAM-R06.** Stati della campagna: `bozza → provata → approvata → attiva ⇄ sospesa → conclusa` (più `annullata` da qualunque stato prima di `conclusa`). Solo `attiva` produce invii. Il passaggio `provata → approvata` richiede **una** di queste: (a) sessione web autenticata del proprietario della campagna; (b) CLI locale dello stesso utente. Nessun token, personale o di servizio, approva: riceve **403** (allineato a 07 API-R22 e SEC-R18). L'evento registra utente e mezzo. Anche la ripresa `sospesa → in_invio` (SCH-R42) si fa solo da web o CLI: con un token l'attivazione di una campagna sospesa riceve 403.
 
@@ -72,7 +72,7 @@ r_lazio,"{""cig"": [""Z1234567AB"", ""Z7654321BA""], ""anno"": 2024}"
 1. risolve gli enti e le PEC (CAM-R02);
 2. renderizza testo e PDF di ogni pratica (Jinja2 + fpdf2, 11 § 2), salvandone sha256;
 3. esegue lo scheduler in modalità simulata (§ 4-6) e produce il **calendario previsto**: per ogni ente la data di invio stimata, tenendo conto degli slot già occupati da altre campagne;
-4. produce un rapporto: righe scartate e motivo, enti che slittano per il limite per ente, durata stimata della campagna, carico per dominio PEC con il **collo di bottiglia per dominio** (dominio più carico, giorni necessari a LIM-05), primi 5 PDF di esempio.
+4. produce un rapporto: righe scartate e motivo, enti che slittano per il limite per ente, durata stimata della campagna, carico per dominio PEC (dominio più carico e numero di pratiche, **solo informativo**; i giorni minimi dovuti a LIM-05 compaiono solo se LIM-05 è attivo), primi 5 PDF di esempio.
 
 **CAM-R11.** La prova non scrive nella tabella `slot_invio` né in `invii`. Scrive solo in `prove_campagna` (rapporto JSON + data). Ripeterla è innocuo.
 
@@ -94,7 +94,7 @@ Tutti i limiti numerici stanno in una tabella di configurazione dell'istanza (`l
 | LIM-03 | richieste aperte per ente, per campagna | 1 | vincolo DB |
 | LIM-04 | `tipi_documento_per_richiesta`: tipi di documento per richiesta (CAM-R04) | ≤ 5 | validazione al caricamento |
 | LIM-04b | `cig_per_richiesta`: contratti (CIG) dello stesso ente per richiesta, ciascuno con gli stessi tipi (CAM-R04b) | ≤ 10 | validazione al caricamento |
-| LIM-05 | invii+seguiti al giorno verso lo stesso dominio PEC destinatario | ≤ 3 [da verificare: vedi LIM-R07] | scheduler |
+| LIM-05 | `invii_giorno_dominio`: invii+seguiti al giorno verso lo stesso dominio PEC destinatario | **disattivo** (`null` = nessun limite); un'istanza (`parametro_istanza`) o una campagna può accenderlo come limite più stretto (LIM-R07) | scheduler, solo se attivo |
 | LIM-06 | invii al giorno per campagna | ≤ 500, con rampa (§ 5) | scheduler |
 | LIM-07 | finestra oraria | lun-ven 9:00-12:00 Europe/Rome | scheduler |
 | LIM-08 | giorni vietati | festivi nazionali, giorno prima di un festivo, 5-25 agosto | scheduler |
@@ -128,12 +128,13 @@ CREATE UNIQUE INDEX una_aperta ON pratica(campagna_id, ente_id) WHERE stato <> '
 
 **LIM-R05.** Una sola regola: lo slot ha due chiavi, `ente_id` **e** `pec_norm` (LIM-R01). Due codici IPA con lo stesso indirizzo PEC (es. unione di comuni) hanno slot distinti che **si bloccano a vicenda**: chi arriva per primo prende la settimana e fa partire i 7 giorni per entrambi. Niente accorpamento su un «primo ente» (dipenderebbe dall'ordine di caricamento e da una PEC che può cambiare). Quanto spesso succede nei dati IndicePA: [da verificare].
 
-**LIM-R06.** I limiti valgono anche per i **seguiti** solo per LIM-05, LIM-07, LIM-08, LIM-10. I seguiti hanno precedenza sugli invii nuovi (§ 7) perché sono legati a pratiche già aperte.
+**LIM-R06.** I limiti valgono anche per i **seguiti** solo per LIM-05 (se attivo), LIM-07, LIM-08, LIM-10. I seguiti hanno precedenza sugli invii nuovi (§ 7) perché sono legati a pratiche già aperte.
 
-**LIM-R07.** LIM-05 (≤ 3 al giorno per dominio) rischia di bloccare molti enti che usano domini PEC condivisi di gestori o reti regionali; quanti enti per dominio è [da verificare su IndicePA]. Prima di fissare il limite:
-1. si misura la distribuzione enti/dominio nella copia locale di IndicePA (comando `manage.py domini_pec`);
-2. il limite si applica al dominio solo se il dominio appartiene all'ente (es. `pec.comune.roma.it`); per i domini condivisi si conta **per casella**;
-3. la prova a secco mostra il collo di bottiglia per dominio (CAM-R10.4).
+**LIM-R07.** **Il limite di invio vale per ente destinatario, non per gestore o dominio PEC** (decisione di Fabio Pietrosanti, 2/12/2026). LIM-05 è quindi **disattivo di default** (`invii_giorno_dominio` = `null`). Perché: molti enti condividono domini PEC di gestori (`pec.it`, `legalmail.it`) o di reti regionali (`pec.regione.lombardia.it`); il vecchio limite di 3 al giorno per dominio rallentava le campagne senza proteggere l'ente. Il «non dare noia» si governa per ente (LIM-01, LIM-03); l'antispam dei gestori si governa con i limiti della casella mittente (LIM-10, 02 PEC-R05/R06). Resta:
+1. un'istanza può accenderlo con la riga `invii_giorno_dominio` di `parametro_istanza` (01 § 6), una campagna con `limiti.invii_giorno_dominio` (CAM-R05: un valore positivo è sempre più stretto di «nessun limite»);
+2. la prova a secco mostra il carico per dominio come informazione (CAM-R10.4); come vincolo solo se attivo.
+3. vale il più stretto fra istanza e campagna: un `null` salvato in una campagna non spegne un limite acceso dopo nell'istanza.
+Esempio: 10 comuni diversi con PEC `@pec.it` partono lo stesso giorno, se la rampa (SCH-R20) e la casella (SCH-R42) lo consentono.
 L'elenco dei domini condivisi è una tabella di configurazione con la fonte di ogni riga.
 
 ## 5. Rampe
@@ -154,7 +155,7 @@ L'elenco dei domini condivisi è una tabella di configurazione con la fonte di o
 1. legge le campagne `attive`, ordinate per priorità (§ 7);
 2. per ogni campagna calcola il budget residuo di oggi: `min(rampa, limite campagna) − invii di oggi`;
 3. prende le pratiche `in_coda` con `prossimo_tentativo <= ora`, in ordine stabile (`priorita desc, id asc`);
-4. per ognuna: controlla LIM-05, LIM-08, LIM-10, LIM-01; prova a riservare lo slot (LIM-R01); se riesce, accoda il task huey `invia_pec(pratica_id)` e marca la pratica `in_invio`; se no, imposta `prossimo_tentativo` al primo giorno valido dopo N giorni dall'ultimo slot e registra il motivo;
+4. per ognuna: controlla LIM-05 (se attivo), LIM-08, LIM-10, LIM-01; prova a riservare lo slot (LIM-R01); se riesce, accoda il task huey `invia_pec(pratica_id)` e marca la pratica `in_invio`; se no, imposta `prossimo_tentativo` al primo giorno valido dopo N giorni dall'ultimo slot e registra il motivo;
 5. distribuisce gli invii nella finestra: non più di `ceil(budget / 36)` ogni 5 minuti (36 giri in 3 ore), per evitare raffiche alle 9:00.
 
 **SCH-R03.** Un ente che slitta **non** blocca gli altri: si passa al successivo. Il motivo dello slittamento è visibile nella dashboard e, per campagne pubbliche, nel log pubblico («slittato alla settimana 2027-W03: ente già contattato questa settimana»; senza dire da quale campagna se privata).
@@ -185,7 +186,7 @@ L'elenco dei domini condivisi è una tabella di configurazione con la fonte di o
 - dinieghi motivati da «irragionevolezza» o carico eccessivo > **2 %** delle risposte classificate (sui 30 giorni mobili, almeno 50 risposte; sotto 50: 2 dinieghi del genere). La classificazione viene dall'LLM, ma se la confidenza è bassa la risposta conta solo dopo conferma umana;
 - la casella PEC mittente restituisce errori di autenticazione, oppure va in `sospesa` (02 § 4.2) dopo 5 pause consecutive per limite del fornitore (02 PEC-R18e): sospende **tutte** le campagne su quella casella. Una singola pausa per limite del fornitore **non** sospende la campagna: la rallenta.
 
-**SCH-R42.** I limiti si sommano: un invio parte solo se rispetta insieme LIM-01 (`giorni_fra_richieste_per_ente`), LIM-05, LIM-06 (con rampa), LIM-07/08, LIM-10 e se la casella non è in pausa (LIM-11). Nel calcolo del prossimo invio (§ 6) il budget di oggi di una campagna è anche limitato dalla capacità residua delle sue caselle. Capacità giornaliera di una casella = min(`max_per_giorno`, `max_per_ora` × ore della finestra, `max_per_minuto` × minuti della finestra), con finestra 9-12 (LIM-07) = 3 ore, 180 minuti; un limite `NULL` non conta. Esempio: 5 / 60 / 100 → min(100, 180, 900) = 100; 10 / 20 / 500 → min(500, 60, 1800) = 60. Residuo di oggi = capacità − invii di oggi. La prova a secco (§ 3) usa la stessa formula per stimare la durata e segnala quale limite fa da collo di bottiglia.
+**SCH-R42.** I limiti si sommano: un invio parte solo se rispetta insieme LIM-01 (`giorni_fra_richieste_per_ente`), LIM-05 (solo se attivo), LIM-06 (con rampa), LIM-07/08, LIM-10 e se la casella non è in pausa (LIM-11). Nel calcolo del prossimo invio (§ 6) il budget di oggi di una campagna è anche limitato dalla capacità residua delle sue caselle. Capacità giornaliera di una casella = min(`max_per_giorno`, `max_per_ora` × ore della finestra, `max_per_minuto` × minuti della finestra), con finestra 9-12 (LIM-07) = 3 ore, 180 minuti; un limite `NULL` non conta. Esempio: 5 / 60 / 100 → min(100, 180, 900) = 100; 10 / 20 / 500 → min(500, 60, 1800) = 60. Residuo di oggi = capacità − invii di oggi. La prova a secco (§ 3) usa la stessa formula per stimare la durata e segnala quale limite fa da collo di bottiglia.
 
 **SCH-R41.** Effetti della sospensione: nessun nuovo invio; i task `invia_pec` già accodati ma non partiti vengono annullati (non hanno slot: lo slot si prenota solo subito prima dell'SMTP, 01 LIM-R01); i **seguiti continuano** (le scadenze di legge non si fermano). Notifica al proprietario della campagna via **Telegram personale e notifica in app** (non per email: la casella PEC campagne non si usa per notifiche; un'email da SMTP non PEC è decisione da chiedere a Fabio) e, per le campagne pubbliche, riga nel log pubblico con il motivo e le cifre.
 
@@ -235,11 +236,12 @@ La finestra di accettazione è un parametro per casella (default 30 minuti, [da 
 | Mancata consegna | slot `fallito_consegna`; nuovo messaggio con nuovo slot non prima di 7 giorni, solo dopo verifica della PEC (mappatura/IndicePA) |
 | Non accettazione (anche per virus) | slot liberato (LIM-R02) |
 | Invio venerdì, nuovo tentativo martedì (N = 7) | non si invia: mancano 7 giorni (LIM-01); primo giorno valido dal venerdì successivo |
-| Campagna con 23.000 enti e limite 500/giorno | con la rampa (SCH-R20): settimana 1 = 250, settimana 2 = 1.000, poi 2.500/settimana → circa 11 settimane (circa 54 giorni validi), di più con festivi, prefestivi, 5-25 agosto e LIM-05; la prova a secco lo mostra |
+| Campagna con 23.000 enti e limite 500/giorno | con la rampa (SCH-R20): settimana 1 = 250, settimana 2 = 1.000, poi 2.500/settimana → circa 11 settimane (circa 54 giorni validi), di più con festivi, prefestivi, 5-25 agosto, capacità della casella (SCH-R42) e LIM-05 se attivo; la prova a secco lo mostra |
 | Budget del giorno esaurito alle 10:30 | i giri successivi non inviano nuovi, solo seguiti |
 | 24/12 è lunedì | nessun invio (vigilia di festivo); lo slot resta disponibile per gli altri giorni |
 | Settimana di Ferragosto (5-25 agosto) | nessun invio; seguiti approvati con scadenza vicina sì [da confermare con Fabio]; sollecito spostato come da SCH-R05 |
-| Seguito e invio nuovo allo stesso dominio, LIM-05 già a 3 | il seguito urgente passa avanti; l'invio nuovo slitta al giorno dopo |
+| Seguito e invio nuovo allo stesso dominio, LIM-05 acceso a 3 e già raggiunto | il seguito urgente passa avanti; l'invio nuovo slitta al giorno dopo |
+| 10 enti diversi con PEC sullo stesso dominio `pec.it`, LIM-05 disattivo (default) | partono tutti lo stesso giorno se rampa e casella lo consentono; il rapporto della prova a secco mostra `pec.it` con 10 pratiche, senza giorni minimi |
 | Due worker huey prendono la stessa pratica | il secondo trova lo stato non `in_invio` o lo slot già preso ed esce (SCH-R51.1) |
 
 ## 12. Librerie (riuso)
@@ -317,3 +319,6 @@ CAM-R01b: campagna con categoria di richiesta (17 § 4); i documenti della categ
 
 ### 0.7 (2/12/2026) — fino a 10 CIG per richiesta (decisione di Fabio)
 CAM-R04 riscritta: il limite di 5 conta i **tipi** di documento, non i contratti. Nuova CAM-R04b: fino a 10 CIG dello stesso ente per richiesta, ciascuno con gli stessi tipi; variabili `cig` e `contratti` (colonne `cig`, `oggetto_gara`, `anno_gara`); senza categoria i CIG sono un solo tipo di documento. Limiti `tipi_documento_per_richiesta` (LIM-04, 5) e `cig_per_richiesta` (LIM-04b, 10) fra i limiti d'istanza, stringibili per campagna (CAM-R05); le campagne create prima li ereditano dai default. Modello `richiesta_generalizzato` v3 con l'elenco dei contratti (17 CAT-R23). Rapporto di caricamento: per ente anche `tipi_documento` e `cig`.
+
+### 0.8 (2/12/2026) — limite per ente, non per dominio (decisione di Fabio)
+LIM-05 (`invii_giorno_dominio`) disattivo di default (`null` = nessun limite): il limite di invio vale per ente destinatario, non per gestore o dominio PEC. LIM-R07 riscritta (motivo: domini condivisi di gestori e reti regionali; antispam governato dai limiti della casella, LIM-10). CAM-R05: un limite che l'istanza non ha la campagna lo può solo accendere. LIM-R06, SCH-R02, SCH-R42 e la tabella degli esempi dicono «se attivo»; CAM-R10.4: carico per dominio solo informativo. Politica di invio 0.5.

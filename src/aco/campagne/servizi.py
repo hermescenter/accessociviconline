@@ -44,23 +44,38 @@ def _n_giorni() -> int:
     return p.valore if p else 7
 
 
+def _invii_giorno_dominio() -> int | None:
+    """LIM-05: limite per dominio PEC destinatario, disattivo di default (None = nessun limite; decisione di
+    Fabio del 2/12/2026: il limite vale per ente, non per gestore). Un'istanza lo accende con la riga
+    ``invii_giorno_dominio`` di ``parametro_istanza``; una campagna può accenderlo nei suoi limiti."""
+    p = ParametroIstanza.objects.filter(nome="invii_giorno_dominio").first()
+    return p.valore if p and p.valore > 0 else None
+
+
 def limiti_istanza() -> dict:
     return {"giorni_fra_richieste_per_ente": _n_giorni(), "invii_giorno_campagna": RAMPA[-1],
-            "invii_giorno_dominio": 3, "soglia_irragionevolezza": 0.02,
+            "invii_giorno_dominio": _invii_giorno_dominio(), "soglia_irragionevolezza": 0.02,
             "tipi_documento_per_richiesta": MAX_DOCUMENTI, "cig_per_richiesta": MAX_CIG}
 
 
 def valida_limiti(limiti: dict | None) -> dict:
-    """CAM-R05: i limiti di campagna possono solo essere più restrittivi di quelli di istanza."""
+    """CAM-R05: i limiti di campagna possono solo essere più restrittivi di quelli di istanza. Se l'istanza
+    non ha un limite (None, come ``invii_giorno_dominio`` di default) ogni valore positivo è più stretto e
+    None lo lascia spento."""
     base = limiti_istanza()
     limiti = dict(limiti or {})
     ignoti = set(limiti) - set(base)
     if ignoti:
         raise CampagnaNonAmmessa(f"limiti sconosciuti: {sorted(ignoti)}")
     for k, v in limiti.items():
+        if v is None and base[k] is None:
+            continue
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             raise CampagnaNonAmmessa(f"limite {k}: atteso un numero, non {v!r}")
-        piu_stretto = v >= base[k] if k == "giorni_fra_richieste_per_ente" else 0 < v <= base[k]
+        if base[k] is None:
+            piu_stretto = v > 0
+        else:
+            piu_stretto = v >= base[k] if k == "giorni_fra_richieste_per_ente" else 0 < v <= base[k]
         if not piu_stretto:
             raise CampagnaNonAmmessa(f"limite {k}={v} più largo del valore d'istanza {base[k]} (CAM-R05)")
     return {**base, **limiti}
@@ -217,8 +232,14 @@ def _documento_dei_cig(contratti: list[dict]) -> str:
 
 def limiti_della(c: Campagna) -> dict:
     """Limiti effettivi: quelli della campagna sopra i default d'istanza (le campagne create prima di
-    CAM-R04b non hanno ``cig_per_richiesta`` né ``tipi_documento_per_richiesta``)."""
-    return {**limiti_istanza(), **(c.limiti or {})}
+    CAM-R04b non hanno ``cig_per_richiesta`` né ``tipi_documento_per_richiesta``). Per il limite per dominio
+    vale il più stretto fra istanza e campagna: un ``None`` salvato nella campagna non spegne un limite
+    acceso dopo nell'istanza (LIM-R07)."""
+    ist = limiti_istanza()
+    lim = {**ist, **(c.limiti or {})}
+    valori = [v for v in (ist["invii_giorno_dominio"], lim["invii_giorno_dominio"]) if v]
+    lim["invii_giorno_dominio"] = min(valori) if valori else None
+    return lim
 
 
 def carica_righe(c: Campagna, righe: list[dict], *, variabili_comuni: dict | None = None,
@@ -355,6 +376,7 @@ def calendario(c: Campagna, oggi: date | None = None) -> dict:
     pec = {r.ente.pec_istituzionale.lower() for r in righe}
     per_ente, per_pec = _ultimi_slot([r.ente_id for r in righe], pec)
     capacita = min(lim["invii_giorno_campagna"], _capacita_casella(c.casella))
+    lim_dom = lim["invii_giorno_dominio"]  # None = nessun limite per dominio (LIM-05 disattivo)
     da_fare = list(righe)
     date_, slittati, per_dominio = {}, {}, Counter()
     g, primo, giorni = oggi, None, 0
@@ -369,7 +391,7 @@ def calendario(c: Campagna, oggi: date | None = None) -> dict:
                 ultimo = max([x for x in (per_ente.get(e.id), per_pec.get(e.pec_istituzionale.lower())) if x],
                              default=None)
                 dom = e.dominio_pec or ""
-                if budget <= 0 or (ultimo and (g - ultimo).days < n) or dominio_oggi[dom] >= lim["invii_giorno_dominio"]:
+                if budget <= 0 or (ultimo and (g - ultimo).days < n) or (lim_dom and dominio_oggi[dom] >= lim_dom):
                     if ultimo and (g - ultimo).days < n and e.codice_ipa not in slittati:
                         slittati[e.codice_ipa] = f"ente già contattato il {ultimo.isoformat()} (1 ogni {n} giorni)"
                     resto.append(r)
@@ -382,11 +404,12 @@ def calendario(c: Campagna, oggi: date | None = None) -> dict:
                 primo = primo or g
             da_fare = resto
         g += timedelta(days=1)
+    # carico per dominio: sempre come informazione; vincolo (giorni minimi) solo se LIM-05 è attivo
     dom, quanti = per_dominio.most_common(1)[0] if per_dominio else ("", 0)
     return {"date": date_, "slittati": slittati, "prima": min(date_.values(), default=None),
             "ultima": max(date_.values(), default=None),
-            "collo_dominio": {"dominio": dom, "pratiche": quanti,
-                              "giorni_minimi": math.ceil(quanti / lim["invii_giorno_dominio"]) if quanti else 0}}
+            "collo_dominio": {"dominio": dom, "pratiche": quanti, "limite": lim_dom,
+                              "giorni_minimi": (math.ceil(quanti / lim_dom) if quanti else 0) if lim_dom else None}}
 
 
 def data_prevista_ente(ente, pec: str | None = None, oggi: date | None = None) -> str:
@@ -637,8 +660,9 @@ def _ente_libero(p: Pratica, oggi: date, n: int) -> bool:
 
 
 def giro(*, ora: datetime | None = None, per_giro: int | None = None, forza_finestra: bool = False) -> dict:
-    """Mette in coda le pratiche delle campagne in invio rispettando rampa, limite per ente, per dominio e
-    per casella; distribuisce nella finestra (ceil(budget/36) per giro). Un ente che slitta non blocca gli altri."""
+    """Mette in coda le pratiche delle campagne in invio rispettando rampa, limite per ente, per casella e,
+    se attivo, per dominio (LIM-05, disattivo di default); distribuisce nella finestra (ceil(budget/36) per
+    giro). Un ente che slitta non blocca gli altri."""
     ora = ora or datetime.now(timezone.utc)
     esito = {"accodate": 0, "slittate": 0, "errori": 0}
     if not forza_finestra and not in_finestra(ora):
@@ -648,6 +672,7 @@ def giro(*, ora: datetime | None = None, per_giro: int | None = None, forza_fine
         lim = limiti_della(c)
         budget = budget_oggi(c, ora)
         quota = min(budget, per_giro or math.ceil(min(budget, lim["invii_giorno_campagna"]) / GIRI_AL_GIORNO) or 0)
+        lim_dom = lim["invii_giorno_dominio"]
         dominio_oggi = defaultdict(int, Counter(x.rpartition("@")[2].lower() for x in
                                                 _accodate_oggi(ora).values_list("pec_destinatario", flat=True)))
         fatte = 0
@@ -655,7 +680,7 @@ def giro(*, ora: datetime | None = None, per_giro: int | None = None, forza_fine
             if fatte >= quota:
                 break
             dom = p.pec_destinatario.rpartition("@")[2].lower()
-            if dominio_oggi[dom] >= lim["invii_giorno_dominio"] or not _ente_libero(p, oggi, lim["giorni_fra_richieste_per_ente"]):
+            if (lim_dom and dominio_oggi[dom] >= lim_dom) or not _ente_libero(p, oggi, lim["giorni_fra_richieste_per_ente"]):
                 esito["slittate"] += 1
                 continue
             try:

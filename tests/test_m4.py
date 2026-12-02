@@ -16,7 +16,7 @@ from aco import firme
 from aco.api import token as tok
 from aco.campagne import servizi as S
 from aco.core import archivio
-from aco.core.models import Evento, Utente
+from aco.core.models import Evento, ParametroIstanza, Utente
 from aco.enti.models import Ente
 from aco.pratiche import transizioni as tr
 from aco.pratiche.models import (ApiToken, CasellaPec, Interpretazione, MessaggioPec, Pratica, Revisione,
@@ -64,7 +64,25 @@ def test_limiti_solo_piu_restrittivi(base):
     with pytest.raises(S.CampagnaNonAmmessa):
         _campagna(base, limiti={"giorni_fra_richieste_per_ente": 3})
     c = _campagna(base, limiti={"giorni_fra_richieste_per_ente": 14, "invii_giorno_campagna": 20})
-    assert c.limiti["giorni_fra_richieste_per_ente"] == 14 and c.limiti["invii_giorno_dominio"] == 3
+    # LIM-05 disattivo di default (decisione di Fabio del 2/12/2026): nessun limite per dominio PEC
+    assert c.limiti["giorni_fra_richieste_per_ente"] == 14 and c.limiti["invii_giorno_dominio"] is None
+
+
+def test_limite_dominio_solo_piu_stretto(base):
+    """Con l'istanza senza limite per dominio, una campagna può accenderlo (più stretto); con l'istanza a 3
+    non può allargarlo né spegnerlo (CAM-R05)."""
+    assert _campagna(base, codice="dom-2", limiti={"invii_giorno_dominio": 2}).limiti["invii_giorno_dominio"] == 2
+    assert _campagna(base, codice="dom-n", limiti={"invii_giorno_dominio": None}).limiti["invii_giorno_dominio"] is None
+    with pytest.raises(S.CampagnaNonAmmessa):
+        _campagna(base, codice="dom-0", limiti={"invii_giorno_dominio": 0})
+    ParametroIstanza.objects.create(nome="invii_giorno_dominio", valore=3, spiegazione="prova")
+    assert _campagna(base, codice="dom-i").limiti["invii_giorno_dominio"] == 3
+    # una campagna salvata con None non spegne il limite acceso dopo nell'istanza
+    assert S.limiti_della(S.Campagna.objects.get(codice="dom-n"))["invii_giorno_dominio"] == 3
+    assert S.limiti_della(S.Campagna.objects.get(codice="dom-2"))["invii_giorno_dominio"] == 2
+    for v in (5, None):
+        with pytest.raises(S.CampagnaNonAmmessa):
+            _campagna(base, codice=f"dom-x{v}", limiti={"invii_giorno_dominio": v})
 
 
 def test_righe_accorpate_scartate_e_filtri(base):
@@ -110,7 +128,50 @@ def test_calendario_rispetta_n_giorni_e_dominio(base):
     giorni = sorted(cal["date"][e.codice_ipa] for e in base.enti[:3])
     assert len(set(giorni)) == 3  # un solo invio al giorno verso pec.unione.it
     assert cal["date"]["c_003"] >= "2027-03-08" and "c_003" in cal["slittati"]  # 1 ogni 7 giorni
-    assert cal["collo_dominio"] == {"dominio": "pec.unione.it", "pratiche": 3, "giorni_minimi": 3}
+    assert cal["collo_dominio"] == {"dominio": "pec.unione.it", "pratiche": 3, "limite": 1, "giorni_minimi": 3}
+
+
+def _enti_stesso_dominio(n=10, dominio="pec.it"):
+    return [Ente.objects.create(codice_ipa=f"d_{i:03d}", denominazione=f"Ente {i}", regione="Lazio",
+                                categoria_ipa="L6", pec_istituzionale=f"ente{i}@{dominio}") for i in range(n)]
+
+
+def test_default_nessun_limite_per_dominio(base):
+    """10 enti diversi sullo stesso dominio di gestore partono lo stesso giorno (rampa e casella lo
+    consentono); il carico per dominio resta nel rapporto come informazione, non come vincolo."""
+    enti = _enti_stesso_dominio()
+    c = _campagna(base)
+    S.carica_righe(c, [{"codice_ipa": e.codice_ipa, "cig": "1234567890"} for e in enti])
+    cal = S.calendario(c, oggi=date(2027, 3, 2))
+    assert set(cal["date"].values()) == {"2027-03-02"}
+    assert cal["collo_dominio"] == {"dominio": "pec.it", "pratiche": 10, "limite": None, "giorni_minimi": None}
+    assert S.prova_a_secco(c, oggi=date(2027, 3, 2))["esito"] == "ok"
+    S.approva(c, base.u, mezzo="cli")
+    S.avvia(c, attore="utente:1")
+    esito = S.giro(ora=datetime.now(timezone.utc), per_giro=20, forza_finestra=True)
+    assert esito["accodate"] == 10 and esito["slittate"] == 0
+
+
+def test_limite_dominio_esplicito_e_limite_per_ente(base):
+    """Acceso dalla campagna, il limite per dominio vale nel calendario e nel giro; il limite per ente resta."""
+    enti = _enti_stesso_dominio(4)
+    c = _campagna(base, limiti={"invii_giorno_dominio": 2})
+    S.carica_righe(c, [{"codice_ipa": e.codice_ipa, "cig": "1234567890"} for e in enti])
+    cal = S.calendario(c, oggi=date(2027, 3, 2))
+    assert sorted(cal["date"].values()) == ["2027-03-02", "2027-03-02", "2027-03-03", "2027-03-03"]
+    assert cal["collo_dominio"]["giorni_minimi"] == 2
+    S.prova_a_secco(c, oggi=date(2027, 3, 2))
+    S.approva(c, base.u, mezzo="cli")
+    S.avvia(c, attore="utente:1")
+    esito = S.giro(ora=datetime.now(timezone.utc), per_giro=20, forza_finestra=True)
+    assert esito["accodate"] == 2 and esito["slittate"] == 2
+    # limite per ente: una seconda campagna senza limite per dominio non riscrive agli stessi enti
+    c2 = _campagna(base, codice="seconda")
+    S.carica_righe(c2, [{"codice_ipa": e.codice_ipa, "cig": "1234567890"} for e in enti[:2]])
+    S.prova_a_secco(c2)
+    S.approva(c2, base.u, mezzo="cli")
+    S.avvia(c2, attore="utente:1")
+    assert S.giro(ora=datetime.now(timezone.utc), per_giro=20, forza_finestra=True)["accodate"] == 0
 
 
 def test_prova_approvazione_avvio_giro(base):

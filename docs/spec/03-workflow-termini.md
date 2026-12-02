@@ -5,7 +5,7 @@ description: "Macchina a stati della pratica di accesso civico e calcolo dei ter
 
 # 03. Workflow della pratica e calcolo dei termini
 
-**Versione 0.7 (2/12/2026), bozza; attuata in M3 (vedi § 14).** Dettaglia i §§ 4.2 e 10.2 della [specifica funzionale](../specifica.md) e il § 5 dell'[analisi legale](../legale/analisi.md). Le regole giuridiche marcate **[da verificare]** vanno confermate dalla revisione legale sul testo vigente (Normattiva) prima del rilascio; nel codice sono **parametri di configurazione**, non costanti.
+**Versione 0.8 (2/12/2026), bozza; attuata in M3 (vedi § 14).** Dettaglia i §§ 4.2 e 10.2 della [specifica funzionale](../specifica.md) e il § 5 dell'[analisi legale](../legale/analisi.md). Le regole giuridiche marcate **[da verificare]** vanno confermate dalla revisione legale sul testo vigente (Normattiva) prima del rilascio; nel codice sono **parametri di configurazione**, non costanti.
 
 ## 1. Principi
 
@@ -195,7 +195,7 @@ Colonne: **evento** (tipo registrato in `evento.tipo`), **da** → **a**, **guar
 
 ## 7. Sollecito, riesame, escalation
 
-- **WF-R30 — Slot per ente (1 ogni N giorni).** Solo il **primo invio** di una pratica (e la nuova pratica verso un ente indicato per incompetenza) consuma lo slot (al massimo 1 richiesta ogni N giorni per ente (`giorni_fra_richieste_per_ente`, predefinito 7; 01 LIM-R02, D-01); tabella `slot_invio` di 01 § 6). Sollecito, riesame e segnalazione no ([politica di invio](../limiti-di-invio.md)); risposta a chiarimento esente secondo la spec 04; per la riformulazione vedi WF-R25. Rispettano comunque finestre orarie (lun-ven 9-12) e limite per dominio.
+- **WF-R30 — Slot per ente (1 ogni N giorni).** Solo il **primo invio** di una pratica (e la nuova pratica verso un ente indicato per incompetenza) consuma lo slot (al massimo 1 richiesta ogni N giorni per ente (`giorni_fra_richieste_per_ente`, predefinito 7; 01 LIM-R02, D-01); tabella `slot_invio` di 01 § 6). Sollecito, riesame e segnalazione no ([politica di invio](../limiti-di-invio.md)); risposta a chiarimento esente secondo la spec 04; per la riformulazione vedi WF-R25. Rispettano comunque finestre orarie (lun-ven 9-12), limiti della casella mittente e, se acceso, il limite per dominio (04 LIM-05, disattivo di default).
 - **WF-R31 — Sollecito.** Uno solo, a Ssoll, solo se dall'ente non è arrivata una risposta nel merito, cioè una classificazione fra `documenti`, `link`, `parziale`, `diniego*`, `differimento`, `controinteressati`, `chiarimenti`, `richiesta_identificazione`, `incompetenza`; la sola ricevuta di protocollo non blocca il sollecito. Testo da template versionato; tono di promemoria.
 - **WF-R32 — Riesame.** Proposto (stato `riesame_da_decidere`) per silenzio a S1 o per diniego/differimento. Invio solo dopo approvazione dell'utente. Destinatario: RPCT dalla mappatura enti; se manca, PEC istituzionale IndicePA con «alla c.a. del RPCT» e anomalia registrata. Inviarlo entro S_tar è una **scelta di prudenza nostra**, non un obbligo: non risulta un termine normativo per chiederlo [da verificare]. Avviso se l'utente non decide entro 20 gg.
 - **WF-R33 — Errori PEC.** Dopo un errore di invio nessun nuovo tentativo verso lo stesso ente prima di 7 giorni; mai ritentativi automatici: serve `correzione_destinatario`.
@@ -316,6 +316,10 @@ Comandi e moduli per la classificazione manuale, la ripresa del termine (T14) e 
 ### 0.7 (2/12/2026) — correzioni dalla revisione di #14
 
 WF-R24: la fine della sospensione non può precedere l'inizio. Il controllo (`termini.valida_sospensione`) sta nel calcolo e si ripete ai tre ingressi: il modulo web della classificazione, `aco risposte conferma` e T14 (`aco pratica riprendi-termine` e la web, contro l'inizio registrato con T13). Le date future non si rifiutano, perché l'ente può comunicare una fine già programmata. Dalla CLI una data non in formato AAAA-MM-GG dà un errore leggibile e non un traceback. In T22 il controllo dello stato `riesame_inviato` si fa dentro la transazione IMMEDIATE, così una decisione del riesame che arriva insieme non viene scavalcata.
+
+### 0.8 (2/12/2026) — limite per ente, non per dominio
+
+WF-R30: il limite per dominio vale solo se acceso (04 LIM-05, disattivo di default; decisione di Fabio del 2/12/2026).
 
 ## 14. Attuazione (M3, 1/12/2026)
 
