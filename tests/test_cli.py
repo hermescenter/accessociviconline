@@ -247,3 +247,17 @@ def test_serve_porta_occupata(capsys):
         assert comandi.serve("127.0.0.1", porta, 1, coda=False) == 2
     assert "--porta" in capsys.readouterr().err
     assert comandi.porta_libera("127.0.0.1", porta) is None
+
+
+def test_serve_porta_occupata_messaggio_specifico(capsys):
+    """Revisione #11: «già in uso» solo per EADDRINUSE; host non locale ha un messaggio diverso."""
+    import socket
+
+    from aco.cli import comandi
+
+    with socket.create_server(("127.0.0.1", 0)) as occupata:
+        porta = occupata.getsockname()[1]
+        assert comandi.serve("127.0.0.1", porta, 1, coda=False) == 2
+    assert "già in uso" in capsys.readouterr().err
+    msg = comandi.porta_libera("192.0.2.1", 0)  # TEST-NET-1: non assegnato a questa macchina
+    assert msg and "già in uso" not in msg and "--host" in msg

@@ -19,10 +19,20 @@ def main() -> int:
     if not aco:
         print("comando «aco» non trovato", file=sys.stderr)
         return 1
-    dati = tempfile.mkdtemp(prefix="aco-collaudo-")
+    radice = tempfile.mkdtemp(prefix="aco-collaudo-")
+    try:
+        return collauda(aco, radice)
+    finally:
+        shutil.rmtree(radice, ignore_errors=True)
+
+
+def collauda(aco: str, radice: str) -> int:
+    dati = os.path.join(radice, "dati")
     env = dict(os.environ, ACO_DATI=dati)
     subprocess.run([aco, "init"], env=env, check=True)
     subprocess.run([aco, "stato"], env=env, check=True)
+    # La porta scelta con bind su 0 potrebbe essere presa da altri prima di «serve»: in quel caso
+    # il collaudo fallisce con il messaggio di porta occupata (raro, si ripete il job).
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         porta = s.getsockname()[1]
@@ -46,8 +56,11 @@ def main() -> int:
             print("/salute non risponde entro 60 s", file=sys.stderr)
             return 1
         # Secondo avvio sulla stessa porta: messaggio chiaro e codice 2, non l'errore grezzo di uvicorn
-        r = subprocess.run([aco, "serve", "--porta", str(porta)], env=env, capture_output=True, text=True, timeout=60)
-        if r.returncode != 2 or "--porta" not in r.stderr:
+        # Cartella dati diversa: isola il caso della porta dal blocco di «serve» sulla stessa cartella
+        env2 = dict(os.environ, ACO_DATI=os.path.join(radice, "dati2"))
+        subprocess.run([aco, "init"], env=env2, check=True)
+        r = subprocess.run([aco, "serve", "--porta", str(porta)], env=env2, capture_output=True, text=True, timeout=60)
+        if r.returncode != 2 or "già in uso" not in r.stderr:
             print(f"porta occupata: atteso codice 2 con messaggio, avuto {r.returncode}: {r.stderr[-500:]}", file=sys.stderr)
             return 1
         print("porta occupata: messaggio chiaro ok")

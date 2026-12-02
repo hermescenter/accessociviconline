@@ -119,15 +119,36 @@ def avvia_consumer(worker: int = 2):
     return consumer
 
 
-def porta_libera(host: str, porta: int) -> str | None:
-    """None se host:porta si può aprire, altrimenti il motivo (#11: messaggio chiaro invece dell'errore di uvicorn)."""
+def apri_porta(host: str, porta: int):
+    """Apre e tiene il socket di ascolto, poi passato a uvicorn (#11: nessuna finestra fra controllo e avvio).
+
+    Restituisce (socket, None) oppure (None, messaggio d'errore in italiano).
+    """
+    import errno
     import socket
 
     try:
-        with socket.create_server((host, porta)):
-            return None
+        return socket.create_server((host, porta)), None
     except OSError as e:
-        return e.strerror or str(e)
+        motivo = e.strerror or str(e)
+        if e.errno in (errno.EADDRINUSE, 10048) or getattr(e, "winerror", None) == 10048:
+            return None, (f"Impossibile ascoltare su {host}:{porta} ({motivo}): la porta è già in uso, "
+                          f"forse da un altro «aco serve». Chiudilo o scegli un'altra porta con «aco serve --porta N».")
+        if e.errno in (errno.EACCES, 10013) or getattr(e, "winerror", None) == 10013:
+            return None, (f"Impossibile ascoltare su {host}:{porta} ({motivo}): permesso negato; le porte sotto "
+                          f"1024 richiedono privilegi. Scegli una porta più alta con «aco serve --porta N».")
+        if e.errno in (errno.EADDRNOTAVAIL, 10049) or getattr(e, "winerror", None) == 10049:
+            return None, (f"Impossibile ascoltare su {host}:{porta} ({motivo}): l'indirizzo {host} non appartiene "
+                          f"a questa macchina. Controlla «--host» (in locale 127.0.0.1).")
+        return None, f"Impossibile ascoltare su {host}:{porta} ({motivo})."
+
+
+def porta_libera(host: str, porta: int) -> str | None:
+    """None se host:porta si può aprire, altrimenti il messaggio d'errore."""
+    sock, messaggio = apri_porta(host, porta)
+    if sock is not None:
+        sock.close()
+    return messaggio
 
 
 def serve(host: str, porta: int, worker: int, coda: bool = True) -> int:
@@ -136,17 +157,17 @@ def serve(host: str, porta: int, worker: int, coda: bool = True) -> int:
     import uvicorn
     from django.core.asgi import get_asgi_application
 
-    motivo = porta_libera(host, porta)
-    if motivo:
-        print(f"Impossibile ascoltare su {host}:{porta} ({motivo}): la porta è probabilmente già in uso, "
-              f"forse da un altro «aco serve». Chiudilo o scegli un'altra porta con «aco serve --porta N».",
-              file=sys.stderr)
+    sock, messaggio = apri_porta(host, porta)
+    if sock is None:
+        print(messaggio, file=sys.stderr)
         return 2
-    with blocco_serve():
+    with sock, blocco_serve():
         migra()  # LOC-R51: copia del database prima delle migrazioni
         consumer = avvia_consumer(worker) if coda else None
         try:
-            uvicorn.run(get_asgi_application(), host=host, port=porta, log_level="info")
+            # Il socket già aperto passa a uvicorn: nessun altro può prendere la porta nel frattempo
+            config = uvicorn.Config(get_asgi_application(), host=host, port=porta, log_level="info")
+            uvicorn.Server(config).run(sockets=[sock])
         finally:
             if consumer is not None:
                 consumer.stop(graceful=True)
