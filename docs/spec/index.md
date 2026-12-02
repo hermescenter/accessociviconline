@@ -5,7 +5,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 
 # Specifica tecnica
 
-**Versione 0.18 (2/12/2026), bozza per revisione; M1 e M2 implementati, M3, M4 e M5 in corso, M6 provata fino alla prova a secco e senza invii reali (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.19 (2/12/2026), bozza per revisione; M1 e M2 implementati, M3, M4 e M5 in corso, M6 provata fino alla prova a secco e senza invii reali (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -27,6 +27,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 | 14 | [Firma autografa](14-firma-autografa.md) | foto della firma, elaborazione con Pillow, conservazione come file privato, apposizione nei PDF, mai pubblica |
 | 15 | [Oscuramento per la pubblicazione](15-anonimizzazione.md) | dati del richiedente e di terzi, strada ibrida froide/Alaveteli, PDF con PyMuPDF, revisione umana, test con zero fughe |
 | 16 | [Batteria di test](16-test.md) | pytest, SMTP/IMAP finti, corpus PEC, termini con festività, limiti per ente e per casella, oscuramento, API/MCP, CI Linux/macOS/Windows |
+| 17 | [Categorie di richiesta](17-categorie-richiesta.md) | blocco di categoria del modello di richiesta come oggetto versionato (YAML/JSON), campagne con override per riga, modello v2, confronto con il ripiego dopo un diniego parziale |
 
 Regola di precedenza quando due sezioni sembrano dire cose diverse: lo **schema** è quello di 01 (più le tabelle di 10); le **librerie** quelle di 11; la **modalità locale** quella di 12; **MCP** quello di 13; la **firma** quella di 14; **stati, esiti e transizioni** sono quelli di 03; i **numeri dei limiti** sono quelli della [politica di invio](../limiti-di-invio.md). Una differenza trovata è un errore da correggere, non una scelta.
 
@@ -76,7 +77,8 @@ Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio rig
 | 14 | FIR | 32 |
 | 15 | ANO | 22 |
 | 16 | TST | 38 |
-| **totale** | | **701** |
+| 17 | CAT | 24 |
+| **totale** | | **725** |
 
 Il prefisso `LIM` compare in 01 e in 04, `DEP` in 09 e in 11, con numeri diversi: per citarli si scrive sempre la sezione (`01 LIM-R03`, `11 DEP-R50`).
 
@@ -192,9 +194,13 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 | D-22 | PDF di prova via API: fac-simile senza firma né documento d'identità (oggi) o completo con evento `firma.apposta` a ogni scaricamento? | fac-simile | 04, 14 |
 | D-23 | ZIP della pratica e del blocco «I miei dati» (10 DLP-R02): generati alla richiesta e scaricati subito (oggi) o in un task huey con link autenticato valido 7 giorni? | alla richiesta; il task solo se gli ZIP in blocco diventano troppo grandi per una richiesta | 10 § 10 |
 | D-24 | riesame in blocco: confermabile anche con un token API o solo da web e CLI (oggi: l'API mostra l'anteprima, la conferma risponde 403)? | solo web e CLI, come le altre approvazioni (API-R22) | 07 § 4.2, 03 WF-R09 |
+| D-25 | invito a pubblicare nella richiesta: la v2 (modello 0.2) non lo contiene più; rimetterlo in una v3 o lasciarlo solo al seguito INV-R01? | rimetterlo come frase facoltativa dopo la revisione legale | 10 § 5, 17 CAT-R22 |
+| D-26 | «parziale, utile»: basta l'esito `parziale` con il dettaglio dalla valutazione del ripiego (oggi) o serve un nuovo esito in 03 (migrazione della tabella `pratica`)? | dettaglio dalla valutazione, nessun nuovo esito | 03 § 3.2, 17 CAT-R34 |
 | D-21 | primo account in modalità server: solo da terminale (`aco createsuperuser`, oggi) o codice monouso stampato da `aco init` da inserire in `/benvenuto/`? | solo da terminale | 08 § 11 |
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
+
+**Revisione 0.19 (2/12/2026, categorie di richiesta).** Nuova sezione [17](17-categorie-richiesta.md) (CAT-R01..R40): categoria di richiesta versionata e immutabile, formato `aco.categoria-richiesta/1` in YAML o JSON, gestione da web, API, CLI e MCP (sola lettura), campagne con categoria e override per riga, modello `richiesta_generalizzato` v2 conforme al modello di richiesta 0.2 (la v1 resta per le pratiche esistenti), confronto deterministico con il ripiego dopo un diniego o accoglimento parziale («parziale, utile» oppure riesame con argomenti), quattro categorie ICT di esempio in `esempi/categorie/`. 01 0.4 (tabelle), 04 0.6, 10 0.9, 11 (PyYAML), 13 0.9. Decisioni per Fabio: D-25, D-26.
 
 **Revisione 0.18 (2/12/2026, #12 e #14).** 07 0.9: ETag e `If-None-Match` (API-R10), `PATCH` della campagna con `If-Match` (API-R08), ambiti `api`/`mcp` dei token (MCP-R13), anteprima del riesame in blocco via API (conferma solo web/CLI, D-24), `POST /api/v1/pratiche` in bozza, lettura dei documenti in audit (SEC-R09), ancora dell'audit nel registro pubblico (SEC-R15). 13 0.8: MCP su HTTP (`/mcp/pub`, `/mcp` con token, MCP-R07..R12), `prova_campagna` e `crea_bozza_pratica`. 10 0.8: esportazione in blocco da `/io/esporta/` e `aco pratica zip --tutte`; DLP-R02 resta a Fabio (D-23). 01: EVT-R03 ammette l'evento pubblico `audit.ancora`.
 

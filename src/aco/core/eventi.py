@@ -11,7 +11,7 @@ from aco.core.models import Evento
 HASH_ZERO = "0" * 64
 
 # Elenco chiuso dei tipi (01 § 7), versionato: aggiungere, mai rinominare
-VERSIONE_TIPI = 8  # 8: modifica della campagna e bozza da API/MCP (#12); 7: garante sentito ed esportazione ZIP (#14); 6: webhook e ancora dell'audit (07 § 6, SEC-R15); 5: impostazioni dall'interfaccia web (M5); 2: tipi pec.* di M2; 3: firma e minimizzazione di M3; 4: campagne, API, LLM di M4
+VERSIONE_TIPI = 9  # 9: categorie di richiesta e valutazione del ripiego (17); 8: modifica della campagna e bozza da API/MCP (#12); 7: garante sentito ed esportazione ZIP (#14); 6: webhook e ancora dell'audit (07 § 6, SEC-R15); 5: impostazioni dall'interfaccia web (M5); 2: tipi pec.* di M2; 3: firma e minimizzazione di M3; 4: campagne, API, LLM di M4
 TIPI = frozenset({
     "pratica.creata", "pratica.stato_cambiato",
     "pec.inviata", "pec.accettata", "pec.consegnata", "pec.errore", "pec.anomalia",
@@ -37,6 +37,8 @@ TIPI = frozenset({
     "pratica.garante_sentito", "pratica.esportata",
     # #12: PATCH della campagna (07 § 4.2), bozza di pratica da API o MCP (13 MCP-R18)
     "campagna.modificata", "pratica.bozza_creata",
+    # 17: categorie di richiesta versionate, confronto con il ripiego
+    "categoria.versione_creata", "ripiego.valutato",
 })
 
 

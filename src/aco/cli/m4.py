@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-COMANDI = {"campagna", "token", "risposte", "mcp"}
+COMANDI = {"campagna", "token", "risposte", "mcp", "categoria"}
 
 
 def _stampa(x):
@@ -25,6 +25,8 @@ def aggiungi_parser(sub):
     x.add_argument("--pubblica", action="store_true")
     x.add_argument("--semplice", action="store_true", help="accesso civico semplice")
     x.add_argument("--limiti", help='JSON, solo più restrittivi: {"invii_giorno_campagna": 100}')
+    x.add_argument("--categoria-richiesta", dest="categoria_richiesta",
+                   help="categoria di richiesta (spec 17): codice o codice@versione")
     x = cs.add_parser("carica", help="carica l'elenco enti da CSV o da filtri IndicePA")
     x.add_argument("codice")
     x.add_argument("--csv", help="file CSV (codice_ipa + colonne: documenti, cig, periodo, finalita...)")
@@ -70,6 +72,25 @@ def aggiungi_parser(sub):
     x.add_argument("--sospensione-inizio", help="controinteressati (T13): AAAA-MM-GG, predefinito oggi")
     x.add_argument("--sospensione-fine", help="controinteressati (T13): AAAA-MM-GG, se già nota")
 
+    x = rs.add_parser("ripiego", help="confronto con il ripiego dopo un diniego o accoglimento parziale (spec 17)")
+    x.add_argument("pratica", help="codice della pratica")
+    x.add_argument("--ricevuta", action="append", default=[], help="voce di ripiego arrivata (testo esatto), ripetibile")
+    x.add_argument("--decisione", choices=("parziale_utile", "riesame"),
+                   help="predefinita: la proposta delle regole; senza --conferma mostra solo la proposta")
+    x.add_argument("--nota")
+    x.add_argument("--conferma", action="store_true", help="registra la valutazione")
+
+    k = sub.add_parser("categoria", help="categorie di richiesta riusabili (spec 17)")
+    k.add_argument("--utente")
+    ks = k.add_subparsers(dest="azione", required=True)
+    x = ks.add_parser("importa", help="importa uno o più file YAML o JSON (stesso contenuto = nessuna versione nuova)")
+    x.add_argument("file", nargs="+")
+    ks.add_parser("elenco", help="categorie con l'ultima versione")
+    x = ks.add_parser("esporta", help="stampa (o scrive con --out) la categoria in YAML o JSON")
+    x.add_argument("codice", help="codice o codice@versione")
+    x.add_argument("--formato", choices=("yaml", "json"), default="yaml")
+    x.add_argument("--out", help="file di destinazione (non sovrascrive un file esistente)")
+
     m = sub.add_parser("mcp", help="server MCP su stdio per gli assistenti (spec 13)")
     m.add_argument("--utente")
     m.add_argument("--pubblico", action="store_true", help="solo profilo pubblico")
@@ -105,7 +126,63 @@ def esegui(args) -> int:
         return _token(args)
     if args.comando == "risposte":
         return _risposte(args)
+    if args.comando == "categoria":
+        return _categoria(args)
     return _campagna(args)
+
+
+def _categoria(args) -> int:
+    from aco.campagne import categorie
+
+    try:
+        if args.azione == "elenco":
+            _stampa(categorie.elenco())
+        elif args.azione == "importa":
+            from aco.core.models import Utente
+
+            u = _utente(args.utente) if args.utente or Utente.objects.filter(attivo=True).exists() else None
+            esito = []
+            for f in args.file:
+                esito += categorie.importa(Path(f).read_bytes(), utente=u,
+                                           attore=f"utente:{u.id}" if u else "cli")
+            _stampa(esito)
+        else:
+            testo = categorie.esporta(categorie.trova(args.codice), args.formato)
+            if args.out:
+                with open(args.out, "x", encoding="utf-8") as f:
+                    f.write(testo)
+                print(f"{args.out}: scritto")
+            else:
+                sys.stdout.write(testo)
+    except (categorie.CategoriaNonValida, PermissionError, FileExistsError, OSError) as e:
+        print(f"Errore: {e}")
+        return 1
+    return 0
+
+
+def _ripiego(args, u) -> int:
+    from aco.api import letture
+    from aco.risposte import ripiego
+
+    try:
+        p = letture.pratica_privata_per_codice(u, args.pratica)
+    except letture.NonTrovato:
+        print(f"Errore: pratica {args.pratica} non trovata")
+        return 1
+    if not args.conferma:
+        _stampa(ripiego.proposta(p))
+        return 0
+    try:
+        v = ripiego.valuta(p, u, args.ricevuta, decisione=args.decisione, nota=args.nota)
+    except ripiego.NonValutabile as e:
+        print(f"Errore: {e}")
+        return 1
+    p.refresh_from_db()
+    print(f"{p.codice}: proposta {v.proposta}, decisione {v.decisione} → {p.stato}"
+          + (f" (esito {p.esito})" if p.esito else ""))
+    if v.argomenti:
+        print(v.argomenti)
+    return 0
 
 
 def _token(args) -> int:
@@ -141,6 +218,8 @@ def _risposte(args) -> int:
         _stampa(interpreta.interpreta_tutti())
         return 0
     u = _utente(args.utente)
+    if args.azione == "ripiego":
+        return _ripiego(args, u)
     if args.azione == "coda":
         _stampa([letture.revisione(r) for r in letture.revisioni(u)])
         return 0
@@ -183,8 +262,9 @@ def _campagna(args) -> int:
         if args.azione == "crea":
             cas = _casella(args.casella)
             c = S.crea(utente=u, codice=args.codice, titolo=args.titolo, richiedente=cas.richiedente, casella=cas,
-                       pubblica=args.pubblica, tipo="semplice" if args.semplice else "generalizzato",
-                       limiti=json.loads(args.limiti) if args.limiti else None, attore=attore)
+                       pubblica=args.pubblica, tipo="semplice" if args.semplice else None,
+                       limiti=json.loads(args.limiti) if args.limiti else None, attore=attore,
+                       categoria=args.categoria_richiesta)
             print(f"{c.codice}: {c.stato}")
             return 0
         c = letture.campagna_privata(u, args.codice)

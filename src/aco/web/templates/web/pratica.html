@@ -4,7 +4,7 @@
 <dl class="row">
 <dt class="col-sm-3">Ente</dt><dd class="col-sm-9">{{ p.ente.denominazione }} ({{ p.ente.codice_ipa }})</dd>
 <dt class="col-sm-3">PEC destinatario</dt><dd class="col-sm-9">{{ p.pec_destinatario }}</dd>
-<dt class="col-sm-3">Stato</dt><dd class="col-sm-9">{{ p.stato }}{% if p.esito %} · esito {{ p.esito }}{% endif %}{% if p.esito_parziale %} ({{ p.esito_parziale }}){% endif %}</dd>
+<dt class="col-sm-3">Stato</dt><dd class="col-sm-9">{{ p.stato }}{% if p.esito %} · esito {{ p.esito }}{% if esito_dettaglio == "parziale_utile" %}, utile (ripiego soddisfatto){% endif %}{% endif %}{% if p.esito_parziale %} ({{ p.esito_parziale }}){% endif %}</dd>
 <dt class="col-sm-3">Documenti</dt><dd class="col-sm-9">{{ p.variabili.documenti|join:"; " }}</dd>
 {% if p.campagna %}<dt class="col-sm-3">Campagna</dt><dd class="col-sm-9"><a href="{% url 'web:campagna' p.campagna.codice %}">{{ p.campagna.titolo }}</a></dd>{% endif %}
 {% if p.data_consegna %}<dt class="col-sm-3">Consegnata</dt><dd class="col-sm-9">{{ p.data_consegna|date:"d/m/Y H:i" }}</dd>{% endif %}
@@ -28,6 +28,14 @@
 <p>Se il RPCT comunica di aver chiesto il parere del Garante privacy, il termine del riesame si allunga di 10 giorni (T22).</p>
 <form method="post" action="{% url 'web:pratica_azione' p.codice 'garante' %}">{% csrf_token %}<label for="garante" class="form-label">Data della comunicazione (vuota = oggi)</label> <input type="date" name="data" id="garante" class="form-control mb-2" style="max-width:14rem"><button class="btn btn-primary">Registra il parere chiesto</button></form>{% endif %}</section>
 {% endif %}
+{% if titolare and form_ripiego %}
+<section class="mb-4 p-3" style="border:1px solid #ccc"><h2 class="h4">Confronto con il ripiego</h2>
+<p>La richiesta indicava che cosa basta anche in presenza dei limiti dell'art. 5-bis. Motivi del diniego: {{ proposta_ripiego.motivi_diniego|join:", "|default:"non indicati" }}. Segna le voci arrivate: se ci sono tutte la proposta è chiudere come «parziale, utile», altrimenti preparare il riesame (decidi tu).</p>
+<form method="post" action="{% url 'web:pratica_azione' p.codice 'ripiego' %}" style="max-width:48rem">{% csrf_token %}{% with form=form_ripiego %}{% include "web/_form.html" %}{% endwith %}<button class="btn btn-primary">Registra il confronto</button></form></section>
+{% endif %}
+{% if valutazione %}<section class="mb-4"><h2 class="h4">Ripiego</h2><p>Ultimo confronto del {{ valutazione.creata_il|date:"d/m/Y H:i" }}: proposta {{ valutazione.proposta }}, decisione <strong>{{ valutazione.decisione }}</strong>{% if valutazione.nota %} · {{ valutazione.nota }}{% endif %}.</p>
+<ul>{% for x in valutazione.voci %}<li>{% if x.ricevuta %}arrivata{% else %}mancante{% endif %}: {{ x.voce }}</li>{% endfor %}</ul>
+{% if valutazione.argomenti %}<p>Argomenti per il riesame (entrano nel PDF del riesame):</p><pre class="testo">{{ valutazione.argomenti }}</pre>{% endif %}</section>{% endif %}
 {% if titolare %}<form method="post" action="{% url 'web:pratica_zip' p.codice %}" class="mb-3">{% csrf_token %}<button class="btn btn-outline-primary">Scarica lo ZIP della pratica</button> <span>(PDF, messaggi originali, ricevute, cronologia e sha256: serve come prova)</span></form>{% endif %}
 <h2 class="h4">Scadenze</h2>
 <ul>{% for s in scadenze %}<li>{{ s.tipo }}: {{ s.scade_il }} ({{ s.stato }}{% if s.stima %}, stima{% endif %}) · {{ s.regola }}</li>{% empty %}<li>Nessuna.</li>{% endfor %}</ul>

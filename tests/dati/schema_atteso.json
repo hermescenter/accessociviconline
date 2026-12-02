@@ -42,7 +42,10 @@
   "api_token",
   "chiamata_llm",
   "interpretazione",
-  "revisione"
+  "revisione",
+  "categoria_richiesta",
+  "categoria_richiesta_versione",
+  "valutazione_ripiego"
  ],
  "indici": [
   "firma_attiva_unica",
@@ -91,7 +94,8 @@
   "trg_slot_chiave_immutabile",
   "trg_slot_immutabile",
   "trg_slot_n_giorni",
-  "trg_template_versione_immutabile"
+  "trg_template_versione_immutabile",
+  "trg_categoria_versione_immutabile"
  ],
  "colonne_in_piu": {
   "ente": [

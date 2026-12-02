@@ -1,0 +1,24 @@
+{% extends "web/base.html" %}{% block titolo %}{{ d.nome }}{% endblock %}
+{% block contenuto %}
+<h1>{{ d.nome }}</h1>
+<p>Codice <code>{{ cv.categoria.codice }}</code> · versione {{ cv.versione }} · accesso {{ d.tipo_accesso }} · sha256 <code>{{ cv.sha256|slice:":16" }}</code> · <a href="{% url 'web:categoria_esporta' cv.categoria.codice 'yaml' %}?versione={{ cv.versione }}">YAML</a> · <a href="{% url 'web:categoria_esporta' cv.categoria.codice 'json' %}?versione={{ cv.versione }}">JSON</a></p>
+{% if d.descrizione %}<p>{{ d.descrizione }}</p>{% endif %}
+<dl class="row">
+<dt class="col-sm-3">Base giuridica</dt><dd class="col-sm-9">{{ d.base_giuridica }}</dd>
+<dt class="col-sm-3">Destinatari</dt><dd class="col-sm-9">{{ d.destinatari }}{% if d.categorie_ipa %} (categorie IndicePA: {{ d.categorie_ipa|join:", " }}){% endif %}</dd>
+<dt class="col-sm-3">Riferimento</dt><dd class="col-sm-9">{{ d.riferimento }}</dd>
+{% if d.periodo %}<dt class="col-sm-3">Periodo</dt><dd class="col-sm-9">{{ d.periodo }}</dd>{% endif %}
+{% if d.finalita %}<dt class="col-sm-3">Finalità</dt><dd class="col-sm-9">{{ d.finalita }}</dd>{% endif %}
+</dl>
+<h2 class="h4">Documenti richiesti</h2>
+<ol>{% for x in d.documenti_richiesti %}<li>{{ x }}</li>{% endfor %}</ol>
+<h2 class="h4">Non si chiedono</h2>
+<ul>{% for x in d.documenti_esclusi %}<li>{{ x }}</li>{% empty %}<li>Nessuna esclusione oltre ai dati personali.</li>{% endfor %}</ul>
+<h2 class="h4">Ripiego per i motivi ostativi</h2>
+<div class="tabella-scorre" tabindex="0" role="region" aria-label="Ripiego"><table class="table table-sm"><thead><tr><th scope="col">Motivo</th><th scope="col">Base</th><th scope="col">Ci serve comunque</th><th scope="col">Rinunciamo a</th></tr></thead>
+<tbody>{% for r in ripiego %}<tr><td>{{ r.etichetta }}</td><td>{{ r.base }}</td><td>{{ r.serve|join:"; " }}</td><td>{{ r.rinuncia|join:", "|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4">Nessun ripiego.</td></tr>{% endfor %}</tbody></table></div>
+{% if d.fonte %}<p>Fonte: {% if d.fonte.url %}<a href="{{ d.fonte.url }}" rel="noopener">{{ d.fonte.url }}</a>{% endif %} {{ d.fonte.nota }}</p>{% endif %}
+<h2 class="h4">Versioni</h2>
+<ul>{% for v in versioni %}<li><a href="?versione={{ v.versione }}">v{{ v.versione }}</a> · {{ v.creata_il|date:"d/m/Y H:i" }} · <code>{{ v.sha256|slice:":12" }}</code></li>{% endfor %}</ul>
+{% if campagne %}<h2 class="h4">Le tue campagne con questa categoria</h2><ul>{% for c in campagne %}<li><a href="{% url 'web:campagna' c.codice %}">{{ c.titolo }}</a> (v{{ c.categoria_versione.versione }})</li>{% endfor %}</ul>{% endif %}
+{% endblock %}

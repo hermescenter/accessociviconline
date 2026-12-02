@@ -319,6 +319,35 @@ CREATE TABLE template_versione (
 
 **TPL-R02.** `max_documenti ≤ 5` (politica di invio). Lo schema delle variabili limita il numero di documenti richiesti per riga.
 
+### 5.4bis Categorie di richiesta
+
+Il blocco di categoria del [modello di richiesta](../legale/modello-richiesta.md) come oggetto riusabile e versionato; regole in [17](17-categorie-richiesta.md).
+
+```sql
+CREATE TABLE categoria_richiesta (
+  id         INTEGER PRIMARY KEY,
+  codice     TEXT NOT NULL UNIQUE CHECK (codice NOT GLOB '*[^a-z0-9-]*' AND length(codice) BETWEEN 3 AND 60),
+  creata_da  INTEGER REFERENCES utente(id),          -- chi può aggiungere versioni (oltre all'amministratore)
+  creata_il  TEXT NOT NULL
+);
+
+CREATE TABLE categoria_richiesta_versione (
+  id           INTEGER PRIMARY KEY,
+  categoria_id INTEGER NOT NULL REFERENCES categoria_richiesta(id),
+  versione     INTEGER NOT NULL CHECK (versione > 0),
+  dati         TEXT NOT NULL CHECK (json_valid(dati)),   -- documento aco.categoria-richiesta/1 (17 § 3)
+  sha256       TEXT NOT NULL,                            -- del JSON canonico di dati
+  creata_da    INTEGER REFERENCES utente(id),
+  creata_il    TEXT NOT NULL,
+  UNIQUE (categoria_id, versione)
+);
+
+CREATE TRIGGER trg_categoria_versione_immutabile BEFORE UPDATE ON categoria_richiesta_versione
+BEGIN SELECT RAISE(ABORT, 'CATEGORIA_VERSIONE_IMMUTABILE'); END;
+```
+
+**CAT-R03** (17). Una versione di categoria non si modifica mai: si crea la versione successiva; le campagne e le pratiche già create restano legate alla versione che hanno usato.
+
 ### 5.5 Campagne
 
 ```sql
@@ -334,6 +363,7 @@ CREATE TABLE campagna (
   richiedente_id INTEGER NOT NULL REFERENCES richiedente(id),
   casella_id    INTEGER NOT NULL REFERENCES casella_pec(id),
   template_versione_id INTEGER NOT NULL REFERENCES template_versione(id),
+  categoria_versione_id INTEGER REFERENCES categoria_richiesta_versione(id),  -- facoltativa (17 CAT-R10)
   limiti        TEXT NOT NULL CHECK (json_valid(limiti)),   -- limiti effettivi, vedi CAMP-R01
   telegram_canale TEXT,
   report_url    TEXT,
@@ -643,6 +673,21 @@ CREATE TABLE revisione (
   aperta_il   TEXT NOT NULL, chiusa_il TEXT
 );
 CREATE INDEX ix_revisione_aperte ON revisione(tipo, aperta_il) WHERE stato <> 'chiusa';
+
+-- confronto fra ciò che l'ente ha dato e il ripiego della pratica (17 § 6)
+CREATE TABLE valutazione_ripiego (
+  id           INTEGER PRIMARY KEY,
+  pratica_id   INTEGER NOT NULL REFERENCES pratica(id),
+  messaggio_id INTEGER REFERENCES messaggio_pec(id),   -- la risposta valutata, se nota
+  motivi       TEXT NOT NULL CHECK (json_valid(motivi)),  -- motivi ostativi pertinenti
+  voci         TEXT NOT NULL CHECK (json_valid(voci)),    -- [{"motivo","voce","ricevuta"}]
+  proposta     TEXT NOT NULL CHECK (proposta IN ('parziale_utile','riesame','nessun_ripiego')),  -- regole
+  decisione    TEXT NOT NULL CHECK (decisione IN ('parziale_utile','riesame')),                  -- persona
+  argomenti    TEXT,                                    -- proposta di argomenti per il riesame
+  nota         TEXT,
+  autore_id    INTEGER NOT NULL REFERENCES utente(id),
+  creata_il    TEXT NOT NULL
+);
 ```
 
 **LLM-R01.** Applicazione automatica solo se `confidenza ≥ revisione_umana_sotto_confidenza` (default 0,8) **e** `tipo` in `('ricevuta_protocollo','documenti','link')`. Tutti gli altri tipi (dinieghi, chiarimenti, controinteressati, differimento, incompetenza, altro) aprono una `revisione`. `pratica.richiede_revisione=1` finché c'è una revisione aperta sulla pratica.
@@ -1019,6 +1064,8 @@ CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE 
 *Accettazione:* CA-RICH-20, un secondo `INSERT` di firma attiva per lo stesso richiedente fallisce; CA-RICH-21, dopo la revoca il file non esiste più nell'archivio; CA-RICH-22, nessun endpoint API o strumento MCP restituisce byte della firma.
 
 ### Registro delle revisioni
+
+- **0.4 (2/12/2026, #16).** Categorie di richiesta (§ 5.4bis, spec 17): tabelle `categoria_richiesta` e `categoria_richiesta_versione` con trigger `trg_categoria_versione_immutabile`, colonna facoltativa `campagna.categoria_versione_id`, tabella `valutazione_ripiego` (§ 5.10). Migrazione `0008`.
 
 - **0.2 (1/12/2026).** Cartella dati come 12 LOC-R20; tabella `firma_autografa` (14); `python-magic` sostituito da stdlib; Litestream solo per il server.
 - **0.3 (1/12/2026).** Decisioni di Fabio del 1/12: un solo parametro `giorni_fra_richieste_per_ente` (D-01) con tabella `parametro_istanza` e trigger `trg_slot_n_giorni` al posto di `settimana_iso` e dei due `UNIQUE`; slot `non_partito` consumato (D-07); ruoli ridotti a `utente` e `amministratore`, approvazioni ANAC `proprietario` + `amministratore` (D-11, decisione E); RICH-R21 allineato a 14.

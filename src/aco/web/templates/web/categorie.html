@@ -1,0 +1,10 @@
+{% extends "web/base.html" %}{% block titolo %}Categorie di richiesta{% endblock %}
+{% block contenuto %}
+<h1>Categorie di richiesta</h1>
+<p>Una categoria è il blocco riusabile del <a href="https://hermescenter.github.io/accessociviconline/legale/modello-richiesta.html">modello di richiesta</a>: destinatari, documenti richiesti (al massimo 5), documenti esclusi, ripiego per i motivi ostativi, finalità. Ogni modifica crea una versione nuova; le campagne restano legate alla versione che hanno usato.</p>
+<div class="tabella-scorre" tabindex="0" role="region" aria-label="Categorie"><table class="table table-sm"><thead><tr><th scope="col">Codice</th><th scope="col">Nome</th><th scope="col">Versione</th><th scope="col">Accesso</th></tr></thead>
+<tbody>{% for c in categorie %}<tr><td><a href="{% url 'web:categoria' c.codice %}"><code>{{ c.codice }}</code></a></td><td>{{ c.nome }}</td><td>v{{ c.versione }}</td><td>{{ c.tipo_accesso }}</td></tr>{% empty %}<tr><td colspan="4">Nessuna categoria. Importane una, ad esempio dagli esempi del repository (<code>esempi/categorie/</code>).</td></tr>{% endfor %}</tbody></table></div>
+<h2 class="h4">Importa</h2>
+<p>Formato <code>aco.categoria-richiesta/1</code> in YAML o JSON; un file può contenere più categorie. Stesso contenuto dell'ultima versione: nessuna versione nuova.</p>
+<form method="post" enctype="multipart/form-data" style="max-width:48rem">{% csrf_token %}{% include "web/_form.html" %}<button class="btn btn-primary">Importa</button></form>
+{% endblock %}

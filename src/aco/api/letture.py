@@ -27,7 +27,9 @@ def _iso(x):
 def campagna(c: Campagna, *, privata: bool = False) -> dict:
     d = {"codice": c.codice, "titolo": c.titolo, "descrizione": c.descrizione, "pubblica": c.pubblica,
          "stato": c.stato, "limiti": c.limiti, "creata_il": _iso(c.creata_il), "approvata_il": _iso(c.approvata_il),
-         "motivo_sospensione": c.motivo_sospensione, "pratiche": c.pratiche.count()}
+         "motivo_sospensione": c.motivo_sospensione, "pratiche": c.pratiche.count(),
+         "categoria_richiesta": (f"{c.categoria_versione.categoria.codice}@{c.categoria_versione.versione}"
+                                 if c.categoria_versione_id else None)}
     if privata:
         d.update(ident_esterno=c.ident_esterno, casella=c.casella.indirizzo,
                  righe={"ok": c.righe.filter(esito_validazione="ok").count(),
@@ -70,6 +72,17 @@ def messaggio_assistente(m: MessaggioPec) -> dict:
     return {k: v for k, v in messaggio(m).items() if k not in ("da", "a")}
 
 
+def _ripiego(p: Pratica) -> dict | None:
+    """Ultimo confronto con il ripiego (17 § 6) ed esito di dettaglio («parziale_utile»)."""
+    from aco.risposte import ripiego
+
+    v = ripiego.ultima(p)
+    if v is None:
+        return None
+    return {"decisione": v.decisione, "proposta": v.proposta, "voci": v.voci, "argomenti": v.argomenti,
+            "esito_dettaglio": ripiego.esito_dettaglio(p), "valutata_il": _iso(v.creata_il)}
+
+
 def pratica_privata(p: Pratica) -> dict:
     """Pratica completa per il titolare (REST privata). Per l'MCP: ``pratica_assistente``."""
     ultima = Interpretazione.objects.filter(messaggio__pratica=p).order_by("-id").first()
@@ -78,6 +91,7 @@ def pratica_privata(p: Pratica) -> dict:
             "righe_campagna": (p.variabili or {}).get("righe"), "pec_destinatario": p.pec_destinatario,
             "richiedente": {"id": p.richiedente_id, "denominazione": p.richiedente.denominazione},
             "pdf_sha256": p.pdf_blob_id, "richiede_revisione": p.richiede_revisione,
+            "ripiego": _ripiego(p),
             "interpretazione": None if ultima is None else {
                 "tipo": ultima.tipo, "confidenza": ultima.confidenza, "applicata": ultima.applicata,
                 "fonte": "umano" if ultima.autore_id else (ultima.chiamata.fornitore if ultima.chiamata else None),
@@ -231,3 +245,21 @@ def revisioni(utente, tipo: str | None = None):
     if tipo:
         q = q.filter(tipo=tipo)
     return q.order_by("aperta_il")
+
+
+# ---------------------------------------------------------------- categorie di richiesta (17), sola lettura
+
+def categorie() -> list[dict]:
+    from aco.campagne import categorie as C
+
+    return C.elenco()
+
+
+def categoria(codice: str, versione: int | None = None) -> dict:
+    """Documento ``aco.categoria-richiesta/1``; NonTrovato se manca (anche per MCP, che non importa le campagne)."""
+    from aco.campagne import categorie as C
+
+    try:
+        return C.documento(C.trova(f"{codice}@{versione}" if versione else codice))
+    except C.CategoriaNonValida as e:
+        raise NonTrovato(codice) from e

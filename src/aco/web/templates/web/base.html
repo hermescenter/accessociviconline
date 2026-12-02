@@ -29,6 +29,7 @@
         <ul class="d-flex flex-wrap gap-3 list-unstyled m-0">
           <li><a style="color:#fff" href="{% url 'web:pratiche' %}">Pratiche</a></li>
           <li><a style="color:#fff" href="{% url 'web:campagne' %}">Campagne</a></li>
+          <li><a style="color:#fff" href="{% url 'web:categorie' %}">Categorie</a></li>
           <li><a style="color:#fff" href="{% url 'web:revisioni' %}">Da rivedere</a></li>
           <li><a style="color:#fff" href="{% url 'web:impostazioni' %}">Impostazioni</a></li>
           <li><form method="post" action="{% url 'web:uscita' %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-light py-0">Esci</button></form></li>

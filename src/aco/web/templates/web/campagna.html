@@ -2,6 +2,7 @@
 {% block contenuto %}
 <h1>{{ c.titolo }}</h1>
 <p>Codice <code>{{ c.codice }}</code> · stato <strong>{{ c.stato }}</strong>{% if c.pubblica %} · pubblica{% endif %}{% if c.motivo_sospensione %} · sospesa: {{ c.motivo_sospensione }}{% endif %}</p>
+{% if c.categoria_versione %}<p>Categoria di richiesta: <a href="{% url 'web:categoria' c.categoria_versione.categoria.codice %}?versione={{ c.categoria_versione.versione }}">{{ c.categoria_versione.dati.nome }}</a> (v{{ c.categoria_versione.versione }}). Le righe senza documenti propri usano quelli della categoria.</p>{% endif %}
 <p>Limiti: 1 richiesta ogni {{ c.limiti.giorni_fra_richieste_per_ente }} giorni per ente, al massimo {{ c.limiti.invii_giorno_campagna }} invii al giorno, {{ c.limiti.invii_giorno_dominio }} per dominio.</p>
 {% if c.stato == "bozza" or c.stato == "prova_a_secco" %}
 <section class="mb-4"><h2 class="h4">1. Enti</h2>

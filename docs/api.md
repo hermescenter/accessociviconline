@@ -5,7 +5,7 @@ description: "Come un programma (per esempio analisi-spesa-ict) crea una campagn
 
 # API REST e MCP: esempi
 
-**Versione 0.2 (2/12/2026), M4.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
+**Versione 0.3 (2/12/2026), M4 e categorie di richiesta.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
 
 ## Token
 
@@ -93,6 +93,22 @@ Le letture hanno un `ETag`: con `If-None-Match` la risposta è 304 se nulla è c
 Ogni pratica porta `variabili.documenti` (con i CIG), `righe_campagna` (i numeri di riga del CSV), `stato`, `esito`, `esito_parziale`, le scadenze e l'ultima `interpretazione` della risposta. Le liste sono paginate (`limit` ≤ 500, `offset`, `count`).
 
 7. Riesame in blocco delle mancate risposte (03 WF-R09, D-05): `GET /api/v1/campagne/{codice}/riesame` mostra quante e quali pratiche partirebbero; la conferma invia PEC agli enti, quindi è un'approvazione e si fa solo dalla web o dalla CLI (`aco pratica riesame --silenzi --campagna … --conferma`): `POST …/riesame` con un token risponde 403 (API-R22).
+
+## Categorie di richiesta e ripiego (spec 17)
+
+Una categoria è il blocco riusabile del [modello di richiesta](legale/modello-richiesta.md): destinatari, documenti richiesti (≤ 5, con segnaposto come `{cig}`), documenti esclusi, ripiego per motivo ostativo, finalità. Esempi: `esempi/categorie/` del repository.
+
+```
+POST /api/v1/categorie                      (JSON o Content-Type: application/yaml; una o più categorie)
+→ 201 [{"codice": "ict-c-psn-progetti", "versione": 1, "sha256": "…", "nuova_versione": true}]
+GET  /api/v1/categorie                      elenco con l'ultima versione (anche /pub/categorie, senza token)
+GET  /api/v1/categorie/ict-c-psn-progetti?versione=1&formato=yaml
+POST /api/v1/campagne  {"codice": "psn-2027", "titolo": "…", "categoria_richiesta": "ict-c-psn-progetti@1"}
+```
+
+Le righe senza `documenti` usano quelli della categoria, con i CIG di tutte le righe dello stesso ente; una riga può sovrascrivere `documenti`, `documenti_esclusi`, `ripiego` (anche come testo, o `ripiego_motivi_ostativi`), `finalita`, `periodo`, `riferimento`. Un contenuto uguale all'ultima versione non crea versioni; nuove versioni solo da chi ha creato la categoria o da un amministratore (altrimenti 403).
+
+Dopo un diniego o un accoglimento parziale classificato (pratica in `riesame_da_decidere`): `GET /api/v1/pratiche/{codice}/ripiego` mostra le voci di ripiego pertinenti ai motivi del diniego, con un indizio di presenza nella risposta; `POST` con `{"ricevute": ["…"], "decisione": null}` registra il confronto: tutte arrivate → pratica chiusa con esito `parziale` e `ripiego.esito_dettaglio = "parziale_utile"`; altrimenti la proposta è il riesame, con gli argomenti già scritti che entrano nel PDF del riesame (l'invio resta da web o CLI).
 
 ## Pratica singola in bozza
 

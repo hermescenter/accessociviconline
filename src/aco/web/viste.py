@@ -26,7 +26,8 @@ from aco.pratiche import seguiti, termini
 from aco.pratiche import transizioni as tr
 from aco.pratiche.models import CasellaPec, Interpretazione, MessaggioPec, Pratica, Revisione, Scadenza
 from aco.pratiche.servizi import crea_pratica
-from aco.risposte import interpreta, registro
+from aco.campagne import categorie as cat_mod
+from aco.risposte import interpreta, registro, ripiego
 from aco.web import moduli
 from aco.web.guidata import persona, prossimo
 from aco.web.utenti import e_amministratore, utente
@@ -138,7 +139,25 @@ def pratica(request, codice):
     return render(request, "web/pratica.html", {
         "p": p, "titolare": L._ambito_pratiche(utente(request)).filter(id=p.id).exists(), "eventi": Evento.objects.filter(pratica_id=p.id).order_by("id"),
         "messaggi": p.messaggi.order_by("id"), "scadenze": termini.riepilogo(p),
-        "revisioni": p.revisioni.exclude(stato="chiusa")})
+        "revisioni": p.revisioni.exclude(stato="chiusa"), **_contesto_ripiego(p)})
+
+
+def _contesto_ripiego(p, dati=None) -> dict:
+    """Confronto con il ripiego (17 § 6) se la pratica è in attesa di decidere dopo un diniego o un parziale."""
+    v = ripiego.ultima(p)
+    ctx = {"valutazione": v, "esito_dettaglio": ripiego.esito_dettaglio(p), "form_ripiego": None}
+    if p.stato == "riesame_da_decidere" and p.esito_parziale in ripiego.ESITI_PARZIALI \
+            and categorie_di(p) and (v is None or v.decisione != "riesame"):
+        prop = ripiego.proposta(p)
+        ctx.update(proposta_ripiego=prop, form_ripiego=moduli.Ripiego(dati, voci=prop["voci"]))
+    return ctx
+
+
+def categorie_di(p) -> list:
+    try:
+        return cat_mod.ripiego_di(p.variabili or {})
+    except cat_mod.CategoriaNonValida:
+        return []
 
 
 @login_required
@@ -193,6 +212,23 @@ def pratica_azione(request, codice, azione):
 
     p = _pratica(request, codice, titolare=True)
     form = moduli.DataFacoltativa(request.POST)
+    if azione == "ripiego":
+        ctx = _contesto_ripiego(p, request.POST)
+        f = ctx["form_ripiego"]
+        if f is None or not f.is_valid():
+            messages.error(request, "Confronto con il ripiego non disponibile o modulo non valido.")
+            return redirect("web:pratica", codice=codice)
+        try:
+            v = ripiego.valuta(p, utente(request), f.cleaned_data["ricevute"],
+                               decisione=f.cleaned_data["decisione"] or None, nota=f.cleaned_data["nota"] or None,
+                               attore=_attore(request))
+        except ripiego.NonValutabile as e:
+            messages.error(request, str(e))
+            return redirect("web:pratica", codice=codice)
+        messages.success(request, "Ripiego soddisfatto: pratica chiusa come «parziale, utile»."
+                         if v.decisione == "parziale_utile" else
+                         "Ripiego non soddisfatto: gli argomenti sono pronti per il riesame (decidi tu se inviarlo).")
+        return redirect("web:pratica", codice=codice)
     if azione not in ("riprendi-termine", "garante") or not form.is_valid():
         messages.error(request, "Azione o data non valida.")
         return redirect("web:pratica", codice=codice)
@@ -269,7 +305,7 @@ def campagna_nuova(request):
         try:
             c = S.crea(utente=u, codice=d["codice"], titolo=d["titolo"], descrizione=d["descrizione"] or None,
                        richiedente=d["casella"].richiedente, casella=d["casella"], pubblica=d["pubblica"],
-                       tipo=d["tipo"], limiti=limiti)
+                       tipo=d["tipo"], limiti=limiti, categoria=d.get("categoria_richiesta") or None)
             return redirect("web:campagna", codice=c.codice)
         except S.CampagnaNonAmmessa as e:
             form.add_error(None, str(e))
@@ -350,6 +386,55 @@ def campagna_azione(request, codice, azione):
     return redirect("web:campagna", codice=codice)
 
 
+# ---------------------------------------------------------------- categorie di richiesta (17)
+
+@login_required
+def categorie_vista(request):
+    form = moduli.CategoriaImporta(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        testo = form.cleaned_data.get("testo") or ""
+        if form.cleaned_data.get("file"):
+            testo = form.cleaned_data["file"].read()
+        try:
+            if not testo.strip():
+                raise cat_mod.CategoriaNonValida("incolla il testo o scegli un file")
+            esito = cat_mod.importa(testo, utente=utente(request), attore=_attore(request))
+            for e in esito:
+                messages.success(request, f"{e['codice']}: versione {e['versione']}"
+                                          + ("" if e["nuova_versione"] else " (invariata)"))
+            return redirect("web:categorie")
+        except (cat_mod.CategoriaNonValida, PermissionError) as e:
+            form.add_error(None, str(e))
+    return render(request, "web/categorie.html", {"categorie": cat_mod.elenco(), "form": form})
+
+
+@login_required
+def categoria(request, codice):
+    n = request.GET.get("versione")
+    try:
+        cv = cat_mod.trova(f"{codice}@{n}" if n and n.isdigit() else codice)
+    except cat_mod.CategoriaNonValida:
+        raise Http404
+    return render(request, "web/categoria.html", {
+        "cv": cv, "d": cv.dati, "ripiego": cat_mod.ripiego_per_testo(cv.dati.get("ripiego", [])),
+        "versioni": cv.categoria.versioni.order_by("-versione"),
+        "campagne": L.campagne_private(utente(request)).filter(categoria_versione__categoria=cv.categoria)})
+
+
+@login_required
+def categoria_esporta(request, codice, formato):
+    n = request.GET.get("versione")
+    try:
+        cv = cat_mod.trova(f"{codice}@{n}" if n and n.isdigit() else codice)
+        testo = cat_mod.esporta(cv, {"yaml": "yaml", "json": "json"}[formato])
+    except (cat_mod.CategoriaNonValida, KeyError):
+        raise Http404
+    r = HttpResponse(testo, content_type="application/yaml; charset=utf-8" if formato == "yaml"
+                     else "application/json")
+    r["Content-Disposition"] = f'attachment; filename="{codice}-v{cv.versione}.{formato}"'
+    return r
+
+
 # ---------------------------------------------------------------- coda di revisione (05, 08 § 8.1)
 
 @login_required
@@ -381,12 +466,17 @@ def revisione(request, messaggio_id):
                 dettagli = {k: d[k].isoformat() for k in ("sospensione_inizio", "sospensione_fine") if d[k]}
                 interpreta.conferma(m, u, dati=dati or None, dettagli=dettagli)
                 messages.success(request, "Classificazione registrata.")
+                m.pratica.refresh_from_db()
+                if _contesto_ripiego(m.pratica)["form_ripiego"] is not None:  # 17 CAT-R31: subito il confronto
+                    messages.info(request, "Diniego o accoglimento parziale: confronta la risposta con il ripiego.")
+                    return redirect("web:pratica", codice=m.pratica.codice)
                 return redirect("web:revisioni")
             except ValueError as e:
                 form.add_error(None, str(e))
     testo, sha = registro.input_di(m)
+    voci = [{**v, "etichetta": cat_mod.MOTIVI_RIPIEGO[v["motivo"]][0]} for v in categorie_di(m.pratica)]
     return render(request, "web/revisione.html", {"m": m, "proposta": proposta, "form": form, "testo": testo,
-                                                  "sha": sha})
+                                                  "sha": sha, "ripiego": voci})
 
 
 # ---------------------------------------------------------------- impostazioni

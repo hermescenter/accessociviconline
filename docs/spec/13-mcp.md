@@ -5,7 +5,7 @@ description: "Interfaccia MCP (Model Context Protocol) accanto alle API: SDK uff
 
 # 13 — Interfaccia MCP
 
-**Versione 0.8 (2/12/2026), bozza per revisione; M4 in corso.** Attua la decisione di Fabio del 1/12/2026 (n. 4): «interfaccia MCP oltre alle API, stesse funzioni e permessi, pubblico in sola lettura e privato autenticato; invio, approvazioni e segnalazioni ANAC mai via MCP». Si appoggia su [07 — API e sicurezza](07-api-sicurezza.md) (endpoint, token, ruoli, audit) su [09 — Architettura](09-architettura-operativita.md) (processo `aco-web` sul server, WAL di ARC-R02), su [12 — Locale](12-locale-desktop.md) (processo unico, LOC-R30) e su [14 — Firma autografa](14-firma-autografa.md). Ruoli, stati ed esiti non si ridefiniscono qui: valgono 01, 03 e 07.
+**Versione 0.9 (2/12/2026), bozza per revisione; M4 in corso.** Attua la decisione di Fabio del 1/12/2026 (n. 4): «interfaccia MCP oltre alle API, stesse funzioni e permessi, pubblico in sola lettura e privato autenticato; invio, approvazioni e segnalazioni ANAC mai via MCP». Si appoggia su [07 — API e sicurezza](07-api-sicurezza.md) (endpoint, token, ruoli, audit) su [09 — Architettura](09-architettura-operativita.md) (processo `aco-web` sul server, WAL di ARC-R02), su [12 — Locale](12-locale-desktop.md) (processo unico, LOC-R30) e su [14 — Firma autografa](14-firma-autografa.md). Ruoli, stati ed esiti non si ridefiniscono qui: valgono 01, 03 e 07.
 
 **Nome del comando.** Il comando installato è `accessocivico` (12); `aco` è un alias breve installato insieme e usato in questa sezione e in 09 [proposta per Fabio]. `aco mcp` = `accessocivico mcp`, `aco serve` = `accessocivico serve`.
 
@@ -85,6 +85,8 @@ Espone solo ciò che è già pubblico via `/api/v1/pub/…` (07 § 4.1), con lo 
 | `eventi_campagna` | strumento | `GET /api/v1/pub/campagne/{slug}/eventi` | `slug: str`, `dopo: int = 0`, `limite: int ≤ 100` | eventi del log pubblico |
 | `testo_documento` | strumento | `GET /api/v1/pub/documenti/{sha256}/testo` [da aggiungere in 07] | `sha256: str` | testo estratto (pypdf) del documento **oscurato e approvato**, non i byte |
 | `cerca_enti` | strumento | [da aggiungere in 07: oggi esiste solo il dettaglio] | `testo: str`, `tipo: str?`, `regione: str?` | lista di `{codice_ipa, denominazione, pec_accesso_civico}` |
+| `elenca_categorie` | strumento | `GET /api/v1/pub/categorie` | — | categorie di richiesta con l'ultima versione (17) |
+| `categoria_richiesta` | strumento | `GET /api/v1/pub/categorie/{codice}` | `codice: str`, `versione: int?` | documento `aco.categoria-richiesta/1` (17 § 3) |
 
 Schema di `cerca_pratiche`:
 
@@ -304,3 +306,6 @@ Aggiunti `campagne_proprie` e `campagna_propria` al profilo privato: nel collaud
 - **Audit** (MCP-R25): attore `token:<prefisso>` su HTTP, `locale:<id utente>` in stdio, `anonimo` sul pubblico; esito `ok`, `404` o `409`; 401 e 403 sull'HTTP come `mcp.http /mcp`.
 - **`prova_campagna`** e **`crea_bozza_pratica`** (MCP-R18, R20): stesse funzioni di `POST /api/v1/campagne/{codice}/prova` e del nuovo `POST /api/v1/pratiche` (`aco/api/azioni.py`), annotate `readOnlyHint=false`, `destructiveHint=false`, `idempotentHint=true`. La bozza resta ferma finché la persona non la approva da `url_approvazione` (web) o dalla CLI; stessa `chiave_idempotenza` → stessa bozza; evento `pratica.bozza_creata` con `origine: "mcp"`. Ingresso semplificato rispetto allo schema di § 6.2: `codice_ipa`, `documenti` (lista, al massimo 5), `tipo` (`generalizzato`/`semplice`) al posto di `template`, `richiedente` (id), `periodo`, `finalita`, `chiave_idempotenza`. `aco/mcp.py` continua a non importare campagne, invio, scheduler e token (test con `ast`); la prova si carica dentro `aco.api.azioni`.
 - **CA-2**: test con l'elenco esatto degli strumenti per profilo pubblico e privato.
+
+### 0.9 (2/12/2026) — categorie di richiesta
+Profilo pubblico: `elenca_categorie` e `categoria_richiesta`, in sola lettura (17 CAT-R40). Importare categorie e valutare il ripiego, che chiude pratiche, restano a web, API e CLI.

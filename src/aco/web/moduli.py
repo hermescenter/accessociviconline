@@ -134,11 +134,41 @@ class Campagna(forms.Form):
     giorni_fra_richieste_per_ente = forms.IntegerField(label="Giorni fra richieste allo stesso ente",
                                                        required=False, min_value=7)
     invii_giorno_campagna = forms.IntegerField(label="Invii al giorno al massimo", required=False, min_value=1)
+    categoria_richiesta = forms.ChoiceField(
+        label="Categoria di richiesta (facoltativa)", required=False,
+        help_text="destinatari, documenti richiesti ed esclusi, ripiego per i motivi ostativi (spec 17); "
+                  "si usa l'ultima versione")
 
     def __init__(self, *a, caselle=None, **k):
+        from aco.campagne import categorie
+
         super().__init__(*a, **k)
         if caselle is not None:
             self.fields["casella"].queryset = caselle
+        self.fields["categoria_richiesta"].choices = [("", "nessuna")] + [
+            (c["codice"], f"{c['nome']} (v{c['versione']})") for c in categorie.elenco()]
+
+
+class CategoriaImporta(forms.Form):
+    testo = forms.CharField(label="Categoria in YAML o JSON", required=False,
+                            widget=forms.Textarea(attrs={"rows": 10, "spellcheck": "false"}))
+    file = forms.FileField(label="oppure un file .yaml o .json", required=False)
+
+
+class Ripiego(forms.Form):
+    """Confronto con il ripiego (17 § 6): voci arrivate e decisione; vuota = proposta delle regole."""
+    ricevute = forms.MultipleChoiceField(label="Voci del ripiego arrivate dall'ente", required=False,
+                                         widget=forms.CheckboxSelectMultiple, choices=[])
+    decisione = forms.ChoiceField(label="Decisione", required=False, choices=[
+        ("", "segui la proposta delle regole"), ("parziale_utile", "ripiego soddisfatto: chiudi come «parziale, utile»"),
+        ("riesame", "ripiego non soddisfatto: prepara il riesame")])
+    nota = forms.CharField(label="Nota (obbligatoria se chiudi con voci mancanti)", required=False)
+
+    def __init__(self, *a, voci=(), **k):
+        super().__init__(*a, **k)
+        self.fields["ricevute"].choices = [(v["voce"], f"{v['voce']} — {v['etichetta']}"
+                                            + (" (forse presente nella risposta)" if v.get("indizio") else ""))
+                                           for v in voci]
 
 
 class Righe(forms.Form):

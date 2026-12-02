@@ -151,6 +151,11 @@ def riesame(p: Pratica, *, attore: str, ora: datetime | None = None, **extra) ->
             raise NonAmmesso(f"{p.codice}: riesame già in corso")
         dest, mappato = destinatario_rpct(p)
         motivo = "silenzio" if p.esito_parziale == "silenzio" else "diniego"
+        if extra.get("argomenti") is None:  # 17 CAT-R35: argomenti dal confronto con il ripiego, se c'è
+            from aco.risposte import ripiego
+
+            if arg := ripiego.argomenti_riesame(p):
+                extra["argomenti"] = arg
         m = prepara(p, "riesame", ora=ora, destinatario=dest, attore=attore, motivo=motivo, **extra)
         if not mappato:
             eventi.scrivi("pec.anomalia", dati={"codice": "RPCT-NON-MAPPATO", "messaggio_id": m.id},

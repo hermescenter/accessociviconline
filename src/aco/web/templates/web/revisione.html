@@ -5,5 +5,6 @@
 {% if proposta %}<p class="alert alert-info">Proposta: <strong>{{ proposta.tipo }}</strong>{% if proposta.confidenza is not None %} (confidenza {{ proposta.confidenza|floatformat:2 }}){% endif %}{% if proposta.dati.sintesi %}: {{ proposta.dati.sintesi }}{% endif %}{% if proposta.dati.citazioni %}<br>Citazioni: {% for c in proposta.dati.citazioni %}«{{ c }}» {% endfor %}{% endif %}</p>{% endif %}
 <h2 class="h5">Testo (oscurato, sha256 <code>{{ sha|slice:":12" }}</code>)</h2>
 <pre class="testo">{{ testo }}</pre>
+{% if ripiego %}<details class="mb-3"><summary>Ripiego della pratica (per i dinieghi e gli accoglimenti parziali)</summary><ul>{% for r in ripiego %}<li>{{ r.etichetta }}: {{ r.serve|join:"; " }}</li>{% endfor %}</ul><p>Dopo la conferma di un diniego o di un accoglimento parziale, la pratica chiede di confrontare la risposta con queste voci.</p></details>{% endif %}
 <form method="post" style="max-width:36rem">{% csrf_token %}{% include "web/_form.html" %}<button class="btn btn-primary">Conferma</button></form>
 {% endblock %}

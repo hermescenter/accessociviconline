@@ -1,0 +1,43 @@
+# Esempio di categoria di richiesta (spec 17), importabile con «aco categoria importa <file>».
+# Ripresa dal blocco «modello_richiesta» della campagna B dell'osservatorio sulla spesa ICT (analisi-spesa-ict,
+# versione 0.1 del 2/12/2026): solo la categoria, nessun dato di campagna (enti, CIG, calendario).
+# Il ripiego, nell'origine un testo libero, qui è diviso per motivo ostativo secondo la clausola di ripiego del
+# modello di richiesta 0.2 (docs/legale/modello-richiesta.md). PROPOSTA: testo da approvare, nessun invio.
+formato: aco.categoria-richiesta/1
+codice: ict-b-convenzioni-acquisti
+nome: "B. Acquisti effettivi tramite convenzioni"
+descrizione: >-
+  Che cosa è stato comprato davvero con le convenzioni cloud e licenze (prodotti, licenze, servizi cloud,
+  quantità), per separare cloud e licenze installate e attribuire la giurisdizione. Una riga per ente con i CIG
+  derivati; i segnaposto {cig} si riempiono con i CIG della riga.
+tipo_accesso: generalizzato
+base_giuridica: "art. 5, comma 2, d.lgs. 33/2013"
+destinatari: "enti aderenti (stazione appaltante dei CIG derivati in BDNCP)"
+riferimento: "CIG derivati con anno; convenzione o accordo quadro e lotto"
+periodo: "2020-2026"
+documenti_richiesti:
+  - "Ordinativo di fornitura o contratto attuativo, con gli allegati, relativi ai CIG {cig}"
+  - "Piano dei fabbisogni (e progetto dei fabbisogni approvato) relativo ai CIG {cig}"
+  - "Elenco dei prodotti, licenze o servizi acquistati con quantità e prezzi unitari, relativo ai CIG {cig}"
+  - "Atti di rinnovo, estensione o modifica relativi ai CIG {cig}"
+documenti_esclusi:
+  - "fatture integrali e documenti di pagamento"
+  - "configurazioni tecniche"
+  - "dati degli utenti (nominativi degli assegnatari delle licenze)"
+  - "atti di gara della centrale di committenza"
+ripiego:
+  - motivo: interessi_economici
+    serve:
+      - "l'elenco aggregato dei prodotti con quantità e importo per voce"
+    rinuncia: ["relazione tecnica", "prezzi praticati ad altri clienti del fornitore"]
+  - motivo: onerosita
+    serve:
+      - "l'elenco aggregato dei prodotti con quantità e importo per voce, poi gli altri documenti in invii successivi"
+  - motivo: dati_personali
+    serve: ["i documenti con i dati personali oscurati"]
+    rinuncia: ["nominativi degli assegnatari delle licenze"]
+  - motivo: non_detenuto
+    serve: ["l'indicazione dell'ufficio o dell'ente che detiene il documento"]
+fonte:
+  url: "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/config/accesso-civico/campagne/cmp-ict-b-convenzioni-acquisti.yaml"
+  nota: "blocco modello_richiesta 0.1 del 2/12/2026; ripiego diviso per motivo da Accesso Civico Online"

@@ -75,7 +75,7 @@ La clausola anticipa i dinieghi più probabili e indica un sottoinsieme che serv
 | richiesta onerosa o «massiva» | Circ. FOIA 2/2017, Linee guida ANAC 1309/2016 § 4.2 | il primo documento dell'elenco, poi gli altri in invii successivi | nessuna rinuncia: si concorda il calendario |
 | documento non detenuto | art. 5 c. 2 | l'indicazione dell'ufficio o dell'ente che lo detiene | — |
 
-Regola del software: ogni categoria dichiara il suo `{ripiego}`. Quando arriva un diniego parziale, la piattaforma confronta ciò che è arrivato con il ripiego: se il ripiego è soddisfatto la pratica si chiude come «parziale, utile», altrimenti propone il riesame al RPCT, che resta una decisione umana.
+Nel software il blocco di categoria è un oggetto riusabile e versionato (spec 17, [categorie di richiesta](../spec/17-categorie-richiesta.md)) e il testo base è il modello `richiesta_generalizzato` v2; esempi in `esempi/categorie/` del repository. Regola del software: ogni categoria dichiara il suo `{ripiego}`. Quando arriva un diniego parziale, la piattaforma confronta ciò che è arrivato con il ripiego: se il ripiego è soddisfatto la pratica si chiude come «parziale, utile», altrimenti propone il riesame al RPCT, che resta una decisione umana.
 
 ## Varianti previste
 

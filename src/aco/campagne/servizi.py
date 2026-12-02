@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from django.db import transaction
 from django.db.models import Max
 
+from aco.campagne import categorie as cat_mod
 from aco.core import archivio, eventi
 from aco.core.models import Evento, ParametroIstanza
 from aco.enti.models import Ente
@@ -74,26 +75,44 @@ def tipo_accesso(c: Campagna) -> str:
 
 # ---------------------------------------------------------------- creazione
 
+def categoria_della(rif, tipo: str | None):
+    """17 CAT-R10: ``codice`` o ``codice@n`` (o la versione già risolta); il tipo di accesso deve coincidere."""
+    if rif in (None, ""):
+        return None
+    try:
+        cv = rif if isinstance(rif, cat_mod.CategoriaRichiestaVersione) else cat_mod.trova(rif)
+    except cat_mod.CategoriaNonValida as e:
+        raise CampagnaNonAmmessa(str(e)) from e
+    if tipo and cv.dati.get("tipo_accesso", "generalizzato") != tipo:
+        raise CampagnaNonAmmessa(f"la categoria {cv.categoria.codice} è per l'accesso "
+                                 f"{cv.dati.get('tipo_accesso')}, la campagna per l'accesso {tipo}")
+    return cv
+
+
 def crea(*, utente, codice: str, titolo: str, richiedente, casella, pubblica: bool = False,
-         tipo: str = "generalizzato", limiti: dict | None = None, descrizione: str | None = None,
-         ident_esterno: str | None = None, attore: str | None = None) -> Campagna:
-    """Campagna in bozza (CAM-R01). Chiunque può crearne di pubbliche (D-11); casella e richiedente suoi."""
+         tipo: str | None = None, limiti: dict | None = None, descrizione: str | None = None,
+         ident_esterno: str | None = None, attore: str | None = None, categoria=None) -> Campagna:
+    """Campagna in bozza (CAM-R01). Chiunque può crearne di pubbliche (D-11); casella e richiedente suoi.
+    ``categoria``: categoria di richiesta (``codice`` o ``codice@n``, 17 CAT-R10); senza ``tipo`` vale il suo."""
     if richiedente.utente_id != utente.id:
         raise CampagnaNonAmmessa("il richiedente non appartiene all'utente")
     if casella.richiedente_id != richiedente.id:
         raise CampagnaNonAmmessa("la casella non appartiene al richiedente")
+    cv = categoria_della(categoria, tipo)
+    tipo = tipo or (cv.dati.get("tipo_accesso") if cv else None) or "generalizzato"
     tv = pdf_mod.template_versione(seguiti.TIPO_TEMPLATE[tipo])
     with transaction.atomic():
         c = Campagna.objects.create(codice=codice, ident_esterno=ident_esterno, titolo=titolo, descrizione=descrizione,
                                     pubblica=pubblica, creata_da=utente, richiedente=richiedente, casella=casella,
-                                    template_versione=tv, limiti=valida_limiti(limiti),
+                                    template_versione=tv, categoria_versione=cv, limiti=valida_limiti(limiti),
                                     creata_il=datetime.now(timezone.utc))
         _ev("campagna.creata", c, attore=attore or f"utente:{utente.id}",
-            dati={"titolo": titolo, "pubblica": pubblica, "limiti": c.limiti})
+            dati={"titolo": titolo, "pubblica": pubblica, "limiti": c.limiti,
+                  **({"categoria": f"{cv.categoria.codice}@{cv.versione}"} if cv else {})})
     return c
 
 
-CAMPI_MODIFICABILI = ("titolo", "descrizione", "pubblica", "limiti", "ident_esterno", "casella")
+CAMPI_MODIFICABILI = ("titolo", "descrizione", "pubblica", "limiti", "ident_esterno", "casella", "categoria_richiesta")
 
 
 def modifica(c: Campagna, campi: dict, *, attore: str) -> Campagna:
@@ -116,6 +135,8 @@ def modifica(c: Campagna, campi: dict, *, attore: str) -> Campagna:
             if not cas.exists():
                 raise CampagnaNonAmmessa("casella PEC non trovata fra quelle del richiedente")
             nuovi["casella"] = cas.first()
+        if "categoria_richiesta" in nuovi:  # 17 CAT-R10: cambiarla invalida la prova (CAM-R12), le righe restano
+            nuovi["categoria_versione"] = categoria_della(nuovi.pop("categoria_richiesta"), tipo_accesso(c))
         if not nuovi.get("titolo", c.titolo):
             raise CampagnaNonAmmessa("il titolo non può essere vuoto")
         cambiati = {k: v for k, v in nuovi.items() if getattr(c, k) != v}
@@ -129,7 +150,9 @@ def modifica(c: Campagna, campi: dict, *, attore: str) -> Campagna:
         _ev("campagna.modificata", c, attore=attore,
             dati={"campi": sorted(cambiati), "stato_prima": stato_prima,
                   **{k: (v.indirizzo if k == "casella" else v) for k, v in cambiati.items()
-                     if k in ("titolo", "pubblica", "limiti", "casella")}})
+                     if k in ("titolo", "pubblica", "limiti", "casella")},
+                  **({"categoria": f"{v.categoria.codice}@{v.versione}" if v else None}
+                     if (v := cambiati.get("categoria_versione", False)) is not False else {})})
     return c
 
 
@@ -182,6 +205,8 @@ def carica_righe(c: Campagna, righe: list[dict], *, variabili_comuni: dict | Non
     if c.stato not in ("bozza", "prova_a_secco"):
         raise CampagnaNonAmmessa(f"righe modificabili solo in bozza (stato {c.stato})")
     comuni = dict(variabili_comuni or {})
+    cv = c.categoria_versione
+    base = cat_mod.variabili_base(cv) if cv else {}
     enti = {e.codice_ipa.lower(): e for e in
             Ente.objects.filter(codice_ipa__in={str(r.get("codice_ipa", "")).strip() for r in righe})}
     per_ente: dict[int, dict] = {}
@@ -191,23 +216,49 @@ def carica_righe(c: Campagna, righe: list[dict], *, variabili_comuni: dict | Non
         e = enti.get(codice.lower())
         motivo = ("ente_sconosciuto" if e is None else "ente_inattivo" if e.cessato_il
                   else "ente_senza_pec" if not e.pec_istituzionale else None)
-        docs = _documenti(r) or _documenti(comuni)
-        if motivo is None and not docs:
+        espliciti = r.get("documenti") or comuni.get("documenti")
+        # 17 CAT-R11: senza documenti propri la riga usa quelli della categoria, composti dopo l'accorpamento
+        docs = (_documenti(r) or _documenti(comuni)) if (cv is None or espliciti) else None
+        if motivo is None and docs is not None and not docs:
             motivo = "variabili_non_valide"
+        if motivo is None:
+            try:
+                var_riga = cat_mod.normalizza_riga({k: v for k, v in {**comuni, **r}.items()
+                                                    if k not in ("codice_ipa", "documenti", "cig", "oggetto_gara")})
+            except cat_mod.CategoriaNonValida as ex:
+                motivo = f"variabili_non_valide: {ex}"
         if motivo:
             scartate.append({"riga": n, "codice_ipa": codice, "motivo": motivo})
             continue
-        acc = per_ente.setdefault(e.id, {"ente": e, "riga": n, "righe": [], "documenti": [],
-                                         "variabili": {k: v for k, v in {**comuni, **r}.items()
-                                                       if k not in ("codice_ipa", "documenti", "cig", "oggetto_gara")}})
+        acc = per_ente.setdefault(e.id, {"ente": e, "riga": n, "righe": [], "documenti": [], "cig": [],
+                                         "da_categoria": docs is None, "variabili": {**base, **var_riga}})
         acc["righe"].append(n)
-        acc["documenti"] += [d for d in docs if d not in acc["documenti"]]
+        if docs is None:
+            acc["da_categoria"] = True
+            acc["variabili"].update({k: v for k, v in var_riga.items() if k not in acc["variabili"]})
+        else:
+            acc["documenti"] += [d for d in docs if d not in acc["documenti"]]
+        cig = r.get("cig") or comuni.get("cig") or []
+        cig = [x.strip() for x in cig.replace(";", ",").split(",") if x.strip()] if isinstance(cig, str) else list(cig)
+        acc["cig"] += [x for x in cig if x not in acc["cig"]]
+    for acc in list(per_ente.values()):  # documenti della categoria con i CIG di tutte le righe dello stesso ente
+        if cv is not None and acc["cig"]:
+            acc["variabili"]["cig"] = acc["cig"]
+            acc["variabili"].setdefault("riferimento", "CIG " + ", ".join(acc["cig"]))
+        if acc["da_categoria"]:
+            try:
+                acc["documenti"] += [d for d in cat_mod.componi_documenti(cv, {**acc["variabili"], "cig": acc["cig"]})
+                                     if d not in acc["documenti"]]
+            except cat_mod.CategoriaNonValida as ex:
+                scartate.append({"riga": acc["riga"], "codice_ipa": acc["ente"].codice_ipa,
+                                 "motivo": f"variabili_non_valide: {ex}"})
+                del per_ente[acc["ente"].id]
     with transaction.atomic():
         c.righe.all().delete()
         for s in scartate:
             CampagnaRiga.objects.create(campagna=c, numero_riga=s["riga"], ente=enti.get(s["codice_ipa"].lower()),
                                         codice_ipa_origine=s["codice_ipa"], variabili={},
-                                        esito_validazione=s["motivo"])
+                                        esito_validazione=s["motivo"].split(":")[0])
         accettate = {}
         for acc in per_ente.values():
             troppi = len(acc["documenti"]) > MAX_DOCUMENTI
@@ -316,6 +367,8 @@ def impronta(c: Campagna) -> str:
     righe = list(c.righe.order_by("numero_riga").values_list("codice_ipa_origine", "esito_validazione", "variabili"))
     dati = {"template": c.template_versione.corpo_blob_id, "limiti": c.limiti, "richiedente": c.richiedente_id,
             "casella": c.casella_id, "righe": righe}
+    if c.categoria_versione_id:  # 17 CAT-R10: cambiare categoria invalida la prova
+        dati["categoria"] = c.categoria_versione.sha256
     return hashlib.sha256(json.dumps(dati, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -344,7 +397,7 @@ def prova_a_secco(c: Campagna, *, attore: str = "sistema", oggi: date | None = N
             try:
                 ctx = pdf_mod.contesto(finta, v)
                 ctx["allegati_testo"] = "come da elenco"
-                t = pdf_mod.rendi(tipo, ctx)
+                t = pdf_mod.rendi(tipo, ctx, c.template_versione.versione)
                 testi.append({"codice_ipa": r.ente.codice_ipa, "sha256_testo": hashlib.sha256(t.encode()).hexdigest(),
                               **({"testo": t} if len(testi) < 5 else {})})
             except Exception as e:  # una riga che non si compone blocca la prova, con il motivo

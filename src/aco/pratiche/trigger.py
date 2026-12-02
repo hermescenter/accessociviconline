@@ -41,6 +41,12 @@ CREATE TRIGGER trg_template_versione_immutabile BEFORE UPDATE ON template_versio
 WHEN OLD.approvato_il IS NOT NULL
 BEGIN SELECT RAISE(ABORT, 'TEMPLATE_APPROVATO_IMMUTABILE'); END;""",
     },
+    "categoria_richiesta_versione": {
+        # 17 CAT-R03: una versione della categoria non cambia mai; se ne crea una nuova
+        "trg_categoria_versione_immutabile": """
+CREATE TRIGGER trg_categoria_versione_immutabile BEFORE UPDATE ON categoria_richiesta_versione
+BEGIN SELECT RAISE(ABORT, 'CATEGORIA_VERSIONE_IMMUTABILE'); END;""",
+    },
     "campagna": {
         # CAMP-R03 (seconda): prova a secco riuscita e template approvato
         "trg_campagna_approvazione": """

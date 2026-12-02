@@ -60,6 +60,8 @@ r_lazio,"{""cig"": [""Z1234567AB"", ""Z7654321BA""], ""anno"": 2024}"
 
 **CAM-R06.** Stati della campagna: `bozza → provata → approvata → attiva ⇄ sospesa → conclusa` (più `annullata` da qualunque stato prima di `conclusa`). Solo `attiva` produce invii. Il passaggio `provata → approvata` richiede **una** di queste: (a) sessione web autenticata del proprietario della campagna; (b) CLI locale dello stesso utente. Nessun token, personale o di servizio, approva: riceve **403** (allineato a 07 API-R22 e SEC-R18). L'evento registra utente e mezzo. Anche la ripresa `sospesa → in_invio` (SCH-R42) si fa solo da web o CLI: con un token l'attivazione di una campagna sospesa riceve 403.
 
+**CAM-R01b.** Una campagna può usare una **categoria di richiesta** versionata (destinatari, documenti richiesti ed esclusi, ripiego, finalità) e ogni riga può sovrascriverne le voci: regole in [17](17-categorie-richiesta.md) § 4 (CAT-R10..R13).
+
 **CAM-R07.** Dopo il caricamento il template e i parametri sono **congelati**: si salva lo sha256 del template renderizzato per ogni pratica. Cambiare il template crea una nuova versione della campagna, valida solo per le pratiche non ancora inviate.
 
 ## 3. Prova a secco
@@ -306,3 +308,6 @@ Attuati §§ 2-4, 6, 8 (sospensione per irragionevolezza) con gli stati di 01 (`
 
 ### 0.5 (1/12/2026) — correzioni dopo la revisione di M4
 CAM-R06 allineato a 07: nessun token approva o riprende. SCH-R41 attuato: le richieste già in coda di una campagna sospesa non partono (restano in coda e ripartono alla ripresa). SCH-R22: alla ripresa la rampa riparte dal passo precedente (salvato nell'evento `campagna.ripresa`). Avvio e ripresa con aggiornamento condizionale dello stato (niente doppio `campagna.avviata`). Ancora da fare: SCH-R21, anomalie PEC (SCH-R40), LIM-R07 punto 2 (dominio condiviso), fonte dell'indirizzo per pratica (CAM-R02).
+
+### 0.6 (2/12/2026) — categorie di richiesta
+CAM-R01b: campagna con categoria di richiesta (17 § 4); i documenti della categoria si compongono dopo l'accorpamento delle righe dello stesso ente; la categoria entra nell'impronta della prova a secco (CAM-R12). Nuove campagne con il modello `richiesta_generalizzato` v2 (17 § 5); quelle già create restano sulla v1.

@@ -231,6 +231,44 @@ class TemplateVersione(models.Model):
         ]
 
 
+# ---------------------------------------------------------------- 5.4bis categorie di richiesta (17)
+
+class CategoriaRichiesta(models.Model):
+    """Blocco di categoria riusabile del modello di richiesta (17 CAT-R01): codice stabile, versioni immutabili."""
+    codice = models.TextField(unique=True)
+    creata_da = _fk("aco_core.Utente", null=True, db_column="creata_da")
+    creata_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "categoria_richiesta"
+        constraints = [models.CheckConstraint(condition=ExpressionWrapper(
+            RawSQL("codice NOT GLOB '*[^a-z0-9-]*' AND length(codice) BETWEEN 3 AND 60", []),
+            output_field=models.BooleanField()), name="categoria_richiesta_codice")]
+
+    def __str__(self):
+        return self.codice
+
+
+class CategoriaRichiestaVersione(models.Model):
+    """Documento ``aco.categoria-richiesta/1`` (17 § 3) con il suo sha256; mai modificato (CAT-R03)."""
+    categoria = _fk(CategoriaRichiesta, related_name="versioni")
+    versione = models.IntegerField()
+    dati = models.JSONField()
+    sha256 = models.TextField()
+    creata_da = _fk("aco_core.Utente", null=True, db_column="creata_da")
+    creata_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "categoria_richiesta_versione"
+        constraints = [
+            models.CheckConstraint(condition=Q(versione__gt=0), name="categoria_versione_positiva"),
+            models.UniqueConstraint(fields=["categoria", "versione"], name="ux_categoria_versione"),
+        ]
+
+    def __str__(self):
+        return f"{self.categoria.codice} v{self.versione}"
+
+
 # ---------------------------------------------------------------- 5.5 campagne
 
 _CAMPAGNA_STATI = ["bozza", "prova_a_secco", "approvata", "in_invio", "sospesa", "completata", "archiviata"]
@@ -247,6 +285,7 @@ class Campagna(models.Model):
     richiedente = _fk(Richiedente)
     casella = _fk(CasellaPec)
     template_versione = _fk(TemplateVersione)
+    categoria_versione = _fk(CategoriaRichiestaVersione, null=True)  # 17 CAT-R10, facoltativa
     limiti = models.JSONField()
     telegram_canale = models.TextField(null=True, blank=True)
     report_url = models.TextField(null=True, blank=True)
@@ -594,6 +633,29 @@ class Revisione(models.Model):
         db_table = "revisione"
         constraints = [_in("tipo", _REVISIONE_TIPI, "revisione_tipo"), _in("stato", ["aperta", "presa", "chiusa"], "revisione_stato")]
         indexes = [models.Index(fields=["tipo", "aperta_il"], condition=~Q(stato="chiusa"), name="ix_revisione_aperte")]
+
+
+class ValutazioneRipiego(models.Model):
+    """Confronto fra ciò che l'ente ha dato e il ripiego della pratica (17 § 6, CAT-R30..R36).
+
+    ``voci``: [{"motivo", "voce", "ricevuta"}]; ``proposta`` è l'esito delle regole, ``decisione`` quello umano."""
+    pratica = _fk(Pratica, related_name="valutazioni_ripiego")
+    messaggio = _fk(MessaggioPec, null=True)
+    motivi = models.JSONField()
+    voci = models.JSONField()
+    proposta = models.TextField()
+    decisione = models.TextField()
+    argomenti = models.TextField(null=True, blank=True)
+    nota = models.TextField(null=True, blank=True)
+    autore = _fk("aco_core.Utente")
+    creata_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "valutazione_ripiego"
+        constraints = [
+            _in("proposta", ["parziale_utile", "riesame", "nessun_ripiego"], "valutazione_ripiego_proposta"),
+            _in("decisione", ["parziale_utile", "riesame"], "valutazione_ripiego_decisione"),
+        ]
 
 
 # ---------------------------------------------------------------- 5.12 API (M4)

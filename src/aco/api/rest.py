@@ -147,6 +147,24 @@ def registro_pubblico(request, dopo: int = 0):
 
 # ---------------------------------------------------------------- privata (07 § 4.2)
 
+@pub.get("/categorie", response=list[dict])
+def categorie_pubbliche(request):
+    """Categorie di richiesta (17 CAT-R07): modelli senza dati personali, leggibili da tutti."""
+    from aco.campagne import categorie
+
+    return categorie.elenco()
+
+
+@pub.get("/categorie/{codice}", response=dict)
+def categoria_pubblica(request, codice: str, versione: int | None = None):
+    from aco.campagne import categorie
+
+    try:
+        return categorie.documento(categorie.trova(f"{codice}@{versione}" if versione else codice))
+    except categorie.CategoriaNonValida as e:
+        raise HttpError(404, str(e)) from e
+
+
 priv = Router(tags=["privata"], auth=Token())
 
 
@@ -160,6 +178,7 @@ class CampagnaIn(Schema):
     limiti: dict[str, Any] | None = None
     descrizione: str | None = None
     ident_esterno: str | None = None
+    categoria_richiesta: str | None = None  # 17 CAT-R10: «codice» o «codice@n»
 
 
 class CampagnaPatch(Schema):
@@ -169,6 +188,13 @@ class CampagnaPatch(Schema):
     limiti: dict[str, Any] | None = None
     ident_esterno: str | None = None
     casella: str | None = None
+    categoria_richiesta: str | None = None
+
+
+class RipiegoIn(Schema):
+    ricevute: list[str] = []
+    decisione: str | None = None  # parziale_utile | riesame; vuota = proposta delle regole
+    nota: str | None = None
 
 
 class BozzaIn(Schema):
@@ -251,7 +277,8 @@ def crea_campagna(request, dati: CampagnaIn):
     try:
         c = S.crea(utente=u, codice=dati.codice, titolo=dati.titolo, richiedente=rich, casella=cas,
                    pubblica=dati.pubblica, tipo=dati.tipo, limiti=dati.limiti, descrizione=dati.descrizione,
-                   ident_esterno=dati.ident_esterno, attore=f"token:{request.auth.prefisso}")
+                   ident_esterno=dati.ident_esterno, attore=f"token:{request.auth.prefisso}",
+                   categoria=dati.categoria_richiesta)
     except S.CampagnaNonAmmessa as e:
         raise HttpError(422, str(e)) from e
     except Exception as e:
@@ -437,6 +464,72 @@ def crea_bozza(request, dati: BozzaIn):
 @priv.get("/pratiche/{codice}", response=dict)
 def pratica(request, codice: str):
     return L.pratica_privata(L.pratica_privata_per_codice(request.utente, codice))
+
+
+@priv.get("/pratiche/{codice}/ripiego", response=dict)
+def ripiego_proposta(request, codice: str):
+    """Voci di ripiego pertinenti ai motivi del diniego, con l'indizio di presenza nella risposta (17 § 6)."""
+    from aco.risposte import ripiego
+
+    return ripiego.proposta(L.pratica_privata_per_codice(request.utente, codice))
+
+
+@priv.post("/pratiche/{codice}/ripiego", response=dict)
+def ripiego_valuta(request, codice: str, dati: RipiegoIn):
+    """Registra il confronto con il ripiego: «parziale_utile» chiude la pratica (esito parziale), «riesame»
+    prepara gli argomenti; il riesame si invia poi come sempre (CAT-R33)."""
+    from aco.risposte import ripiego
+
+    p = L.pratica_privata_per_codice(request.utente, codice)
+    try:
+        ripiego.valuta(p, request.utente, dati.ricevute, decisione=dati.decisione, nota=dati.nota,
+                       attore=f"token:{request.auth.prefisso}")
+    except ripiego.NonValutabile as e:
+        raise HttpError(409, str(e)) from e
+    p.refresh_from_db()
+    return L.pratica_privata(p)
+
+
+# ---------------------------------------------------------------- categorie di richiesta (17)
+
+@priv.get("/categorie", response=list[dict])
+def categorie_elenco(request):
+    from aco.campagne import categorie
+
+    return categorie.elenco()
+
+
+@priv.get("/categorie/{codice}")
+def categoria_leggi(request, codice: str, versione: int | None = None, formato: str = "json"):
+    """Documento ``aco.categoria-richiesta/1``; ``formato=yaml`` restituisce il file YAML (CAT-R06)."""
+    from aco.campagne import categorie
+
+    try:
+        cv = categorie.trova(f"{codice}@{versione}" if versione else codice)
+        if formato == "yaml":
+            return HttpResponse(categorie.esporta(cv, "yaml"), content_type="application/yaml; charset=utf-8")
+        if formato != "json":
+            raise categorie.CategoriaNonValida(f"formato non previsto: {formato}")
+    except categorie.CategoriaNonValida as e:
+        raise HttpError(404 if "non trovata" in str(e) else 422, str(e)) from e
+    return categorie.documento(cv)
+
+
+@priv.post("/categorie", response={201: list[dict]})
+def categoria_importa(request):
+    """Corpo JSON o YAML (``Content-Type: application/yaml``): una categoria o un elenco. Stesso contenuto
+    dell'ultima versione = nessuna versione nuova (``nuova_versione: false``)."""
+    from aco.campagne import categorie
+
+    if len(request.body) > 1_000_000:
+        raise HttpError(413, "massimo 1 MB")
+    try:
+        esito = categorie.importa(request.body, utente=request.utente, attore=f"token:{request.auth.prefisso}")
+    except categorie.CategoriaNonValida as e:
+        raise HttpError(422, str(e)) from e
+    except PermissionError as e:
+        raise HttpError(403, str(e)) from e
+    return Status(201, esito)
 
 
 @priv.get("/pratiche/{codice}/messaggi", response=list[dict])

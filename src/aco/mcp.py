@@ -138,6 +138,18 @@ def crea_server(utente=None, *, da_token: bool = False, **opzioni) -> MCPServer:
         """Enti di IndicePA per nome o codice IPA, categoria e regione."""
         return _pagina(L.cerca_enti(testo, categoria=tipo, regione=regione), L.ente, limite)
 
+    @s.tool()
+    @sync
+    def elenca_categorie() -> list[dict]:
+        """Categorie di richiesta con l'ultima versione (spec 17; GET /api/v1/pub/categorie)."""
+        return L.categorie()
+
+    @s.tool()
+    @sync
+    def categoria_richiesta(codice: str, versione: int | None = None) -> dict:
+        """Una categoria di richiesta (aco.categoria-richiesta/1): documenti richiesti ed esclusi, ripiego."""
+        return L.categoria(codice, versione)
+
     @s.resource("aco://enti/{codice_ipa}")
     @sync
     def risorsa_ente(codice_ipa: str) -> dict:

@@ -19,12 +19,14 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from pypdf import PdfReader, PdfWriter
 
 from aco import firme
+from aco.campagne import categorie
 from aco.core import archivio, eventi
 from aco.pratiche.models import DocumentoRichiedente, Rappresentanza, Template, TemplateVersione
 
 MODELLI = Path(__file__).parent / "modelli"
 VERSIONI = {  # tipo di template -> versione corrente del file in modelli/ (TPL-R01: mai modificare, aggiungere)
-    "richiesta_generalizzato": 1, "richiesta_semplice": 1, "sollecito": 1, "riesame": 1,
+    "richiesta_generalizzato": 2,  # v2: modello di richiesta 0.2 (17 CAT-R20); la v1 resta per le pratiche esistenti
+    "richiesta_semplice": 1, "sollecito": 1, "riesame": 1,
     "istanza_potere_sostitutivo": 1,
 }
 DOCUMENTI_IDENTITA = ("carta_identita", "passaporto", "patente")
@@ -51,17 +53,25 @@ class Via:
 
 # ---------------------------------------------------------------- template versionati
 
-def template_versione(tipo: str) -> TemplateVersione:
-    """Registra in ``template_versione`` il file del pacchetto (corpo come blob), approvato come base."""
-    n = VERSIONI[tipo]
+SCHEMA_VARIABILI = {
+    1: {"documenti": "lista", "periodo": "testo", "finalita": "testo", "ufficio": "testo"},
+    2: {"documenti": "lista", "periodo": "testo", "finalita": "testo", "ufficio": "testo", "riferimento": "testo",
+        "documenti_esclusi": "lista", "ripiego": "lista di {motivo, base, serve, rinuncia} (17 § 3)",
+        "categoria": "{codice, versione, sha256, nome}"},
+}
+
+
+def template_versione(tipo: str, versione: int | None = None) -> TemplateVersione:
+    """Registra in ``template_versione`` il file del pacchetto (corpo come blob), approvato come base.
+    Senza ``versione`` è quella corrente di ``VERSIONI``; le precedenti restano per le pratiche già create."""
+    n = versione or VERSIONI[tipo]
     corpo = (MODELLI / f"{tipo}-v{n}.j2").read_bytes() + b"\n" + (MODELLI / "_intestazione.j2").read_bytes()
     t, _ = Template.objects.get_or_create(codice=f"base-{tipo}", defaults={"tipo": tipo})
     tv = TemplateVersione.objects.filter(template=t, versione=n).first()
     if tv is None:
         blob = archivio.salva(corpo, tipo_mime="text/plain", nome_origine=f"{tipo}-v{n}.j2")
         tv = TemplateVersione.objects.create(template=t, versione=n, corpo_blob=blob,
-                                             schema_variabili={"documenti": "lista", "periodo": "testo",
-                                                               "finalita": "testo", "ufficio": "testo"},
+                                             schema_variabili=SCHEMA_VARIABILI.get(n, SCHEMA_VARIABILI[1]),
                                              approvato_il=datetime.now(timezone.utc))
     elif tv.corpo_blob_id != hashlib.sha256(corpo).hexdigest():
         raise RuntimeError(f"il modello {tipo}-v{n} è cambiato senza nuova versione (TPL-R01)")
@@ -108,13 +118,28 @@ def contesto(pratica, v: Via, **extra) -> dict:
     else:
         r["ente_rappresentato"] = None
     var = {"documenti": [], "periodo": None, "finalita": None, "ufficio": None, "norma": None,
-           "argomenti": None, "data_diniego": None, "descrizione_diniego": None, **(pratica.variabili or {})}
+           "argomenti": None, "data_diniego": None, "descrizione_diniego": None, "riferimento": None,
+           **(pratica.variabili or {})}
+    for k in ("argomenti", "data_diniego", "descrizione_diniego"):  # dati del seguito (riesame), non della pratica
+        if extra.get(k) is not None:
+            var[k] = extra.pop(k)
+    var["documenti_esclusi"] = categorie.lista(var.get("documenti_esclusi"))  # 17 CAT-R12
+    var["ripiego_voci"] = categorie.ripiego_per_testo(categorie.ripiego_di(var))
     return {"codice": pratica.codice, "ente": pratica.ente, "pec": extra.pop("pec", pratica.pec_destinatario),
             "casella": pratica.casella, "r": r, "v": var, "g0": None, "s1": None, "motivo": None, **extra}
 
 
-def rendi(tipo: str, ctx: dict) -> str:
-    return _env.get_template(f"{tipo}-v{VERSIONI[tipo]}.j2").render(**ctx).strip() + "\n"
+def rendi(tipo: str, ctx: dict, versione: int | None = None) -> str:
+    return _env.get_template(f"{tipo}-v{versione or VERSIONI[tipo]}.j2").render(**ctx).strip() + "\n"
+
+
+def versione_della_pratica(pratica, tipo: str) -> TemplateVersione:
+    """La richiesta si rigenera sempre con la versione del modello legata alla pratica (TPL-R01): una pratica
+    nata con la v1 resta v1 anche dopo l'arrivo della v2. I seguiti usano la versione corrente del loro tipo."""
+    tv = getattr(pratica, "template_versione", None)
+    if tv is not None and tv.template.tipo == tipo:
+        return template_versione(tipo, tv.versione)
+    return template_versione(tipo)
 
 
 # ---------------------------------------------------------------- impaginazione
@@ -232,7 +257,7 @@ def genera(pratica, tipo: str, *, oggi: date | None = None, salva: bool = True, 
         raise ValueError("un fac-simile non si archivia")
     oggi = oggi or date.today()
     v = via(pratica, oggi)
-    tv = tv or template_versione(tipo)
+    tv = tv or versione_della_pratica(pratica, tipo)
     allegati = []
     if v.documento is not None and not facsimile:
         b = v.documento.blob
@@ -248,7 +273,7 @@ def genera(pratica, tipo: str, *, oggi: date | None = None, salva: bool = True, 
 
     def principale(elenco: str):
         ctx["allegati_testo"] = elenco
-        testo = rendi(tipo, ctx)
+        testo = rendi(tipo, ctx, tv.versione)
         sha_testo = hashlib.sha256(testo.encode("utf-8")).hexdigest()
         pdf = _nuovo(f"Pratica {pratica.codice} · modello {tipo} v{tv.versione} · impronta del testo sha256 "
                      f"{sha_testo} · Accesso Civico Online")

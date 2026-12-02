@@ -193,6 +193,7 @@ def test_elenco_esatto_degli_strumenti_mcp(base):
     from aco.mcp import crea_server
 
     pub = {"elenca_campagne", "dettaglio_campagna", "cerca_pratiche", "pratica_pubblica", "statistiche_campagna",
+           "elenca_categorie", "categoria_richiesta",
            "eventi_campagna", "cerca_enti"}
     priv = pub | {"campagne_proprie", "campagna_propria", "elenca_pratiche", "pratica", "messaggi_pratica", "eventi",
                   "coda_revisioni", "coda_da_classificare", "classifica_risposta", "prova_campagna",
