@@ -433,9 +433,18 @@ def test_client_campagna_fino_ai_pdf_della_prova(base):
         pdf = aco.prova_pdf("oss-1", "c_001")
         testo = "".join(p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages)
         assert "Comune 1" in testo and "Registro degli accessi 2025" in testo and "ACO-PROVA" in testo
+        assert "FAC-SIMILE" in testo and "documento d'identità del richiedente" not in testo
         with pytest.raises(ErroreApi) as e:
             aco.prova_pdf("oss-1", "c_zzz")
         assert e.value.status == 404
         assert aco.campagna("oss-1")["stato"] == "prova_a_secco"
         assert list(aco.pratiche(campagna="oss-1")) == []
     assert not SlotInvio.objects.exists() and not Evento.objects.filter(tipo="pdf.generato").exists()
+    assert not Evento.objects.filter(tipo="firma.apposta").exists()
+    # in bozza (prova mai fatta o annullata) l'anteprima non esce: 409
+    from aco.pratiche.models import Campagna
+
+    Campagna.objects.filter(codice="oss-1").update(stato="bozza")
+    with AcoClient("http://127.0.0.1", t, transport=tr_) as aco, pytest.raises(ErroreApi) as e:
+        aco.prova_pdf("oss-1", "c_001")
+    assert e.value.status == 409

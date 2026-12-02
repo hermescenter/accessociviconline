@@ -285,8 +285,11 @@ def prova_pdf(request, codice: str, codice_ipa: str):
     from aco.pratiche.pdf import ViaNonValida
 
     S = _servizi()
+    c = L.campagna_privata(request.utente, codice)
+    if c.stato != "prova_a_secco":
+        raise HttpError(409, f"anteprima solo dopo una prova a secco riuscita (stato: {c.stato})")
     try:
-        g = S.anteprima_pdf(L.campagna_privata(request.utente, codice), codice_ipa)
+        g = S.anteprima_pdf(c, codice_ipa)
     except S.CampagnaNonAmmessa as e:
         raise HttpError(404, str(e)) from e
     except ViaNonValida as e:

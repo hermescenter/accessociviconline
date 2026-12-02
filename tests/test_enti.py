@@ -201,3 +201,30 @@ def test_tracciato_amministrazioni_txt():
     righe, dup = leggi_righe(tsv.encode())
     assert dup == 0 and righe[0]["codice_ipa"] == "c_h501" and righe[0]["codice_fiscale"] == "02438750586"
     assert righe[0]["pec_istituzionale"] == "protocollo@pec.comune.roma.it" and righe[1]["pec_istituzionale"] == ""
+    assert righe[0]["ente_locale_o_regione"] is False  # «Comuni» da solo non è una tipologia del file reale
+    assert "categoria_ipa" not in righe[0] and "comune_istat" not in righe[0]
+
+
+def test_amministrazioni_txt_non_cancella_istat_e_categoria():
+    """Dal CSV al TSV: codice ISTAT e categoria restano, niente storico; ente locale dalla tipologia in parole."""
+    importa(str(FILE))
+    prima = {e.codice_ipa: (e.comune_istat, e.categoria_ipa, e.ente_locale_o_regione) for e in Ente.objects.all()}
+    righe = ["﻿cod_amm\tdes_amm\tComune\tProvincia\tRegione\tsito_istituzionale\ttipologia_istat\tcf\tmail1\ttipo_mail1"]
+    for e in Ente.objects.filter(fonte="indicepa", cessato_il__isnull=True):
+        tip = "Comuni e loro Consorzi e Associazioni" if e.ente_locale_o_regione else "Altro"
+        righe.append("\t".join([e.codice_ipa, e.denominazione, "", e.provincia or "", e.regione or "",
+                                e.sito_url or "", tip, e.codice_fiscale or "", e.pec_istituzionale or "",
+                                "Pec" if e.pec_istituzionale else ""]))
+    imp = importa(_scrivi("amministrazioni.txt", righe))
+    assert imp.esito == "ok"
+    dopo = {e.codice_ipa: (e.comune_istat, e.categoria_ipa, e.ente_locale_o_regione) for e in Ente.objects.all()}
+    assert dopo == prima
+    assert not EnteStorico.objects.filter(campo__in=["comune_istat", "categoria_ipa"]).exists()
+
+
+def test_amministrazioni_txt_con_acoipacampi_spiega(monkeypatch):
+    from aco.enti.indicepa import ErroreImport, leggi_righe
+
+    monkeypatch.setenv("ACO_IPA_CAMPI", '{"regione": "Regione"}')
+    with pytest.raises(ErroreImport, match="ACO_IPA_CAMPI"):
+        leggi_righe(b"cod_amm\tdes_amm\nc_1\tX\n")

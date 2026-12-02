@@ -140,7 +140,7 @@ def _nuovo(piede: str) -> _Pdf:
     return pdf
 
 
-def _riquadro_firma(pdf: _Pdf, v: Via, luogo: str, quando: date, casella) -> str | None:
+def _riquadro_firma(pdf: _Pdf, v: Via, luogo: str, quando: date, casella, facsimile: bool = False) -> str | None:
     """FIR-R13/R14/R15: in fondo, mai spezzato; restituisce lo sha256 della firma apposta."""
     altezza = 45
     if pdf.get_y() + altezza > pdf.h - pdf.b_margin:
@@ -152,7 +152,11 @@ def _riquadro_firma(pdf: _Pdf, v: Via, luogo: str, quando: date, casella) -> str
     pdf.set_x(x)
     pdf.cell(70, 5, "Firma", align="C", new_x="LMARGIN", new_y="NEXT")
     apposta = None
-    if v.firma is not None:
+    if facsimile:
+        pdf.set_x(x - 30)
+        pdf.multi_cell(100, 4, "FAC-SIMILE: firma e copia del documento d'identità omesse nell'anteprima",
+                       align="C", border=1, new_x="LMARGIN", new_y="NEXT")
+    elif v.firma is not None:
         png = archivio.leggi(v.firma.blob_id)  # in memoria, mai su disco in chiaro (FIR-R13)
         info = pdf.image(io.BytesIO(png), x=x + 10, y=pdf.get_y(), w=50, keep_aspect_ratio=True, h=25)
         pdf.set_y(pdf.get_y() + min(25, info.rendered_height) + 1)
@@ -207,14 +211,19 @@ class Generato:
     dati: bytes | None = None  # solo con ``salva=False`` (anteprima della prova a secco)
 
 
-def genera(pratica, tipo: str, *, oggi: date | None = None, salva: bool = True, **extra) -> Generato:
+def genera(pratica, tipo: str, *, oggi: date | None = None, salva: bool = True, facsimile: bool = False,
+           tv: TemplateVersione | None = None, **extra) -> Generato:
     """Compone il PDF unico (PDF-R01): 1) testo con riquadro firma; 3) documento d'identità; 4) delega.
-    ``salva=False``: stesso PDF, ma niente blob né eventi (anteprima della prova a secco, CAM-R11)."""
+    ``salva=False``: niente blob né eventi. ``facsimile=True`` (solo con ``salva=False``, anteprima della prova a
+    secco, CAM-R11): senza firma né documento d'identità, quindi nessun evento ``firma.apposta`` dovuto (FIR-R12);
+    con ``tv`` dato non scrive nel database."""
+    if facsimile and salva:
+        raise ValueError("un fac-simile non si archivia")
     oggi = oggi or date.today()
     v = via(pratica, oggi)
-    tv = template_versione(tipo)
+    tv = tv or template_versione(tipo)
     allegati = []
-    if v.documento is not None:
+    if v.documento is not None and not facsimile:
         b = v.documento.blob
         allegati.append(("Copia del documento d'identità del richiedente", archivio.leggi(b.sha256), b.tipo_mime))
     if v.delega is not None:
@@ -232,7 +241,7 @@ def genera(pratica, tipo: str, *, oggi: date | None = None, salva: bool = True, 
         pdf.set_title(f"{pratica.codice} — {tipo.replace('_', ' ')}")
         pdf.add_page()
         _corpo(pdf, testo)
-        firma = _riquadro_firma(pdf, v, luogo, oggi, pratica.casella)
+        firma = _riquadro_firma(pdf, v, luogo, oggi, pratica.casella, facsimile)
         return bytes(pdf.output()), sha_testo, firma
 
     piede = f"Pratica {pratica.codice} · allegato"

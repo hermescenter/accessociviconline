@@ -5,7 +5,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 
 # Specifica tecnica
 
-**Versione 0.9 (2/12/2026), bozza per revisione; M1 e M2 implementati, M3, M4, M5 e M6 in corso (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.10 (2/12/2026), bozza per revisione; M1 e M2 implementati, M3, M4 e M5 in corso, M6 provata fino alla prova a secco e senza invii reali (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -153,13 +153,13 @@ Manca per chiudere M5:
 - code `anomalie_pec`, `bozze_legali`, `pubblicazione`, `mappatura_enti`, presa in carico (OPS-R02), scorciatoie (OPS-R06), firma disegnata (FIR-R31) e cursore della soglia (FIR-R07);
 - prova della casella con caselle PEC reali (le due che Fabio fornirà).
 
-**Stato di M6 (2/12/2026): integrazione con l'osservatorio (analisi-spesa-ict) provata fino alla prova a secco su enti reali; invii reali da fare.** 303 test pytest (2 nuovi). Fatto:
+**Stato di M6 (2/12/2026): integrazione con l'osservatorio (analisi-spesa-ict) provata fino alla prova a secco su enti reali; invii reali da fare.** 305 test pytest. Fatto:
 - **client Python** `aco.client` (colla su `httpx`, già nella base; nessun metodo per approvare) e guida [Programmare una campagna via API](../campagna-via-api.md);
-- **PDF di prova per ente**: `GET /api/v1/campagne/{codice}/prova/{codice_ipa}.pdf`, lo stesso PDF che partirebbe con codice `ACO-PROVA`, senza blob né eventi (`pdf.genera(..., salva=False)`);
-- **import IndicePA dal file reale** «amministrazioni.txt» (TSV, `cod_amm`…, riconosciuto da solo; 23.775 enti, sha256 `ef7b1a8d…`): risolve in parte il [da verificare] di ENT-R04c; il CSV con `Codice_IPA` resta il formato predefinito;
+- **PDF di prova per ente**: `GET /api/v1/campagne/{codice}/prova/{codice_ipa}.pdf`, lo stesso testo che partirebbe con codice `ACO-PROVA`, senza blob né eventi; solo con la campagna in `prova_a_secco` (altrimenti 409); **fac-simile**: senza firma e senza copia del documento d'identità (riquadro «FAC-SIMILE»), così non serve l'evento `firma.apposta` (FIR-R12, RICH-R22) e i PDF scaricati in massa non portano dati del richiedente (D-22); usa la versione del modello già legata alla campagna, quindi la GET non scrive nel database;
+- **import IndicePA dal file reale** «amministrazioni.txt» (TSV, `cod_amm`…, riconosciuto da solo; 23.775 enti, sha256 `ef7b1a8d…`): risolve in parte il [da verificare] di ENT-R04c; il CSV con `Codice_IPA` resta il formato predefinito. Il TSV non porta codice ISTAT del comune né codice di categoria: quei campi **non si aggiornano** (restano i valori precedenti, nessuna riga di storico), ed `ente_locale_o_regione` si ricava dalla tipologia in parole (comuni, province, regioni, città metropolitane) [da verificare: corrispondenza con L4/L5/L6/L35/L45]; con `ACO_IPA_CAMPI` impostata l'errore lo dice;
 - nell'osservatorio `tools/accesso_civico/campagna_aco.py` costruisce la campagna da `persistenti.json` e si ferma alla prova a secco; prova del 2/12/2026 su un'istanza locale con richiedente fittizio: 20 enti reali, prova ok, 20/20 PDF corretti, nessuno slot, pratica o messaggio.
 
-Manca per chiudere M6: categoria IPA in codice (il TSV ha solo `tipologia_istat` in testo, quindi `ente_locale_o_regione` e i filtri per categoria non valgono su quel file), approvazione e invii reali (dopo il collaudo delle due caselle PEC di Fabio), lettura notturna degli esiti dall'osservatorio, webhook.
+Manca per chiudere M6: categoria IPA in codice per gli enti nuovi importati dal TSV (filtri per categoria), approvazione e invii reali (dopo il collaudo delle due caselle PEC di Fabio), lettura notturna degli esiti dall'osservatorio, webhook.
 
 MCP nell'MVP: entra in sola lettura perché costa poco (un modulo ≤ 400 righe che chiama le funzioni dell'API, 13 MCP-R03); se il montaggio nell'app Django ASGI [da verificare] o il peso delle dipendenze (11 § 8, punto 3) lo rendono costoso, slitta subito dopo l'MVP senza bloccarlo.
 
@@ -186,9 +186,12 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 | D-18 | MCP: sospensione di una campagna esponibile? ambito `mcp` separato sui token? | no nell'MVP; sì, ambito separato | 13 § 10 |
 | D-19 | nome del comando: `accessocivico` con alias `aco` | sì | 12 LOC-R32, 13 |
 | D-20 | Bootstrap Italia da CDN (come il sito) o servito dal nostro server (PUB-R09: l'IP dei visitatori non va a terzi)? | CDN in locale, file serviti da noi in modalità server (`ACO_CSS_URL`) | 08 § 11 |
+| D-22 | PDF di prova via API: fac-simile senza firma né documento d'identità (oggi) o completo con evento `firma.apposta` a ogni scaricamento? | fac-simile | 04, 14 |
 | D-21 | primo account in modalità server: solo da terminale (`aco createsuperuser`, oggi) o codice monouso stampato da `aco init` da inserire in `/benvenuto/`? | solo da terminale | 08 § 11 |
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
+
+**Revisione 0.10 (2/12/2026, M6).** Correzioni dalle revisioni: anteprima PDF solo in `prova_a_secco`, fac-simile senza firma e documento, nessuna scrittura nella GET; import del TSV senza cancellare codice ISTAT e categoria; D-22.
 
 **Revisione 0.9 (2/12/2026, M6).** Stato di M6 in § 5: client, PDF di prova via API, import di «amministrazioni.txt», campagna dall'osservatorio.
 

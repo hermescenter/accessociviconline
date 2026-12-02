@@ -63,7 +63,7 @@ Oppure da filtri su IndicePA, con documenti comuni a tutti gli enti:
 POST /api/v1/campagne/spesaict-cloud-2027/prova
 ```
 
-Il PDF che partirebbe a un ente (codice `ACO-PROVA`, non archiviato): `GET /api/v1/campagne/spesaict-cloud-2027/prova/c_h501.pdf`. Client Python e guida passo passo: [Programmare una campagna via API](campagna-via-api.md).
+Il PDF che partirebbe a un ente, in fac-simile (codice `ACO-PROVA`, senza firma né documento d'identità, non archiviato; solo dopo una prova riuscita, altrimenti 409): `GET /api/v1/campagne/spesaict-cloud-2027/prova/c_h501.pdf`. Client Python e guida passo passo: [Programmare una campagna via API](campagna-via-api.md).
 
 4. **Approvazione: solo da persona.** `POST …/approvazione` con un token risponde **403**; si approva dalla CLI locale (`aco campagna approva spesaict-cloud-2027`) o, quando ci sarà, dalla sessione web. La prova vale 7 giorni e solo per le righe e il template su cui è stata fatta.
 

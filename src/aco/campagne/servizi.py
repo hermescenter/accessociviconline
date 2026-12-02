@@ -321,7 +321,10 @@ def prova_a_secco(c: Campagna, *, attore: str = "sistema", oggi: date | None = N
 
 
 def anteprima_pdf(c: Campagna, codice_ipa: str, *, oggi: date | None = None) -> pdf_mod.Generato:
-    """PDF che partirebbe per un ente della campagna, con codice ``ACO-PROVA``: niente blob, eventi, slot."""
+    """PDF che partirebbe per un ente della campagna, con codice ``ACO-PROVA``: niente blob, eventi, slot.
+    Solo dopo una prova a secco riuscita; fac-simile senza firma né documento d'identità (FIR-R12, RICH-R22)."""
+    if c.stato != "prova_a_secco":
+        raise CampagnaNonAmmessa(f"anteprima solo in prova_a_secco (stato: {c.stato})")
     r = (c.righe.select_related("ente").filter(ente__codice_ipa__iexact=codice_ipa, esito_validazione="ok")
          .first())
     if r is None:
@@ -329,7 +332,8 @@ def anteprima_pdf(c: Campagna, codice_ipa: str, *, oggi: date | None = None) -> 
     finta = SimpleNamespace(id=None, codice="ACO-PROVA", ente=r.ente, ente_id=r.ente_id, campagna_id=c.id,
                             pec_destinatario=r.ente.pec_istituzionale, richiedente=c.richiedente,
                             casella=c.casella, variabili=r.variabili)
-    return pdf_mod.genera(finta, c.template_versione.template.tipo, oggi=oggi, salva=False)
+    tv = c.template_versione
+    return pdf_mod.genera(finta, tv.template.tipo, oggi=oggi, salva=False, facsimile=True, tv=tv)
 
 
 def ultima_prova(c: Campagna) -> Evento | None:

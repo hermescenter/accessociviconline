@@ -45,10 +45,10 @@ CAMPI_AMMINISTRAZIONI_TXT = {
     "codice_ipa": "cod_amm",
     "denominazione": "des_amm",
     "codice_fiscale": "cf",
-    "categoria_ipa": "tipologia_istat",
+    "categoria_ipa": None,  # il file ha solo la tipologia in parole (tipologia_istat): campo non aggiornato
     "regione": "Regione",
     "provincia": "Provincia",
-    "comune_istat": "-",  # il file ha solo il nome del comune
+    "comune_istat": None,  # il file ha solo il nome del comune: campo non aggiornato
     "sito_url": "sito_istituzionale",
     "mail": "mail1",
     "mail_tipo": "tipo_mail1",
@@ -58,6 +58,9 @@ CAMPI_STORICI = ["denominazione", "codice_fiscale", "categoria_ipa", "regione", 
                  "sito_url", "pec_istituzionale", "pec_tipo"]
 # Categorie IPA di enti locali e regioni [da verificare: andrà in config/categorie_ipa.yaml]
 CATEGORIE_LOCALI = {"L4", "L5", "L6", "L35", "L45"}
+# Stesso riconoscimento dalla tipologia in parole di «amministrazioni.txt» (valori contati il 2/12/2026) [da verificare]
+TIPOLOGIE_LOCALI = {"Comuni e loro Consorzi e Associazioni", "Province e loro Consorzi e Associazioni",
+                    "Regioni, Province Autonome e loro Consorzi e Associazioni", "Citta' Metropolitane"}
 
 
 class ErroreImport(RuntimeError):
@@ -129,10 +132,14 @@ def leggi_righe(contenuto: bytes) -> tuple[list[dict], int]:
             and not os.environ.get("ACO_IPA_CAMPI"):
         m = CAMPI_AMMINISTRAZIONI_TXT
     if m["codice_ipa"] not in (lettore.fieldnames or []):
-        raise ErroreImport(f"colonna {m['codice_ipa']} assente: file non riconosciuto")
+        perche = (" (sembra «amministrazioni.txt», ma ACO_IPA_CAMPI impone un altro tracciato)"
+                  if "cod_amm" in (lettore.fieldnames or []) else "")
+        raise ErroreImport(f"colonna {m['codice_ipa']} assente: file non riconosciuto{perche}")
+    tsv = m is CAMPI_AMMINISTRAZIONI_TXT
     righe, duplicati = {}, 0
     for r in lettore:
-        v = {k: (r.get(col) or "").strip() for k, col in m.items()}
+        # Un campo mappato a None non c'è nella fonte: resta com'è nella tabella (niente storico, niente cancellazione)
+        v = {k: (r.get(col) or "").strip() for k, col in m.items() if col is not None}
         if not v["codice_ipa"]:
             continue
         tipo = v.pop("mail_tipo")
@@ -140,7 +147,8 @@ def leggi_righe(contenuto: bytes) -> tuple[list[dict], int]:
         # ENT-R05b: solo il domicilio digitale principale, se dichiarato PEC
         v["pec_istituzionale"] = mail if tipo.lower() == "pec" else ""
         v["pec_tipo"] = tipo.lower() if mail else ""
-        v["ente_locale_o_regione"] = v["categoria_ipa"] in CATEGORIE_LOCALI
+        v["ente_locale_o_regione"] = ((r.get("tipologia_istat") or "").strip() in TIPOLOGIE_LOCALI if tsv
+                                      else v["categoria_ipa"] in CATEGORIE_LOCALI)
         if v["codice_ipa"] in righe:
             duplicati += 1  # vale la prima occorrenza
             continue
@@ -206,7 +214,7 @@ def _applica(righe: list[dict], imp: ImportFonte) -> None:
             esistenti[cod] = Ente.objects.create(codice_ipa=cod, fonte="indicepa", aggiornato_da_ipa_il=ora, **v)
             continue
         # Un ente manuale/INI-PEC che compare in IndicePA passa a fonte indicepa (IPA è la fonte primaria)
-        cambi = [(c, getattr(e, c) or "", v[c]) for c in CAMPI_STORICI if (getattr(e, c) or "") != v[c]]
+        cambi = [(c, getattr(e, c) or "", v[c]) for c in CAMPI_STORICI if c in v and (getattr(e, c) or "") != v[c]]
         riattivato = e.cessato_il is not None
         for c, prima, dopo in cambi:
             EnteStorico.objects.create(ente=e, campo=c, valore_prima=prima, valore_dopo=dopo, import_fonte=imp)

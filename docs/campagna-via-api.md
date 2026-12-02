@@ -15,7 +15,7 @@ description: "Guida per chi scrive un programma che prepara campagne di accesso 
 | 2. campagna in bozza | programma | `POST /api/v1/campagne` |
 | 3. righe (enti e documenti) | programma | `POST /api/v1/campagne/{codice}/enti`, CSV o JSON |
 | 4. prova a secco | programma | `POST /api/v1/campagne/{codice}/prova` |
-| 5. PDF di prova per ente | programma o persona | `GET /api/v1/campagne/{codice}/prova/{codice_ipa}.pdf` |
+| 5. PDF di prova per ente (fac-simile senza firma né documento; solo in `prova_a_secco`) | programma o persona | `GET /api/v1/campagne/{codice}/prova/{codice_ipa}.pdf` |
 | 6. approvazione | **solo persona** | web (`/campagne/{codice}`) o `aco campagna approva`; con token → 403 |
 | 7. avvio e invii | persona, poi scheduler | `POST …/attivazione`; gli invii seguono limiti e rampa |
 | 8. esiti | programma | `GET /api/v1/pratiche?campagna=…&aggiornate_dopo=…` |
