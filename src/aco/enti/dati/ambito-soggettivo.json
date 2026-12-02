@@ -1,0 +1,2099 @@
+{
+ "formato": "spesaict.ambito-soggettivo-dati/1",
+ "versione": "0.3",
+ "data": "2026-12-02",
+ "strumento": "tools/pagina_societa_quotate.py 0.1",
+ "fonte": {
+  "file": "config/ambito_soggettivo.yaml",
+  "sha256": "44938be81aa22d6c5352fe60f306c65caf642fe1198d7cf0c6f78f8cbc319701",
+  "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/config/ambito_soggettivo.yaml",
+  "versione": "0.3",
+  "data": "2026-12-02"
+ },
+ "pagina": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/",
+ "esiti": {
+  "includere": "dentro: l'accesso civico si applica",
+  "escludere": "fuori: «società quotata» o partecipata da quotata",
+  "includere-pubblico-interesse": "solo attività di pubblico interesse (c. 3): fuori dalle campagne",
+  "incerto": "incerto: da verificare",
+  "includere-ente-di-appartenenza": "richiesta all'ente di appartenenza"
+ },
+ "enti": [
+  {
+   "cf": "06359501001",
+   "slug": "ferrovie-dello-stato-italiane",
+   "denominazione": "Ferrovie dello Stato Italiane S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "100 % MEF. I soli titoli quotati su mercato regolamentato emessi entro il 31/12/2015 (EMTN serie 1 e 2, Irish Stock Exchange, 2013) sono rimborsati nel 2020 e nel 2021; la serie 3 (sottoscritta dalla BEI il 23/12/2015) è regolata il 12/1/2016 ed è rimborsata; i prestiti Eurofima non sono quotati. Restano solo emissioni dal 25/7/2016 (16 serie al 31/12/2025, 6.740 M€). Per il criterio della circolazione non è più «quotata»: società in controllo pubblico (c. 2 lett. b) [S sul criterio; fatti V]. Fino alla 0.1 era esclusa come quotata (ANAC 3/2020, quando le serie 1 e 2 erano in circolazione)",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "nessuno strumento ante-2016 su mercato regolamentato in circolazione",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": "XS0954248729",
+     "emissione": "2013-07-22",
+     "scadenza": "2020-07-22",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": "2020-07-22",
+     "in_circolazione": false,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "750 M€ 4,00 %; rimborso dal bilancio FS 2020",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": null
+    },
+    {
+     "isin": "XS1004118904",
+     "emissione": "2013-12-13",
+     "scadenza": "2021-12-13",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": "2021-12-13",
+     "in_circolazione": false,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "600 M€ 3,50 %; rimborso dal bilancio FS 2022",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": null
+    },
+    {
+     "isin": "XS1339002500",
+     "emissione": "2016-01-12",
+     "scadenza": "2025-12-31",
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": "rimborsato",
+     "in_circolazione": false,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "final terms del 23/12/2015, regolamento il 12/1/2016: emesso dopo il termine",
+     "mercato_descrizione": null,
+     "fonte": null
+    }
+   ],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/fs-pagina-emtn-2026-12-02.html",
+     "sha256": "4e08b4a63295ae3946a21ff1615ae35d74e2f711c064ca3e85136d3a993f5217",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/fs-pagina-emtn-2026-12-02.html",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/fs-final-terms-serie1-2013.pdf",
+     "sha256": "6ef18f33970d6b6b8a4119e52e57756c5c3080194f2356c462f4415f5dd24435",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/fs-final-terms-serie1-2013.pdf",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/fs-final-terms-serie2-2013.pdf",
+     "sha256": "de789b5c0f61144eaf46b7131f16aa8d49c04dac204316ab21531e79147f20cd",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/fs-final-terms-serie2-2013.pdf",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/fs-final-terms-serie3-2016.pdf",
+     "sha256": "157613daf9985c40f42dca190928b3bd6ea3358334f60075af74af30aa3ed7b0",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/fs-final-terms-serie3-2016.pdf",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/fs-annual-report-2015.pdf",
+     "sha256": "bcbc8e9c939c87164665989c73901b39c07c8172f6273ebf8e140bd88b3ba425",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/fs-annual-report-2015.pdf",
+     "nota": null
+    },
+    {
+     "file": null,
+     "sha256": null,
+     "url": null,
+     "nota": "lavoro: fs-annual-report-2020/2022/2025.pdf"
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "dlgs33-art2bis",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#ferrovie-dello-stato-italiane",
+   "termine": "2015-12-31",
+   "controllo": "100 % Ministero dell'economia e delle finanze",
+   "controllo_livello": "V",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate gli strumenti finanziari diversi dalle azioni emessi entro il 31/12/2015 e quotati in un mercato regolamentato risultano tutti rimborsati o scaduti: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "05403151003",
+   "slug": "trenitalia",
+   "denominazione": "Trenitalia S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "controllata al 100 % da FS Italiane, che per il criterio della circolazione non è più «quotata» (titoli ante-2016 rimborsati nel 2020-2021): controllata dal MEF non per il tramite di quotate, c. 2 lett. b [S sul criterio]; nessuna emissione propria quotata al 31/12/2015 (debito consolidato del gruppo = debito della capogruppo nel bilancio FS 2015) [V]. gestore del trasporto ferroviario passeggeri",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "nessuna emissione propria; capogruppo FS non più quotata",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "dlgs33-art2bis",
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#trenitalia",
+   "termine": "2015-12-31",
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "01585570581",
+   "slug": "rete-ferroviaria-italiana",
+   "denominazione": "Rete Ferroviaria Italiana S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "controllata al 100 % da FS Italiane, che per il criterio della circolazione non è più «quotata» (titoli ante-2016 rimborsati nel 2020-2021): controllata dal MEF non per il tramite di quotate, c. 2 lett. b [S sul criterio]; nessuna emissione propria quotata al 31/12/2015 (debito consolidato del gruppo = debito della capogruppo nel bilancio FS 2015) [V]. gestore dell'infrastruttura ferroviaria nazionale",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "nessuna emissione propria; capogruppo FS non più quotata",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "dlgs33-art2bis",
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#rete-ferroviaria-italiana",
+   "termine": "2015-12-31",
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "15032391003",
+   "slug": null,
+   "denominazione": "FSTechnology S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "società ICT del Gruppo FS (costituita nel 2019), controllata da FS Italiane, non più quotata per il criterio della circolazione: c. 2 lett. b [S; controllo da verificare su visura]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "dlgs33-art2bis"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "06705490966",
+   "slug": null,
+   "denominazione": "Trenord S.r.l.",
+   "tipo": "partecipata-non-controllo",
+   "categoria_art2bis": "art. 2-bis c. 3",
+   "esito": "includere-pubblico-interesse",
+   "livello": "R",
+   "motivazione": "50 % FNM S.p.A. (azioni quotate) e 50 % Trenitalia [quote da verificare]. Con FS non più quotata, Trenord è partecipata da PA non per il tramite di quotate (tramite Trenitalia), quindi non è esclusa; il controllo è congiunto e non di una sola parte pubblica: almeno c. 3 (attività di pubblico interesse) [S, da verificare su patti parasociali]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "dlgs33-art2bis"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "06382641006",
+   "slug": "rai",
+   "denominazione": "RAI - Radiotelevisione italiana S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "99,56 % MEF. Unico titolo ante-2016: XS1237519571 (28/5/2015, 350 M€, Euronext Dublin MSM, regolamentato), rimborsato a scadenza il 28/5/2020; poi solo emissioni 2019 (rimborsata 12/2024) e 2024 (scad. 2029). Per il criterio della circolazione non è più «quotata»: c. 2 lett. b [S]. ATTENZIONE: TAR Lazio 7333/2021 e Cons. Stato 2655 e 7896/2022 l'hanno trattata come quotata quando il titolo 2015 era già rimborsato: diniego probabile; resta l'accesso documentale come gestore del servizio pubblico",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "nessuno strumento ante-2016 su mercato regolamentato in circolazione",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": "XS1237519571",
+     "emissione": "2015-05-28",
+     "scadenza": "2020-05-28",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": "2020-05-28",
+     "in_circolazione": false,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "350 M€ 1,5 %; bilancio RAI 2020; FIRDS: fine negoziazione 28/5/2020",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/rai-esma-firds-XS1237519571-2026.json",
+      "sha256": "35c14704fbb163d2a7b5d451330cc89d801a1c8df5ce5facb4f33cd311839762",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/rai-esma-firds-XS1237519571-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "XS2089322098",
+     "emissione": "2019",
+     "scadenza": "2024",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": "2024",
+     "in_circolazione": false,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "emesso dopo il termine",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/rai-esma-firds-XS2089322098-2026.json",
+      "sha256": "5e9e8f5521e6a1ef70b71adf7a30a37fedf8d0ee8f6a20c71ee1f63b64900df0",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/rai-esma-firds-XS2089322098-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "XS2844410287",
+     "emissione": "2024",
+     "scadenza": "2029",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "emesso dopo il termine",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/rai-esma-firds-XS2844410287-2026.json",
+      "sha256": "f03fdc498f5d3ad789209abd9bf0cf698fef188a58dcbbf110aba83fc1f8a9fc",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/rai-esma-firds-XS2844410287-2026.json",
+      "nota": null
+     }
+    }
+   ],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/rai-esma-firds-lei-2026.json",
+     "sha256": "9446c22c27c3f2dac18bbb672dc32f9bbd831152c6034e1acc867337bfa2be4b",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/rai-esma-firds-lei-2026.json",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/rai-esma-firds-XS1237519571-2026.json",
+     "sha256": "35c14704fbb163d2a7b5d451330cc89d801a1c8df5ce5facb4f33cd311839762",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/rai-esma-firds-XS1237519571-2026.json",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/rai-ise-quotazione-2015-mondovisione.html",
+     "sha256": "d8a378b1755f823a045ea57915caa0b62046a74668444e4a9834175fe46f3d8f",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/rai-ise-quotazione-2015-mondovisione.html",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/rai-admission-notice-2024.pdf",
+     "sha256": "4f669e3129d1bc1059eb500f3cf89775efbe8d311e39070de95485c796eef25e",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/rai-admission-notice-2024.pdf",
+     "nota": null
+    },
+    {
+     "file": null,
+     "sha256": null,
+     "url": null,
+     "nota": "lavoro: rai-bilancio-2017/2020/2024/2025.pdf"
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/tar-lazio-iii-2021-rai-ric-198-2021.pdf",
+     "sha256": "38b2aa0ad18833d75516fed2d4a4fdc405c0ee3d6b169dc69642c2eaaed8a50c",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/tar-lazio-iii-2021-rai-ric-198-2021.pdf",
+     "nota": "TAR Lazio, Roma, sez. III, sentenza n. 7333/2021 (ric. n. 198/2021), c. RAI"
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds",
+    "tar-lazio-7333-2021",
+    "cds-7896-2022"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#rai",
+   "termine": "2015-12-31",
+   "controllo": "99,56 % Ministero dell'economia e delle finanze",
+   "controllo_livello": "R",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate gli strumenti finanziari diversi dalle azioni emessi entro il 31/12/2015 e quotati in un mercato regolamentato risultano tutti rimborsati o scaduti: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "05820021003",
+   "slug": null,
+   "denominazione": "Rai Way S.p.A.",
+   "tipo": "societa-quotata-azioni",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo; TUSP art. 2 lett. p",
+   "esito": "escludere",
+   "livello": "R",
+   "motivazione": "azioni quotate (flag MEF «Emittente Azioni Quotate»), controllata da RAI",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "mef-partecipazioni-2023",
+    "dlgs33-art2bis"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "80199230584",
+   "slug": "cassa-depositi-e-prestiti",
+   "denominazione": "Cassa depositi e prestiti S.p.A.",
+   "tipo": "societa-quotata-strumenti",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo; TUSP art. 2 lett. p, secondo periodo",
+   "esito": "escludere",
+   "livello": "V",
+   "motivazione": "82,77 % MEF. Ha ancora in circolazione due titoli EMTN emessi prima del 2016 e ammessi su richiesta dell'emittente al mercato regolamentato della Borsa del Lussemburgo (XLUX): IT0004980394 (11/12/2013, scad. 11/12/2028, 200 M€) e IT0004124464 (31/10/2006, scad. 31/10/2029, 44 M€) [V, FIRDS 29/11/2026 ed elenco attivo su cdp.it]: resta «società quotata» anche per il criterio della circolazione, esclusa con le partecipate controllate tramite CDP; da rivalutare dopo il 31/10/2029 (salvo riacquisti). Nota: quota su mercato regolamentato dal 2005, non dal 2014 come scrive ANAC",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "ancora in circolazione",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": "IT0004124464",
+     "emissione": "2006-10-31",
+     "scadenza": "2029-10-31",
+     "mercato": "XLUX",
+     "regolamentato": true,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "44 M€ tasso variabile, EMTN",
+     "mercato_descrizione": "Borsa del Lussemburgo (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-esma-firds-IT0004124464-2026.json",
+      "sha256": "5f05a7d0da6c3f0a5043163642c6e4f305333f0baff8f7dca3526f6c99558b07",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-esma-firds-IT0004124464-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "IT0004980394",
+     "emissione": "2013-12-11",
+     "scadenza": "2028-12-11",
+     "mercato": "XLUX",
+     "regolamentato": true,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "200 M€ 4,5 %, EMTN",
+     "mercato_descrizione": "Borsa del Lussemburgo (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-esma-firds-IT0004980394-2026.json",
+      "sha256": "a1b5146ca86bc454fa5395234842160f641127e64b98b7a63107648ea6258f6a",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-esma-firds-IT0004980394-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "IT0005105488",
+     "emissione": "2015-04-09",
+     "scadenza": "2025-04-09",
+     "mercato": "XLUX",
+     "regolamentato": true,
+     "rimborso": "2025-04-09",
+     "in_circolazione": false,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "750 M€, scaduto",
+     "mercato_descrizione": "Borsa del Lussemburgo (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-esma-firds-IT0005105488-2026.json",
+      "sha256": "740b04135e50ae5f3c5b7edefbfeb14d674b2396078e5381d43e58a123b761e1",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-esma-firds-IT0005105488-2026.json",
+      "nota": null
+     }
+    }
+   ],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-esma-firds-lei-2026.json",
+     "sha256": "d4eee8fe6283ee50634b8637c27b5beac8c27353282d209d1d98630cb785a408",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-esma-firds-lei-2026.json",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-esma-firds-IT0004980394-2026.json",
+     "sha256": "a1b5146ca86bc454fa5395234842160f641127e64b98b7a63107648ea6258f6a",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-esma-firds-IT0004980394-2026.json",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-esma-firds-IT0004124464-2026.json",
+     "sha256": "5f05a7d0da6c3f0a5043163642c6e4f305333f0baff8f7dca3526f6c99558b07",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-esma-firds-IT0004124464-2026.json",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-pagina-dip-emtn-2026.html",
+     "sha256": "b4cc85a77a355730ef61e6a36c40fffdf41883d963e9088453d399391dc0c207",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-pagina-dip-emtn-2026.html",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-emtn-base-prospectus-2014.pdf",
+     "sha256": "34f1e94cf9c89ba03e30b774edd21f6f27652a861a4d9f546ba4710c5c221427",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/cdp-emtn-base-prospectus-2014.pdf",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/anac-atto-segnalazione-3-2020.pdf",
+     "sha256": "96fddd4e929c3d4f882e0f5a17506f12a54cf53c53110e470f523a799188c45c",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/anac-atto-segnalazione-3-2020.pdf",
+     "nota": "ANAC, atto di segnalazione n. 3 del 1/7/2020 (delibera n. 541) sull'applicazione alle società quotate del d.lgs. 33/2013 e della l. 190/2012"
+    }
+   ],
+   "fonti": [
+    "anac-segnalazione-3-2020",
+    "dlgs33-art2bis",
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#cassa-depositi-e-prestiti",
+   "termine": "2015-12-31",
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "05678721001",
+   "slug": "invitalia",
+   "denominazione": "Invitalia S.p.A. (Agenzia nazionale per l'attrazione degli investimenti e lo sviluppo d'impresa)",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "V",
+   "motivazione": "100 % MEF. Nessun titolo emesso entro il 31/12/2015 (bilancio 2015: «titoli in circolazione» vuota nel 2014 e 2015); primo prestito quotato XS1649668792 del 20/7/2017 (XLUX), deliberato dall'assemblea il 22/12/2016, dopo il 30/6/2016, quindi l'art. 26 c. 5 non si applica; poi XS2530435473 (2022-2025, estinto) e XS3114394995 (2025-2030). Non è «quotata»: c. 2 lett. b [V sui fatti]. Si dichiara esclusa dal 2017 (pagina di Infratel): diniego possibile",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "mai emessi strumenti quotati prima del 2016",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": "XS1649668792",
+     "emissione": "2017-07-20",
+     "scadenza": "2022",
+     "mercato": "XLUX",
+     "regolamentato": true,
+     "rimborso": "2022",
+     "in_circolazione": false,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "primo prestito quotato, deliberato il 22/12/2016",
+     "mercato_descrizione": "Borsa del Lussemburgo (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-esma-firds-XS1649668792-2026.json",
+      "sha256": "48ac81c95c7d4d4af7059eae4a4358614b5915daa636994434fc4e8a386799ca",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-esma-firds-XS1649668792-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "XS2530435473",
+     "emissione": "2022",
+     "scadenza": "2025",
+     "mercato": "XLUX",
+     "regolamentato": true,
+     "rimborso": "2025",
+     "in_circolazione": false,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "estinto (comunicato del 18/7/2025)",
+     "mercato_descrizione": "Borsa del Lussemburgo (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-esma-firds-XS2530435473-2026.json",
+      "sha256": "b201de787240a3f45b3058dd5147609c28271bdb8b30db9b65f5e3b6d672a972",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-esma-firds-XS2530435473-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "XS3114394995",
+     "emissione": "2025",
+     "scadenza": "2030",
+     "mercato": "XLUX",
+     "regolamentato": true,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "emesso dopo il termine",
+     "mercato_descrizione": "Borsa del Lussemburgo (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-esma-firds-XS3114394995-2026.json",
+      "sha256": "7f71db191e386ad238e65b35509a6f900a321096668d26d6fc19e1cdf5f8f6fd",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-esma-firds-XS3114394995-2026.json",
+      "nota": null
+     }
+    }
+   ],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-bilancio-2015.pdf",
+     "sha256": "081babccf7d6b6b90532e00f3c03f8c8352d58e8811d5f40bd4c98573b5820aa",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-bilancio-2015.pdf",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-cortedeiconti-esercizio2015-p65.pdf",
+     "sha256": "6ae8eb3fadff0a54989d31eac7cd5536c6d3f40ba2e15f9a8b340d4ad4040e6d",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-cortedeiconti-esercizio2015-p65.pdf",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-cs-2017-07-19.pdf",
+     "sha256": "93b9c490658e7f795611f7961e93839de9c5ac3d3c4dd5b706df7b8c5786831a",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-cs-2017-07-19.pdf",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-esma-firds-lei-2026.json",
+     "sha256": "7d2ad4632ee6bde08c43fd09037f6e564d4365bc0f5f852240bb2931ad265078",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-esma-firds-lei-2026.json",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-prospectus-2025.pdf",
+     "sha256": "54fef4e4185acdd5bd5817b327544f3ea436cbb4f9e0d03279c09851265f7892",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-prospectus-2025.pdf",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/infratel-societa-trasparente-20261202.html",
+     "sha256": "ddde2da14d30d8f5366ee842b1ab773b2d16383f049c31717eac5aa3a4a69739",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/infratel-societa-trasparente-20261202.html",
+     "nota": "Infratel Italia, pagina «Società trasparente» (archiviata il 2/12/2026)"
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "tusp-art26c5",
+    "esma-firds",
+    "infratel-societa-trasparente"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#invitalia",
+   "termine": "2015-12-31",
+   "controllo": "100 % Ministero dell'economia e delle finanze",
+   "controllo_livello": "V",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate non risultano strumenti finanziari diversi dalle azioni emessi entro il 31/12/2015 e quotati in un mercato regolamentato: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "07791571008",
+   "slug": "infratel-italia",
+   "denominazione": "Infratel Italia S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "V",
+   "motivazione": "c. 2 lett. b [V]. Catena di controllo: Infratel «wholly owned by Invitalia», Invitalia «sole shareholder ... the Ministry of the Economy and Finance» (prospetto Invitalia 2025, fonte primaria; conferma: pagina «chi siamo» di Infratel, «Controllata al 100% da Invitalia», sha256 6d0a8c3f…). Nessuna società della catena è «quotata»: Invitalia non ha titoli emessi entro il 31/12/2015 (scheda Invitalia, criterio_quotate) e Infratel non ha un LEI (GLEIF, 2/12/2026), quindi nessuno strumento proprio su una sede di negoziazione UE. Si dichiara esclusa dal d.lgs. 33/2013 dal luglio 2017 (art. 2-bis c. 2 lett. b e art. 26 TUSP): diniego prevedibile, argomento in R93",
+   "catena": [
+    {
+     "socio": "Invitalia S.p.A. (05678721001)",
+     "quota": "100 %",
+     "fonte": "invitalia-prospetto-2025"
+    },
+    {
+     "socio": "Ministero dell'economia e delle finanze",
+     "quota": "100 % di Invitalia",
+     "fonte": "invitalia-prospetto-2025"
+    }
+   ],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "nessun titolo proprio: nessun LEI in GLEIF (2/12/2026); segue la capogruppo Invitalia, non «quotata»",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/enti/infratel-gleif-lei-20261202.json",
+     "sha256": "46db775daa26956207b89535ea6e796a0a633f2aab7437f2917d60582b400fb4",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/enti/infratel-gleif-lei-20261202.json",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-prospectus-2025.pdf",
+     "sha256": "54fef4e4185acdd5bd5817b327544f3ea436cbb4f9e0d03279c09851265f7892",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/invitalia-prospectus-2025.pdf",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/infratel-societa-trasparente-20261202.html",
+     "sha256": "ddde2da14d30d8f5366ee842b1ab773b2d16383f049c31717eac5aa3a4a69739",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/infratel-societa-trasparente-20261202.html",
+     "nota": "Infratel Italia, pagina «Società trasparente» (archiviata il 2/12/2026)"
+    }
+   ],
+   "fonti": [
+    "invitalia-prospetto-2025",
+    "gleif-lei",
+    "infratel-societa-trasparente",
+    "tusp-art2",
+    "dlgs33-art2bis"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#infratel-italia",
+   "termine": "2015-12-31",
+   "controllo": "100 % Invitalia S.p.A. (05678721001) di 100 % di Invitalia Ministero dell'economia e delle finanze",
+   "controllo_livello": "V",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "80118510587",
+   "slug": null,
+   "denominazione": "Associazione nazionale dei Comuni italiani (ANCI)",
+   "tipo": "ente-privato-pubblico-interesse",
+   "categoria_art2bis": "art. 2-bis c. 3, secondo periodo; LG ANAC 1134/2017 §§ 2.3.1, 2.3.3 (lettura estensiva)",
+   "esito": "includere-pubblico-interesse",
+   "livello": "V",
+   "motivazione": "Associazione di diritto privato; verificate le tre condizioni del c. 2 lett. c (tools/verifiche/ambito_anci_lett_c.py 0.1): 1) bilancio > 500.000 € [V: valore della produzione 44,2 M€ nel 2023, 51,5 M€ nel 2024, 53,5 M€ nel 2025]; 2) finanziamento maggioritario da PA [V, conto prudente: quote di Comuni e Città metropolitane più progetti con ente finanziatore PA = 70,0 % nel 2023, 68,2 % nel 2024, 87,4 % nel 2025]; 3) totalità dell'organo di amministrazione o di indirizzo designata da PA: NO [V sul testo dello statuto 2024; qualificazione S]: il Comitato direttivo comprende «altri membri designati dal Presidente dell'ANCI» e i «titolari delle deleghe politiche attribuite dal Presidente dell'ANCI» (art. 18.1), il Consiglio nazionale copre i posti vacanti per «cooptazione deliberate dal Consiglio Nazionale stesso» (art. 15.5): designazioni di ANCI, non di PA, anche se i designati devono essere amministratori comunali (art. 5). Quindi non c. 2 lett. c: c. 3 (attività di pubblico interesse), esclusa dalle campagne ed esclusione registrata in R93. Restano due domande per gli avvocati: se l'art. 1 c. 2 d.lgs. 165/2001 («i Comuni ... e loro consorzi e associazioni») renda ANCI una PA (c. 1), e se l'elezione da parte delle assemblee dei Comuni soci valga come designazione da PA [S]. ANCI pubblica una sezione «Amministrazione trasparente» e un regolamento sull'accesso civico (anci.portaletrasparenza.net)",
+   "catena": [],
+   "lett_c": {
+    "bilancio_oltre_500k": true,
+    "finanziamento_pa_maggioritario": {
+     "2023": 0.7,
+     "2024": 0.682,
+     "2025": 0.874
+    },
+    "organo_tutto_designato_da_pa": false
+   },
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/enti/anci-statuto-2024.pdf",
+     "sha256": "80593cb22a4f55cf1059fa0b2cadfa51c0e6747c28044ad780e8a2637ce5e97c",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/enti/anci-statuto-2024.pdf",
+     "nota": "ANCI, statuto 2024 (portale «Amministrazione trasparente» di ANCI): artt. 5, 6, 15, 16, 17, 18 (requisiti per gli organi, Consiglio nazionale, Comitato direttivo)"
+    }
+   ],
+   "fonti": [
+    "anci-statuto-2024",
+    "anci-consuntivi-2023-2025",
+    "dlgs33-art2bis",
+    "dlgs165-art1c2"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "17628991006",
+   "slug": null,
+   "denominazione": "Autostrade dello Stato S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "V",
+   "motivazione": "c. 2 lett. b [V]. Interamente controllata dal MEF e in house del MIT: art. 2 c. 2-sexies d.l. 121/2021 (normattiva), DPCM 9/4/2024 di costituzione, statuto («interamente partecipata dal Ministero dell'economia e delle finanze»), bilancio 2024 (cf 17628991006), pagina «chi siamo». Costituita nel 2024: nessuno strumento emesso entro il 31/12/2015, quindi non «quotata»; nessun LEI (GLEIF, 2/12/2026). Pubblica una sezione «Società trasparente» con l'accesso civico semplice e generalizzato",
+   "catena": [
+    {
+     "socio": "Ministero dell'economia e delle finanze",
+     "quota": "100 %",
+     "fonte": "ads-dpcm-statuto-bilancio"
+    }
+   ],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/enti/dl121-2021-art2-normattiva-20261202.html",
+     "sha256": "e3e4080e3c23e7d752dc11d123fb8d2b2470384102b1947c42d914e8bf3a4f3d",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/enti/dl121-2021-art2-normattiva-20261202.html",
+     "nota": "d.l. 10 settembre 2021, n. 121 (conv. l. 156/2021), art. 2 c. 2-sexies: costituzione di una società «interamente controllata dal Ministero dell'economia e delle finanze e soggetta al controllo analogo» del MIT (Autostrade dello Stato)"
+    }
+   ],
+   "fonti": [
+    "dl121-2021-art2",
+    "ads-dpcm-statuto-bilancio",
+    "gleif-lei",
+    "dlgs33-art2bis",
+    "tusp-art2"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": "100 % Ministero dell'economia e delle finanze",
+   "controllo_livello": "V",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "80208450587",
+   "slug": "anas",
+   "denominazione": "ANAS S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "nel Gruppo FS dal 18/1/2018: ANAC (3/2020) la riteneva esclusa come partecipata di FS quotata; con FS non più quotata per il criterio della circolazione è controllata da PA non per il tramite di quotate (c. 2 lett. b) [S]. Emissioni proprie quotate al 31/12/2015: nessuna evidenza (Corte dei conti sull'esercizio 2015; bilancio 2024) [R, da verificare sul bilancio ANAS 2015]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "nessuna evidenza di emissioni proprie [da verificare]",
+    "termine": "2015-12-31",
+    "livello": "R"
+   },
+   "titoli": [],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/anac-atto-segnalazione-3-2020.pdf",
+     "sha256": "96fddd4e929c3d4f882e0f5a17506f12a54cf53c53110e470f523a799188c45c",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/anac-atto-segnalazione-3-2020.pdf",
+     "nota": "ANAC, atto di segnalazione n. 3 del 1/7/2020 (delibera n. 541) sull'applicazione alle società quotate del d.lgs. 33/2013 e della l. 190/2012"
+    }
+   ],
+   "fonti": [
+    "anac-segnalazione-3-2020",
+    "dlgs33-art2bis"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#anas",
+   "termine": "2015-12-31",
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "97016000586",
+   "slug": null,
+   "denominazione": "ENAV S.p.A.",
+   "tipo": "societa-quotata-azioni",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo; TUSP art. 2 lett. p",
+   "esito": "escludere",
+   "livello": "R",
+   "motivazione": "azioni quotate (flag MEF), 53,28 % MEF",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "mef-partecipazioni-2023"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "97103880585",
+   "slug": null,
+   "denominazione": "Poste Italiane S.p.A.",
+   "tipo": "societa-quotata-azioni",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo; TUSP art. 2 lett. p",
+   "esito": "escludere",
+   "livello": "R",
+   "motivazione": "azioni quotate (flag MEF)",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "mef-partecipazioni-2023"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "04245520376",
+   "slug": null,
+   "denominazione": "Hera S.p.A.",
+   "tipo": "societa-quotata-azioni",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo; TUSP art. 2 lett. p",
+   "esito": "escludere",
+   "livello": "R",
+   "motivazione": "azioni quotate (già in campagne-ict.yaml, cf_esclusi)",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "dlgs33-art2bis"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "05779661007",
+   "slug": null,
+   "denominazione": "Terna - Rete elettrica nazionale S.p.A.",
+   "tipo": "societa-quotata-azioni",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo; TUSP art. 2 lett. p",
+   "esito": "escludere",
+   "livello": "R",
+   "motivazione": "azioni quotate; controllata di fatto da CDP Reti (CDP, quotata) [R]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "dlgs33-art2bis"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "11799181000",
+   "slug": null,
+   "denominazione": "Terna Rete Italia S.p.A.",
+   "tipo": "partecipata-da-quotata",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo («nonché delle società da esse partecipate...»)",
+   "esito": "escludere",
+   "livello": "R",
+   "motivazione": "controllata da Terna (quotata) [R]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "dlgs33-art2bis"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "05779711000",
+   "slug": null,
+   "denominazione": "e-distribuzione S.p.A.",
+   "tipo": "partecipata-da-quotata",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo («nonché delle società da esse partecipate...»)",
+   "esito": "escludere",
+   "livello": "R",
+   "motivazione": "Gruppo Enel (azioni quotate) [R]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "dlgs33-art2bis"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "07516911000",
+   "slug": null,
+   "denominazione": "Autostrade per l'Italia S.p.A.",
+   "tipo": "partecipata-da-quotata",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo («nonché delle società da esse partecipate...»)",
+   "esito": "escludere",
+   "livello": "R",
+   "motivazione": "controllata da Holding Reti Autostradali, di cui CDP (quotata ai sensi del TUSP) ha il 51 % [R]: nessuna PA la controlla se non per il tramite di una quotata",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/anac-atto-segnalazione-3-2020.pdf",
+     "sha256": "96fddd4e929c3d4f882e0f5a17506f12a54cf53c53110e470f523a799188c45c",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/anac-atto-segnalazione-3-2020.pdf",
+     "nota": "ANAC, atto di segnalazione n. 3 del 1/7/2020 (delibera n. 541) sull'applicazione alle società quotate del d.lgs. 33/2013 e della l. 190/2012"
+    }
+   ],
+   "fonti": [
+    "dlgs33-art2bis",
+    "anac-segnalazione-3-2020"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "02221101203",
+   "slug": null,
+   "denominazione": "Hera Comm S.p.A.",
+   "tipo": "partecipata-da-quotata",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo («nonché delle società da esse partecipate...»)",
+   "esito": "escludere",
+   "livello": "R",
+   "motivazione": "Gruppo Hera (azioni quotate) [R]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "dlgs33-art2bis"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "05804521002",
+   "slug": "sace",
+   "denominazione": "SACE S.p.A.",
+   "tipo": "societa-quotata-strumenti",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo; TUSP art. 2 lett. p, secondo periodo",
+   "esito": "escludere",
+   "livello": "V",
+   "motivazione": "100 % MEF. Subordinato perpetuo XS1182150950 (500 M€, emesso 2/2015) ammesso su richiesta dell'emittente al mercato regolamentato della Borsa del Lussemburgo (XLUX) dal 10/2/2015, senza fine negoziazione; il richiamo di 2/2025 risulta non esercitato (cedola ricalcolata, record FIRDS del 14/2/2025) [V FIRDS; avviso ufficiale da verificare]; Corte dei conti: passività subordinate 493,5 M€ al 31/12/2024. Resta «società quotata»",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "ancora in circolazione",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": "XS1182150950",
+     "emissione": "2015-02-10",
+     "scadenza": "perpetuo",
+     "mercato": "XLUX",
+     "regolamentato": true,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "500 M€ subordinato perpetuo 3,875 % poi reset; mancato richiamo dedotto da FIRDS",
+     "mercato_descrizione": "Borsa del Lussemburgo (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/sace-esma-firds-XS1182150950-2026.json",
+      "sha256": "d7db89de383571daad53f590976b4db93670b49454e0ea2b8f2b396bc4636ec7",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/sace-esma-firds-XS1182150950-2026.json",
+      "nota": null
+     }
+    }
+   ],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/sace-esma-firds-lei-2026.json",
+     "sha256": "ab8bd4835b4aa1ee402ee6c8145d6aff619b113f2547cb0b440d34faa3271b26",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/sace-esma-firds-lei-2026.json",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/sace-esma-firds-XS1182150950-2026.json",
+     "sha256": "d7db89de383571daad53f590976b4db93670b49454e0ea2b8f2b396bc4636ec7",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/sace-esma-firds-XS1182150950-2026.json",
+     "nota": null
+    },
+    {
+     "file": null,
+     "sha256": null,
+     "url": null,
+     "nota": "lavoro: sace-cortedeiconti-relazione-2024-doc-xxxv-3.pdf"
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#sace",
+   "termine": "2015-12-31",
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "97230720159",
+   "slug": "atm",
+   "denominazione": "ATM - Azienda Trasporti Milanesi S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "100 % Comune di Milano [R]. Primo prestito quotato XS1653969953 dell'8/8/2017 (ISE regolamentato, scad. 2024); al 31/12/2016 prestiti obbligazionari a zero: mai «quotata» per la lett. p (resta il tema art. 26 c. 5, transitorio)",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "mai emessi strumenti quotati prima del 2016",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": "XS1653969953",
+     "emissione": "2017",
+     "scadenza": "2024",
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": "2024",
+     "in_circolazione": false,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "unico titolo: emesso dopo il termine",
+     "mercato_descrizione": null,
+     "fonte": null
+    }
+   ],
+   "prove": [
+    {
+     "file": "lavoro/obbligazioni/atm-bilancio-2017.pdf",
+     "sha256": "22f8667dccc8cea300e972c57cf1b2b77e3ef44a3983cbf8ce199594caa1c93c",
+     "url": null,
+     "nota": "copia di lavoro non in git, ripristinabile dall'URL d'origine"
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#atm",
+   "termine": "2015-12-31",
+   "controllo": "100 % Comune di Milano",
+   "controllo_livello": "R",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate non risultano strumenti finanziari diversi dalle azioni emessi entro il 31/12/2015 e quotati in un mercato regolamentato: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "01742310152",
+   "slug": "mm",
+   "denominazione": "MM S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "100 % Comune di Milano [R]. Project bond idrico 100 M€ (IT0005225898 [R]), dicembre 2016, Euronext Dublin regolamentato, scad. 2035: emesso dopo il 31/12/2015",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "mai emessi strumenti quotati prima del 2016",
+    "termine": "2015-12-31",
+    "livello": "R"
+   },
+   "titoli": [
+    {
+     "isin": "IT0005225898",
+     "emissione": "2016-12",
+     "scadenza": "2035",
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": false,
+     "livello": "R",
+     "nota": "da stampa specializzata [R]",
+     "mercato_descrizione": null,
+     "fonte": null
+    }
+   ],
+   "prove": [
+    {
+     "file": null,
+     "sha256": null,
+     "url": null,
+     "nota": "aziendabanca.it 31/12/2016; presentazione MM 2022"
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#mm",
+   "termine": "2015-12-31",
+   "controllo": "100 % Comune di Milano",
+   "controllo_livello": "R",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate non risultano strumenti finanziari diversi dalle azioni emessi entro il 31/12/2015 e quotati in un mercato regolamentato: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "07937540016",
+   "slug": "smat",
+   "denominazione": "SMAT - Società Metropolitana Acque Torino S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "Comuni della Città metropolitana di Torino [R]. Bond 135 M€ 1,95 % del 2017 su ISE regolamentato (ISIN da verificare): emesso dopo il 31/12/2015",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "mai emessi strumenti quotati prima del 2016 [R]",
+    "termine": "2015-12-31",
+    "livello": "R"
+   },
+   "titoli": [
+    {
+     "isin": null,
+     "emissione": "2017",
+     "scadenza": null,
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": null,
+     "in_circolazione": null,
+     "entro_termine": false,
+     "livello": "R",
+     "nota": "bond 135 M€; ISIN da verificare",
+     "mercato_descrizione": null,
+     "fonte": null
+    }
+   ],
+   "prove": [
+    {
+     "file": null,
+     "sha256": null,
+     "url": null,
+     "nota": "aziendabanca.it; avviso SMAT 20/3/2024"
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#smat",
+   "termine": "2015-12-31",
+   "controllo": "Comuni della Città metropolitana di Torino",
+   "controllo_livello": "R",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate non risultano strumenti finanziari diversi dalle azioni emessi entro il 31/12/2015 e quotati in un mercato regolamentato: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "13187590156",
+   "slug": "cap-holding",
+   "denominazione": "CAP Holding S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "Comuni della Città metropolitana di Milano [R]. Il bond 2005 IT0003853568 è «ordinario e non quotato» (ultima rata 2019); primo quotato XS1656754873 del 2/8/2017 (ISE MSM): mai «quotata» per la lett. p; la società invoca l'art. 26 c. 5 (atti comunicati alla Corte dei conti il 21/11/2016), regime transitorio [S]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "mai emessi strumenti quotati prima del 2016",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": "IT0003853568",
+     "emissione": "2005",
+     "scadenza": null,
+     "mercato": null,
+     "regolamentato": false,
+     "rimborso": null,
+     "in_circolazione": null,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "non quotato: non rileva per la lett. p",
+     "mercato_descrizione": null,
+     "fonte": null
+    },
+    {
+     "isin": "XS1656754873",
+     "emissione": "2017",
+     "scadenza": "2024",
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": "2024",
+     "in_circolazione": false,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "emesso dopo il termine",
+     "mercato_descrizione": null,
+     "fonte": null
+    }
+   ],
+   "prove": [
+    {
+     "file": "lavoro/obbligazioni/cap-bilancio-consolidato-2015.pdf",
+     "sha256": "490e90f134f9a7c1c44a4f92b65a6fdf1eb7ba76701638ca4933806f7410cf86",
+     "url": null,
+     "nota": "copia di lavoro non in git, ripristinabile dall'URL d'origine"
+    },
+    {
+     "file": "lavoro/obbligazioni/cap-bilancio-consolidato-2017.pdf",
+     "sha256": "7aa6ec811e9a905962008e47e64bc2f16f47bed2960907c218dbe94f3e03c2ce",
+     "url": null,
+     "nota": "copia di lavoro non in git, ripristinabile dall'URL d'origine"
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#cap-holding",
+   "termine": "2015-12-31",
+   "controllo": "Comuni della Città metropolitana di Milano",
+   "controllo_livello": "R",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate non risultano strumenti finanziari diversi dalle azioni emessi entro il 31/12/2015 e quotati in un mercato regolamentato: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "03341820276",
+   "slug": "veritas",
+   "denominazione": "Veritas S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "Comuni del bacino veneziano [R]. Bond 100 M€ 4,25 % di novembre 2014 sull'ISE Main Securities Market (regolamentato), rimborsato il 14/5/2021; dopo solo il SLB 2020 (scad. 2027). La società si dichiara «quotata» per la lett. p e invoca la continuità delle emissioni (art. 26 c. 5-bis): per il criterio della circolazione non lo è più [S]; diniego probabile",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "ante-2016 su regolamentato, tutti rimborsati",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": null,
+     "emissione": "2014-11",
+     "scadenza": null,
+     "mercato": null,
+     "regolamentato": true,
+     "rimborso": "2021-05-14",
+     "in_circolazione": false,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "100 M€; ISIN da verificare [R]",
+     "mercato_descrizione": null,
+     "fonte": null
+    },
+    {
+     "isin": null,
+     "emissione": "2020-12",
+     "scadenza": "2027",
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "sustainability-linked bond, emesso dopo il termine",
+     "mercato_descrizione": null,
+     "fonte": null
+    }
+   ],
+   "prove": [
+    {
+     "file": "lavoro/obbligazioni/veritas-bilancio-2016.pdf",
+     "sha256": "80f9cc0eef4bdfb3f740db5c3aab6a90a4b657c4281caf893d361f1259277ea9",
+     "url": null,
+     "nota": "copia di lavoro non in git, ripristinabile dall'URL d'origine"
+    },
+    {
+     "file": "lavoro/obbligazioni/veritas-bilancio-2020.pdf",
+     "sha256": "4964084d696637e43971b47931aa639cdddfdf9b023b8c75e7bbd3279d24eeff",
+     "url": null,
+     "nota": "copia di lavoro non in git, ripristinabile dall'URL d'origine"
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#veritas",
+   "termine": "2015-12-31",
+   "controllo": "Comuni del bacino veneziano",
+   "controllo_livello": "R",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate gli strumenti finanziari diversi dalle azioni emessi entro il 31/12/2015 e quotati in un mercato regolamentato risultano tutti rimborsati o scaduti: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "03182161202",
+   "slug": "tper",
+   "denominazione": "TPER S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "Regione Emilia-Romagna 46 %, Comune di Bologna 30 % e altri enti [R]: controllo pubblico congiunto (la società si dice «non di controllo») [S]. Primo bond 15/9/2017 (ISE MSM): mai «quotata» per la lett. p; invoca l'art. 26 c. 5",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "mai emessi strumenti quotati prima del 2016",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": null,
+     "emissione": "2017",
+     "scadenza": "2024",
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": "2024",
+     "in_circolazione": false,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "95 M€; ISIN non riportato",
+     "mercato_descrizione": null,
+     "fonte": null
+    },
+    {
+     "isin": null,
+     "emissione": "2024",
+     "scadenza": "2029",
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "100 M€; ISIN non riportato",
+     "mercato_descrizione": null,
+     "fonte": null
+    }
+   ],
+   "prove": [
+    {
+     "file": "lavoro/obbligazioni/tper-bilancio-2018.pdf",
+     "sha256": "0fbf5831f88e491a437414daea749664d615b1e6cbfcfeb3c38fb9d782c5e8fc",
+     "url": null,
+     "nota": "copia di lavoro non in git, ripristinabile dall'URL d'origine"
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#tper",
+   "termine": "2015-12-31",
+   "controllo": "Regione Emilia-Romagna 46 %, Comune di Bologna 30 % e altri enti pubblici: controllo pubblico congiunto",
+   "controllo_livello": "R",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate non risultano strumenti finanziari diversi dalle azioni emessi entro il 31/12/2015 e quotati in un mercato regolamentato: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "01581060223",
+   "slug": "alto-garda-servizi",
+   "denominazione": "Alto Garda Servizi S.p.A.",
+   "tipo": "societa-quotata-strumenti",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo; TUSP art. 2 lett. p, secondo periodo",
+   "esito": "escludere",
+   "livello": "V",
+   "motivazione": "IT0005031528 emesso il 15/7/2014 e ammesso al mercato regolamentato WBAH della Borsa di Vienna, in FIRDS con scadenza 30/6/2033: ancora in circolazione, resta «quotata»",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "ancora in circolazione",
+    "termine": "2015-12-31 (31/12/2021 se comparto energetico)",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": "IT0005031528",
+     "emissione": "2014",
+     "scadenza": "2033",
+     "mercato": "WBAH",
+     "regolamentato": true,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "Borsa di Vienna, mercato regolamentato",
+     "mercato_descrizione": "Borsa di Vienna, Amtlicher Handel (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/altogardaservizi-esma-firds-lei-2026.json",
+      "sha256": "85a434fb9036a2797f83a7810bc0ab6622c1b5408ff06dd1bb98f72fefd4da89",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/altogardaservizi-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    }
+   ],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/altogardaservizi-esma-firds-lei-2026.json",
+     "sha256": "85a434fb9036a2797f83a7810bc0ab6622c1b5408ff06dd1bb98f72fefd4da89",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/altogardaservizi-esma-firds-lei-2026.json",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/altogardaservizi-comunicato-bilancio-2019.pdf",
+     "sha256": "421c635f92727da414b06ab191ac659e9b17532996e5edf6e8e09eca2b461734",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/altogardaservizi-comunicato-bilancio-2019.pdf",
+     "nota": null
+    },
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/altogardaservizi-comunicato-assemblea-2026.pdf",
+     "sha256": "52f03a3ad452abb8a51122d36cdbab1e06bd7743d355b1f02975985a1bc587f3",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/altogardaservizi-comunicato-assemblea-2026.pdf",
+     "nota": null
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#alto-garda-servizi",
+   "termine": "2015-12-31",
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "00826040156",
+   "slug": "sea",
+   "denominazione": "SEA - Società Esercizi Aeroportuali S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "Comune di Milano 54,8 % [R]. Bond 300 M€ 3,125 % del 17/4/2014 su ISE regolamentato (XS1059994373 [R]), rimborsato ad aprile 2021; dopo solo emissioni 10/2020 (scad. 10/2025) e 1/2025 (scad. 2032), fatte per mantenere la qualifica di EIP: per il criterio della circolazione non è più «quotata» [S]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "ante-2016 su regolamentato, tutti rimborsati",
+    "termine": "2015-12-31",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": "XS1059994373",
+     "emissione": "2014-04-17",
+     "scadenza": "2021-04-17",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": "2021-04",
+     "in_circolazione": false,
+     "entro_termine": true,
+     "livello": "R",
+     "nota": "300 M€ 3,125 %; ISIN [R]; rimborso dal bilancio SEA 2021",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": null
+    },
+    {
+     "isin": "XS2238279181",
+     "emissione": "2020-10",
+     "scadenza": "2025-10",
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": "2025-10",
+     "in_circolazione": false,
+     "entro_termine": false,
+     "livello": "R",
+     "nota": "emesso dopo il termine",
+     "mercato_descrizione": null,
+     "fonte": null
+    },
+    {
+     "isin": "XS2968570684",
+     "emissione": "2025-01",
+     "scadenza": "2032",
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": false,
+     "livello": "R",
+     "nota": "emesso dopo il termine",
+     "mercato_descrizione": null,
+     "fonte": null
+    }
+   ],
+   "prove": [
+    {
+     "file": "lavoro/obbligazioni/sea-bilancio-2021.pdf",
+     "sha256": "9dd363a0391e2d580122aa35df584bcf6732f8bb50500d7bd9bf05b69bfc41e9",
+     "url": null,
+     "nota": "copia di lavoro non in git, ripristinabile dall'URL d'origine"
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#sea",
+   "termine": "2015-12-31",
+   "controllo": "Comune di Milano 54,8 %",
+   "controllo_livello": "R",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate gli strumenti finanziari diversi dalle azioni emessi entro il 31/12/2015 e quotati in un mercato regolamentato risultano tutti rimborsati o scaduti: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "00215120239",
+   "slug": "agsm-aim",
+   "denominazione": "AGSM AIM S.p.A. (oggi MAGIS S.p.A.)",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "Comuni di Verona e Vicenza [R]. Comparto energetico: termine 31/12/2021. Titoli entro il termine su XMSM: XS1683476268 (2017) e XS1878280749 (2018), entrambi scaduti il 20/9/2024 (rimborso dedotto dalla scadenza); dopo solo il green bond XS2856134858 (8/2024-2031): non più «quotata» [S]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "entro il 31/12/2021 su regolamentato, tutti scaduti",
+    "termine": "2021-12-31 (comparto energetico)",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": "XS1683476268",
+     "emissione": "2017",
+     "scadenza": "2024-09-20",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": "2024-09-20",
+     "in_circolazione": false,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "comparto energetico (termine 31/12/2021); rimborso dedotto dalla scadenza",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/agsmaim-magis-esma-firds-lei-2026.json",
+      "sha256": "fd82f5c5ee0fa42fe226c7ddd4a28743f0b0c65707c3c3c3cdf6554dabbe61be",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/agsmaim-magis-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "XS1878280749",
+     "emissione": "2018",
+     "scadenza": "2024-09-20",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": "2024-09-20",
+     "in_circolazione": false,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "comparto energetico; rimborso dedotto dalla scadenza",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/agsmaim-magis-esma-firds-lei-2026.json",
+      "sha256": "fd82f5c5ee0fa42fe226c7ddd4a28743f0b0c65707c3c3c3cdf6554dabbe61be",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/agsmaim-magis-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "XS2856134858",
+     "emissione": "2024-08",
+     "scadenza": "2031",
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "green bond, emesso dopo il termine",
+     "mercato_descrizione": null,
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/agsmaim-magis-esma-firds-lei-2026.json",
+      "sha256": "fd82f5c5ee0fa42fe226c7ddd4a28743f0b0c65707c3c3c3cdf6554dabbe61be",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/agsmaim-magis-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    }
+   ],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/agsmaim-magis-esma-firds-lei-2026.json",
+     "sha256": "fd82f5c5ee0fa42fe226c7ddd4a28743f0b0c65707c3c3c3cdf6554dabbe61be",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/agsmaim-magis-esma-firds-lei-2026.json",
+     "nota": null
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#agsm-aim",
+   "termine": "2021-12-31",
+   "controllo": "Comuni di Verona e Vicenza",
+   "controllo_livello": "R",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate gli strumenti finanziari diversi dalle azioni emessi entro il 31/12/2021 e quotati in un mercato regolamentato risultano tutti rimborsati o scaduti: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "02858310218",
+   "slug": "alperia",
+   "denominazione": "Alperia S.p.A.",
+   "tipo": "societa-quotata-strumenti",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo; TUSP art. 2 lett. p, secondo periodo",
+   "esito": "escludere",
+   "livello": "V",
+   "motivazione": "Provincia di Bolzano e Comuni [R]. Comparto energetico, termine 31/12/2021: su XMSM restano in circolazione XS1540956593 (23/12/2016-23/12/2026) e XS1703060746 (18/10/2017-18/10/2027): resta «quotata» fino al rimborso del 2027. Nessun titolo prima del 2016 (primo bond 30/6/2016)",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "entro il 31/12/2021 su regolamentato, ancora in circolazione",
+    "termine": "2021-12-31 (comparto energetico)",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": "XS1540956593",
+     "emissione": "2016-12-23",
+     "scadenza": "2026-12-23",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "comparto energetico (termine 31/12/2021)",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/alperia-esma-firds-lei-2026.json",
+      "sha256": "214f438ad884215fb866ba64818dddc9ae7d43fcd75f61377ace3d2fa9cbbcd7",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/alperia-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "XS1703060746",
+     "emissione": "2017-10-18",
+     "scadenza": "2027-10-18",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "comparto energetico",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/alperia-esma-firds-lei-2026.json",
+      "sha256": "214f438ad884215fb866ba64818dddc9ae7d43fcd75f61377ace3d2fa9cbbcd7",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/alperia-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    }
+   ],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/alperia-esma-firds-lei-2026.json",
+     "sha256": "214f438ad884215fb866ba64818dddc9ae7d43fcd75f61377ace3d2fa9cbbcd7",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/alperia-esma-firds-lei-2026.json",
+     "nota": null
+    },
+    {
+     "file": "lavoro/obbligazioni/alperia-bilancio-2016.pdf",
+     "sha256": "948529dae4d48b54e902b5862c3d330d056d64dbe17c76f17d7c44d1d7faf99a",
+     "url": null,
+     "nota": "copia di lavoro non in git, ripristinabile dall'URL d'origine"
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#alperia",
+   "termine": "2021-12-31",
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "01838280202",
+   "slug": "tea",
+   "denominazione": "TEA - Territorio Energia Ambiente Mantova S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "Comuni del Mantovano [R]. Comparto energetico, termine 31/12/2021: XS1608363690 (XMSM dal 7/6/2017, scad. 7/12/2025, rimborso non verificato); dopo XS3248228523 (12/2025-2030): non più «quotata» [S; rimborso R]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "entro il 31/12/2021 su regolamentato, scaduti [rimborso da verificare]",
+    "termine": "2021-12-31 (comparto energetico)",
+    "livello": "R"
+   },
+   "titoli": [
+    {
+     "isin": "XS1608363690",
+     "emissione": "2017-06-07",
+     "scadenza": "2025-12-07",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": "2025-12-07 [da verificare]",
+     "in_circolazione": false,
+     "entro_termine": true,
+     "livello": "R",
+     "nota": "comparto energetico; rimborso dedotto dalla scadenza",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/teamantova-esma-firds-lei-2026.json",
+      "sha256": "5c51da0ec7c4ff1afd2022764cb47923bc3875ca61151bb3e10f52793f57c23d",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/teamantova-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "XS3248228523",
+     "emissione": "2025-12",
+     "scadenza": "2030",
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "emesso dopo il termine",
+     "mercato_descrizione": null,
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/teamantova-esma-firds-lei-2026.json",
+      "sha256": "5c51da0ec7c4ff1afd2022764cb47923bc3875ca61151bb3e10f52793f57c23d",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/teamantova-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    }
+   ],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/teamantova-esma-firds-lei-2026.json",
+     "sha256": "5c51da0ec7c4ff1afd2022764cb47923bc3875ca61151bb3e10f52793f57c23d",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/teamantova-esma-firds-lei-2026.json",
+     "nota": null
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#tea",
+   "termine": "2021-12-31",
+   "controllo": "Comuni del Mantovano",
+   "controllo_livello": "R",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate gli strumenti finanziari diversi dalle azioni emessi entro il 31/12/2021 e quotati in un mercato regolamentato risultano tutti rimborsati o scaduti: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "02149060978",
+   "slug": "estra",
+   "denominazione": "ESTRA S.p.A.",
+   "tipo": "societa-controllo-pubblico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "soci pubblici toscani (Coingas, Intesa, Multiservizi) [R]. Il bond 2015 XS1258827069 era sul Global Exchange Market di Dublino (MTF); comparto energetico, termine 31/12/2021: XS1521807724 (XMSM, 2016-28/11/2023) scaduto; dopo XS2464501886 (XMSM 2022-2027) e un titolo su Vienna MTF: non più «quotata» [S; rimborso R]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "entro il 31/12/2021 su regolamentato, scaduti [rimborso da verificare]",
+    "termine": "2021-12-31 (comparto energetico)",
+    "livello": "R"
+   },
+   "titoli": [
+    {
+     "isin": "XS1258827069",
+     "emissione": "2015",
+     "scadenza": null,
+     "mercato": "Euronext Dublin GEM",
+     "regolamentato": false,
+     "rimborso": null,
+     "in_circolazione": null,
+     "entro_termine": true,
+     "livello": "V",
+     "nota": "MTF, non mercato regolamentato: non rileva",
+     "mercato_descrizione": "Euronext Dublin GEM",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/estra-esma-firds-lei-2026.json",
+      "sha256": "57b7a1250dcf6f699d1708713eb05fdcd10fb8afe7d8a3e22b447c12af602c2b",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/estra-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "XS1521807724",
+     "emissione": "2016",
+     "scadenza": "2023-11-28",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": "2023-11-28 [da verificare]",
+     "in_circolazione": false,
+     "entro_termine": true,
+     "livello": "R",
+     "nota": "comparto energetico; rimborso dedotto dalla scadenza",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/estra-esma-firds-lei-2026.json",
+      "sha256": "57b7a1250dcf6f699d1708713eb05fdcd10fb8afe7d8a3e22b447c12af602c2b",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/estra-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "XS2464501886",
+     "emissione": "2022",
+     "scadenza": "2027",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "emesso dopo il termine del 31/12/2021",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/estra-esma-firds-lei-2026.json",
+      "sha256": "57b7a1250dcf6f699d1708713eb05fdcd10fb8afe7d8a3e22b447c12af602c2b",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/estra-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    }
+   ],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/estra-esma-firds-lei-2026.json",
+     "sha256": "57b7a1250dcf6f699d1708713eb05fdcd10fb8afe7d8a3e22b447c12af602c2b",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/estra-esma-firds-lei-2026.json",
+     "nota": null
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#estra",
+   "termine": "2021-12-31",
+   "controllo": "soci pubblici toscani (Coingas, Intesa, Multiservizi)",
+   "controllo_livello": "R",
+   "categoria_richiesta": "società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013)",
+   "conclusione_richiesta": "Dalle fonti indicate gli strumenti finanziari diversi dalle azioni emessi entro il 31/12/2021 e quotati in un mercato regolamentato risultano tutti rimborsati o scaduti: secondo questa analisi codesta società non è «società quotata» ai sensi dell'art. 2, comma 1, lettera p), del d.lgs. 175/2016 e rientra nell'art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013."
+  },
+  {
+   "cf": "01614640223",
+   "slug": "dolomiti-energia-holding",
+   "denominazione": "Dolomiti Energia Holding S.p.A.",
+   "tipo": "societa-quotata-strumenti",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. b, ultimo periodo; TUSP art. 2 lett. p, secondo periodo",
+   "esito": "escludere",
+   "livello": "R",
+   "motivazione": "Comparto energetico, termine 31/12/2021: IT0004576580 (subordinated FRN 5,05 M€, ammesso a XMSM il 14/7/2017, scad. 1/8/2029) è in circolazione: resta «quotata». Data di emissione e quotazione prima del 2017 [da verificare]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": {
+    "esito": "entro il 31/12/2021 su regolamentato, ancora in circolazione",
+    "termine": "2021-12-31 (comparto energetico)",
+    "livello": "V"
+   },
+   "titoli": [
+    {
+     "isin": "IT0004576580",
+     "emissione": "[da verificare]",
+     "scadenza": "2029-08-01",
+     "mercato": "XMSM",
+     "regolamentato": true,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": true,
+     "livello": "R",
+     "nota": "subordinated FRN 5,05 M€, ammesso a XMSM il 14/7/2017",
+     "mercato_descrizione": "Euronext Dublin, Main Securities Market (regolamentato)",
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/dolomitienergia-esma-firds-lei-2026.json",
+      "sha256": "b40783c944f389a5dc2eaddb3f8725a6a75f4460d3549e427e135330f5ac9fde",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/dolomitienergia-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    },
+    {
+     "isin": "IT0005669400",
+     "emissione": "2025-10",
+     "scadenza": null,
+     "mercato": null,
+     "regolamentato": null,
+     "rimborso": null,
+     "in_circolazione": true,
+     "entro_termine": false,
+     "livello": "V",
+     "nota": "emesso dopo il termine",
+     "mercato_descrizione": null,
+     "fonte": {
+      "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/dolomitienergia-esma-firds-lei-2026.json",
+      "sha256": "b40783c944f389a5dc2eaddb3f8725a6a75f4460d3549e427e135330f5ac9fde",
+      "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/dolomitienergia-esma-firds-lei-2026.json",
+      "nota": null
+     }
+    }
+   ],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/obbligazioni/dolomitienergia-esma-firds-lei-2026.json",
+     "sha256": "b40783c944f389a5dc2eaddb3f8725a6a75f4460d3549e427e135330f5ac9fde",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/obbligazioni/dolomitienergia-esma-firds-lei-2026.json",
+     "nota": null
+    }
+   ],
+   "fonti": [
+    "tusp-art2",
+    "esma-firds"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#dolomiti-energia-holding",
+   "termine": "2021-12-31",
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "13032990155",
+   "slug": null,
+   "denominazione": "Aeroporti di Roma S.p.A.",
+   "tipo": "partecipata-non-controllo",
+   "categoria_art2bis": "art. 2-bis c. 3",
+   "esito": "includere-pubblico-interesse",
+   "livello": "R",
+   "motivazione": "Mundys 99,391 %, Città metropolitana di Roma 0,251 %, Comune di Fiumicino 0,100 % (adr.it): nessun controllo pubblico; gestore aeroportuale. Se non quotata per obbligazioni ante-2016 (non verificato), c. 3 (attività di pubblico interesse) [da verificare]",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "dlgs33-art2bis"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "08037790584",
+   "slug": null,
+   "denominazione": "ISMEA - Istituto di servizi per il mercato agricolo alimentare",
+   "tipo": "ente-pubblico-economico",
+   "categoria_art2bis": "art. 2-bis c. 2 lett. a",
+   "esito": "includere",
+   "livello": "R",
+   "motivazione": "ente pubblico economico vigilato dal MASAF [R]: c. 2 lett. a, va incluso; escluso oggi solo perché è «Stazione Appaltante» in IndicePA senza dati MEF",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [],
+   "fonti": [
+    "dlgs33-art2bis"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  },
+  {
+   "cf": "13669721006",
+   "slug": null,
+   "denominazione": "Associazione della Croce Rossa Italiana",
+   "tipo": "ente-privato-pubblico-interesse",
+   "categoria_art2bis": "art. 2-bis c. 3, secondo periodo; LG ANAC 1134/2017 §§ 2.3.1, 2.3.3 (lettura estensiva)",
+   "esito": "includere-pubblico-interesse",
+   "livello": "R",
+   "motivazione": "persona giuridica di diritto privato di interesse pubblico (d.lgs. 178/2012) [R]; organi eletti dai soci, non designati da PA: c. 3",
+   "catena": [],
+   "lett_c": null,
+   "obbligazioni": null,
+   "titoli": [],
+   "prove": [
+    {
+     "file": "report/metodo/prove-ambito-soggettivo/anac-lg-1134-2017-relazione-air.pdf",
+     "sha256": "8d5b8c0d2b6aacccf9092de43c01a88b8338ac083b7919ea3225b676177e0882",
+     "url": "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/report/metodo/prove-ambito-soggettivo/anac-lg-1134-2017-relazione-air.pdf",
+     "nota": "ANAC, delibera n. 1134 dell'8/11/2017, Nuove linee guida per società ed enti di diritto privato controllati e partecipati e enti pubblici economici (Relazione AIR)"
+    }
+   ],
+   "fonti": [
+    "dlgs33-art2bis",
+    "anac-1134-2017"
+   ],
+   "url_analisi": "https://analisi-spesa-ict.mxmap.it/progetto/ambito-soggettivo-accesso-civico/",
+   "termine": null,
+   "controllo": null,
+   "controllo_livello": null,
+   "categoria_richiesta": null,
+   "conclusione_richiesta": null
+  }
+ ]
+}

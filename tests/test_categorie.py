@@ -188,7 +188,7 @@ def test_v1_resta_per_le_pratiche_esistenti_e_la_corrente_per_le_nuove(base):
     nuova = _pratica(base, {"documenti": ["Contratto"], "documenti_esclusi": ["offerta tecnica"],
                             "riferimento": "CIG Z1", "ripiego": MINIMA["ripiego"],
                             "finalita": "ricerca sulla spesa ICT"}, ente=base.enti[1])
-    assert nuova.template_versione.versione == 3 and nuova.template_versione.schema_variabili["ripiego"]
+    assert nuova.template_versione.versione == 4 and nuova.template_versione.schema_variabili["ripiego"]
     t1 = _testo_pdf(pdf_mod.archivio.leggi(seguiti.anteprima(vecchia).blob.sha256))
     t2 = _testo_pdf(pdf_mod.archivio.leggi(seguiti.anteprima(nuova).blob.sha256))
     t1, t2 = " ".join(t1.split()), " ".join(t2.split())

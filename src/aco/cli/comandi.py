@@ -197,6 +197,30 @@ def enti_aggiorna(da_file: str | None = None, forza: bool = False) -> int:
     return 0
 
 
+def ambito(args) -> int:
+    """18 AMB-R03/R06: «aco ambito aggiorna [--da-file F | --istantanea] [--forza]» e «aco ambito mostra <cf>»."""
+    import json
+
+    from aco.enti import ambito as A
+    from aco.enti.indicepa import ErroreImport
+
+    if args.azione == "mostra":
+        a = A.per_ente(args.codice_fiscale)
+        if a is None:
+            print(f"nessun record di ambito per {A.cf11(args.codice_fiscale)}")
+            return 1
+        print(json.dumps(A.documento(a), ensure_ascii=False, indent=1))
+        return 0
+    try:
+        sorgente = str(Path(args.da_file).expanduser().resolve()) if args.da_file else None
+        imp = A.importa(sorgente, istantanea=args.istantanea, forza=args.forza)
+    except ErroreImport as e:
+        print(f"errore: {e}")
+        return 1
+    print(f"import {imp.id}: {imp.esito}, {imp.righe} enti, sha256 {imp.sha256}{' — ' + imp.nota if imp.nota else ''}")
+    return 0
+
+
 def archivio_verifica() -> int:
     """Codice di uscita 1 se qualche blob manca o è alterato (CA-11)."""
     from aco.core import archivio

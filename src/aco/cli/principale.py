@@ -9,7 +9,7 @@ import os
 import sys
 
 SOTTOCOMANDI = {"init", "serve", "enti", "archivio", "backup", "stato", "pec", "pratica", "firma", "scadenze", "eventi",
-               "campagna", "token", "risposte", "mcp", "categoria",
+               "campagna", "token", "risposte", "mcp", "categoria", "ambito",
                "verifica-audit", "conservazione", "webhook", "richiedente", "casella"}
 
 
@@ -35,6 +35,14 @@ def _parser() -> argparse.ArgumentParser:
     ea = esub.add_parser("aggiorna", help="importa IndicePA (06 § 2, ENT-R01)")
     ea.add_argument("--da-file", dest="da_file", help="CSV IndicePA locale invece dell'URL ACO_IPA_URL")
     ea.add_argument("--forza", action="store_true", help="importa anche se lo sha256 non è cambiato")
+    am = sub.add_parser("ambito", help="ambito soggettivo dell'accesso civico per ente (spec 18)")
+    amsub = am.add_subparsers(dest="azione", required=True)
+    aa = amsub.add_parser("aggiorna", help="importa il file aperto dell'osservatorio (AMB-R03)")
+    aa.add_argument("--da-file", dest="da_file", help="file JSON locale invece dell'URL ACO_AMBITO_URL")
+    aa.add_argument("--istantanea", action="store_true", help="usa l'istantanea inclusa nel pacchetto (senza rete)")
+    aa.add_argument("--forza", action="store_true", help="importa anche se lo sha256 non è cambiato")
+    amm = amsub.add_parser("mostra", help="il record di un ente per codice fiscale (AMB-R06)")
+    amm.add_argument("codice_fiscale")
     a = sub.add_parser("archivio", help="archivio content-addressed")
     asub = a.add_subparsers(dest="azione", required=True)
     asub.add_parser("verifica", help="ricalcola gli sha256 dei blob (ARC-R04, CA-11)")
@@ -96,6 +104,8 @@ def main(argv: list[str] | None = None) -> int:
         return comandi.serve(args.host or settings.CONF.host, args.porta or settings.CONF.porta, args.worker, not args.senza_coda)
     if args.comando == "enti":
         return comandi.enti_aggiorna(args.da_file, args.forza)
+    if args.comando == "ambito":
+        return comandi.ambito(args)
     if args.comando == "verifica-audit":
         return comandi.verifica_audit()
     if args.comando == "conservazione":

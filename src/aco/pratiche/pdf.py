@@ -25,9 +25,10 @@ from aco.pratiche.models import DocumentoRichiedente, Rappresentanza, Template, 
 
 MODELLI = Path(__file__).parent / "modelli"
 VERSIONI = {  # tipo di template -> versione corrente del file in modelli/ (TPL-R01: mai modificare, aggiungere)
-    # v3: v2 + elenco dei contratti (CIG) per i quali si chiedono gli stessi tipi di documento (17 CAT-R23, 04
+    # v4: v3 + blocco facoltativo «Ambito di applicazione» quando l'ente ha un record di ambito soggettivo con titoli
+    # (18 AMB-R10); v3: v2 + elenco dei contratti (CIG) per i quali si chiedono gli stessi tipi di documento (17 CAT-R23, 04
     # CAM-R04b); v2: modello di richiesta 0.2 (CAT-R20); v1 e v2 restano per le pratiche già create
-    "richiesta_generalizzato": 3,
+    "richiesta_generalizzato": 4,
     "richiesta_semplice": 1, "sollecito": 1, "riesame": 1,
     "istanza_potere_sostitutivo": 1,
 }
@@ -65,6 +66,13 @@ SCHEMA_VARIABILI = {
         "ufficio": "testo", "riferimento": "testo", "cig": "lista (≤ 10, CAM-R04b)",
         "contratti": "lista di {cig, oggetto, anno} (17 CAT-R23)", "documenti_esclusi": "lista",
         "ripiego": "lista di {motivo, base, serve, rinuncia} (17 § 3)", "categoria": "{codice, versione, sha256, nome}"},
+    4: {"documenti": "lista di tipi di documento (≤ 5, CAM-R04)", "periodo": "testo", "finalita": "testo",
+        "ufficio": "testo", "riferimento": "testo", "cig": "lista (≤ 10, CAM-R04b)",
+        "contratti": "lista di {cig, oggetto, anno} (17 CAT-R23)", "documenti_esclusi": "lista",
+        "ripiego": "lista di {motivo, base, serve, rinuncia} (17 § 3)", "categoria": "{codice, versione, sha256, nome}",
+        "ambito_categoria": "testo (18 AMB-R10)", "ambito_controllo": "testo",
+        "ambito_titoli": "lista di {isin, data_emissione, mercato, scadenza, data_rimborso, fonte}",
+        "ambito_analisi_url": "URL", "ambito_conclusione": "testo; senza titoli o conclusione il blocco non compare"},
 }
 
 
@@ -134,6 +142,11 @@ def contesto(pratica, v: Via, **extra) -> dict:
         if extra.get(k) is not None:
             var[k] = extra.pop(k)
     var["documenti_esclusi"] = categorie.lista(var.get("documenti_esclusi"))  # 17 CAT-R12
+    if "ambito_titoli" not in var:  # 18 AMB-R10: blocco «Ambito di applicazione» dal record dell'ente, se ha titoli
+        from aco.enti import ambito
+
+        var.update(ambito.variabili_richiesta(ambito.per_ente(getattr(pratica.ente, "codice_fiscale", None)))
+                   or {"ambito_titoli": [], "ambito_conclusione": None})
     var["ripiego_voci"] = categorie.ripiego_per_testo(categorie.ripiego_di(var))
     return {"codice": pratica.codice, "ente": pratica.ente, "pec": extra.pop("pec", pratica.pec_destinatario),
             "casella": pratica.casella, "r": r, "v": var, "g0": None, "s1": None, "motivo": None, **extra}

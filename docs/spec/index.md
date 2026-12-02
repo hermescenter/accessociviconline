@@ -5,7 +5,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 
 # Specifica tecnica
 
-**Versione 0.22 (2/12/2026), bozza per revisione; M1 e M2 implementati, M3, M4 e M5 in corso, M6 provata fino alla prova a secco e senza invii reali (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.23 (2/12/2026), bozza per revisione; M1 e M2 implementati, M3, M4 e M5 in corso, M6 provata fino alla prova a secco e senza invii reali (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -27,6 +27,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 | 14 | [Firma autografa](14-firma-autografa.md) | foto della firma, elaborazione con Pillow, conservazione come file privato, apposizione nei PDF, mai pubblica |
 | 15 | [Oscuramento per la pubblicazione](15-anonimizzazione.md) | dati del richiedente e di terzi, strada ibrida froide/Alaveteli, PDF con PyMuPDF, revisione umana, test con zero fughe |
 | 16 | [Batteria di test](16-test.md) | pytest, SMTP/IMAP finti, corpus PEC, termini con festività, limiti per ente e per casella, oscuramento, API/MCP, CI Linux/macOS/Windows |
+| 18 | [Ambito soggettivo per ente](18-ambito-soggettivo.md) | categoria dell'art. 2-bis, catena di controllo e titoli quotati per ente, importati dal file aperto dell'osservatorio; API e CLI in lettura; blocco «Ambito di applicazione» nel modello di richiesta v4 |
 | 17 | [Categorie di richiesta](17-categorie-richiesta.md) | blocco di categoria del modello di richiesta come oggetto versionato (YAML/JSON), campagne con override per riga, modello v2, confronto con il ripiego dopo un diniego parziale |
 
 Regola di precedenza quando due sezioni sembrano dire cose diverse: lo **schema** è quello di 01 (più le tabelle di 10); le **librerie** quelle di 11; la **modalità locale** quella di 12; **MCP** quello di 13; la **firma** quella di 14; **stati, esiti e transizioni** sono quelli di 03; i **numeri dei limiti** sono quelli della [politica di invio](../limiti-di-invio.md). Una differenza trovata è un errore da correggere, non una scelta.
@@ -199,6 +200,8 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 | D-21 | primo account in modalità server: solo da terminale (`aco createsuperuser`, oggi) o codice monouso stampato da `aco init` da inserire in `/benvenuto/`? | solo da terminale | 08 § 11 |
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
+
+**Revisione 0.23 (2/12/2026, ambito soggettivo).** Nuova sezione [18](18-ambito-soggettivo.md) (AMB-R01..R12): tabella `ambito_soggettivo` (migrazione `aco_enti 0003`), `aco ambito aggiorna [--da-file | --istantanea] [--forza]` e `aco ambito mostra`, istantanea del file aperto dell'osservatorio nel pacchetto, `GET /api/v1/pub/ambito` e `/ambito/{cf}`, modello `richiesta_generalizzato` v4 con il blocco facoltativo «Ambito di applicazione»; modello di richiesta 0.3.
 
 **Revisione 0.22 (2/12/2026, correzione).** Il limite per dominio PEC torna a 3 al giorno di default (scenario prudente): togliere il limite era una proposta registrata per errore come decisione di Fabio. Due scenari (con limite / senza limite, `invii_giorno_dominio` = 0 d'istanza); 04 0.9, 01 0.6, 02 0.9, 09 0.7; politica di invio 0.6.
 

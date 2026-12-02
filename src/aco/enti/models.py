@@ -85,3 +85,35 @@ class EnteStorico(models.Model):
 
     class Meta:
         db_table = "ente_storico"
+
+
+class AmbitoSoggettivo(models.Model):
+    """Ambito soggettivo dell'accesso civico per ente (spec 18 AMB-R01): categoria dell'art. 2-bis d.lgs. 33/2013,
+    catena di controllo, strumenti finanziari quotati con ISIN, date e fonte, esito e URL dell'analisi. Si importa da
+    un file aperto (formato ``spesaict.ambito-soggettivo-dati/1`` dell'osservatorio analisi-spesa-ict) con
+    ``aco ambito aggiorna``; ogni import sostituisce tutti i record e registra versione e sha256 della fonte."""
+    codice_fiscale = models.CharField(max_length=16, unique=True)
+    slug = models.CharField(max_length=80, blank=True, default="")
+    denominazione = models.TextField()
+    tipo = models.CharField(max_length=64)
+    categoria_art2bis = models.TextField()
+    esito = models.CharField(max_length=40)
+    livello = models.CharField(max_length=1)
+    motivazione = models.TextField(blank=True, default="")
+    controllo = models.TextField(blank=True, default="")
+    catena = models.JSONField(default=list)
+    termine = models.CharField(max_length=10, blank=True, default="")
+    titoli = models.JSONField(default=list)
+    prove = models.JSONField(default=list)
+    categoria_richiesta = models.TextField(blank=True, default="")
+    conclusione_richiesta = models.TextField(blank=True, default="")
+    url_analisi = models.TextField()
+    fonte_versione = models.CharField(max_length=16)
+    fonte_sha256 = models.CharField(max_length=64)
+    import_fonte = models.ForeignKey(ImportFonte, on_delete=models.PROTECT, related_name="ambiti")
+
+    class Meta:
+        db_table = "ambito_soggettivo"
+
+    def __str__(self):
+        return f"{self.codice_fiscale} {self.denominazione} ({self.esito})"

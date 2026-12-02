@@ -5,7 +5,7 @@ title: Modello di richiesta
 
 # Modello di richiesta (generico)
 
-**Versione 0.2 (2/12/2026), in revisione legale.** Il testo modificabile per gli avvocati è nel [documento condiviso del modello](https://claude.ai/artifact/5USNu1gdLnSWpTPNdiGtNe). Le domande per la revisione sono raccolte a parte, nella [richiesta di revisione legale](https://claude.ai/artifact/LC6NW82PoHpPqzB2HTunSe). Questa pagina riporta la versione corrente; nessuna richiesta parte prima della revisione.
+**Versione 0.3 (2/12/2026), in revisione legale.** Il testo modificabile per gli avvocati è nel [documento condiviso del modello](https://claude.ai/artifact/5USNu1gdLnSWpTPNdiGtNe). Le domande per la revisione sono raccolte a parte, nella [richiesta di revisione legale](https://claude.ai/artifact/LC6NW82PoHpPqzB2HTunSe). Questa pagina riporta la versione corrente; nessuna richiesta parte prima della revisione.
 
 Ogni richiesta è fatta di un **testo base**, uguale per tutti, e di un **blocco di categoria** che la campagna definisce: destinatari, documenti richiesti, documenti esclusi, ripiego in caso di motivi ostativi. Il software riempie i parametri tra parentesi graffe. Le categorie delle campagne dell'osservatorio sulla spesa ICT sono descritte nella [pagina delle campagne](https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/).
 
@@ -23,6 +23,11 @@ Ogni richiesta è fatta di un **testo base**, uguale per tutti, e di un **blocco
 | `{finalita}` | finalità dichiarata, facoltativa per legge | ricerca e controllo della spesa ICT |
 | `{richiedente}`, `{qualita}` | persona fisica, o legale rappresentante / delegato di una persona giuridica | Mario Rossi, presidente di Associazione X |
 | `{codice_pratica}`, `{impronta}` | identificativo univoco e sha256 del testo | ACO-2026-000123 |
+| `{ambito_categoria}` | categoria dell'art. 2-bis d.lgs. 33/2013 del destinatario, dal record di ambito soggettivo (spec 18) | società in controllo pubblico (art. 2-bis, comma 2, lettera b), del d.lgs. 33/2013) |
+| `{ambito_controllo}` | chi controlla la società e con quale quota | 99,56 % Ministero dell'economia e delle finanze |
+| righe dei titoli: `{isin}`, `{data_emissione}`, `{mercato}`, `{scadenza}`, `{data_rimborso}`, `{fonte}` | strumenti finanziari diversi dalle azioni della società, uno per riga | XS1237519571, 28/5/2015, Euronext Dublin MSM (regolamentato), 28/5/2020, 28/5/2020, link alla prova |
+| `{ambito_analisi_url}` | indirizzo stabile della scheda della società nell'analisi pubblica | https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/#rai |
+| `{ambito_conclusione}` | conclusione dell'analisi sulla qualifica di «società quotata» | dalle fonti indicate gli strumenti emessi entro il 31/12/2015 risultano tutti rimborsati… |
 
 Regole applicate sempre dal software:
 
@@ -53,6 +58,18 @@ Il/la sottoscritto/a {richiedente}, {qualita}, chiede ai sensi dell'art. 5 c. 2 
 
 **Finalità (facoltativa).** {finalita}. I documenti ricevuti potranno essere pubblicati, previo oscuramento dei dati personali.
 
+*Blocco facoltativo «Ambito di applicazione»: il software lo inserisce da solo quando il destinatario ha un record di ambito soggettivo con titoli e conclusione (spec 18 AMB-R10); altrimenti non compare.*
+
+**Ambito di applicazione.** Codesta società è {ambito_categoria}, sotto il controllo di: {ambito_controllo}. Strumenti finanziari diversi dalle azioni risultanti dalle fonti pubbliche:
+- ISIN {isin}, emesso il {data_emissione}, mercato: {mercato}, scadenza {scadenza}, rimborso: {data_rimborso} (fonte: {fonte})
+- … una riga per titolo
+
+{ambito_conclusione} Analisi completa, con le fonti: {ambito_analisi_url}.
+
+Qualora codesta società ritenga di non rientrare nell'ambito, si chiede di indicarne nel provvedimento la ragione puntuale, con riferimento agli strumenti finanziari sopra elencati.
+
+*Fine del blocco facoltativo.*
+
 Si ricorda il termine di 30 giorni (art. 5 c. 6) e, in caso di diniego o mancata risposta, la facoltà di riesame presso il RPCT (art. 5 c. 7).
 
 Si allega copia del documento d'identità del richiedente (art. 65 c. 1 lett. c CAD), salvo invio dal suo domicilio digitale.
@@ -75,7 +92,7 @@ La clausola anticipa i dinieghi più probabili e indica un sottoinsieme che serv
 | richiesta onerosa o «massiva» | Circ. FOIA 2/2017, Linee guida ANAC 1309/2016 § 4.2 | il primo documento dell'elenco, poi gli altri in invii successivi | nessuna rinuncia: si concorda il calendario |
 | documento non detenuto | art. 5 c. 2 | l'indicazione dell'ufficio o dell'ente che lo detiene | — |
 
-Nel software il blocco di categoria è un oggetto riusabile e versionato (spec 17, [categorie di richiesta](../spec/17-categorie-richiesta.md)) e il testo base è il modello `richiesta_generalizzato` v3 (la v2 più l'elenco dei contratti: una richiesta può riferirsi a fino a 10 CIG dello stesso ente, con gli stessi tipi di documento per ciascuno, decisione di Fabio del 2/12/2026; spec 04 CAM-R04b, 17 CAT-R23; la frase «se per un contratto un documento non esiste, è sufficiente indicarlo» è una proposta da sottoporre alla revisione legale); esempi in `esempi/categorie/` del repository. Regola del software: ogni categoria dichiara il suo `{ripiego}`. Quando arriva un diniego parziale, la piattaforma confronta ciò che è arrivato con il ripiego: se il ripiego è soddisfatto la pratica si chiude come «parziale, utile», altrimenti propone il riesame al RPCT, che resta una decisione umana.
+Nel software il blocco di categoria è un oggetto riusabile e versionato (spec 17, [categorie di richiesta](../spec/17-categorie-richiesta.md)) e il testo base è il modello `richiesta_generalizzato` v4 (la v3 più il blocco facoltativo «Ambito di applicazione», spec 18; la v3 è la v2 più l'elenco dei contratti: una richiesta può riferirsi a fino a 10 CIG dello stesso ente, con gli stessi tipi di documento per ciascuno, decisione di Fabio del 2/12/2026; spec 04 CAM-R04b, 17 CAT-R23; la frase «se per un contratto un documento non esiste, è sufficiente indicarlo» è una proposta da sottoporre alla revisione legale); esempi in `esempi/categorie/` del repository. Regola del software: ogni categoria dichiara il suo `{ripiego}`. Quando arriva un diniego parziale, la piattaforma confronta ciò che è arrivato con il ripiego: se il ripiego è soddisfatto la pratica si chiude come «parziale, utile», altrimenti propone il riesame al RPCT, che resta una decisione umana.
 
 ## Varianti previste
 
@@ -88,5 +105,6 @@ Nel software il blocco di categoria è un oggetto riusabile e versionato (spec 1
 
 | versione | data | cambiamento |
 |---|---|---|
+| 0.3 | 2026-12-02 | blocco facoltativo «Ambito di applicazione» per le società che hanno emesso obbligazioni quotate: categoria dell'art. 2-bis, controllo, titoli (ISIN, emissione, mercato, scadenza, rimborso, fonte), URL dell'analisi, conclusione, richiesta di motivare l'eventuale esclusione titolo per titolo; inserito in automatico dal modello `richiesta_generalizzato` v4 (spec 18). Da sottoporre alla revisione legale |
 | 0.2 | 2026-12-02 | modello generico e parametrico: blocchi di categoria definiti dalla campagna, clausola di ripiego per i motivi ostativi, accesso parziale; revisione legale separata |
 | 0.1 | 2026-12-01 | prima bozza basata sul modulo tipo degli enti |

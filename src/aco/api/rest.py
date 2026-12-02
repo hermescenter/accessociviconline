@@ -138,6 +138,27 @@ def ente(request, codice_ipa: str):
     return L.ente(L.ente_per_codice(codice_ipa))
 
 
+@pub.get("/ambito", response=list[dict])
+@paginate(Pagina)
+def ambiti(request, esito: str | None = None):
+    """18 AMB-R06: ambito soggettivo per ente (dati pubblici dell'osservatorio, nessun dato personale)."""
+    from aco.enti import ambito
+    from aco.enti.models import AmbitoSoggettivo
+
+    qs = AmbitoSoggettivo.objects.select_related("import_fonte").order_by("codice_fiscale")
+    return Mappata(qs.filter(esito=esito) if esito else qs, ambito.documento)
+
+
+@pub.get("/ambito/{codice_fiscale}", response=dict)
+def ambito_ente(request, codice_fiscale: str):
+    from aco.enti import ambito
+
+    a = ambito.per_ente(codice_fiscale)
+    if a is None:
+        raise HttpError(404, "nessun record di ambito per questo codice fiscale")
+    return ambito.documento(a)
+
+
 @pub.get("/registro", response=list[dict])
 @paginate(Pagina)
 def registro_pubblico(request, dopo: int = 0):

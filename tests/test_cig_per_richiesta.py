@@ -108,7 +108,7 @@ def test_categoria_massimo_cinque_tipi_e_variabili_obbligatorie(base):
 def test_v2_resta_immutata_e_si_rigenera(base):
     v2_file = (pdf_mod.MODELLI / "richiesta_generalizzato-v2.j2").read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(v2_file).hexdigest() == V2_SHA256
-    assert pdf_mod.VERSIONI["richiesta_generalizzato"] == 3
+    assert pdf_mod.VERSIONI["richiesta_generalizzato"] == 4  # la v4 (18 AMB-R10) è la v3 più il blocco facoltativo
     tv2 = pdf_mod.template_versione("richiesta_generalizzato", 2)
     _importa_esempi()
     c = _campagna(base, categoria="ict-d-contratti-ict-cloud")

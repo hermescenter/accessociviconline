@@ -1,0 +1,43 @@
+{% import "_intestazione.j2" as i %}{{ i.destinatario(ente, v.ufficio, pec) }}
+
+**Oggetto: istanza di accesso civico generalizzato ai sensi dell'art. 5, comma 2, del d.lgs. 33/2013{% if v.riferimento %} — {{ v.riferimento }}{% endif %} — rif. pratica {{ codice }}**
+
+{{ i.generalita(r, casella) }}
+
+## CHIEDE
+
+ai sensi dell'art. 5, comma 2, del d.lgs. 33/2013, l'accesso ai seguenti documenti, già detenuti da codesta amministrazione{% if v.contratti %}, {{ "per il contratto indicato sotto" if v.contratti|length == 1 else "per ciascuno dei " ~ v.contratti|length ~ " contratti indicati sotto" }}{% elif v.riferimento %} e relativi a {{ v.riferimento }}{% endif %}{% if v.periodo %}, periodo {{ v.periodo }}{% endif %}:
+
+{% for d in v.documenti %}{{ loop.index }}. {{ d }}
+{% endfor %}{% if v.contratti %}
+**{{ "Contratto" if v.contratti|length == 1 else "Contratti" }} (CIG)**:
+{% for k in v.contratti %}- CIG {{ k.cig }}{% if k.get("anno") %} ({{ k.anno }}){% endif %}{% if k.get("oggetto") %} — {{ k.oggetto }}{% endif %}
+{% endfor %}{% if v.contratti|length > 1 %}
+Se per un contratto un documento non esiste o non è detenuto, è sufficiente indicarlo per quel contratto.
+{% endif %}{% endif %}
+**Non si chiedono**: {% if v.documenti_esclusi %}{{ v.documenti_esclusi|join("; ") }}. {% endif %}Non si chiedono dati personali: dove presenti, si accetta l'oscuramento.
+
+**Modalità**: copia in formato elettronico via PEC all'indirizzo sopra indicato, nel formato in cui i documenti sono già detenuti. **Se un documento è già pubblicato, è sufficiente indicarne il link.** La richiesta non comporta elaborazione di dati né creazione di documenti nuovi.
+
+**Accesso parziale**: se per uno o più documenti ricorrono i limiti dell'art. 5-bis, si chiede l'accesso parziale (art. 5-bis, comma 4) con l'oscuramento delle sole parti escluse{% if v.ripiego_voci %} e, in subordine, quanto indicato di seguito per ciascun limite:{% else %}.{% endif %}
+{% if v.ripiego_voci %}
+{% for x in v.ripiego_voci %}- {{ x.etichetta }} ({{ x.base }}): {{ x.serve|join("; ") }}{% if x.rinuncia %}; si rinuncia a chiedere: {{ x.rinuncia|join(", ") }}{% endif %}.
+{% endfor %}{% endif %}
+Si chiede che l'eventuale diniego indichi, per ciascun documento, il limite applicato e la motivazione.
+
+**Dialogo**: se la richiesta appare onerosa, il/la sottoscritto/a è disponibile a ridefinirne l'oggetto (Circolare FOIA n. 2/2017), anche ricevendo i documenti in più invii.
+{% if v.finalita %}
+**Finalità (facoltativa)**: {{ v.finalita }}. I documenti ricevuti potranno essere pubblicati, previo oscuramento dei dati personali.
+{% endif %}
+{% if v.ambito_titoli and v.ambito_conclusione %}**Ambito di applicazione**: codesta società è {{ v.ambito_categoria }}{% if v.ambito_controllo %}, sotto il controllo di: {{ v.ambito_controllo }}{% endif %}. Strumenti finanziari diversi dalle azioni risultanti dalle fonti pubbliche:
+{% for t in v.ambito_titoli %}- ISIN {{ t.isin }}, emesso il {{ t.data_emissione }}, mercato: {{ t.mercato }}, scadenza {{ t.scadenza }}, rimborso: {{ t.data_rimborso }} (fonte: {{ t.fonte }})
+{% endfor %}
+{{ v.ambito_conclusione }} Analisi completa, con le fonti: {{ v.ambito_analisi_url }}.
+
+Qualora codesta società ritenga di non rientrare nell'ambito, si chiede di indicarne nel provvedimento la ragione puntuale, con riferimento agli strumenti finanziari sopra elencati.
+
+{% endif %}Si ricorda il termine di 30 giorni per la conclusione del procedimento con provvedimento espresso e motivato (art. 5, comma 6), sospeso in caso di comunicazione ai controinteressati (art. 5, comma 5), e, in caso di diniego totale o parziale o di mancata risposta, la facoltà di chiedere il riesame al Responsabile della prevenzione della corruzione e della trasparenza (art. 5, comma 7).
+
+Il/la sottoscritto/a dichiara di essere informato/a che i dati personali saranno trattati ai soli fini del procedimento.
+
+Allegati: {{ allegati_testo }}.

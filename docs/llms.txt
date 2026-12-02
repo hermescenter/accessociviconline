@@ -13,6 +13,7 @@
 - [Oscuramento per la pubblicazione](https://hermescenter.github.io/accessociviconline/spec/15-anonimizzazione.html): dati del richiedente e di terzi oscurati prima di pubblicare; pochi pezzi riusati da Alaveteli e froide, resto scritto da noi
 - [Batteria di test](https://hermescenter.github.io/accessociviconline/spec/16-test.html): PEC, termini, limiti per ente e per casella, oscuramento
 - [Categorie di richiesta](https://hermescenter.github.io/accessociviconline/spec/17-categorie-richiesta.html): blocco di categoria riusabile e versionato (YAML/JSON), modello di richiesta v3 (fino a 10 CIG dello stesso ente per richiesta), confronto con il ripiego
+- [Ambito soggettivo per ente](https://hermescenter.github.io/accessociviconline/spec/18-ambito-soggettivo.html): categoria art. 2-bis, catena di controllo e titoli quotati per ente dal file aperto dell'osservatorio; blocco «Ambito di applicazione» nel modello di richiesta v4
 - [Analisi legale](https://hermescenter.github.io/accessociviconline/legale/analisi.html): richieste massive, Circolare FOIA 2/2017, Linee guida ANAC 1309/2016, giurisprudenza
 - [Politica di invio](https://hermescenter.github.io/accessociviconline/limiti-di-invio.html): limiti per ente e per tempo
 - [Modello di richiesta](https://hermescenter.github.io/accessociviconline/legale/modello-richiesta.html): testo del PDF inviato

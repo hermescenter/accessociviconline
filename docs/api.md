@@ -5,7 +5,7 @@ description: "Come un programma (per esempio analisi-spesa-ict) crea una campagn
 
 # API REST e MCP: esempi
 
-**Versione 0.4 (2/12/2026), M4, categorie di richiesta, fino a 10 CIG per richiesta.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
+**Versione 0.5 (2/12/2026), M4, categorie di richiesta, fino a 10 CIG per richiesta, ambito soggettivo.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
 
 ## Token
 
@@ -109,6 +109,17 @@ POST /api/v1/campagne  {"codice": "psn-2027", "titolo": "…", "categoria_richie
 Le righe senza `documenti` usano quelli della categoria, con i CIG di tutte le righe dello stesso ente; una riga può sovrascrivere `documenti`, `documenti_esclusi`, `ripiego` (anche come testo, o `ripiego_motivi_ostativi`), `finalita`, `periodo`, `riferimento`. Un contenuto uguale all'ultima versione non crea versioni; nuove versioni solo da chi ha creato la categoria o da un amministratore (altrimenti 403).
 
 Dopo un diniego o un accoglimento parziale classificato (pratica in `riesame_da_decidere`): `GET /api/v1/pratiche/{codice}/ripiego` mostra le voci di ripiego pertinenti ai motivi del diniego, con un indizio di presenza nella risposta; `POST` con `{"ricevute": ["…"], "decisione": null}` registra il confronto: tutte arrivate → pratica chiusa con esito `parziale` e `ripiego.esito_dettaglio = "parziale_utile"`; altrimenti la proposta è il riesame, con gli argomenti già scritti che entrano nel PDF del riesame (l'invio resta da web o CLI).
+
+## Ambito soggettivo per ente (spec 18)
+
+Dati pubblici dell'osservatorio analisi-spesa-ict, importati con `aco ambito aggiorna` (URL `ACO_AMBITO_URL`, `--da-file` o `--istantanea`); nessuna scrittura via API.
+
+```
+GET /api/v1/pub/ambito?esito=escludere      elenco paginato (categoria art. 2-bis, controllo, titoli, url_analisi, fonte)
+GET /api/v1/pub/ambito/06382641006          un ente per codice fiscale (404 se manca)
+```
+
+Quando il destinatario di una richiesta ha titoli e una conclusione, il modello `richiesta_generalizzato` v4 aggiunge il blocco «Ambito di applicazione» con i titoli e l'URL dell'analisi.
 
 ## Pratica singola in bozza
 
