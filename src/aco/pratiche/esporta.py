@@ -11,6 +11,8 @@ import json
 import re
 import zipfile
 
+from django.db.models import Q
+
 from aco.core import archivio, eventi
 from aco.core.models import Evento
 from aco.pratiche.models import RicevutaPec
@@ -35,8 +37,11 @@ def file_della_pratica(p) -> list[tuple[str, bytes]]:
         out.append((f"{base}-daticert.xml", archivio.leggi(r.daticert_blob_id)))
     for d in p.documenti.filter(tipo="allegato").order_by("id"):
         out.append((f"documenti/{d.id:06d}-{_nome(d.nome_file)}", archivio.leggi(d.blob_id)))
-    righe = [json.dumps({**eventi._campi(e), "hash_prec": e.hash_prec, "hash": e.hash}, ensure_ascii=False,
-                        sort_keys=True) for e in Evento.objects.filter(pratica_id=p.id).order_by("id")]
+    # Anche gli eventi PEC senza pratica ma legati a un suo messaggio (es. pec.anomalia, invio.rinviato)
+    mid = list(p.messaggi.values_list("id", flat=True))
+    q = Q(pratica_id=p.id) | Q(pratica_id__isnull=True, dati__messaggio_id__in=mid) if mid else Q(pratica_id=p.id)
+    righe = [json.dumps({**eventi.campi(e), "hash_prec": e.hash_prec, "hash": e.hash}, ensure_ascii=False,
+                        sort_keys=True) for e in Evento.objects.filter(q).order_by("id")]
     link = [{"id": d.id, "url": d.url} for d in p.documenti.filter(tipo="link").order_by("id")]
     out.append(("eventi.jsonl", ("\n".join(righe) + "\n").encode("utf-8")))
     if link:

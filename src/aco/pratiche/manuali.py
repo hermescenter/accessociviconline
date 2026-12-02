@@ -15,16 +15,20 @@ from aco.pratiche.models import Scadenza
 
 def riprendi_termine(p, fine: date | None = None, *, attore: str):
     """T14: l'ente comunica la fine della sospensione per controinteressati (predefinito oggi)."""
+    try:
+        termini.valida_sospensione(termini._inizio_sospensione(p), fine)
+    except ValueError as e:
+        raise tr.TransizioneNonAmmessa(f"{p.codice}: {e}") from e
     dettagli = {"sospensione_fine": fine.isoformat()} if fine else {}
     return tr.transita(p, "in_attesa_risposta", "ripresa_termine", attore=attore, dettagli=dettagli)
 
 
 def garante_sentito(p, il: date | None = None, *, attore: str) -> Scadenza:
     """T22: il RPCT ha chiesto il parere del Garante; S2 += 10 giorni (parametro), stato invariato."""
-    p.refresh_from_db()
-    if p.stato != "riesame_inviato":
-        raise tr.TransizioneNonAmmessa(f"{p.codice}: T22 solo da riesame_inviato (ora {p.stato})")
-    with transaction.atomic():
+    with transaction.atomic():  # IMMEDIATE: il controllo dello stato e la proroga sotto lo stesso blocco
+        p.refresh_from_db()
+        if p.stato != "riesame_inviato":
+            raise tr.TransizioneNonAmmessa(f"{p.codice}: T22 solo da riesame_inviato (ora {p.stato})")
         s2 = Scadenza.objects.filter(pratica=p, tipo="riesame_rpct", stato="aperta").order_by("-id").first()
         if s2 is None:
             raise tr.TransizioneNonAmmessa(f"{p.codice}: nessuna scadenza del riesame aperta")

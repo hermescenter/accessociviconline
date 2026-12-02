@@ -209,8 +209,12 @@ def pratica_azione(request, codice, azione):
 
 
 @login_required
+@require_POST
 def pratica_zip(request, codice):
-    """ZIP della pratica come prova (10 DLP-R01): solo al titolare, mai in cache (DLP-R02)."""
+    """ZIP della pratica come prova (10 DLP-R01): solo al titolare, mai in cache (DLP-R02).
+
+    POST con CSRF: l'esportazione scrive l'evento ``pratica.esportata``, un prefetch non deve farlo.
+    """
     from aco.pratiche import esporta
 
     p = _pratica(request, codice, titolare=True)

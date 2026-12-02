@@ -67,8 +67,15 @@ def anticipa_feriale(d: date) -> date:
     return d
 
 
+def valida_sospensione(inizio: date | None, fine: date | None) -> None:
+    """T13/T14: la fine della sospensione non precede l'inizio (ValueError, per web, CLI e servizi)."""
+    if inizio and fine and fine < inizio:
+        raise ValueError(f"la fine della sospensione ({fine.isoformat()}) precede l'inizio ({inizio.isoformat()})")
+
+
 def con_sospensione(s1_originale: date, inizio: date, fine: date | None) -> tuple[date, int, bool]:
     """WF-R24: S1 = S1 senza slittamento + giorni di sospensione, poi WF-R22. (data, giorni, stima)."""
+    valida_sospensione(inizio, fine)
     stima = fine is None
     if stima:
         fine = inizio + timedelta(days=MAX_SOSPENSIONE + MARGINE_CONSEGNA)

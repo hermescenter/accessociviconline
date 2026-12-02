@@ -118,7 +118,8 @@ def test_zip_della_pratica_cli_e_web(base, settings, capsys):
     righe = [json.loads(x) for x in f["eventi.jsonl"].decode().splitlines()]
     assert righe[0]["tipo"] == "pratica.creata" and all(len(x["hash"]) == 64 for x in righe)
     c = _entra(base.u)
-    r = c.get(f"/io/pratiche/{p.codice}/zip/")
+    assert c.get(f"/io/pratiche/{p.codice}/zip/").status_code == 405  # GET non esporta (niente audit da prefetch)
+    r = c.post(f"/io/pratiche/{p.codice}/zip/")
     assert r.status_code == 200 and r["Cache-Control"] == "no-store" and r["Content-Type"] == "application/zip"
     assert eml in _apri(r.content)
     assert Evento.objects.filter(pratica_id=p.id, tipo="pratica.esportata").count() == 2
@@ -135,7 +136,7 @@ def test_web_classificazione_con_motivi_e_azioni_manuali(base):
     p.refresh_from_db()
     assert p.stato == "sospesa_controinteressati"
     pagina = c.get(f"/io/pratiche/{p.codice}/").content.decode()
-    assert "Riprendi il termine" in pagina and "zip/" in pagina
+    assert "Riprendi il termine" in pagina and "zip/" in pagina and 'method="post"' in pagina
     assert c.post(f"/io/pratiche/{p.codice}/azione/riprendi-termine/", {"data": "2027-03-08"}).status_code == 302
     p.refresh_from_db()
     assert p.stato == "in_attesa_risposta"
@@ -147,3 +148,127 @@ def test_web_classificazione_con_motivi_e_azioni_manuali(base):
     assert r.status_code == 302
     p.refresh_from_db()
     assert (p.stato, p.esito_parziale) == ("riesame_da_decidere", "diniego_irragionevolezza")
+
+
+# ---------------------------------------------------------------- revisione di #14
+
+
+def test_zip_stesso_contenuto_stesso_sha256_e_file_privato(base, settings, capsys, tmp_path):
+    import os
+    import stat
+
+    from aco.pratiche import esporta
+
+    p = _in_attesa(base)
+    # stesso contenuto, stesso ZIP: a catena ferma (l'evento pratica.esportata entra nella copia successiva)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(esporta.eventi, "scrivi", lambda *x, **k: None)
+        assert hashlib.sha256(esporta.zip_pratica(p, attore="t")).hexdigest() == \
+            hashlib.sha256(esporta.zip_pratica(p, attore="t")).hexdigest()
+    assert main(["pratica", "zip", p.codice]) == 0
+    out = settings.DATI / "esportazioni" / f"{p.codice}.zip"
+    if os.name == "posix":
+        assert stat.S_IMODE(out.stat().st_mode) == 0o600
+        assert stat.S_IMODE(out.parent.stat().st_mode) == 0o700
+    assert main(["pratica", "zip", p.codice]) == 0  # la copia predefinita si sostituisce
+    altro = tmp_path / "copia.zip"
+    altro.write_bytes(b"gia qui")
+    capsys.readouterr()
+    assert main(["pratica", "zip", p.codice, "--out", str(altro)]) == 1  # mai sovrascritto in silenzio
+    assert "esiste già" in capsys.readouterr().out and altro.read_bytes() == b"gia qui"
+    vecchio = out.parent / "VECCHIO.zip"
+    vecchio.write_bytes(b"x")
+    os.utime(vecchio, (0, 0))
+    assert main(["pratica", "zip", p.codice]) == 0
+    assert not vecchio.exists()  # DLP-R02: copie oltre 7 giorni cancellate
+
+
+def test_zip_include_eventi_pec_del_messaggio_senza_pratica(base):
+    from aco.core import eventi
+    from aco.pratiche import esporta
+
+    p = _in_attesa(base)
+    m = _risposta(p, DINIEGO)
+    eventi.scrivi("pec.anomalia", dati={"codice": "PROVA", "messaggio_id": m.id})
+    eventi.scrivi("pec.anomalia", dati={"codice": "ALTRO", "messaggio_id": m.id + 999})
+    f = dict(esporta.file_della_pratica(p))
+    righe = [json.loads(x) for x in f["eventi.jsonl"].decode().splitlines()]
+    codici = [r["dati"].get("codice") for r in righe if r["tipo"] == "pec.anomalia"]
+    assert codici == ["PROVA"]
+
+
+def test_altro_utente_riceve_404_su_zip_azioni_e_caselle(base):
+    from aco.core.models import Utente
+    from test_m4 import ORA
+
+    p = _in_attesa(base)
+    estraneo = Utente.objects.create(email="estraneo@esempio.it", nome_visibile="E", creato_il=ORA)
+    c = _entra(estraneo)
+    assert c.post(f"/io/pratiche/{p.codice}/zip/").status_code == 404
+    assert c.post(f"/io/pratiche/{p.codice}/azione/garante/", {}).status_code == 404
+    assert not Evento.objects.filter(pratica_id=p.id, tipo="pratica.esportata").exists()
+    casella = p.casella
+    for argv in (["casella", "--utente", estraneo.email, "modifica", str(casella.id), "--max-per-giorno", "1"],
+                 ["casella", "--utente", estraneo.email, "dismetti", casella.indirizzo]):
+        with pytest.raises(SystemExit, match="Casella non trovata"):
+            main(argv)
+    casella.refresh_from_db()
+    assert casella.stato != "dismessa" and casella.max_per_giorno != 1
+
+
+def test_sospensione_con_fine_prima_dell_inizio_rifiutata(base, capsys):
+    from aco.pratiche import manuali, termini
+    from test_m4 import ORA
+
+    with pytest.raises(ValueError):
+        termini.con_sospensione(date(2027, 3, 20), date(2027, 3, 10), date(2027, 3, 1))
+    p = _in_attesa(base)
+    termini.alla_consegna(p, ORA)
+    m = _risposta(p, CONTROINTERESSATI)
+    interpreta.interpreta(m)
+    p.refresh_from_db()
+    stato = p.stato
+    # CLI (T13): fine prima dell'inizio e data non valida, errore pulito
+    assert main(["risposte", "conferma", str(m.id), "--tipo", "controinteressati", "--nota", "x",
+                 "--sospensione-inizio", "2027-03-10", "--sospensione-fine", "2027-03-01"]) == 1
+    assert "precede l'inizio" in capsys.readouterr().out
+    assert main(["risposte", "conferma", str(m.id), "--tipo", "controinteressati", "--nota", "x",
+                 "--sospensione-inizio", "10/03/2027"]) == 1
+    assert "AAAA-MM-GG" in capsys.readouterr().out
+    p.refresh_from_db()
+    assert p.stato == stato
+    # web (T13): il modulo rifiuta
+    c = _entra(base.u)
+    r = c.post(f"/io/revisioni/{m.id}/", {"tipo": "controinteressati", "sintesi": "x",
+                                          "sospensione_inizio": "2027-03-10", "sospensione_fine": "2027-03-01"})
+    assert r.status_code == 200 and "precede" in r.content.decode()
+    p.refresh_from_db()
+    assert p.stato == stato
+    # T14 con fine prima dell'inizio registrato
+    assert main(["risposte", "conferma", str(m.id), "--tipo", "controinteressati", "--nota", "x",
+                 "--sospensione-inizio", "2027-03-10"]) == 0
+    with pytest.raises(tr.TransizioneNonAmmessa, match="precede"):
+        manuali.riprendi_termine(p, date(2027, 3, 1), attore="t")
+    capsys.readouterr()
+    assert main(["pratica", "riprendi-termine", p.codice, "--fine", "09/03/2027"]) == 1
+    assert "AAAA-MM-GG" in capsys.readouterr().out
+    assert main(["pratica", "riprendi-termine", p.codice, "--fine", "2027-03-01"]) == 1
+    p.refresh_from_db()
+    assert p.stato == "sospesa_controinteressati"
+
+
+def test_casella_password_vuota(base, monkeypatch, capsys):
+    import sys
+
+    monkeypatch.delenv("ACO_PEC_PASSWORD", raising=False)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
+    r = base.r
+    n = CasellaPec.objects.count()
+    rc = main(["casella", "aggiungi", "vuota@pec.esempio.it", "--richiedente", r.codice_fiscale,
+               "--smtp-host", "smtps.esempio.it", "--imap-host", "imaps.esempio.it"])
+    assert rc == 1 and CasellaPec.objects.count() == n  # alla creazione la password vuota si rifiuta
+    c = CasellaPec.objects.filter(richiedente__utente=base.u).first()
+    prima = c.password
+    assert main(["casella", "modifica", str(c.id), "--max-per-giorno", "7"]) == 0  # senza password
+    c.refresh_from_db()
+    assert c.password == prima and c.max_per_giorno == 7

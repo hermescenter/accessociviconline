@@ -28,7 +28,7 @@
 <p>Se il RPCT comunica di aver chiesto il parere del Garante privacy, il termine del riesame si allunga di 10 giorni (T22).</p>
 <form method="post" action="{% url 'web:pratica_azione' p.codice 'garante' %}">{% csrf_token %}<label for="garante" class="form-label">Data della comunicazione (vuota = oggi)</label> <input type="date" name="data" id="garante" class="form-control mb-2" style="max-width:14rem"><button class="btn btn-primary">Registra il parere chiesto</button></form>{% endif %}</section>
 {% endif %}
-{% if titolare %}<p><a href="{% url 'web:pratica_zip' p.codice %}">Scarica lo ZIP della pratica</a> (PDF, messaggi originali, ricevute, cronologia e sha256: serve come prova)</p>{% endif %}
+{% if titolare %}<form method="post" action="{% url 'web:pratica_zip' p.codice %}" class="mb-3">{% csrf_token %}<button class="btn btn-outline-primary">Scarica lo ZIP della pratica</button> <span>(PDF, messaggi originali, ricevute, cronologia e sha256: serve come prova)</span></form>{% endif %}
 <h2 class="h4">Scadenze</h2>
 <ul>{% for s in scadenze %}<li>{{ s.tipo }}: {{ s.scade_il }} ({{ s.stato }}{% if s.stima %}, stima{% endif %}) · {{ s.regola }}</li>{% empty %}<li>Nessuna.</li>{% endfor %}</ul>
 {% if revisioni %}<h2 class="h4">Da rivedere</h2><ul>{% for r in revisioni %}<li>{{ r.tipo }}: {{ r.motivo }}{% if r.messaggio_id %} · <a href="{% url 'web:revisione' r.messaggio_id %}">apri</a>{% endif %}</li>{% endfor %}</ul>{% endif %}

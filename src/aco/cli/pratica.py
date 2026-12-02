@@ -13,6 +13,40 @@ def _stampa(x):
     print(json.dumps(x, ensure_ascii=False, indent=2, default=str))
 
 
+def data_iso(v: str, nome: str = "data"):
+    """AAAA-MM-GG dalla riga di comando: ValueError leggibile invece di un traceback."""
+    from datetime import date
+
+    try:
+        return date.fromisoformat(v)
+    except ValueError:
+        raise ValueError(f"{nome}: data non valida «{v}», usa AAAA-MM-GG") from None
+
+
+GIORNI_ESPORTAZIONI = 7  # 10 DLP-R02: le copie in <dati>/esportazioni/ si cancellano dopo 7 giorni
+
+
+def _pulisci_esportazioni(d: Path) -> None:
+    import time
+
+    limite = time.time() - GIORNI_ESPORTAZIONI * 86400
+    for f in d.glob("*.zip"):
+        if f.stat().st_mtime < limite:
+            f.unlink(missing_ok=True)
+
+
+def _scrivi_privato(out: Path, dati: bytes, *, sostituisci: bool) -> None:
+    """File 0600 fin dalla creazione (O_EXCL, niente finestra con l'umask); sostituzione atomica se ammessa."""
+    import os
+
+    tmp = out.with_name(f".{out.name}.{os.getpid()}.tmp") if sostituisci else out
+    fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0), 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(dati)
+    if sostituisci:
+        os.replace(tmp, out)
+
+
 def _anteprime() -> Path:
     d = settings.DATI / "anteprime"  # cartella dati, mai /tmp (FIR-R07)
     d.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -214,23 +248,35 @@ def pratica(args) -> int:
             print(f"{p.codice}: istanza in coda (messaggio {m.id})")
             return 0
         if args.azione in ("riprendi-termine", "garante"):
-            from datetime import date
-
             from aco.pratiche import manuali
 
+            try:
+                fine = data_iso(args.fine, "--fine") if getattr(args, "fine", None) else None
+                il = data_iso(args.il, "--il") if getattr(args, "il", None) else None
+            except ValueError as e:
+                print(f"Errore: {e}")
+                return 1
             if args.azione == "riprendi-termine":
-                manuali.riprendi_termine(p, date.fromisoformat(args.fine) if args.fine else None, attore=attore)
+                manuali.riprendi_termine(p, fine, attore=attore)
             else:
-                manuali.garante_sentito(p, date.fromisoformat(args.il) if args.il else None, attore=attore)
+                manuali.garante_sentito(p, il, attore=attore)
             _stampa({"codice": p.codice, "stato": p.stato, "scadenze": termini.riepilogo(p)})
             return 0
         if args.azione == "zip":
             from aco.pratiche import esporta
 
-            out = Path(args.out) if args.out else settings.DATI / "esportazioni" / f"{p.codice}.zip"
-            out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            out.write_bytes(esporta.zip_pratica(p, attore=attore))
-            out.chmod(0o600)  # dati personali (DLP-R02)
+            cartella = settings.DATI / "esportazioni"
+            out = Path(args.out) if args.out else cartella / f"{p.codice}.zip"
+            if args.out and out.exists():
+                print(f"Errore: {out} esiste già; scegli un altro file")
+                return 1
+            if not args.out:
+                cartella.mkdir(mode=0o700, parents=True, exist_ok=True)
+                cartella.chmod(0o700)
+                _pulisci_esportazioni(cartella)
+            elif settings.DATI.resolve() not in out.resolve().parents:
+                print(f"Avviso: {out} è fuori dalla cartella dati, contiene dati personali e non verrà cancellato")
+            _scrivi_privato(out, esporta.zip_pratica(p, attore=attore), sostituisci=not args.out)  # DLP-R02
             print(out)
             return 0
         if args.azione == "chiudi":

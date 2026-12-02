@@ -5,7 +5,7 @@ description: "Macchina a stati della pratica di accesso civico e calcolo dei ter
 
 # 03. Workflow della pratica e calcolo dei termini
 
-**Versione 0.5 (1/12/2026), bozza; attuata in M3 (vedi § 14).** Dettaglia i §§ 4.2 e 10.2 della [specifica funzionale](../specifica.md) e il § 5 dell'[analisi legale](../legale/analisi.md). Le regole giuridiche marcate **[da verificare]** vanno confermate dalla revisione legale sul testo vigente (Normattiva) prima del rilascio; nel codice sono **parametri di configurazione**, non costanti.
+**Versione 0.7 (2/12/2026), bozza; attuata in M3 (vedi § 14).** Dettaglia i §§ 4.2 e 10.2 della [specifica funzionale](../specifica.md) e il § 5 dell'[analisi legale](../legale/analisi.md). Le regole giuridiche marcate **[da verificare]** vanno confermate dalla revisione legale sul testo vigente (Normattiva) prima del rilascio; nel codice sono **parametri di configurazione**, non costanti.
 
 ## 1. Principi
 
@@ -312,6 +312,10 @@ PS1 e PS2 (accesso semplice) nella tabella di § 5; T13/T14 ricalcolano S1 e spo
 ### 0.6 (2/12/2026) — classificazione manuale, T14 e T22 (#14)
 
 Comandi e moduli per la classificazione manuale, la ripresa del termine (T14) e il parere del Garante (T22); dettaglio in § 14.
+
+### 0.7 (2/12/2026) — correzioni dalla revisione di #14
+
+WF-R24: la fine della sospensione non può precedere l'inizio. Il controllo (`termini.valida_sospensione`) sta nel calcolo e si ripete ai tre ingressi: il modulo web della classificazione, `aco risposte conferma` e T14 (`aco pratica riprendi-termine` e la web, contro l'inizio registrato con T13). Le date future non si rifiutano, perché l'ente può comunicare una fine già programmata. Dalla CLI una data non in formato AAAA-MM-GG dà un errore leggibile e non un traceback. In T22 il controllo dello stato `riesame_inviato` si fa dentro la transazione IMMEDIATE, così una decisione del riesame che arriva insieme non viene scavalcata.
 
 ## 14. Attuazione (M3, 1/12/2026)
 

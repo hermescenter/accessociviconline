@@ -170,6 +170,16 @@ class Classifica(forms.Form):
         super().__init__(*a, **k)
         self.fields["motivi_diniego"].choices = [(m, m.replace("_", " ")) for m in sorted(MOTIVI)]
 
+    def clean(self):
+        from aco.pratiche import termini
+
+        d = super().clean()
+        try:
+            termini.valida_sospensione(d.get("sospensione_inizio"), d.get("sospensione_fine"))
+        except ValueError as e:
+            self.add_error("sospensione_fine", str(e))
+        return d
+
 
 class DataFacoltativa(forms.Form):
     data = forms.DateField(label="Data", required=False, widget=forms.DateInput(attrs={"type": "date"}),

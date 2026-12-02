@@ -140,7 +140,7 @@ def test_classificazione_e_zip_nel_browser(base, browser, schermo, settings):  #
     assert Interpretazione.objects.filter(messaggio=m, autore__isnull=False).exists()
     pg.goto(f"{BASE}/io/pratiche/{p.codice}/")
     with pg.expect_download() as dl:
-        pg.get_by_role("link", name="Scarica lo ZIP della pratica").click()
+        pg.get_by_role("button", name="Scarica lo ZIP della pratica").click()
     assert dl.value.suggested_filename == f"{p.codice}.zip"
     assert Pratica.objects.get(id=p.id).stato == "riesame_da_decidere"
     ctx.close()

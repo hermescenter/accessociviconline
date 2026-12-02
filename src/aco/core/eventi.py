@@ -59,6 +59,11 @@ def _campi(ev: Evento) -> dict:
     }
 
 
+def campi(ev: Evento) -> dict:
+    """Campi coperti dall'hash, nel formato stabile usato anche fuori (es. ``eventi.jsonl`` dello ZIP)."""
+    return _campi(ev)
+
+
 def scrivi(tipo: str, *, attore: str = "sistema", dati: dict | None = None,
            pubblico: bool = False, **altri) -> Evento:
     """Aggiunge un evento in coda alla catena.

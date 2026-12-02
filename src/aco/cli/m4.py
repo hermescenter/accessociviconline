@@ -143,8 +143,8 @@ def _risposte(args) -> int:
     if m is None:
         raise SystemExit("messaggio non trovato")
     dati = {k: v for k, v in {"tipo": args.tipo, "motivi_diniego": args.motivo, "sintesi": args.nota}.items() if v}
-    dettagli = _sospensione(args.sospensione_inizio, args.sospensione_fine)
     try:
+        dettagli = _sospensione(args.sospensione_inizio, args.sospensione_fine)
         i = interpreta.conferma(m, u, dati=dati or None, dettagli=dettagli)
     except ValueError as e:
         print(f"Errore: {e}")
@@ -155,11 +155,13 @@ def _risposte(args) -> int:
 
 
 def _sospensione(inizio, fine) -> dict:
-    """T13: date ISO validate prima di arrivare all'evento."""
-    from datetime import date
+    """T13: date ISO validate prima di arrivare all'evento (ValueError con un messaggio leggibile)."""
+    from aco.cli.pratica import data_iso
+    from aco.pratiche import termini
 
-    return {k: date.fromisoformat(v).isoformat() for k, v in (("sospensione_inizio", inizio),
-                                                              ("sospensione_fine", fine)) if v}
+    d = {k: data_iso(v, k) for k, v in (("sospensione_inizio", inizio), ("sospensione_fine", fine)) if v}
+    termini.valida_sospensione(d.get("sospensione_inizio"), d.get("sospensione_fine"))
+    return {k: v.isoformat() for k, v in d.items()}
 
 
 def _campagna(args) -> int:
