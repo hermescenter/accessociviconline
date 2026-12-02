@@ -27,7 +27,7 @@
 {"@context":"https://schema.org","@graph":[
  {"@type":"WebSite","@id":"{{ '/' | absolute_url }}#sito","name":"{{ site.title }}","url":"{{ '/' | absolute_url }}","inLanguage":"it-IT","description":"{{ site.description }}","publisher":{"@id":"{{ '/' | absolute_url }}#org"}},
  {"@type":"Organization","@id":"{{ '/' | absolute_url }}#org","name":"Hermes Center","url":"https://github.com/hermescenter","logo":"{{ '/assets/apple-touch-icon.png' | absolute_url }}","sameAs":["{{ site.repo }}","{{ site.telegram }}"]},
- {"@type":"SoftwareApplication","name":"{{ site.title }}","applicationCategory":"GovernmentApplication","operatingSystem":"Linux","license":"https://www.gnu.org/licenses/agpl-3.0.html","codeRepository":"{{ site.repo }}","softwareVersion":"0.1 (progettazione)","inLanguage":"it-IT","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}},
+ {"@type":"SoftwareApplication","name":"{{ site.title }}","applicationCategory":"GovernmentApplication","operatingSystem":"Linux, macOS, Windows","license":"https://www.gnu.org/licenses/agpl-3.0.html","codeRepository":"{{ site.repo }}","softwareVersion":"0.1.0.dev0 (MVP in collaudo)","inLanguage":"it-IT","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}},
  {"@type":"WebPage","name":"{{ t }}","url":"{{ page.url | absolute_url }}","isPartOf":{"@id":"{{ '/' | absolute_url }}#sito"},"inLanguage":"it-IT"{% if page.url != "/" %},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"{{ '/' | absolute_url }}"},{"@type":"ListItem","position":2,"name":"{{ t }}","item":"{{ page.url | absolute_url }}"}]}{% endif %}}
 ]}
 </script>
@@ -39,7 +39,7 @@
  <div class="container aco-brand"><a href="{{ '/' | relative_url }}" class="d-flex align-items-center gap-3 text-decoration-none">
   <img src="{{ '/assets/logo.svg' | relative_url }}" alt="" width="48" height="48"><span><span class="aco-nome">Accesso Civico Online</span><span class="aco-motto">Richieste FOIA via PEC, tracciate e trasparenti</span></span></a></div>
  <nav class="aco-nav" aria-label="Navigazione principale"><div class="container"><ul>
-  {% assign voci = "Home|/,Specifica|/specifica.html,Spec tecnica|/spec/,Perché da zero|/perche-da-zero.html,Analisi legale|/legale/analisi.html,Politica di invio|/limiti-di-invio.html,Modello|/legale/modello-richiesta.html,Roadmap|/roadmap.html,Prototipo|/mockup/,Identità|/brand/" | split: "," %}
+  {% assign voci = "Home|/,Specifica|/specifica.html,Spec tecnica|/spec/,Perché da zero|/perche-da-zero.html,Analisi legale|/legale/analisi.html,Politica di invio|/limiti-di-invio.html,Modello|/legale/modello-richiesta.html,API|/api.html,Roadmap|/roadmap.html,Prototipo|/mockup/,Identità|/brand/" | split: "," %}
   {% for v in voci %}{% assign p = v | split: "|" %}<li><a href="{{ p[1] | relative_url }}"{% if page.url == p[1] %} aria-current="page"{% endif %}>{{ p[0] }}</a></li>{% endfor %}
  </ul></div></nav>
 </header>
@@ -52,7 +52,7 @@
   <div class="d-flex align-items-center gap-2"><img src="{{ '/assets/logo.svg' | relative_url }}" alt="" width="32" height="32"><b>Accesso Civico Online</b></div>
   <ul class="list-unstyled d-flex flex-wrap gap-3 m-0"><li><a href="{{ site.repo }}">GitHub</a></li><li><a href="{{ site.telegram }}">Telegram</a></li><li><a href="{{ '/llms.txt' | relative_url }}">llms.txt</a></li><li><a href="{{ site.repo }}/blob/main/LICENSE">AGPL-3.0</a></li></ul>
  </div>
- <p class="small mt-3 mb-0">Progetto in fase di progettazione: nessuna richiesta è ancora stata inviata. Grafica ispirata a <a href="https://italia.github.io/bootstrap-italia/">Bootstrap Italia</a> (Designers Italia).</p>
+ <p class="small mt-3 mb-0">Prima release in collaudo: nessuna richiesta è ancora stata inviata. Grafica ispirata a <a href="https://italia.github.io/bootstrap-italia/">Bootstrap Italia</a> (Designers Italia).</p>
 </div></footer>
 </body>
 </html>

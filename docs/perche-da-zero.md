@@ -5,7 +5,7 @@ description: "Perché Accesso Civico Online non è un fork di froide o Alaveteli
 
 # Perché costruiamo da zero (e non usiamo froide o Alaveteli)
 
-**Versione 0.2 (1/12/2026).** Decisione di Fabio Pietrosanti del 1/12/2026: Accesso Civico Online si scrive da zero, con un design nostro, **senza fork** di [froide](https://github.com/okfde/froide) (Open Knowledge Foundation Deutschland, base di FragDenStaat) né di [Alaveteli](https://github.com/mysociety/alaveteli) (mySociety, base di WhatDoTheyKnow). Questa pagina spiega il perché.
+**Versione 0.3 (2/12/2026).** Decisione di Fabio Pietrosanti del 1/12/2026: Accesso Civico Online si scrive da zero, con un design nostro, **senza fork** di [froide](https://github.com/okfde/froide) (Open Knowledge Foundation Deutschland, base di FragDenStaat) né di [Alaveteli](https://github.com/mysociety/alaveteli) (mySociety, base di WhatDoTheyKnow). Questa pagina spiega il perché.
 
 Le verifiche sono state fatte il 1/12/2026 sul ramo `main` di froide e sul ramo `develop` di Alaveteli. Dove non abbiamo letto il file per intero scriviamo **[da verificare]**.
 
@@ -46,7 +46,7 @@ Per l'uso locale vedi [spec/12-locale-desktop.md](spec/12-locale-desktop.md).
 | F3 | Prova legale | Nessuna gestione delle **ricevute PEC** (`daticert.xml`, `postacert.eml`); froide ha rimbalzi e controlli SPF/DKIM/DMARC. | Ricevute di accettazione e consegna come prova dell'invio, conservate con sha256. |
 | F4 | Stati della procedura | froide: 7 stati generici più un esito ([request.py](https://github.com/okfde/froide/blob/main/froide/foirequest/models/request.py), r. 190); Alaveteli: stati del FOI britannico, come `internal_review`, `vexatious`, `not_foi` ([state.rb](https://github.com/mysociety/alaveteli/blob/develop/app/models/info_request/state.rb)). | Termine di 30 giorni, sollecito, riesame al RPCT (20 giorni) o difensore civico, segnalazione ANAC, TAR, sospensione per i controinteressati (art. 5 c. 5). Va rimodellato, non tradotto. |
 | F5 | Termini e festività | froide: regola tedesca `calculate_month_range_de` e lista statica di festività ([date_utils.py](https://github.com/okfde/froide/blob/main/froide/helper/date_utils.py)); Alaveteli: 20/40 giorni lavorativi, festività in tabella ([holiday.rb](https://github.com/mysociety/alaveteli/blob/develop/app/models/holiday.rb)). | Giorni di calendario e festività italiane (libreria `holidays`). |
-| F6 | Limite per ente | froide limita l'**utente** (`check_throttle`); Alaveteli ha batch con approvazione amministrativa ([info_request_batch.rb](https://github.com/mysociety/alaveteli/blob/develop/app/models/info_request_batch.rb)) [da verificare], senza limite per ente. | Al massimo 1 richiesta a settimana per ente, controllata dallo scheduler su migliaia di enti. |
+| F6 | Limite per ente | froide limita l'**utente** (`check_throttle`); Alaveteli ha batch con approvazione amministrativa ([info_request_batch.rb](https://github.com/mysociety/alaveteli/blob/develop/app/models/info_request_batch.rb)) [da verificare], senza limite per ente. | Al massimo 1 richiesta ogni N giorni per ente (predefinito 7), controllata dallo scheduler su migliaia di enti. |
 | F7 | Firma e documento | froide stampa solo il nome sotto la lettera; nessuna firma in immagine né documento d'identità ([letter/templates/letter/pdf/default.html](https://github.com/okfde/froide/blob/main/froide/letter/templates/letter/pdf/default.html), r. 49). In Alaveteli non abbiamo trovato nulla di simile [da verificare]. | Firma in immagine nei PDF (richiesta, sollecito, riesame, segnalazione) e copia del documento quando serve (art. 65 CAD), mai pubbliche. |
 | F8 | Classificazione | Fatta dall'utente: promemoria settimanale in froide, «com'è andata?» in Alaveteli. | Proposta da un LLM configurabile e confermata da una persona. |
 | F9 | Uso locale | Portale centralizzato. | Anche un'installazione personale con procedura guidata (caselle PEC, anagrafica, documenti, firma). |
@@ -88,6 +88,7 @@ Ringraziamo **mySociety** e **Open Knowledge Foundation Deutschland** per anni d
 | versione | data | modifica |
 |---|---|---|
 | 0.1 | 1/12/2026 | Prima versione, dalla decisione di Fabio del 1/12/2026 e dall'analisi del codice. |
+| 0.3 | 2/12/2026 | F6: «1 richiesta ogni N giorni per ente» (D-01) al posto di «a settimana». |
 | 0.2 | 1/12/2026 | Correzioni dalla revisione: numeri di app e dipendenze di froide, licenza di Alaveteli, firma nel PDF di froide, PostGIS, Django non è il problema, librerie PDF in wheel, vincoli 6 e 7 completati, versione 6.0.0 da pyproject, URL mancanti marcati. |
 
 ## Revisione

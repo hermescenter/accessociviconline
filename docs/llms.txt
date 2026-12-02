@@ -1,28 +1,50 @@
 # Accesso Civico Online
 
-> Piattaforma libera (AGPL-3.0) per gestire richieste di accesso civico generalizzato (FOIA italiano, art. 5 c. 2 d.lgs. 33/2013) via PEC, singole o in campagne: termini di legge, solleciti, riesame dell'RPCT, segnalazioni ad ANAC, interpretazione delle risposte con LLM, dashboard, open data, API, interfaccia MCP e bot Telegram; gira su server o in locale sul computer di una persona. Stato: progettazione (specifica tecnica v0.4, dicembre 2026); nessuna richiesta inviata. Limite: al massimo una richiesta ogni N giorni per ente (predefinito 7, configurabile).
+> Piattaforma libera (AGPL-3.0) per gestire richieste di accesso civico generalizzato (FOIA italiano, art. 5 c. 2 d.lgs. 33/2013) via PEC, singole o in campagne: termini di legge, solleciti, riesame dell'RPCT, segnalazioni ad ANAC, categorie di richiesta riusabili, ambito soggettivo degli enti, interpretazione delle risposte con LLM (facoltativa, spenta di default), API REST, interfaccia MCP, dashboard e open data; gira su server o in locale sul computer di una persona. Stato (2/12/2026): prima release (MVP, passi M1-M6) implementata e provata senza invii reali, specifica tecnica 0.25; nessuna richiesta inviata finché non si chiudono il collaudo delle caselle PEC reali e la revisione legale del modello di richiesta 0.3. Limiti: al massimo una richiesta ogni N giorni per ente (predefinito 7), al massimo 5 tipi di documento per fino a 10 contratti (CIG) dello stesso ente per richiesta, nessun limite per dominio PEC (decisione del 2/12/2026). Il richiedente può essere una persona fisica o una persona giuridica (per le prime campagne l'Associazione Hermes, con il legale rappresentante).
+
+Sito: https://hermescenter.github.io/accessociviconline/
 
 ## Documenti
-- [Specifica funzionale](https://hermescenter.github.io/accessociviconline/specifica.html): attori, oggetti, stati PEC, workflow legale, LLM, API, architettura (Python + SQLite)
+- [Specifica funzionale](https://hermescenter.github.io/accessociviconline/specifica.html): attori, oggetti, stati PEC, workflow legale, LLM, API, architettura (Python, Django, SQLite)
 - [Perché da zero](https://hermescenter.github.io/accessociviconline/perche-da-zero.html): perché non un fork di froide o Alaveteli, considerazioni tecniche e funzionali verificate sul codice
-- [Specifica tecnica](https://hermescenter.github.io/accessociviconline/spec/): indice, requisiti, MVP e decisioni aperte; sezioni 01-16
-- [Componenti riusati](https://hermescenter.github.io/accessociviconline/spec/11-componenti-riusati.html): una libreria per componente, dipendenze ed extra opzionali
-- [Uso locale](https://hermescenter.github.io/accessociviconline/spec/12-locale-desktop.html): installazione con un comando, cartella dati unica, nessun servizio esterno
-- [Interfaccia MCP](https://hermescenter.github.io/accessociviconline/spec/13-mcp.html): pubblico in sola lettura, privato con token; unica scrittura: la classificazione delle risposte (app desktop come Claude o ChatGPT), con revisione umana sui casi critici; mai invio, approvazioni, segnalazioni
-- [Firma autografa](https://hermescenter.github.io/accessociviconline/spec/14-firma-autografa.html): foto o firma generata «a penna» (font OFL) nei PDF, file privato non cifrato, mai pubblica
-- [Oscuramento per la pubblicazione](https://hermescenter.github.io/accessociviconline/spec/15-anonimizzazione.html): dati del richiedente e di terzi oscurati prima di pubblicare; pochi pezzi riusati da Alaveteli e froide, resto scritto da noi
-- [Batteria di test](https://hermescenter.github.io/accessociviconline/spec/16-test.html): PEC, termini, limiti per ente e per casella, oscuramento
-- [Categorie di richiesta](https://hermescenter.github.io/accessociviconline/spec/17-categorie-richiesta.html): blocco di categoria riusabile e versionato (YAML/JSON), modello di richiesta v3 (fino a 10 CIG dello stesso ente per richiesta), confronto con il ripiego
-- [Ambito soggettivo per ente](https://hermescenter.github.io/accessociviconline/spec/18-ambito-soggettivo.html): categoria art. 2-bis, catena di controllo e titoli quotati per ente dal file aperto dell'osservatorio; blocco «Ambito di applicazione» nel modello di richiesta v4
+- [Roadmap](https://hermescenter.github.io/accessociviconline/roadmap.html): fasi, criteri di uscita e stato reale
+- [Politica di invio](https://hermescenter.github.io/accessociviconline/limiti-di-invio.html): limiti per ente, per tipo di documento e CIG, per casella e per tempo
 - [Analisi legale](https://hermescenter.github.io/accessociviconline/legale/analisi.html): richieste massive, Circolare FOIA 2/2017, Linee guida ANAC 1309/2016, giurisprudenza
-- [Politica di invio](https://hermescenter.github.io/accessociviconline/limiti-di-invio.html): limiti per ente e per tempo
-- [Modello di richiesta](https://hermescenter.github.io/accessociviconline/legale/modello-richiesta.html): testo del PDF inviato
-- [Roadmap](https://hermescenter.github.io/accessociviconline/roadmap.html)
+- [Modello di richiesta](https://hermescenter.github.io/accessociviconline/legale/modello-richiesta.html): versione 0.3, generico e parametrico, blocchi di categoria, ripiego per i motivi ostativi, blocco «Ambito di applicazione»; in revisione legale
+- [Modelli decisionali per le PEC di risposta](https://hermescenter.github.io/accessociviconline/analisi/modelli-decisionali-email.html): Laya, Jev, Nev e proposta di architettura in alternativa a un LLM intero (#8)
+- [API REST e MCP: esempi](https://hermescenter.github.io/accessociviconline/api.html): token, campagne, categorie, ambito soggettivo, webhook, MCP
+- [Programmare una campagna via API](https://hermescenter.github.io/accessociviconline/campagna-via-api.html): client Python, righe, prova a secco, PDF di prova; approvazione e invio restano a una persona
 - [Prototipo interfacce](https://hermescenter.github.io/accessociviconline/mockup/): dati fittizi
+- [Kit di identità](https://hermescenter.github.io/accessociviconline/brand/): logo, avatar, copertine, testi del bot Telegram
 
-## Dipendenze
+## Specifica tecnica
+- [Indice](https://hermescenter.github.io/accessociviconline/spec/): sezioni, glossario, requisiti per sezione, MVP e stato reale di M1-M6, decisioni aperte
+- [01 Dominio e dati](https://hermescenter.github.io/accessociviconline/spec/01-dominio-dati.html): schema SQLite, eventi append-only, archivio sha256, slot per ente
+- [02 PEC](https://hermescenter.github.io/accessociviconline/spec/02-pec.html): caselle, invio SMTP, lettura IMAP, ricevute, firme, anomalie
+- [03 Workflow e termini](https://hermescenter.github.io/accessociviconline/spec/03-workflow-termini.html): stati, transizioni T01-T33, scadenze, sollecito, riesame, ANAC
+- [04 Campagne e scheduler](https://hermescenter.github.io/accessociviconline/spec/04-campagne-scheduler.html): caricamento, prova a secco, limiti, rampe, sospensioni
+- [05 LLM](https://hermescenter.github.io/accessociviconline/spec/05-llm.html): fornitori configurabili, istruzioni come patrimonio (§ 4bis), giuria di più modelli, revisione umana
+- [06 Mappatura enti](https://hermescenter.github.io/accessociviconline/spec/06-mappatura-enti.html): IndicePA, categorie IPA, crawler di Amministrazione trasparente, open data
+- [07 API e sicurezza](https://hermescenter.github.io/accessociviconline/spec/07-api-sicurezza.html): API pubbliche e private, token, webhook, audit, GDPR
+- [08 Trasparenza, notifiche, interfaccia](https://hermescenter.github.io/accessociviconline/spec/08-trasparenza-notifiche-ui.html): pagine pubbliche, log pubblico, Telegram (oggi sintesi AI dello sviluppo), interfaccia web
+- [09 Architettura e operatività](https://hermescenter.github.io/accessociviconline/spec/09-architettura-operativita.html): processi, configurazione, CLI, deploy, backup
+- [10 Profilo, documenti, estensioni](https://hermescenter.github.io/accessociviconline/spec/10-profilo-documenti-estensioni.html): profilo, persona giuridica e rapporto, PDF unico, invito a pubblicare, ZIP della pratica
+- [11 Componenti riusati](https://hermescenter.github.io/accessociviconline/spec/11-componenti-riusati.html): una libreria per componente, dipendenze ed extra opzionali
+- [12 Uso locale](https://hermescenter.github.io/accessociviconline/spec/12-locale-desktop.html): installazione con un comando (uv tool, pipx), cartella dati unica, nessun servizio esterno
+- [13 Interfaccia MCP](https://hermescenter.github.io/accessociviconline/spec/13-mcp.html): pubblico in sola lettura, privato con token; unica scrittura la classificazione delle risposte; mai invio, approvazioni, segnalazioni
+- [14 Firma autografa](https://hermescenter.github.io/accessociviconline/spec/14-firma-autografa.html): foto o firma generata «a penna» (font OFL) nei PDF, file privato, mai pubblica
+- [15 Oscuramento per la pubblicazione](https://hermescenter.github.io/accessociviconline/spec/15-anonimizzazione.html): dati del richiedente e di terzi oscurati prima di pubblicare
+- [16 Batteria di test](https://hermescenter.github.io/accessociviconline/spec/16-test.html): PEC, termini, limiti, oscuramento, API, MCP; CI su Linux, macOS e Windows
+- [17 Categorie di richiesta](https://hermescenter.github.io/accessociviconline/spec/17-categorie-richiesta.html): blocco di categoria riusabile e versionato (YAML/JSON), fino a 10 CIG dello stesso ente per richiesta, confronto con il ripiego
+- [18 Ambito soggettivo per ente](https://hermescenter.github.io/accessociviconline/spec/18-ambito-soggettivo.html): categoria art. 2-bis, catena di controllo e titoli quotati dal file aperto dell'osservatorio; blocco «Ambito di applicazione» nel modello v4
+
+## Dipendenze e campagne
 - [Open data «accesso civico» (analisi-spesa-ict)](https://analisi-spesa-ict.mxmap.it/progetto/opendata-accesso-civico/): fonte arricchita facoltativa per uffici, recapiti e moduli degli enti
+- [Campagne di accesso civico ICT dell'osservatorio](https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/): le categorie A-D che il primo cliente prepara via API
+- [Società con obbligazioni quotate](https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/): schede per società da cui viene l'ambito soggettivo (spec 18)
 
 ## Contatti
 - [Repository](https://github.com/hermescenter/accessociviconline)
-- [Chat Telegram](https://t.me/+AxGZs3Ul8OYxMWI0)
+- [Decisioni](https://github.com/hermescenter/accessociviconline/blob/main/DECISIONI.md)
+- [Issue](https://github.com/hermescenter/accessociviconline/issues)
+- [Chat Telegram](https://t.me/+AxGZs3Ul8OYxMWI0): gruppo del progetto, con la sintesi AI dello sviluppo

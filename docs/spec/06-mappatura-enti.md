@@ -5,7 +5,7 @@ description: "Import di IndicePA, crawler rispettoso della sezione Accesso civic
 
 # 06 — Mappatura degli enti
 
-**Versione 0.2 (1/12/2026), bozza per revisione** (registro delle revisioni in fondo). Dettaglia il § 6 della [specifica funzionale](../specifica.md).
+**Versione 0.5 (2/12/2026), bozza per revisione; import IndicePA attuato (M1, M6, #13), crawler dopo l'MVP** (registro delle revisioni in fondo). Dettaglia il § 6 della [specifica funzionale](../specifica.md).
 
 ## 0. Perimetro e decisioni a monte
 
@@ -183,7 +183,7 @@ Il crawler della sezione Accesso civico **non vive qui**: lo gestisce il monitor
 8. Su un campione di 100 enti reali (prova pilota, approvata da Fabio): visite completate senza blocchi del server condiviso, tempo e byte medi per ente misurati e pubblicati.
 9. Import IPA con oltre il 2 % di enti spariti: annullato, nessuna cessazione (ENT-R03b). Guardia disco (ENT-R16) e finestra oraria (ENT-R12) testate.
 
-## Revisione
+## Registro delle revisioni
 
 | versione | data | modifiche |
 |---|---|---|

@@ -5,7 +5,7 @@ description: "Processi (web, worker, scheduler, IMAP, bot), struttura del reposi
 
 # 09 — Architettura e operatività
 
-**Versione 0.2 (1/12/2026), bozza per revisione.** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
+**Versione 0.8 (2/12/2026), bozza per revisione; CLI e processo unico attuati (M1-M6).** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
 
 Decisioni fisse (`DECISIONI.md`, 1/12/2026): Python; SQLite autocontenuto, niente server di database; AGPL-3.0; solo PEC; al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (`giorni_fra_richieste_per_ente`, predefinito 7, D-01); LLM configurabili; segnalazioni ANAC mai automatiche; riuso massimo, poco codice nostro.
 

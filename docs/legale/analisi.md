@@ -5,7 +5,7 @@ title: Analisi legale
 
 # Analisi legale: accesso civico generalizzato su larga scala
 
-**Versione 0.1 (1/12/2026), bozza per revisione legale.** Le pronunce marcate *[riferita]* sono note da fonti secondarie e vanno lette nel testo integrale (giustizia-amministrativa.it) prima di citarle in un atto.
+**Versione 0.2 (2/12/2026), bozza per revisione legale.** Le pronunce marcate *[riferita]* sono note da fonti secondarie e vanno lette nel testo integrale (giustizia-amministrativa.it) prima di citarle in un atto.
 
 ## 1. Il diritto
 
@@ -48,7 +48,7 @@ Da fare (ticket «ricerca giurisprudenziale»): testi integrali, massime, eventu
 
 Il criterio delle fonti è il **carico sul singolo ente**, non il numero totale di enti coinvolti. Diecimila enti che ricevono **una** richiesta piccola ciascuno non subiscono un carico diverso da quello di una richiesta individuale. La piattaforma è costruita perché ogni richiesta, vista dall'ente, sia ordinaria:
 
-1. **Una richiesta, un oggetto, un arco temporale**: documenti individuati (es. «contratto e capitolato del CIG X»), mai «tutti gli atti di…». Contrasta il caso di Cons. Stato 9470/2024.
+1. **Una richiesta, un oggetto, un arco temporale**: documenti individuati (es. «contratto e capitolato del CIG X»), mai «tutti gli atti di…». Contrasta il caso di Cons. Stato 9470/2024. Al massimo 5 **tipi** di documento per richiesta, chiesti per fino a 10 contratti (CIG) dello stesso ente (decisione di Fabio del 2/12/2026, [politica di invio](../limiti-di-invio.md)).
 2. **Limiti di frequenza per ente** pubblici e conservativi ([Politica di invio](../limiti-di-invio.md)): al massimo **una richiesta ogni N giorni per ente (predefinito 7) destinatario**, contando tutte le campagne e tutti i richiedenti della piattaforma. Risponde al criterio delle «richieste multiple in un periodo limitato».
 3. **Stima del carico** dichiarata nella richiesta (numero di documenti, formato già esistente, nessuna elaborazione): applica i criteri 1-2 della circolare a favore dell'ente.
 4. **Preferenza per il link**: si chiede di indicare il link se il documento è già pubblicato (es. Amministrazione trasparente o BDNCP) o di pubblicarlo; è il modo meno oneroso di rispondere.
@@ -56,7 +56,7 @@ Il criterio delle fonti è il **carico sul singolo ente**, non il numero totale 
 6. **Interesse conoscitivo** dichiarato (facoltativo per legge, ma utile alla valutazione del criterio 3): ricerca, open data, controllo della spesa.
 7. **Identità chiara e unica**: un richiedente identificato, con il rapporto con l'eventuale persona giuridica; niente frammentazione su più richiedenti per aggirare i limiti (sarebbe l'abuso descritto dalla circolare).
 8. **Distribuzione nel tempo**: invii scaglionati per giorno e per orario d'ufficio, mai picchi sullo stesso protocollo.
-9. **Uffici giusti**: la richiesta va all'ufficio indicato dall'ente in Amministrazione trasparente (o al modulo dell'ente), non a caso.
+9. **Uffici giusti**: la richiesta va all'ufficio indicato dall'ente in Amministrazione trasparente (o al modulo dell'ente), non a caso. Nella prima release si usa la PEC di IndicePA con le correzioni manuali; l'ufficio da Amministrazione trasparente viene con la mappatura (roadmap, fase 6).
 
 Rischio residuo: un ente può comunque ritenere la richiesta irragionevole. La piattaforma lo registra come esito («diniego per irragionevolezza»), propone la riformulazione e misura quanto spesso accade: se supera una soglia (es. 2 % in una campagna) la campagna si sospende per revisione.
 
@@ -90,6 +90,10 @@ L'esposto ad ANAC **non è automatico**: la piattaforma lo prepara, un umano lo 
 2. L'esposto ad ANAC per il solo silenzio sull'accesso generalizzato è opportuno, o meglio limitarlo alle inadempienze di sistema?
 3. Pubblicazione dei documenti ricevuti: serve un'informativa all'ente nella richiesta (si propone di sì)?
 4. Campagne con più richiedenti (es. associazione + volontari): come evitare che sembrino frammentazione?
+5. Una richiesta con fino a 10 CIG dello stesso ente (5 tipi di documento per ciascuno) resta «ordinaria» per l'ente, o va scaglionata?
+6. Blocco «Ambito di applicazione» per le società con obbligazioni quotate ([modello di richiesta](modello-richiesta.md) 0.3, spec 18): la formulazione che chiede di motivare l'esclusione titolo per titolo è corretta?
+
+Dal 2/12/2026 le domande sul modello di richiesta sono raccolte in un documento separato per la revisione legale ([#1](https://github.com/hermescenter/accessociviconline/issues/1)); il richiedente previsto per le prime campagne è una persona giuridica, l'Associazione Hermes, nella persona del legale rappresentante (spec 10 RAP-R05).
 
 ## Fonti
 
@@ -98,3 +102,8 @@ L'esposto ad ANAC **non è automatico**: la piattaforma lo prepara, un umano lo 
 - ANAC, delibera n. 1309/2016, Linee guida sull'accesso civico generalizzato.
 - [Bonomo, Accesso generalizzato e richieste massive (AmbienteDiritto)](https://www.ambientediritto.it/wp-content/uploads/2019/09/ACCESSO-GENERALIZZATO-E-RICHIESTE-MASSIVE_Bonomo.pdf)
 - [Accesso civico e richieste massive: i limiti fissati dal Consiglio di Stato (Salvis Juribus)](https://www.salvisjuribus.it/accesso-civico-richieste-massive-consiglio-stato/)
+
+## Registro delle revisioni
+
+- **0.2 (2/12/2026).** Limite di 5 tipi di documento e fino a 10 CIG per richiesta; instradamento della prima release; domande 5 e 6 (10 CIG, blocco «Ambito di applicazione»); revisione legale in un documento separato; richiedente persona giuridica.
+- **0.1 (1/12/2026).** Prima stesura.

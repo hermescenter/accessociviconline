@@ -5,7 +5,7 @@ description: "Strategia di test di tutta la piattaforma con pytest: livelli (uni
 
 # 16. Batteria di test
 
-**Versione 0.2 (1/12/2026), bozza.** Attua la decisione L di Fabio (1/12/2026): una batteria di test per tutta la piattaforma, in particolare oscuramento, PEC, termini e limiti. Sostituisce e numera di nuovo il § 9 della [09](09-architettura-operativita.md): la tabella del § 12 dice dove è finito ogni vecchio TST. Ciò che non è verificato è marcato **[da verificare]**.
+**Versione 0.6 (2/12/2026), bozza; batteria attuata in `tests/` (413 test raccolti al 2/12/2026), CI su Linux, macOS e Windows.** Attua la decisione L di Fabio (1/12/2026): una batteria di test per tutta la piattaforma, in particolare oscuramento, PEC, termini e limiti. Sostituisce e numera di nuovo il § 9 della [09](09-architettura-operativita.md): la tabella del § 12 dice dove è finito ogni vecchio TST. Ciò che non è verificato è marcato **[da verificare]**.
 
 Vale il principio «easy life» (decisioni G, H, I, J del 1/12/2026): niente test che verifichino 2FA o cifratura, ma un test di assenza (TST-R94). I disallineamenti elencati nella versione 0.2 (2FA in 10 ACC-R02 e 07; cifratura in 14, 12, 11, 05, 10; quota esaurita fra 09/01 LIM-R03 e 02 PEC-R18c; approvazione ANAC fra 07 API-R15, 12 LOC-R43 e 02 PEC-R15b; password PEC fra 01/02 e 07 SEC-R01) sono **corretti** nelle rispettive spec alla revisione G+J del 1/12/2026. Nessun disallineamento noto aperto.
 

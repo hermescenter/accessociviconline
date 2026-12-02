@@ -70,4 +70,4 @@ riepilogo - Riepilogo della settimana
 stop - Smetti di ricevere aggiornamenti
 ```
 
-**Fasi d'uso**: ora il canale e il bot pubblicano gli **aggiornamenti di sviluppo** (rilasci, decisioni, revisioni); con la prima campagna pubblica passano ai **riepiloghi di campagna** (§ 8 della [specifica](../specifica.html)). La chat di discussione resta [quella del progetto]({{ site.telegram }}).
+**Fasi d'uso**: ora il bot pubblica nel gruppo una **sintesi AI dello sviluppo** (commit e issue riassunti in italiano semplice, tre volte al giorno, solo se c'è qualcosa di nuovo; spec [08 § 6.0](../spec/08-trasparenza-notifiche-ui.html#60-canale-di-sviluppo-attivo-dal-1122026)) e i rilasci; con la prima campagna pubblica passano ai **riepiloghi di campagna** (§ 8 della [specifica](../specifica.html)). La chat di discussione resta [quella del progetto]({{ site.telegram }}).

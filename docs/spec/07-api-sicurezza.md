@@ -5,7 +5,7 @@ description: "API pubbliche e private (risorse, endpoint, token, ruoli, webhook,
 
 # 07 — API, sicurezza e privacy
 
-**Versione 0.10 (2/12/2026), bozza per revisione; M4 in corso.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
+**Versione 0.10 (2/12/2026), bozza per revisione; attuata in M4 e nei residui di #12 (chiusa), invii reali da fare.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
 
 Convenzioni:
 - i requisiti hanno un codice: `API-Rnn` (API), `SEC-Rnn` (sicurezza), `PRIV-Rnn` (privacy);

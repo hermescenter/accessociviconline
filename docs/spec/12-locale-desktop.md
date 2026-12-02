@@ -5,7 +5,7 @@ description: "Installazione con un comando su Linux, macOS e Windows, procedura 
 
 # 12 — Uso locale sul computer di una persona
 
-**Versione 0.3 (1/12/2026), bozza rivista (vedi «Revisione» in fondo).** Attua la decisione di Fabio del 1/12/2026: il software nasce per il server ma deve girare **anche** sul computer di una persona, con poche dipendenze e nessun servizio esterno obbligatorio. Requisiti con prefisso **LOC-Rnn**. Ciò che non è verificato è marcato [da verificare]. Si lega a [09 — Architettura](09-architettura-operativita.md), [07 — API e sicurezza](07-api-sicurezza.md) e [10 — Profilo e documenti](10-profilo-documenti-estensioni.md).
+**Versione 0.5 (2/12/2026), bozza rivista (vedi «Revisione» in fondo); installazione con `uv tool` e `pipx` collaudata in CI su Linux, macOS e Windows (#11).** Attua la decisione di Fabio del 1/12/2026: il software nasce per il server ma deve girare **anche** sul computer di una persona, con poche dipendenze e nessun servizio esterno obbligatorio. Requisiti con prefisso **LOC-Rnn**. Ciò che non è verificato è marcato [da verificare]. Si lega a [09 — Architettura](09-architettura-operativita.md), [07 — API e sicurezza](07-api-sicurezza.md) e [10 — Profilo e documenti](10-profilo-documenti-estensioni.md).
 
 ## 1. Idea in breve
 
@@ -191,6 +191,6 @@ Correzioni del 1/12/2026 (sera): LOC-R70/R71 e CA-LOC-70 portati al parametro N 
 
 **1/12/2026 (CI Windows).** Aggiunto LOC-R41a: comportamento reale dei permessi su Windows e test dei bit saltati su quella piattaforma.
 
-**2/12/2026 (#11, installazione con un comando).** Provati dal repo locale su Linux, in cartelle pulite: `uv tool install .` (uv 0.13, 47 pacchetti, ~1,4 s senza cache) e `pipx install .`; con entrambi `aco init`, `aco stato`, `aco serve` e `/salute` funzionano. Aggiunto LOC-R30a (porta occupata) e il job CI `installazione` (Linux, macOS, Windows × uv, pipx) che esegue `strumenti/collaudo_installazione.py`. Nota: il pacchetto si chiama oggi `accessociviconline`, non `accessocivico` come in LOC-R01/R50; la pubblicazione su PyPI e il nome restano da decidere.
+**0.4 (2/12/2026), #11, installazione con un comando.** Provati dal repo locale su Linux, in cartelle pulite: `uv tool install .` (uv 0.13, 47 pacchetti, ~1,4 s senza cache) e `pipx install .`; con entrambi `aco init`, `aco stato`, `aco serve` e `/salute` funzionano. Aggiunto LOC-R30a (porta occupata) e il job CI `installazione` (Linux, macOS, Windows × uv, pipx) che esegue `strumenti/collaudo_installazione.py`. Nota: il pacchetto si chiama oggi `accessociviconline`, non `accessocivico` come in LOC-R01/R50; la pubblicazione su PyPI e il nome restano da decidere.
 
-**2/12/2026 (revisione di #11).** LOC-R30a: socket tenuto aperto e passato a uvicorn (niente finestra fra controllo e avvio), messaggi distinti per porta in uso, permesso negato e indirizzo non disponibile, limite documentato per `0.0.0.0` su macOS/BSD. Collaudo: cartella temporanea cancellata, secondo `serve` su cartella dati diversa. `lavoro/` in `.gitignore`.
+**0.5 (2/12/2026), revisione di #11.** LOC-R30a: socket tenuto aperto e passato a uvicorn (niente finestra fra controllo e avvio), messaggi distinti per porta in uso, permesso negato e indirizzo non disponibile, limite documentato per `0.0.0.0` su macOS/BSD. Collaudo: cartella temporanea cancellata, secondo `serve` su cartella dati diversa. `lavoro/` in `.gitignore`.

@@ -290,7 +290,7 @@ La tabella `evento` è **una sola** ed è definita in [01 § 7](01-dominio-dati.
 6. Canale ufficiale ANAC per le segnalazioni sulla trasparenza.
 7. **Decisione di Fabio** (da annotare in `DECISIONI.md`): la riformulazione chiesta dall'ente è un seguito (esente dallo slot) o un'istanza nuova (consuma lo slot)? Dopo la decisione si allineano spec 03, spec 04 e `limiti-di-invio.md`.
 
-## Revisione
+## Registro delle revisioni
 
 **0.2 (1/12/2026).** Applicate le correzioni della revisione: G0 senza ricevuta (caso 2), `parziale` sempre via T17, S_tar per silenzio e dopo il riesame (T23, T24), riesame entro S_tar come prudenza nostra, fallback e notifica per il difensore civico, 4 ottobre e patroni via `holidays`, richiesta di identificazione, istanze irragionevoli (WF-R37), allineamento con spec 02/04 (`invii_ente`, `settimana_iso`, SCH-R05, `tipo='segnalazione'`), sollecito mai verso ANAC, `riferimento NOT NULL`, approvazioni con id utente, solo trigger, `json_valid`, segnalazione con macchina a stati propria (T27/T28 sostituite), guardie su T29, uscite di T31, una sola libreria (python-statemachine) con pydot e Graphviz, «risposta nel merito» come elenco chiuso, HTTP 200 non sufficiente, `margine_consegna` marcato [S], CA-10 solo scadenze future, cinque casi limite nuovi (13-17, T32).
 

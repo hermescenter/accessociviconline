@@ -5,7 +5,7 @@ description: "Pagine pubbliche e dashboard di campagna, log pubblico append-only
 
 # 08 — Trasparenza, notifiche e interfaccia
 
-**Versione 0.4 (2/12/2026, correzioni di M5; 0.3 M5; 0.2 e 0.1 del 1/12/2026).** Dettaglia i § 7-8 della [specifica funzionale](../specifica.md). Riferimenti: [04 — Campagne e scheduler](04-campagne-scheduler.md), [05 — LLM](05-llm.md), [analisi legale](../legale/analisi.md) (dati personali), `DECISIONI.md`.
+**Versione 0.6 (2/12/2026, canale di sviluppo su Telegram; 0.5 collaudo in browser; 0.4 correzioni di M5; 0.3 M5; 0.2 e 0.1 del 1/12/2026).** Dettaglia i § 7-8 della [specifica funzionale](../specifica.md). Riferimenti: [04 — Campagne e scheduler](04-campagne-scheduler.md), [05 — LLM](05-llm.md), [analisi legale](../legale/analisi.md) (dati personali), `DECISIONI.md`.
 
 Prefissi dei requisiti: **PUB-** (pagine pubbliche), **LOG-** (log pubblico), **DL-** (download), **TG-** (Telegram), **NOT-** (notifiche personali), **OPS-** (interfaccia operatori). Ciò che non è verificato è marcato [da verificare].
 
@@ -135,6 +135,10 @@ CREATE TABLE elemento_revisione (      -- stato mutabile delle code (§ 8)
 
 Libreria: **`httpx` diretto sulla Bot API** (11 § 2, extra `[telegram]`, nessun pacchetto nuovo), con limite di frequenza nostro minimo (coda huey, 1 messaggio/s per chat [da verificare sui limiti della Bot API]). python-telegram-bot scartato perché sovradimensionato (11). Testo precedente, per memoria: python-telegram-bot con `AIORateLimiter` per rispettare i limiti e gestire i `RetryAfter`. Processo separato (`servizio bot`, gestito da systemd) che legge `evento` con un cursore (`id > ultimo_id`, salvato nella tabella `cursore`): nessun canale da huey, una sola fonte.
 
+### 6.0 Canale di sviluppo (attivo dal 1/12/2026)
+
+Prima delle campagne pubbliche il bot `@AccessoCivicoOnlineBot` scrive solo nel gruppo Telegram del progetto: una **sintesi AI dello sviluppo** (commit e issue dall'ultima sintesi, riassunti in italiano semplice da un modello, link costruiti dal codice e mai dal modello) tre volte al giorno, alle 9:07, 13:07 e 19:07, solo se c'è qualcosa di nuovo (`strumenti/sintesi_telegram.py`, cron sul server del progetto); i rilasci arrivano dal workflow `telegram.yml`. Non è una funzione della piattaforma e non tocca dati di pratiche: i requisiti TG-R qui sotto valgono per le campagne pubbliche (fase 7 della roadmap).
+
 ### 6.1 Bot pubblico
 
 - **TG-R01** Un bot per istanza, con **un canale Telegram per campagna pubblica** (o un canale unico con hashtag `#<slug>`, scelta per istanza). Il bot pubblica solo ciò che è in `pubblico_json`. Un bot non può creare canali: alla creazione della campagna una persona crea il canale a mano, aggiunge il bot come amministratore e registra l'id del canale; la prova a secco (sezione 04) controlla che il bot sia amministratore del canale.
@@ -248,13 +252,15 @@ Server-rendered con Django + template Bootstrap Italia; **htmx** per le azioni s
 | accessibilità in CI | pa11y-ci con runner axe-core |
 | tema | Bootstrap Italia |
 
-## Revisione
+## Registro delle revisioni
 
 **0.2 (1/12/2026).** Accolte tutte le correzioni della revisione, con questi adattamenti:
 - Catena hash: tabella `log_pubblico` per campagna, catena sulle foglie; sale e contenuto spostati in `contenuto_pubblico`, l'unica tabella da cui si cancella (solo con `pubblicazione.ritirata`), perché i trigger su `evento` vietano qualunque UPDATE. Tolta la frase «ridotto a».
 - SCH-R03 (motivo generico «slot per ente non disponibile» nel log pubblico, per non rivelare richieste private): la correzione riguarda la sezione 04, non questo file; da applicare lì o da decidere con Fabio.
 - Nessuna correzione scartata come infondata. Restano [da verificare]: limiti della Bot API, computo esatto di decorrenza (CAD) e sospensione per controinteressati, regime di riuso dei documenti degli enti, tempi di conservazione, quota WCAG coperta dai test automatici.
 
+
+**0.6 (2/12/2026).** § 6.0: canale di sviluppo con la sintesi AI (commit e issue) al posto delle notifiche per commit.
 
 ### 0.3 (1/12/2026) — allineamento fra sezioni
 

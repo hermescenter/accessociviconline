@@ -5,9 +5,9 @@ title: Specifica funzionale
 
 # Specifica funzionale
 
-**Versione 0.2 (1/12/2026), per revisione collaborativa.**
+**Versione 0.3 (2/12/2026), per revisione collaborativa.** Stato: prima release (MVP) implementata e provata senza invii reali; nessuna richiesta è ancora partita ([roadmap](roadmap.md)).
 
-> **Specifica tecnica dettagliata:** questa pagina descrive *cosa* fa la piattaforma. Il *come* (schema SQLite, stati, PEC, scheduler, LLM, API, sicurezza, architettura, MVP e decisioni aperte) è nella [specifica tecnica](spec/index.md), sezioni 01-10. Dove le due dicono cose diverse, la specifica tecnica è più recente e va segnalata la differenza.
+> **Specifica tecnica dettagliata:** questa pagina descrive *cosa* fa la piattaforma. Il *come* (schema SQLite, stati, PEC, scheduler, LLM, API, sicurezza, architettura, MVP e decisioni aperte) è nella [specifica tecnica](spec/index.md), sezioni 01-18. Dove le due dicono cose diverse, la specifica tecnica è più recente e va segnalata la differenza.
 
 ## 1. Scopo
 
@@ -18,7 +18,7 @@ Gestire richieste di accesso civico generalizzato via PEC, singole o in **campag
 | attore | cosa fa |
 |---|---|
 | **Utente** | account sulla piattaforma; crea pratiche e campagne; riceve notifiche personali |
-| **Richiedente** | soggetto giuridico della richiesta: persona fisica, oppure persona giuridica rappresentata da una persona fisica (rapporto: legale rappresentante, delegato, socio, dipendente) |
+| **Richiedente** | soggetto giuridico della richiesta: persona fisica, oppure persona giuridica rappresentata da una persona fisica (rapporto: legale rappresentante, delegato, socio, dipendente; per le prime campagne l'Associazione Hermes con il legale rappresentante, spec 10 RAP-R05) |
 | **Revisore legale** | approva template, varianti, riesami ed esposti |
 | **Proprietario della campagna** (un qualunque utente) | crea e carica la campagna, controlla le anomalie, decide le escalation, fa le revisioni |
 | **Sistema esterno** | es. analisi-spesa-ict: crea campagne e legge esiti via API privata |
@@ -31,7 +31,9 @@ Gestire richieste di accesso civico generalizzato via PEC, singole o in **campag
 - **Casella PEC**: uno o più account (IMAP/SMTP del gestore), legati a un richiedente; limiti del gestore; stato di salute.
 - **Ente**: da IndicePA (codice IPA, CF, PEC, categoria) + **mappatura accesso civico** (§ 6).
 - **Template**: modello legale versionato (richiesta, sollecito, riesame, esposto), con revisione legale registrata.
-- **Campagna**: oggetto, elenco enti con parametri per ente (es. CIG), template, richiedente, casella, limiti di invio, visibilità (pubblica/privata), calendario.
+- **Categoria di richiesta**: blocco riusabile e versionato del modello (destinatari, documenti richiesti ed esclusi, ripiego per motivo ostativo, finalità), in YAML o JSON (spec 17).
+- **Ambito soggettivo dell'ente**: categoria dell'art. 2-bis d.lgs. 33/2013, catena di controllo e titoli quotati, importati dal file aperto dell'osservatorio analisi-spesa-ict (spec 18).
+- **Campagna**: oggetto, categoria di richiesta, elenco enti con parametri per ente (es. fino a 10 CIG dello stesso ente per richiesta), template, richiedente, casella, limiti di invio, visibilità (pubblica/privata), calendario.
 - **Pratica**: una richiesta a un ente; ha il PDF unico, i messaggi PEC, gli stati, le scadenze, i documenti ricevuti, l'interpretazione delle risposte.
 - **Messaggio PEC**: busta, `daticert.xml`, ricevute, messaggio originale, allegati, sha256 di tutto.
 - **Documento ricevuto**: file o link, con sha256, tipo, esito dell'oscuramento, visibilità.
@@ -65,7 +67,7 @@ I termini si calcolano in giorni di calendario dalla **ricevuta di consegna**, c
 
 ## 5. Interpretazione delle risposte (LLM)
 
-Ogni messaggio in arrivo (testo + allegati estratti) passa a un LLM con istruzioni versionate che restituisce un JSON:
+L'LLM è facoltativo e **spento di default** (`llm_attivo`): prima girano regole deterministiche, senza LLM le risposte si classificano a mano. Quando è acceso, ogni messaggio in arrivo (testo + allegati estratti, con i dati personali oscurati) passa a un LLM con istruzioni versionate che restituisce un JSON:
 `{tipo: documenti|link|chiarimenti|diniego|differimento|controinteressati|incompetenza|ricevuta_protocollo|altro, motivi_diniego: [art. 5-bis ...], documenti_citati, link, scadenze_nuove, sintesi, confidenza}`.
 
 - confidenza alta + tipo non critico (es. ricevuta di protocollo) → stato aggiornato automaticamente;
@@ -89,7 +91,8 @@ Prodotti: **open data** (CSV/JSON, CC BY) e **dashboard** della mappatura (quant
 
 ## 7. Campagne
 
-- Caricamento da CSV/JSON o API: una riga per ente con le variabili del template.
+- Caricamento da CSV/JSON o API: una riga per ente con le variabili del template; righe dello stesso ente accorpate in una richiesta con al massimo 5 tipi di documento per fino a 10 CIG.
+- **Categoria di richiesta** riusabile (spec 17) e, per le società con obbligazioni quotate, blocco «Ambito di applicazione» inserito da solo (spec 18).
 - **Prova a secco** obbligatoria: genera tutti i PDF, controlla i limiti, mostra il calendario di invio.
 - Approvazione del proprietario della campagna (anche per i template nuovi; la revisione legale è un'attività, non un ruolo).
 - Invio secondo la [politica di invio](limiti-di-invio.md); sospensione automatica sulle soglie.
@@ -114,13 +117,14 @@ Prodotti: **open data** (CSV/JSON, CC BY) e **dashboard** della mappatura (quant
 |---|---|
 | linguaggio | **Python** (deciso) |
 | base dati | **SQLite autocontenuto** (deciso): un file per istanza, modalità WAL, nessun server di database; backup = copia del file + archivio |
-| backend e API | Python (FastAPI o simile), OpenAPI 3.1. Proposta della specifica tecnica: Django + django-ninja + huey [decisione di Fabio D-02] |
+| backend e API | **Django + django-ninja + huey** (deciso, spec 11 § 2), OpenAPI 3.1; MCP con l'SDK ufficiale (extra `[mcp]`, spec 13) |
 | code e scheduler | tabelle di coda nello stesso SQLite, un processo worker; nessun servizio esterno obbligatorio |
 | PEC | IMAP/SMTP del gestore; parser della busta (`daticert.xml`) e verifica S/MIME |
-| PDF | template HTML → PDF (WeasyPrint), firma digitale opzionale (PAdES) |
+| PDF | fpdf2 da template Jinja2 versionati (spec 10 § 4), firma autografa in immagine (spec 14); firma digitale PAdES facoltativa (extra `[firma-digitale]`) |
 | archivio | file content-addressed (sha256), append-only, accanto al file SQLite |
-| frontend | web app server-rendered; pagine pubbliche statiche rigenerate |
-| Telegram | Bot API: un bot pubblico per istanza (campagne pubbliche) + notifiche personali |
+| frontend | template Django con Bootstrap Italia, mobile first; pagine pubbliche solo in modalità server (spec 08) |
+| Telegram | Bot API: un bot pubblico per istanza (campagne pubbliche) + notifiche personali; oggi il bot del progetto pubblica solo la sintesi AI dello sviluppo (spec 08 § 6.0) |
+| uso | locale sul computer di una persona (predefinito, un processo) o server (spec 12) |
 
 ### 10.1 Modelli linguistici: fornitori configurabili
 
@@ -159,11 +163,12 @@ La segnalazione ad ANAC è l'ultimo passo del workflow (§ 4.2) e **non parte ma
 ## 11. Requisiti non funzionali
 
 - ogni pratica e ogni stato riproducibili dagli eventi; nessuna cancellazione;
-- sicurezza: documenti d'identità mai pubblici, protetti dai permessi dei file (nessuna cifratura, decisione J del 1/12/2026); segreti delle caselle PEC fuori dal database;
+- sicurezza: documenti d'identità mai pubblici, protetti dai permessi dei file (nessuna cifratura, decisione J del 1/12/2026); password delle caselle PEC nel database, protetta dai permessi come il resto della cartella dati (decisione H del 1/12/2026);
 - scala: 50.000 pratiche per campagna, 500 invii/giorno, risposte elaborate entro 1 ora;
 - accessibilità delle pagine pubbliche (WCAG 2.1 AA).
 
 ## Registro delle revisioni
 
+- **0.3 (2/12/2026).** Allineata alla specifica tecnica e alle decisioni: sezioni 01-18; Django + django-ninja + huey, fpdf2, template Django (non più FastAPI, WeasyPrint, pagine statiche); password PEC nel database (decisione H); LLM spento di default; categorie di richiesta, ambito soggettivo, fino a 10 CIG per richiesta; richiedente persona giuridica; uso locale; stato dell'MVP.
 - **0.2 (1/12/2026).** Aggiunto il rimando alla [specifica tecnica](spec/index.md). Lo stack proposto nella specifica tecnica è Django + django-ninja + huey al posto di «FastAPI o simile» del § 10 [decisione di Fabio D-02]. Nessun contenuto della 0.1 è stato tolto.
 - **0.1 (1/12/2026).** Prima stesura.

@@ -5,7 +5,7 @@ description: "Per ogni componente la libreria scelta, la licenza, il numero di d
 
 # 11 — Componenti riusati
 
-**Versione 0.2 (1/12/2026), bozza per revisione** (0.2: correzioni dalla revisione, vedi nota finale). Applica le decisioni di Fabio del 1/12/2026: si costruisce da zero con un design nostro (niente fork di froide o Alaveteli), con **riuso massimo di librerie esistenti** («non reinventiamo l'acqua calda»); il programma gira anche **in locale** sul computer di una persona, con poche dipendenze, nessun servizio esterno obbligatorio, installazione con un comando e tutto in una cartella dati.
+**Versione 0.3 (2/12/2026), bozza per revisione** (0.3: PyYAML nella base; 0.2: correzioni dalla revisione, vedi nota finale). Applica le decisioni di Fabio del 1/12/2026: si costruisce da zero con un design nostro (niente fork di froide o Alaveteli), con **riuso massimo di librerie esistenti** («non reinventiamo l'acqua calda»); il programma gira anche **in locale** sul computer di una persona, con poche dipendenze, nessun servizio esterno obbligatorio, installazione con un comando e tutto in una cartella dati.
 
 Decisioni fisse: Python, SQLite, AGPL-3.0, solo PEC, al massimo 1 richiesta ogni N giorni per ente (predefinito 7).
 
@@ -187,7 +187,9 @@ Tutto il resto (parsing MIME, IMAP, coda, cron, macchina a stati, PDF, crittogra
 - Telegram Bot API: <https://core.telegram.org/bots/api>
 - Pillow ImageOps: <https://pillow.readthedocs.io/en/stable/reference/ImageOps.html>
 
-## Revisione (1/12/2026)
+## Registro delle revisioni
+
+**0.2 (1/12/2026), revisione.**
 
 Correzioni applicate da una revisione su PyPI JSON, `pip install --dry-run --report` (Python 3.12.3, Linux) e `gh api`: firma in froide (`FoiLaw.requires_signature`, app `letter`); `mcp` dipende da `httpx2`, non da `httpx`; dipendenze di pyhanko-certvalidator (6, con aiohttp e oscrypto) e obbligatorietà di aiohttp/lxml in pyHanko; oscrypto contro la regola 3 della § 5; motivo dello scarto di transitions e di django-fsm; licenze di huey, django-ninja, Jinja2 ed eccezioni per `pip-licenses`; versioni di django-ninja, certvalidator, ocrmypdf (17.14.2, 12 dirette); fastmcp; conteggio misurato di 65 pacchetti; chiusura del thread del consumer huey; elenco dei contrasti con 09; nota su `LICENSE.txt` di Alaveteli.
 
@@ -201,4 +203,4 @@ Nessuna correzione scartata: le versioni già dichiarate (Django, uvicorn, huey,
 
 **Revisione 1/12/2026 (M1).** python-statemachine: licenza MIT e manutenzione verificate su PyPI (3.2.2 del 14/10/2026); `pyproject.toml` passa da `>=2.3,<3` a `>=3.2,<4`, allineato alla versione di questa tabella. Usata in `aco/pratiche/transizioni.py`, con il trigger SQLite generato dalla stessa tabella.
 
-- **Revisione 2/12/2026 (categorie di richiesta, 17).** Nuova dipendenza di base **PyYAML** (`pyyaml>=6,<7`, MIT, nessuna dipendenza transitiva, wheel per Linux, macOS e Windows): legge e scrive le categorie in YAML (17 CAT-R06). Regola di DEP-R59: licenza MIT, 1 pacchetto in più (base 61, margine 9 su DEP-R52), ultimo rilascio 6.0.4; alternative scartate ruamel.yaml (più pesante) e solo JSON (meno leggibile). La validazione usa pydantic, già presente.
+- **0.3 (2/12/2026), categorie di richiesta (17).** Nuova dipendenza di base **PyYAML** (`pyyaml>=6,<7`, MIT, nessuna dipendenza transitiva, wheel per Linux, macOS e Windows): legge e scrive le categorie in YAML (17 CAT-R06). Regola di DEP-R59: licenza MIT, 1 pacchetto in più (base 61, margine 9 su DEP-R52), ultimo rilascio 6.0.4; alternative scartate ruamel.yaml (più pesante) e solo JSON (meno leggibile). La validazione usa pydantic, già presente.

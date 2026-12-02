@@ -5,6 +5,8 @@ description: "Specifica tecnica dell'interpretazione delle risposte degli enti c
 
 # 05 — Interpretazione delle risposte con LLM
 
+**Versione 0.10 (2/12/2026), bozza per revisione; prima attuazione in M4 con l'LLM spento di default (`llm_attivo = false`).** Alternativa ai modelli linguistici interi: [analisi dei modelli decisionali](../analisi/modelli-decisionali-email.md) (Laya, Jev, Nev; #8).
+
 Questa sezione dettaglia i § 5 e § 10.1 della [specifica funzionale](../specifica.md). I requisiti hanno il prefisso **LLM-Rnn**. Ciò che non è verificato è marcato [da verificare].
 
 ## 1. Scopo e confini
@@ -179,6 +181,8 @@ Le istruzioni (prompt), gli schemi e l'insieme di riferimento sono **proprietà 
 
 Esempio: la risposta «Si trasmette in allegato il contratto richiesto; l'allegato B è escluso ai sensi dell'art. 5-bis c. 2 lett. c» va a tre modelli. Due rispondono `diniego_parziale`, uno `documenti`. Con voto «unanime» il caso va in revisione con le tre proposte affiancate; con «maggioranza» il tipo è `diniego_parziale`, che comunque va sempre in revisione (LLM-R41). Il motivo «lett. c» è accettato perché citato identico nel testo da entrambi i modelli concordi.
 
+**Stato di attuazione del § 4bis (2/12/2026).** Attuati: LLM-R35 in parte (pacchetto `src/aco/risposte/istruzioni/interpreta/v001/` con istruzioni, schema e LEGGIMI; mancano `esempi.jsonl` e `istruzioni/REGISTRO.md`), LLM-R36 (regole deterministiche prima, citazioni verificate alla lettera dopo), LLM-R37 (temperatura 0 e output vincolato allo schema tramite la libreria `llm`). Da fare: LLM-R38 (`aco llm valuta` e stabilità), LLM-R39 (giuria di più LLM), LLM-R39b (confronto pubblico), LLM-R39c (soglie di rilascio): servono l'insieme di riferimento di § 6 e le prime risposte reali (#9, #10). Un modello decisionale addestrato sulle PEC di risposta è valutato a parte (#8, [analisi](../analisi/modelli-decisionali-email.md)).
+
 ## 5. Soglie e revisione umana
 
 La **confidenza effettiva** è la confidenza del modello abbassata dai controlli: 0 se falliscono LLM-R20/21/22; il minimo fra le due letture se c'è doppia lettura discordante (§ 6).
@@ -193,7 +197,7 @@ La **confidenza effettiva** è la confidenza del modello abbassata dai controlli
 
 Casi:
 - Risposta «Si comunica che la sua istanza è stata protocollata al n. 4471» → `ricevuta_protocollo`, 0,95 → automatico, la pratica registra il protocollo; **la scadenza resta calcolata dalla ricevuta PEC di consegna**, non dal protocollo.
-- «Per la richiesta occorre rivolgersi all'Unione dei Comuni» → `incompetenza` → revisione. La PEC in `ufficio_competente_indicato` viene dal testo letto dall'LLM, quindi **non si usa così com'è**: si confronta con IPA/INI-PEC ([06](06-mappatura-enti.md)); se non corrisponde, la persona sceglie l'indirizzo da IPA. La bozza di nuova richiesta passa per lo scheduler come ogni altra (LIM, 1 richiesta a settimana per ente, [04](04-campagne-scheduler.md)), senza percorsi a parte.
+- «Per la richiesta occorre rivolgersi all'Unione dei Comuni» → `incompetenza` → revisione. La PEC in `ufficio_competente_indicato` viene dal testo letto dall'LLM, quindi **non si usa così com'è**: si confronta con IPA/INI-PEC ([06](06-mappatura-enti.md)); se non corrisponde, la persona sceglie l'indirizzo da IPA. La bozza di nuova richiesta passa per lo scheduler come ogni altra (LIM, 1 richiesta ogni N giorni per ente, [04](04-campagne-scheduler.md)), senza percorsi a parte.
 - Messaggio vuoto con solo un PDF scansionato non leggibile → OCR (§ 9); se il testo resta sotto 50 caratteri, nessuna chiamata LLM, direttamente revisione con motivo `testo_insufficiente`.
 
 ## 6. Misura dell'accuratezza
@@ -266,7 +270,7 @@ Limite di **ricorsione complessivo** 3 livelli per qualunque combinazione di con
 13. Una citazione presa da testo OCR con parola spezzata a capo, legatura e apostrofo tipografico supera il controllo di LLM-R20; una citazione con `[PERSONA_1]` si confronta con il testo inviato, non con l'originale.
 14. «03/02/2027» è letto come 3 febbraio 2027 (LLM-R21).
 15. Un testo in cui Presidio trova un `PERSON` non parte mai verso un fornitore con `locale: false` (LLM-R70), anche se l'LLM poi dichiarerebbe `dati_personali_presenti: false`.
-16. Un `incompetenza` con PEC non presente in IPA/INI-PEC non genera una bozza con quell'indirizzo; la bozza confermata entra nello scheduler e rispetta 1 richiesta a settimana per ente.
+16. Un `incompetenza` con PEC non presente in IPA/INI-PEC non genera una bozza con quell'indirizzo; la bozza confermata entra nello scheduler e rispetta 1 richiesta ogni N giorni per ente (01 LIM-R02).
 17. Due worker huey che chiamano la CLI insieme: le chiamate sono in serie (LLM-R17). Una CLI con versione diversa da `versione_ammessa` viene disattivata all'avvio (LLM-R15).
 18. Una chiamata il cui costo massimo stimato supera il residuo del budget non parte (LLM-R61).
 19. Il modulo LLM non importa il modulo delle segnalazioni (LLM-R02).
@@ -318,6 +322,7 @@ Precisazioni rispetto alla revisione: il limite del recall è stato portato a 0,
 
 ## Registro delle revisioni
 
+- **0.10 (2/12/2026).** Versione in testa (mancava); stato di attuazione del § 4bis; rimando all'analisi dei modelli decisionali (#8); criteri 16 e incompetenza: «1 richiesta ogni N giorni per ente» al posto di «a settimana».
 - **0.7 (1/12/2026).** Decisione di Fabio: istruzioni come proprietà intellettuale, massimo determinismo a prescindere dal modello, confronto e combinazione di più LLM per alzare la confidenza. Nuovo § 4bis (LLM-R35…R39c).
 
 - **0.6 (1/12/2026).** Revisione avversaria: LLM-R19 riportato in § 2.3 e allineato alla decisione C (`segreti.env`); LLM-R24 (modello non verificabile, client MCP = `locale: false`), R24b (prenotazione nella coda), R24c (costi); R25 rimanda a R41; R26 allineato a R18; fatti esterni non citati marcati [da verificare]; litellm e `llm` misurati; fonti unificate; criteri 20 e 21.

@@ -2,7 +2,7 @@
 
 Piattaforma libera per gestire **richieste di accesso civico generalizzato** (FOIA italiano, art. 5 c. 2 d.lgs. 33/2013) via **PEC**, dalla singola richiesta alle **campagne** su migliaia di enti, con tracciamento dei termini di legge, solleciti, riesame dell'RPCT, segnalazione ad ANAC, dashboard e open data.
 
-> **Stato: progettazione (v0.1, dicembre 2026).** Questo repository contiene la specifica, l'analisi legale, la roadmap e un prototipo di interfacce con **dati fittizi** per la revisione collaborativa. Non c'è ancora codice di invio e **nessuna richiesta è stata inviata**.
+> **Stato (2/12/2026): prima release (MVP, passi M1-M6) implementata e provata senza invii reali; nessuna richiesta è stata inviata.** Il codice (`src/aco`, comando `aco`) copre pratiche singole, campagne private, API REST, MCP, interfaccia web, categorie di richiesta e ambito soggettivo; 413 test, CI su Linux, macOS e Windows. Prima della prima PEC mancano il collaudo con caselle PEC reali ([#9](https://github.com/hermescenter/accessociviconline/issues/9)), la revisione legale del modello di richiesta 0.3 ([#1](https://github.com/hermescenter/accessociviconline/issues/1)) e l'approvazione della prima campagna ([#10](https://github.com/hermescenter/accessociviconline/issues/10)). Stato di ogni passo nella [specifica tecnica § 5.0](docs/spec/index.md#50-stato-reale).
 
 Sito: <https://hermescenter.github.io/accessociviconline/> · Chat Telegram: <https://t.me/+AxGZs3Ul8OYxMWI0>
 
@@ -11,12 +11,17 @@ Sito: <https://hermescenter.github.io/accessociviconline/> · Chat Telegram: <ht
 | documento | contenuto |
 |---|---|
 | [Specifica funzionale](docs/specifica.md) | attori, oggetti, flussi, stati PEC, workflow legale, API, notifiche, dashboard |
+| [Specifica tecnica](docs/spec/index.md) | sezioni 01-18 (schema, PEC, termini, campagne, LLM, API, MCP, firma, oscuramento, test, categorie di richiesta, ambito soggettivo), stato reale di M1-M6, decisioni aperte |
+| [Perché da zero](docs/perche-da-zero.md) | perché non un fork di froide o Alaveteli |
 | [Analisi legale](docs/legale/analisi.md) | FOIA massivo: norme, circolari, giurisprudenza, perché le richieste della piattaforma non sono «massive» |
-| [Politica di invio](docs/limiti-di-invio.md) | limiti conservativi per ente e per tempo, pubblici e non modificabili al rialzo dalle campagne pubbliche |
-| [Modello di richiesta](docs/legale/modello-richiesta.md) | testo del PDF unico, basato sul modulo che RPCT e URP conoscono già |
-| [Roadmap](docs/roadmap.md) | fasi, criteri di uscita |
+| [Politica di invio](docs/limiti-di-invio.md) | 1 richiesta ogni N giorni per ente (predefinito 7), al massimo 5 tipi di documento per fino a 10 CIG dello stesso ente, nessun limite per dominio PEC; pubblici e non modificabili al rialzo dalle campagne pubbliche |
+| [Modello di richiesta](docs/legale/modello-richiesta.md) | versione 0.3, in revisione legale: testo base, blocchi di categoria, ripiego per i motivi ostativi, blocco «Ambito di applicazione» |
+| [API REST e MCP](docs/api.md) · [Campagna via API](docs/campagna-via-api.md) | esempi per i programmi che creano campagne e leggono gli esiti |
+| [Modelli decisionali](docs/analisi/modelli-decisionali-email.md) | Laya, Jev, Nev per classificare le PEC di risposta (#8) |
+| [Roadmap](docs/roadmap.md) | fasi, criteri di uscita, stato reale |
 | [Prototipo interfacce](docs/mockup/index.html) | schermate con dati fittizi |
 | [Decisioni](DECISIONI.md) | decisioni prese e aperte |
+| [AGENTS.md](AGENTS.md) | regole per chi lavora sul repository (persone e agenti AI): specifica e sito sempre allineati |
 | [Kit di identità](docs/brand/index.md) | logo, avatar Telegram, copertine social, colori, testi per canale e bot |
 
 ## Principi
@@ -24,12 +29,12 @@ Sito: <https://hermescenter.github.io/accessociviconline/> · Chat Telegram: <ht
 1. **Solo PEC**, con ricevute di accettazione e consegna conservate e verificate.
 2. **Rispetto dell'ente**: una richiesta piccola, chiara e motivata per ente; limiti di frequenza pubblici; dialogo cooperativo se l'ente chiede di ridefinire.
 3. **Trasparenza delle campagne pubbliche**: richieste, risposte, stati e documenti consultabili e scaricabili; log pubblico; bot Telegram pubblico.
-4. **Proposta di pubblicazione**: ogni richiesta invita l'ente a pubblicare il documento sul proprio sito e a indicarne il link.
+4. **Il link basta**: se un documento è già pubblicato, l'ente può indicarne il link; l'invito a pubblicare i documenti concessi è un seguito della pratica (10 § 5; se rimetterlo nella richiesta è la decisione aperta D-25).
 5. **Riuso**: componenti indipendenti, API pubbliche e private, dati aperti, licenza libera.
 
 ## Origine
 
-Nasce dalle esigenze del progetto [analisi-spesa-ict](https://github.com/mxmap-it/analisi-spesa-ict) (spesa ICT della PA), che sarà il primo utilizzatore via API, ma vive di vita propria ed è pensato per qualunque campagna di accesso civico.
+Nasce dalle esigenze del progetto [analisi-spesa-ict](https://github.com/mxmap-it/analisi-spesa-ict) (spesa ICT della PA), che sarà il primo utilizzatore via API ([campagne di accesso civico ICT](https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/), [società con obbligazioni quotate](https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/)), ma vive di vita propria ed è pensato per qualunque campagna di accesso civico.
 
 ## Licenza
 
@@ -47,3 +52,7 @@ python3.12 -m venv .venv
 ```
 
 La cartella dati è `$ACO_DATI` oppure `~/.local/share/accessociviconline`. I file temporanei vanno in `.lavoro/` (mai `/tmp`). I test usano `.lavoro/test-dati`.
+
+Prima di ogni push: `python tools/controlla_docs.py` (link del sito, versioni e registri delle spec, llms.txt, indice della specifica; lo esegue anche la CI). Le regole sono in [AGENTS.md](AGENTS.md).
+
+Aggiornamenti nel gruppo Telegram: il bot pubblica una sintesi AI dello sviluppo (commit e issue) tre volte al giorno, con `strumenti/sintesi_telegram.py`.

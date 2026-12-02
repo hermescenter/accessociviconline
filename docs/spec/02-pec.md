@@ -5,7 +5,7 @@ description: "Caselle PEC, invio SMTP, ricezione IMAP (IDLE e polling), sbustame
 
 # 02. Sottosistema PEC
 
-**Versione 0.1 (1/12/2026), bozza per revisione.** Dipende da: [specifica funzionale](../specifica.md) § 3, § 4.1; [politica di invio](../limiti-di-invio.md); [analisi legale](../legale/analisi.md) § 4.
+**Versione 0.10 (2/12/2026), bozza per revisione; attuata in M2 (§ 15), collaudo con caselle reali da fare (#9).** Dipende da: [specifica funzionale](../specifica.md) § 3, § 4.1; [politica di invio](../limiti-di-invio.md); [analisi legale](../legale/analisi.md) § 4.
 
 Questa sezione dice come la piattaforma invia, riceve e interpreta i messaggi PEC. Non decide *cosa* inviare né *quando* (lo fanno il workflow della pratica e lo scheduler): riceve un messaggio pronto, lo spedisce e restituisce eventi («accettato», «consegnato il 3/3/2027 alle 10:14:02», «mancata consegna»).
 

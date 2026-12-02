@@ -163,3 +163,11 @@ curl -X POST -H "Authorization: Bearer $ACO_TOKEN" -H "Idempotency-Key: $(uuidge
 ```
 
 Le consegne hanno le intestazioni `webhook-id`, `webhook-timestamp`, `webhook-signature` (Standard Webhooks): il ricevente le verifica, per esempio, con `standardwebhooks.Webhook(segreto).verify(corpo, intestazioni)` e deduplica su `id`. Oltre i limiti (60 richieste/minuto per IP senza token, 600 per token) la risposta è 429 con `Retry-After`. `aco verifica-audit` ricalcola la catena del registro di audit.
+
+## Registro delle revisioni
+
+- **0.5 (2/12/2026).** Ambito soggettivo (spec 18) e nessun limite per dominio PEC di default.
+- **0.4 (2/12/2026).** Categorie di richiesta (spec 17) e fino a 10 CIG dello stesso ente per richiesta.
+- **0.3 (2/12/2026).** Webhook, `Idempotency-Key`, limiti di frequenza, ETag, ambiti dei token, pratica singola in bozza (#12).
+- **0.2 (2/12/2026).** PDF di prova per ente in fac-simile, client Python (M6).
+- **0.1 (1/12/2026).** Prima stesura con M4.

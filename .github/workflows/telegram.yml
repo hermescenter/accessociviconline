@@ -2,7 +2,7 @@
 # Segreti: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
 name: telegram
 # Commit e issue NON si notificano uno per uno: ci pensa la sintesi AI
-# (strumenti/sintesi_telegram.py, due volte al giorno). Qui restano solo i rilasci.
+# (strumenti/sintesi_telegram.py, cron alle 9:07, 13:07 e 19:07). Qui restano solo i rilasci.
 on:
   release:
     types: [published]

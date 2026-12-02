@@ -1,11 +1,11 @@
 ---
 title: Specifica tecnica
-description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 01-14, glossario, requisiti per sezione, definizione dell'MVP e decisioni aperte per Fabio."
+description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 01-18, glossario, requisiti per sezione, MVP e stato reale di M1-M6, decisioni aperte per Fabio."
 ---
 
 # Specifica tecnica
 
-**Versione 0.24 (2/12/2026), bozza per revisione; M1 e M2 implementati, M3, M4 e M5 in corso, M6 provata fino alla prova a secco e senza invii reali (§ 5).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta a settimana per ente su tutta la piattaforma, LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.25 (2/12/2026), bozza per revisione; M1-M6 implementati e provati senza invii reali; mancano il collaudo con caselle PEC reali (#9), la revisione legale del modello (#1) e il lancio della prima campagna (#10) (stato in § 5.0).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (predefinito 7), nessun limite per dominio PEC (2/12/2026), LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Decisioni del 2/12/2026: **categorie di richiesta** riusabili (17), **fino a 10 CIG dello stesso ente** per richiesta con al massimo 5 tipi di documento, **ambito soggettivo** e blocco «Ambito di applicazione» (18), modello di richiesta 0.3 con revisione legale in un documento separato, richiedente anche **persona giuridica** con il legale rappresentante (10 RAP-R05). Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -13,7 +13,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 |---|---|---|
 | 01 | [Dominio e dati](01-dominio-dati.md) | schema SQLite (fonte di verità), eventi append-only, archivio sha256, slot per ente (1 ogni N giorni), migrazioni |
 | 02 | [PEC](02-pec.md) | caselle, invio SMTP, lettura IMAP, ricevute, firme, anomalie |
-| 03 | [Workflow e termini](03-workflow-termini.md) | stati ed esiti (elenco unico), transizioni T01-T32, scadenze, sollecito, riesame, segnalazione ANAC |
+| 03 | [Workflow e termini](03-workflow-termini.md) | stati ed esiti (elenco unico), transizioni T01-T33, scadenze, sollecito, riesame, segnalazione ANAC |
 | 04 | [Campagne e scheduler](04-campagne-scheduler.md) | caricamento, prova a secco, limiti, rampe, sospensioni, idempotenza |
 | 05 | [LLM](05-llm.md) | fornitori configurabili, schema JSON, soglie, revisione umana, accuratezza |
 | 06 | [Mappatura enti](06-mappatura-enti.md) | IndicePA, crawler di Amministrazione trasparente, instradamento, open data |
@@ -27,8 +27,8 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 | 14 | [Firma autografa](14-firma-autografa.md) | foto della firma, elaborazione con Pillow, conservazione come file privato, apposizione nei PDF, mai pubblica |
 | 15 | [Oscuramento per la pubblicazione](15-anonimizzazione.md) | dati del richiedente e di terzi, strada ibrida froide/Alaveteli, PDF con PyMuPDF, revisione umana, test con zero fughe |
 | 16 | [Batteria di test](16-test.md) | pytest, SMTP/IMAP finti, corpus PEC, termini con festività, limiti per ente e per casella, oscuramento, API/MCP, CI Linux/macOS/Windows |
+| 17 | [Categorie di richiesta](17-categorie-richiesta.md) | blocco di categoria del modello di richiesta come oggetto versionato (YAML/JSON), campagne con override per riga, modelli v2 e v3 (fino a 10 CIG dello stesso ente per richiesta), confronto con il ripiego dopo un diniego parziale |
 | 18 | [Ambito soggettivo per ente](18-ambito-soggettivo.md) | categoria dell'art. 2-bis, catena di controllo e titoli quotati per ente, importati dal file aperto dell'osservatorio; API e CLI in lettura; blocco «Ambito di applicazione» nel modello di richiesta v4 |
-| 17 | [Categorie di richiesta](17-categorie-richiesta.md) | blocco di categoria del modello di richiesta come oggetto versionato (YAML/JSON), campagne con override per riga, modello v2, confronto con il ripiego dopo un diniego parziale |
 
 Regola di precedenza quando due sezioni sembrano dire cose diverse: lo **schema** è quello di 01 (più le tabelle di 10); le **librerie** quelle di 11; la **modalità locale** quella di 12; **MCP** quello di 13; la **firma** quella di 14; **stati, esiti e transizioni** sono quelli di 03; i **numeri dei limiti** sono quelli della [politica di invio](../limiti-di-invio.md). Una differenza trovata è un errore da correggere, non una scelta.
 
@@ -58,28 +58,29 @@ Regola di precedenza quando due sezioni sembrano dire cose diverse: lo **schema*
 
 ## 3. Requisiti per sezione
 
-Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio riga o di cella) in ciascun file al 1/12/2026, versione 0.4; i criteri di accettazione sono a parte.
+Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio riga, di elenco, di titolo o di cella, senza ripetizioni) in ciascun file al 2/12/2026, versione 0.25: lo calcola `python tools/controlla_docs.py --conta` e la CI controlla che la tabella sia aggiornata. I criteri di accettazione sono a parte.
 
 | sezione | prefissi principali | requisiti |
 |---|---|---|
-| 01 | UTE, RICH, PRA, LIM, EVT, MIG, GDPR, DATI, DOC… | 68 |
-| 02 | PEC | 60 |
+| 01 | UTE, RICH, PRA, LIM, EVT, MIG, GDPR, DATI, DOC… | 71 |
+| 02 | PEC | 74 |
 | 03 | WF | 39 |
-| 04 | CAM, LIM, SCH | 45 |
-| 05 | LLM | 54 |
-| 06 | ENT | 35 |
+| 04 | CAM, LIM, SCH | 47 |
+| 05 | LLM | 61 |
+| 06 | ENT | 38 |
 | 07 | API, SEC, PRIV | 67 |
 | 08 | PUB, LOG, DL, TG, NOT, OPS, UI | 49 |
-| 09 | ARC, CFG, CLI, DEP, BAK, OBS, INT, TST | 60 |
-| 10 | PRF, CAS, RAP, PDF, INV, MAP, MOD, STA, ACC, DLP, EXT | 41 |
+| 09 | ARC, CFG, CLI, DEP, BAK, OBS, INT (i TST sono in 16) | 47 |
+| 10 | PRF, CAS, RAP, PDF, INV, MAP, MOD, STA, ACC, DLP, EXT | 45 |
 | 11 | DEP (R50 e seguenti) | 13 |
-| 12 | LOC | 47 |
+| 12 | LOC | 49 |
 | 13 | MCP | 31 |
 | 14 | FIR | 32 |
-| 15 | ANO | 22 |
-| 16 | TST | 38 |
-| 17 | CAT | 24 |
-| **totale** | | **725** |
+| 15 | ANO | 28 |
+| 16 | TST | 44 |
+| 17 | CAT | 26 |
+| 18 | AMB | 9 |
+| **totale** | | **770** |
 
 Il prefisso `LIM` compare in 01 e in 04, `DEP` in 09 e in 11, con numeri diversi: per citarli si scrive sempre la sezione (`01 LIM-R03`, `11 DEP-R50`).
 
@@ -108,8 +109,28 @@ Ordine di costruzione (ogni passo si chiude con i suoi criteri di accettazione p
 | **M3. Pratica singola con firma** | procedura guidata `accessocivico init` (PEC, anagrafica, documenti, firma), profilo e richiedenti, **firma autografa in immagine**, PDF unico (fpdf2) con anteprima e approvazione, slot per ente (1 ogni N giorni), scadenze, sollecito, riesame, classificazione **manuale**, ZIP della pratica | 10 §§ 1, 1bis, 2-4, 10; 12 § 3; 14 (tutta, tranne PAdES); 01 § 6; 03 T01-T24, T29-T32 | 10 richieste reali a 10 enti, ciclo completo, firma nei PDF, scadenze uguali al calcolo a mano |
 | **M4. Campagne private, API e MCP in lettura** | caricamento da file e API, prova a secco, limiti, rampe, sospensioni, variabili per ente (CIG), API privata, token, webhook, riesame in blocco; **MCP in sola lettura** (stdio in locale, profilo privato con token), se resta nel modulo sottile di MCP-R03 | 04; 07 § 4.2, § 4bis, § 5, § 6; 10 § 11; 13 §§ 2-6 (solo lettura); 03 WF-R09 | analisi-spesa-ict crea una campagna di ≥ 100 enti via API e riceve gli esiti per CIG; un assistente legge una pratica via MCP e non trova strumenti di invio |
 
+### 5.0 Stato reale
+
+**Al 2/12/2026.** Riepilogo aggiornato a ogni commit che cambia lo stato (regola in `AGENTS.md`); il dettaglio storico di ogni passo segue sotto. 413 test pytest raccolti; CI su Linux, macOS e Windows (test, installazione con `uv tool` e `pipx`, collaudo in Chromium).
+
+| passo | stato | criterio di uscita | cosa manca |
+|---|---|---|---|
+| M1 fondamenta | **fatto** | CA-01 verde; installazione pulita su tre sistemi | installazione con `uv tool`/`pipx` verde in CI su Linux, macOS e Windows ([#11](https://github.com/hermescenter/accessociviconline/issues/11), chiusa); restano CA-02 e CA-09 |
+| M2 nucleo PEC | **fatto con server finti** | 100 messaggi fra caselle proprie | collaudo con le due caselle PEC reali di Fabio e fascio CA dei gestori ([#9](https://github.com/hermescenter/accessociviconline/issues/9)); raccolta dei testi d'errore dei fornitori ([#6](https://github.com/hermescenter/accessociviconline/issues/6)) |
+| M3 pratica singola | **fatto senza invii reali** | 10 richieste reali a 10 enti | invii reali dopo #9; classificazione manuale, ZIP, richiedenti e caselle da CLI fatti ([#14](https://github.com/hermescenter/accessociviconline/issues/14), chiusa) |
+| M4 campagne, API, MCP | **fatto senza invii reali** | campagna di ≥ 100 enti creata e seguita via API | webhook, idempotenza, ETag, ambiti dei token fatti ([#12](https://github.com/hermescenter/accessociviconline/issues/12), chiusa); decisioni D-23, D-24 e notifica del webhook disattivato ([#15](https://github.com/hermescenter/accessociviconline/issues/15)); invio della campagna pilota ([#10](https://github.com/hermescenter/accessociviconline/issues/10)) |
+| M5 interfaccia web | **fatto** (collaudo axe-core in Chromium) | pagine riservate usabili su computer e telefono | verifica con screen reader, dashboard pubblica completa, code `anomalie_pec`/`bozze_legali` |
+| M6 integrazione con l'osservatorio | **provata fino alla prova a secco** | campagna dell'osservatorio inviata e letta via API | categoria IPA dal TSV fatta ([#13](https://github.com/hermescenter/accessociviconline/issues/13), chiusa); approvazione e invii ([#10](https://github.com/hermescenter/accessociviconline/issues/10)); lettura notturna degli esiti |
+| categorie di richiesta (17) | **attuata** | quattro categorie ICT d'esempio importabili | D-25, D-26; `campagna_aco.py` dell'osservatorio che passa la categoria ([#16](https://github.com/hermescenter/accessociviconline/issues/16)) |
+| ambito soggettivo (18) | **attuata** | blocco «Ambito di applicazione» nella v4 | revisione legale del blocco ([#1](https://github.com/hermescenter/accessociviconline/issues/1), [#17](https://github.com/hermescenter/accessociviconline/issues/17)) |
+| modello di richiesta 0.3 | **in revisione legale** | revisione legale chiusa | [#1](https://github.com/hermescenter/accessociviconline/issues/1); domande in un documento separato |
+
+Altre issue aperte: [#2](https://github.com/hermescenter/accessociviconline/issues/2) (giurisprudenza in testo integrale), [#3](https://github.com/hermescenter/accessociviconline/issues/3) (mappatura degli enti, dopo l'MVP), [#4](https://github.com/hermescenter/accessociviconline/issues/4) (fase 2 PEC: resta il collaudo reale di #9), [#5](https://github.com/hermescenter/accessociviconline/issues/5) (scelte aperte, vedi `DECISIONI.md`), [#7](https://github.com/hermescenter/accessociviconline/issues/7) (oscuramento: foto storta e decisioni), [#8](https://github.com/hermescenter/accessociviconline/issues/8) (modello decisionale in alternativa all'LLM, [analisi](../analisi/modelli-decisionali-email.md)).
+
+Le campagne che l'osservatorio prepara (categorie A-D, società con obbligazioni quotate) sono descritte sul suo sito: [campagne di accesso civico ICT](https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/) e [società con obbligazioni quotate](https://analisi-spesa-ict.mxmap.it/progetto/societa-quotate-obbligazioni/).
+
 **Stato di M1 (1/12/2026): schema chiuso, installazione su Windows e macOS da provare.** Coperto da 149 test pytest: pacchetto installabile (`pip install -e .`, comando `aco`), cartella dati unica (`--dati`, `ACO_DATI`/`ACCESSOCIVICO_DATI`), `aco init|serve|stato|backup|enti aggiorna|archivio verifica`, `serve` = uvicorn + consumer huey in thread con blocco per cartella e copia `dati.db.<versione>.bak` prima delle migrazioni (LOC-R51), archivio sha256, import IndicePA (enti cessati con la sola `cessato_il`, decisione di Fabio), configurazione senza cifratura, job settimanale, backup coerente. Schema 01 § 5.1-5.9 e § 6 con i trigger (transizioni della pratica generate dalla tabella di 03 con python-statemachine, evento obbligatorio per ogni cambio di stato, accesso semplice senza riesame, rappresentanza, template approvato immutabile, approvazione della campagna, documenti ed eventi pubblici, slot 1 ogni N giorni); CA-01 (confronto con i blocchi SQL di 01), CA-02, CA-03 (thread, un processo), CA-04, CA-05 (tutte le coppie della tabella), CA-07, CA-11, CA-12, CA-15, CA-16, CA-17. Manca:
-- installazione pulita su Windows e macOS (solo Linux provato; il blocco di `serve` usa `msvcrt` su Windows, non provato);
+- ~~installazione pulita su Windows e macOS~~: fatta in CI con `uv tool` e `pipx` su tre sistemi il 2/12/2026 (#11);
 - CA-03 con due processi separati (web e worker) e CA-06 (`aco eventi rigioca` su 1.000 pratiche con factory_boy): servono lo scheduler e le scadenze (M3);
 - tabelle rinviate con il motivo in `tests/dati/schema_atteso.json` (01 § 5.10-5.12, FTS, tabelle di 10);
 - `config/campi_ipa.yaml` con lo sha256 di un file IndicePA reale (ENT-R04c) e URL del CSV [da verificare]; avviso all'amministratore per import annullato solo nel log (notifiche in M4/M6);
@@ -130,9 +151,9 @@ Ordine di costruzione (ogni passo si chiude con i suoi criteri di accettazione p
 - **CLI**: `aco pratica crea|anteprima|approva|invia|mostra|riesame [--silenzi]|potere-sostitutivo|chiudi`, `aco firma foto|genera|revoca`, `aco scadenze`, `aco eventi rigioca` (01 CA-06, provato su 1.000 pratiche senza factory_boy).
 
 Manca per chiudere M3:
-- procedura guidata `aco init` da terminale (PEC, anagrafica, documenti, firma) e comandi per richiedenti, documenti e caselle (dal 2/12/2026 la procedura c'è nell'interfaccia web, M5);
-- classificazione **manuale** delle risposte (T11-T18, T22 Garante, T13/T14 controinteressati) da CLI;
-- ZIP della pratica (10 § 10), firma disegnata nella pagina web (l'anteprima animata c'è, M5), coda `bozze_legali`;
+- procedura guidata da terminale: resta solo nell'interfaccia web (`/benvenuto/`, M5); ~~comandi per richiedenti, documenti e caselle~~ fatti (`aco richiedente`, `aco casella`, #14);
+- ~~classificazione **manuale** delle risposte (T11-T18, T22 Garante, T13/T14 controinteressati) da CLI~~: fatta (`aco risposte conferma`, #14);
+- ~~ZIP della pratica (10 § 10)~~ fatto (#14); firma disegnata nella pagina web (l'anteprima animata c'è, M5), coda `bozze_legali`;
 - criterio «10 richieste reali a 10 enti»: serve il collaudo con caselle reali (le due caselle che Fabio fornirà) e il suo via libera agli invii;
 - CA-02 (hypothesis), CA-09 (Graphviz), CA-10 di 03.
 
@@ -145,14 +166,14 @@ Manca per chiudere M3:
 Manca per chiudere M4:
 - collaudo con analisi-spesa-ict su ≥ 100 enti veri (oggi provato con 120 enti finti e la prova a secco) e invii reali (dopo il collaudo delle caselle di M3);
 - ~~cache/ETag (API-R10), ambiti dei token, PATCH della campagna, riesame in blocco via API, profilo MCP HTTP con token (MCP-R12) e `prova_campagna`/`crea_bozza_pratica` via MCP~~: fatti il 2/12/2026 (#12, 07 rev. 0.9, 13 rev. 0.8); il riesame in blocco via API è solo anteprima, la conferma resta alla web e alla CLI (API-R22, D-24);
-- notifica al proprietario per webhook disattivato e allarme all'amministratore oltre il log (canali di M6);
+- notifica al proprietario per webhook disattivato e allarme all'amministratore oltre il log (canali di M6, #15);
 - rampa con le condizioni di SCH-R21 (anomalie < 5 %, consegne ≥ 80 %), sospensione per anomalie PEC > 5 % e per casella, priorità fra campagne (§ 7);
 - giuria di più LLM, misura sull'insieme di riferimento (05 § 6), estrazione da allegati con OCR (05 § 9), Presidio per i nomi liberi (oggi espressioni regolari, 05 § 8), solo fornitori locali per le pratiche private, allineamento del dominio fra prova a secco e giro quando il limite per dominio è acceso.
 
 **Stato di M5 (2/12/2026): interfaccia web implementata e provata con il client di Django e in Chromium (computer e telefono) con axe-core (#14); verifica manuale con screen reader e dashboard pubblica completa da fare.** 301 test pytest (22 in `tests/test_web.py`, 9 dalle correzioni delle revisioni, 08 § 11 versione 0.4). Template Django con Bootstrap Italia (CDN, `ACO_CSS_URL` per servirlo in locale), italiano, mobile first; login semplice senza 2FA (`django.contrib.auth`). Fatto (dettaglio in 08 § 11): procedura guidata `/benvenuto/` (account, anagrafica, persona giuridica e rapporto, casella PEC con prova, documento, firma da foto o generata con anteprima animata, `giorni_fra_richieste_per_ente` con la spiegazione «per non dare noia all'ente»); pratiche (elenco, dettaglio con cronologia e messaggi, anteprima PDF, invio con conferma sullo sha256); campagne (creazione, righe CSV, prova a secco, approvazione da web, avvio, sospensione, avanzamento, riesame in blocco); coda di revisione delle risposte; impostazioni con la **cancellazione della posta estranea spenta di default** e modificabile dall'amministratore; pagine pubbliche e registro pubblico solo in modalità server. Dopo le revisioni: primo account da web solo in locale da 127.0.0.1 (in server `aco createsuperuser`), limite per ente modificabile solo dall'amministratore, password PEC mai rimandata al browser, approvazione solo del titolare, `ACO_ALLOWED_HOSTS`.
 
 Manca per chiudere M5:
-- collaudo in un browser vero (telefono e computer) e verifica di accessibilità (pa11y-ci/axe-core, tastiera, screen reader: PUB-R08);
+- ~~collaudo in un browser vero (telefono e computer) e verifica automatica con axe-core~~ (fatti con Playwright in CI, #14); restano tastiera e screen reader (PUB-R08);
 - dashboard completa (PUB-R03/R04 con Chart.js locale), pagina ente, `/limiti/`, log pubblico con catena (08 § 4), `id_pubblico` casuale negli URL pubblici (PUB-R01);
 - code `anomalie_pec`, `bozze_legali`, `pubblicazione`, `mappatura_enti`, presa in carico (OPS-R02), scorciatoie (OPS-R06), firma disegnata (FIR-R31) e cursore della soglia (FIR-R07);
 - prova della casella con caselle PEC reali (le due che Fabio fornirà).
@@ -163,9 +184,9 @@ Manca per chiudere M5:
 - **import IndicePA dal file reale** «amministrazioni.txt» (TSV, `cod_amm`…, riconosciuto da solo; 23.775 enti, sha256 `ef7b1a8d…`): risolve in parte il [da verificare] di ENT-R04c; il CSV con `Codice_IPA` resta il formato predefinito. Il TSV non porta codice ISTAT del comune né codice di categoria: quei campi **non si aggiornano** (restano i valori precedenti, nessuna riga di storico), ed `ente_locale_o_regione` si ricava dalla tipologia in parole (comuni, province, regioni, città metropolitane) [da verificare: corrispondenza con L4/L5/L6/L35/L45]; con `ACO_IPA_CAMPI` impostata l'errore lo dice;
 - nell'osservatorio `tools/accesso_civico/campagna_aco.py` costruisce la campagna da `persistenti.json` e si ferma alla prova a secco; prova del 2/12/2026 su un'istanza locale con richiedente fittizio: 20 enti reali, prova ok, 20/20 PDF corretti, nessuno slot, pratica o messaggio.
 
-Manca per chiudere M6: categoria IPA in codice per gli enti nuovi importati dal TSV (filtri per categoria), approvazione e invii reali (dopo il collaudo delle due caselle PEC di Fabio), lettura notturna degli esiti dall'osservatorio, webhook.
+Manca per chiudere M6: ~~categoria IPA in codice per gli enti nuovi importati dal TSV~~ (fatta, #13), approvazione e invii reali (dopo il collaudo delle due caselle PEC di Fabio), lettura notturna degli esiti dall'osservatorio, webhook.
 
-**Collaudo finale (2/12/2026): l'MVP funziona fino alla prova a secco; mancano gli invii reali.** 306 test pytest, CI verde su Linux, macOS e Windows. Provato dal vivo da un'installazione pulita (`pip install .` in un venv nuovo, 18 s, 50 pacchetti; `uv` e `pipx` non presenti sul server): `aco init`, `aco serve`, procedura guidata completa da `/benvenuto/` (account, anagrafica, casella, documento, firma generata con anteprima, limite per ente), pagine riservate, import del file IndicePA reale (23.775 enti, 6 s), token, campagna di **120 enti reali** creata dall'osservatorio via API con `campagna_aco.py`, prova a secco ok, PDF fac-simile corretti, approvazione con token rifiutata (403) e attivazione prima dell'approvazione rifiutata (409); MCP su stdio con l'extra `[mcp]`. Corretti nel collaudo: la campagna privata non era leggibile via MCP (aggiunti `campagne_proprie` e `campagna_propria`, 13 0.7); la pagina iniziale di un'istanza nuova portava al login invece che alla procedura guidata. Aperte le issue [#9](https://github.com/hermescenter/accessociviconline/issues/9) (caselle PEC reali), [#10](https://github.com/hermescenter/accessociviconline/issues/10) (lancio della prima campagna), [#11](https://github.com/hermescenter/accessociviconline/issues/11) (uv/pipx, Windows e macOS dal vivo), [#12](https://github.com/hermescenter/accessociviconline/issues/12) (residui API), [#13](https://github.com/hermescenter/accessociviconline/issues/13) (categoria IPA dal TSV), [#14](https://github.com/hermescenter/accessociviconline/issues/14) (residui CLI e web).
+**Collaudo finale (2/12/2026): l'MVP funziona fino alla prova a secco; mancano gli invii reali.** 306 test pytest, CI verde su Linux, macOS e Windows. Provato dal vivo da un'installazione pulita (`pip install .` in un venv nuovo, 18 s, 50 pacchetti; `uv` e `pipx` non presenti sul server): `aco init`, `aco serve`, procedura guidata completa da `/benvenuto/` (account, anagrafica, casella, documento, firma generata con anteprima, limite per ente), pagine riservate, import del file IndicePA reale (23.775 enti, 6 s), token, campagna di **120 enti reali** creata dall'osservatorio via API con `campagna_aco.py`, prova a secco ok, PDF fac-simile corretti, approvazione con token rifiutata (403) e attivazione prima dell'approvazione rifiutata (409); MCP su stdio con l'extra `[mcp]`. Corretti nel collaudo: la campagna privata non era leggibile via MCP (aggiunti `campagne_proprie` e `campagna_propria`, 13 0.7); la pagina iniziale di un'istanza nuova portava al login invece che alla procedura guidata. Aperte le issue [#9](https://github.com/hermescenter/accessociviconline/issues/9) (caselle PEC reali), [#10](https://github.com/hermescenter/accessociviconline/issues/10) (lancio della prima campagna), [#11](https://github.com/hermescenter/accessociviconline/issues/11) (uv/pipx, Windows e macOS dal vivo), [#12](https://github.com/hermescenter/accessociviconline/issues/12) (residui API), [#13](https://github.com/hermescenter/accessociviconline/issues/13) (categoria IPA dal TSV), [#14](https://github.com/hermescenter/accessociviconline/issues/14) (residui CLI e web). Al 2/12/2026 sera #11-#14 sono chiuse; aperte dopo: #15 (decisioni D-23, D-24), #16 (categorie), #17 (ambito soggettivo).
 
 MCP nell'MVP: entra in sola lettura perché costa poco (un modulo ≤ 400 righe che chiama le funzioni dell'API, 13 MCP-R03); se il montaggio nell'app Django ASGI [da verificare] o il peso delle dipendenze (11 § 8, punto 3) lo rendono costoso, slitta subito dopo l'MVP senza bloccarlo.
 
@@ -183,14 +204,14 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 | D-06 | fase in cui si compilano i moduli degli enti | dopo campagne pubbliche ed escalation (fase 8) | 10 § 7, roadmap |
 | D-09 | CLI degli assistenti in abbonamento solo per uso personale/sviluppo | sì; in produzione API o modelli locali | 05 § 2.2, 09 § 12 |
 | D-10 | email non PEC per le notifiche (conferme, riepiloghi) | sì, mai verso gli enti | 10 ACC-R05, 04 SCH-R41 |
-| D-12 | versione di Django: 5.2 LTS o 6.1 (richiede Python ≥ 3.12) | 5.2 LTS se django-ninja e huey non sono verificati su 6.1 | 11 § 8 |
-| D-13 | MCP nella base o in un extra `[mcp]` (circa 15 pacchetti in meno); SDK `mcp` o `fastmcp` | extra incluso nell'installazione consigliata | 11 § 8, 13 MCP-R05 |
+| D-12 | versione di Django: 5.2 LTS o 6.1 (richiede Python ≥ 3.12) | 5.2 LTS se django-ninja e huey non sono verificati su 6.1 (oggi `django>=5.2,<6`) | 11 § 8 |
+| D-13 | MCP nella base o in un extra `[mcp]` (circa 15 pacchetti in meno); SDK `mcp` o `fastmcp` | extra incluso nell'installazione consigliata (oggi extra `[mcp]`, SDK `mcp` 2.x) | 11 § 8, 13 MCP-R05 |
 | D-14 | tetto delle dipendenze della base (70, oggi 65 misurati) | alleggerire: certvalidator e MCP fuori dalla base, `httpx2` client unico | 11 DEP-R52 |
 | D-15 | `structlog` nella base, in `[server]` o niente | solo `logging` stdlib | 11 § 8 |
 | D-16 | limite 1 ogni N giorni per ente: in locale vale solo per l'istanza; serve un registro comune facoltativo? | registro comune facoltativo, dopo l'MVP | 04 SCH-R70, 12 § 9 |
 | D-17 | firma in immagine obbligatoria o consigliata; inchiostro nero o blu | consigliata; blu | 14 § 6 |
 | D-18 | MCP: sospensione di una campagna esponibile? ambito `mcp` separato sui token? | no nell'MVP; sì, ambito separato | 13 § 10 |
-| D-19 | nome del comando: `accessocivico` con alias `aco` | sì | 12 LOC-R32, 13 |
+| D-19 | nome del comando: `accessocivico` con alias `aco` | sì (oggi il pacchetto installa solo `aco`) | 12 LOC-R32, 13 |
 | D-20 | Bootstrap Italia da CDN (come il sito) o servito dal nostro server (PUB-R09: l'IP dei visitatori non va a terzi)? | CDN in locale, file serviti da noi in modalità server (`ACO_CSS_URL`) | 08 § 11 |
 | D-22 | PDF di prova via API: fac-simile senza firma né documento d'identità (oggi) o completo con evento `firma.apposta` a ogni scaricamento? | fac-simile | 04, 14 |
 | D-23 | ZIP della pratica e del blocco «I miei dati» (10 DLP-R02): generati alla richiesta e scaricati subito (oggi) o in un task huey con link autenticato valido 7 giorni? | alla richiesta; il task solo se gli ZIP in blocco diventano troppo grandi per una richiesta | 10 § 10 |
@@ -200,6 +221,10 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 | D-21 | primo account in modalità server: solo da terminale (`aco createsuperuser`, oggi) o codice monouso stampato da `aco init` da inserire in `/benvenuto/`? | solo da terminale | 08 § 11 |
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
+
+## 7. Registro delle revisioni
+
+**Revisione 0.25 (2/12/2026, allineamento di specifica e sito).** § 5.0 con lo stato reale di M1-M6, delle spec 17 e 18 e del modello di richiesta, e le issue aperte; voci «manca» già fatte barrate con l'issue; conteggio dei requisiti rifatto da `tools/controlla_docs.py --conta` (770, con la 18) e controllato in CI; sezioni 17 e 18 in ordine; T01-T33; decisioni del 2/12/2026 nell'intestazione; note sullo stato attuale di D-12, D-13, D-19. Versioni in testa allineate al registro in 01 (0.7), 02 (0.10), 06 (0.5), 08 (0.6, canale di sviluppo Telegram), 09 (0.8), 11 (0.3), 12 (0.5), 16 (0.6); 05 0.10 (versione in testa, stato del § 4bis, rimando a #8).
 
 **Revisione 0.24 (2/12/2026, decisione di Fabio).** Nessun limite per dominio PEC destinatario di default: `INVII_GIORNO_DOMINIO` = 0 (LIM-05 disattivo), chiude la proposta delle revisioni 0.21-0.22. 04 0.10, 01 0.7, 02 0.10, 09 0.8, 10 0.12, 16 0.6; politica di invio 0.7.
 

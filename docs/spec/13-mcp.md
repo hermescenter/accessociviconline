@@ -5,7 +5,7 @@ description: "Interfaccia MCP (Model Context Protocol) accanto alle API: SDK uff
 
 # 13 — Interfaccia MCP
 
-**Versione 0.9 (2/12/2026), bozza per revisione; M4 in corso.** Attua la decisione di Fabio del 1/12/2026 (n. 4): «interfaccia MCP oltre alle API, stesse funzioni e permessi, pubblico in sola lettura e privato autenticato; invio, approvazioni e segnalazioni ANAC mai via MCP». Si appoggia su [07 — API e sicurezza](07-api-sicurezza.md) (endpoint, token, ruoli, audit) su [09 — Architettura](09-architettura-operativita.md) (processo `aco-web` sul server, WAL di ARC-R02), su [12 — Locale](12-locale-desktop.md) (processo unico, LOC-R30) e su [14 — Firma autografa](14-firma-autografa.md). Ruoli, stati ed esiti non si ridefiniscono qui: valgono 01, 03 e 07.
+**Versione 0.9 (2/12/2026), bozza per revisione; attuata in M4 (stdio e HTTP), extra `[mcp]`.** Attua la decisione di Fabio del 1/12/2026 (n. 4): «interfaccia MCP oltre alle API, stesse funzioni e permessi, pubblico in sola lettura e privato autenticato; invio, approvazioni e segnalazioni ANAC mai via MCP». Si appoggia su [07 — API e sicurezza](07-api-sicurezza.md) (endpoint, token, ruoli, audit) su [09 — Architettura](09-architettura-operativita.md) (processo `aco-web` sul server, WAL di ARC-R02), su [12 — Locale](12-locale-desktop.md) (processo unico, LOC-R30) e su [14 — Firma autografa](14-firma-autografa.md). Ruoli, stati ed esiti non si ridefiniscono qui: valgono 01, 03 e 07.
 
 **Nome del comando.** Il comando installato è `accessocivico` (12); `aco` è un alias breve installato insieme e usato in questa sezione e in 09 [proposta per Fabio]. `aco mcp` = `accessocivico mcp`, `aco serve` = `accessocivico serve`.
 

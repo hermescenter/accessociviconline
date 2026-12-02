@@ -5,7 +5,7 @@ description: "Come si carica una campagna, la prova a secco, il calendario di in
 
 # 04 — Campagne e scheduler
 
-**Versione 0.10 (2/12/2026), M4 in corso.** Riferimenti: [Politica di invio](../limiti-di-invio.md) (fonte dei limiti numerici), [Specifica](../specifica.md) § 7-8, `DECISIONI.md` (1/12/2026: al massimo 1 richiesta a settimana per ente, su tutta la piattaforma). Se un numero qui e nella politica di invio non coincide, vale la politica di invio e questo file va corretto.
+**Versione 0.11 (2/12/2026), attuata in M4; invii reali da fare (#9, #10).** Riferimenti: [Politica di invio](../limiti-di-invio.md) (fonte dei limiti numerici), [Specifica](../specifica.md) § 7-8, `DECISIONI.md` (1/12/2026: al massimo 1 richiesta ogni N giorni per ente, predefinito 7, su tutta la piattaforma; 2/12/2026: nessun limite per dominio PEC). Se un numero qui e nella politica di invio non coincide, vale la politica di invio e questo file va corretto.
 
 Prefisso dei requisiti: **CAM-** (campagne), **SCH-** (scheduler), **LIM-** (limiti).
 
@@ -158,7 +158,7 @@ L'elenco dei domini condivisi è una tabella di configurazione con la fonte di o
 4. per ognuna: controlla LIM-05 (se attivo), LIM-08, LIM-10, LIM-01; prova a riservare lo slot (LIM-R01); se riesce, accoda il task huey `invia_pec(pratica_id)` e marca la pratica `in_invio`; se no, imposta `prossimo_tentativo` al primo giorno valido dopo N giorni dall'ultimo slot e registra il motivo;
 5. distribuisce gli invii nella finestra: non più di `ceil(budget / 36)` ogni 5 minuti (36 giri in 3 ore), per evitare raffiche alle 9:00.
 
-**SCH-R03.** Un ente che slitta **non** blocca gli altri: si passa al successivo. Il motivo dello slittamento è visibile nella dashboard e, per campagne pubbliche, nel log pubblico («slittato alla settimana 2027-W03: ente già contattato questa settimana»; senza dire da quale campagna se privata).
+**SCH-R03.** Un ente che slitta **non** blocca gli altri: si passa al successivo. Il motivo dello slittamento è visibile nella dashboard e, per campagne pubbliche, nel log pubblico («slittato al 2027-01-18: ente già contattato negli ultimi 7 giorni»; senza dire da quale campagna se privata).
 
 **SCH-R04.** Prefestivo = giorno prima di un festivo di `holidays.Italy()` (che non include le domeniche; non si aggiungono). Esempio: 24/12 → niente invii; 31/12 → niente (1/1 festivo); venerdì → si invia. Se il sabato sia «prefestivo» non ha effetti: invii e seguiti cadono solo su giorni validi (lun-ven).
 
@@ -279,7 +279,7 @@ Codice nostro: il ciclo di SCH-R02, la riconciliazione di SCH-R61, i controlli d
 13. Un ente conteso da 5 campagne riceve un invio di ciascuna campagna entro 5 settimane valide (SCH-R31).
 14. Cambiare template o CSV dopo la prova a secco impedisce l'approvazione (CAM-R12).
 
-## Revisione
+## Registro delle revisioni
 
 **0.2 (1/12/2026).** Applicate le correzioni della revisione: LIM-02b (7 giorni) normativo con controllo in transazione; schema `slot_invio` legato al messaggio, con `pec_norm`; `transaction_mode` IMMEDIATE in Django; `non_accettazione` ≠ `mancata_consegna`; LIM-R05 con una sola regola; LIM-R07 sui domini condivisi; `smtp_iniziato_il` ed .eml salvato prima dell'invio (SCH-R51); finestra di accettazione per casella; finestra 24 h con esito noto per le anomalie; priorità dei seguiti senza «scadenze di legge» del richiedente; giorno valido e agosto (SCH-R04/R05); un solo consumer con periodici (SCH-R07); approvazione umana testabile (CAM-R06); prova legata agli hash (CAM-R12); fonte della PEC dalla mappatura (CAM-R02); tetto all'età (SCH-R31); TTL idempotenza 7 giorni; licenze; nuovi criteri 11-14 e test 2027-2030.
 
@@ -298,7 +298,7 @@ Schema di `slot_invio` tolto da qui (fonte unica 01 § 6); 7 giorni ora anche ne
 
 Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con design nostro ([perché](../perche-da-zero.md)), riuso massimo di librerie ([11](11-componenti-riusati.md)), uso anche locale e leggero ([12](12-locale-desktop.md)), interfaccia MCP ([13](13-mcp.md)), firma autografa in immagine ([14](14-firma-autografa.md)). In caso di conflitto sulle **librerie** vale la 11; sulla **modalità locale** la 12; su **MCP** la 13; sulla **firma** la 14.
 
-- **SCH-R70.** In modalità locale lo scheduler gira nel processo unico (12 LOC-R30); le esecuzioni periodiche perse a computer spento non si recuperano una per una ma con il giro di recupero di 12 LOC-R33. Il limite di 1 richiesta a settimana per ente vale anche in locale (12 § 9): un'istanza locale non sa degli invii di altre istanze, quindi il vincolo è per istanza [proposta per Fabio: controllo facoltativo su un registro comune].
+- **SCH-R70.** In modalità locale lo scheduler gira nel processo unico (12 LOC-R30); le esecuzioni periodiche perse a computer spento non si recuperano una per una ma con il giro di recupero di 12 LOC-R33. Il limite di 1 richiesta ogni N giorni per ente vale anche in locale (12 § 9): un'istanza locale non sa degli invii di altre istanze, quindi il vincolo è per istanza [proposta per Fabio: controllo facoltativo su un registro comune].
 - **SCH-R71.** Avviare, approvare o sospendere una campagna non si fa via MCP (13 § 5, MCP-R19); la prova a secco in sola lettura sì.
 
 **Ruoli (decisione E del 1/12/2026).** Esistono solo `utente` e `amministratore` (01 § 2, 07 § 5.2). Dove questa sezione nomina `operatore` si legge **proprietario della campagna** (chi l'ha creata) o, fuori dalle campagne, il titolare della pratica; dove nomina `revisore_legale` si legge **proprietario della campagna** (approvazione di template, riesami e segnalazione ANAC).
@@ -320,6 +320,9 @@ CAM-R01b: campagna con categoria di richiesta (17 § 4); i documenti della categ
 
 ### 0.7 (2/12/2026) — fino a 10 CIG per richiesta (decisione di Fabio)
 CAM-R04 riscritta: il limite di 5 conta i **tipi** di documento, non i contratti. Nuova CAM-R04b: fino a 10 CIG dello stesso ente per richiesta, ciascuno con gli stessi tipi; variabili `cig` e `contratti` (colonne `cig`, `oggetto_gara`, `anno_gara`); senza categoria i CIG sono un solo tipo di documento. Limiti `tipi_documento_per_richiesta` (LIM-04, 5) e `cig_per_richiesta` (LIM-04b, 10) fra i limiti d'istanza, stringibili per campagna (CAM-R05); le campagne create prima li ereditano dai default. Modello `richiesta_generalizzato` v3 con l'elenco dei contratti (17 CAT-R23). Rapporto di caricamento: per ente anche `tipi_documento` e `cig`.
+
+### 0.11 (2/12/2026) — allineamento dei testi
+Intestazione, SCH-R03 (esempio di slittamento) e SCH-R70: «1 richiesta ogni N giorni per ente» (D-01) al posto di «a settimana»; nessun requisito cambia.
 
 ### 0.10 (2/12/2026) — nessun limite per dominio PEC (decisione di Fabio)
 LIM-05 disattivo di default (`INVII_GIORNO_DOMINIO` = 0): decisione di Fabio del 2/12/2026, che chiude la proposta della 0.8 corretta dalla 0.9. LIM-R07 riscritta; tabella degli esempi invertita (default senza limite, istanza a 3 come caso opzionale). Test `test_default_nessun_limite_per_dominio`, `test_limite_dominio_acceso_da_istanza`, `test_limite_dominio_solo_piu_stretto`. Politica di invio 0.7.
