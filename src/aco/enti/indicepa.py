@@ -17,6 +17,7 @@ import httpx
 from django.db import transaction
 from django.utils import timezone
 
+from .categorie_ipa import codice as codice_categoria
 from .models import Ente, EnteStorico, ImportFonte
 
 log = logging.getLogger(__name__)
@@ -45,7 +46,7 @@ CAMPI_AMMINISTRAZIONI_TXT = {
     "codice_ipa": "cod_amm",
     "denominazione": "des_amm",
     "codice_fiscale": "cf",
-    "categoria_ipa": None,  # il file ha solo la tipologia in parole (tipologia_istat): campo non aggiornato
+    "categoria_ipa": None,  # in parole (tipologia_istat + tipologia_amm): codice da categorie_ipa.py (#13)
     "regione": "Regione",
     "provincia": "Provincia",
     "comune_istat": None,  # il file ha solo il nome del comune: campo non aggiornato
@@ -56,11 +57,9 @@ CAMPI_AMMINISTRAZIONI_TXT = {
 # Campi il cui cambio finisce in ente_storico (ENT-R03)
 CAMPI_STORICI = ["denominazione", "codice_fiscale", "categoria_ipa", "regione", "provincia", "comune_istat",
                  "sito_url", "pec_istituzionale", "pec_tipo"]
-# Categorie IPA di enti locali e regioni [da verificare: andrà in config/categorie_ipa.yaml]
-CATEGORIE_LOCALI = {"L4", "L5", "L6", "L35", "L45"}
-# Stesso riconoscimento dalla tipologia in parole di «amministrazioni.txt» (valori contati il 2/12/2026) [da verificare]
-TIPOLOGIE_LOCALI = {"Comuni e loro Consorzi e Associazioni", "Province e loro Consorzi e Associazioni",
-                    "Regioni, Province Autonome e loro Consorzi e Associazioni", "Citta' Metropolitane"}
+# Categorie IPA di regioni, province, comuni e città metropolitane (codici da «categorie-enti.xlsx», #13).
+# Tolto L35: è la Camera di commercio, non un ente locale.
+CATEGORIE_LOCALI = {"L4", "L5", "L6", "L45"}
 
 
 class ErroreImport(RuntimeError):
@@ -147,8 +146,12 @@ def leggi_righe(contenuto: bytes) -> tuple[list[dict], int]:
         # ENT-R05b: solo il domicilio digitale principale, se dichiarato PEC
         v["pec_istituzionale"] = mail if tipo.lower() == "pec" else ""
         v["pec_tipo"] = tipo.lower() if mail else ""
-        v["ente_locale_o_regione"] = ((r.get("tipologia_istat") or "").strip() in TIPOLOGIE_LOCALI if tsv
-                                      else v["categoria_ipa"] in CATEGORIE_LOCALI)
+        if tsv:  # categoria in parole: se non riconosciuta il campo resta com'è nella tabella
+            cat = codice_categoria(r.get("tipologia_istat"), r.get("tipologia_amm"))
+            if cat:
+                v["categoria_ipa"] = cat
+        if "categoria_ipa" in v:
+            v["ente_locale_o_regione"] = v["categoria_ipa"] in CATEGORIE_LOCALI
         if v["codice_ipa"] in righe:
             duplicati += 1  # vale la prima occorrenza
             continue
@@ -227,7 +230,8 @@ def _applica(righe: list[dict], imp: ImportFonte) -> None:
             EnteStorico.objects.create(ente=e, campo="fonte", valore_prima=e.fonte, valore_dopo="indicepa",
                                        import_fonte=imp)
             e.fonte = "indicepa"
-        e.ente_locale_o_regione = v["ente_locale_o_regione"]
+        if "ente_locale_o_regione" in v:
+            e.ente_locale_o_regione = v["ente_locale_o_regione"]
         e.aggiornato_da_ipa_il = ora
         e.save()
     da_ipa = [e for e in esistenti.values() if e.fonte == "indicepa" and e.codice_ipa not in visti]

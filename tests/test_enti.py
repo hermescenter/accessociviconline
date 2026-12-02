@@ -201,17 +201,37 @@ def test_tracciato_amministrazioni_txt():
     righe, dup = leggi_righe(tsv.encode())
     assert dup == 0 and righe[0]["codice_ipa"] == "c_h501" and righe[0]["codice_fiscale"] == "02438750586"
     assert righe[0]["pec_istituzionale"] == "protocollo@pec.comune.roma.it" and righe[1]["pec_istituzionale"] == ""
-    assert righe[0]["ente_locale_o_regione"] is False  # «Comuni» da solo non è una tipologia del file reale
-    assert "categoria_ipa" not in righe[0] and "comune_istat" not in righe[0]
+    # «Comuni» da solo non è una categoria del file reale: categoria e ente locale restano come sono
+    assert "categoria_ipa" not in righe[0] and "ente_locale_o_regione" not in righe[0]
+    assert "comune_istat" not in righe[0]
+
+
+def test_categoria_da_tipologia_in_parole():
+    """#13: categoria IPA dal nome (tipologia_istat) e, se ambiguo, dalla tipologia (tipologia_amm)."""
+    from aco.enti.indicepa import leggi_righe
+
+    tsv = ("cod_amm\tdes_amm\tRegione\ttipologia_istat\ttipologia_amm\tmail1\ttipo_mail1\n"
+           "c_1\tComune\tLazio\tComuni e loro Consorzi e Associazioni\tPubbliche Amministrazioni\t\t\n"
+           "g_1\tGestore\tLazio\tGestori di Pubblici Servizi\tGestori di Pubblici Servizi\t\t\n"
+           "s_1\tSocieta\tLazio\tGestori di Pubblici Servizi\tSocieta' in Conto Economico Consolidato\t\t\n"
+           "e_1\tPrevidenza\tLazio\tEnti Pubblici Produttori di Servizi Assistenziali, Ricreativi e Culturali "
+           "\tPubbliche Amministrazioni\t\t\n"
+           "k_1\tCamera\tLazio\tCamere di Commercio, Industria, Artigianato e Agricoltura e loro Unioni "
+           "Regionali\tPubbliche Amministrazioni\t\t\n")
+    r = {x["codice_ipa"]: x for x in leggi_righe(tsv.encode())[0]}
+    assert [r[c]["categoria_ipa"] for c in ("c_1", "g_1", "s_1", "e_1", "k_1")] == ["L6", "L37", "S01G", "C7", "L35"]
+    assert r["c_1"]["ente_locale_o_regione"] is True and r["k_1"]["ente_locale_o_regione"] is False
 
 
 def test_amministrazioni_txt_non_cancella_istat_e_categoria():
     """Dal CSV al TSV: codice ISTAT e categoria restano, niente storico; ente locale dalla tipologia in parole."""
+    from aco.enti.categorie_ipa import NOMI
+
     importa(str(FILE))
     prima = {e.codice_ipa: (e.comune_istat, e.categoria_ipa, e.ente_locale_o_regione) for e in Ente.objects.all()}
     righe = ["﻿cod_amm\tdes_amm\tComune\tProvincia\tRegione\tsito_istituzionale\ttipologia_istat\tcf\tmail1\ttipo_mail1"]
     for e in Ente.objects.filter(fonte="indicepa", cessato_il__isnull=True):
-        tip = "Comuni e loro Consorzi e Associazioni" if e.ente_locale_o_regione else "Altro"
+        tip = NOMI.get(e.categoria_ipa, "Altro")  # categoria in parole come nel file reale (#13)
         righe.append("\t".join([e.codice_ipa, e.denominazione, "", e.provincia or "", e.regione or "",
                                 e.sito_url or "", tip, e.codice_fiscale or "", e.pec_istituzionale or "",
                                 "Pec" if e.pec_istituzionale else ""]))

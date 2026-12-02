@@ -193,6 +193,8 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
 
+**Revisione 0.12 (2/12/2026, issue #13).** 06 0.4: categoria IPA ricavata dal TSV «amministrazioni.txt» (ENT-R04d), filtri per categoria e regione verificati sul file reale (il conteggio dei requisiti in § 3 resta quello del 1/12).
+
 **Revisione 0.11 (2/12/2026, collaudo finale).** Stato reale dopo il collaudo dal vivo in § 5; issue #9-#14.
 
 **Revisione 0.10 (2/12/2026, M6).** Correzioni dalle revisioni: anteprima PDF solo in `prova_a_secco`, fac-simile senza firma e documento, nessuna scrittura nella GET; import del TSV senza cancellare codice ISTAT e categoria; D-22.
