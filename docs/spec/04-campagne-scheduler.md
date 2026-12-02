@@ -5,7 +5,7 @@ description: "Come si carica una campagna, la prova a secco, il calendario di in
 
 # 04 — Campagne e scheduler
 
-**Versione 0.5 (1/12/2026), M4 in corso.** Riferimenti: [Politica di invio](../limiti-di-invio.md) (fonte dei limiti numerici), [Specifica](../specifica.md) § 7-8, `DECISIONI.md` (1/12/2026: al massimo 1 richiesta a settimana per ente, su tutta la piattaforma). Se un numero qui e nella politica di invio non coincide, vale la politica di invio e questo file va corretto.
+**Versione 0.7 (2/12/2026), M4 in corso.** Riferimenti: [Politica di invio](../limiti-di-invio.md) (fonte dei limiti numerici), [Specifica](../specifica.md) § 7-8, `DECISIONI.md` (1/12/2026: al massimo 1 richiesta a settimana per ente, su tutta la piattaforma). Se un numero qui e nella politica di invio non coincide, vale la politica di invio e questo file va corretto.
 
 Prefisso dei requisiti: **CAM-** (campagne), **SCH-** (scheduler), **LIM-** (limiti).
 
@@ -54,7 +54,9 @@ r_lazio,"{""cig"": [""Z1234567AB"", ""Z7654321BA""], ""anno"": 2024}"
 
 **CAM-R03.** Duplicati: la stessa coppia (campagna, ente) compare una volta sola (`UNIQUE(campagna_id, ente_id)`). Un CSV ricaricato non crea doppioni (vedi § 8).
 
-**CAM-R04.** Ogni richiesta chiede **≤ 5 documenti individuati** (CIG, numero atto, anno). Una riga con più di 5 documenti → errore di validazione per quella riga (lo sviluppatore **non** la spezza in più pratiche: due pratiche allo stesso ente violerebbero «1 richiesta aperta per ente per campagna»).
+**CAM-R04.** Ogni richiesta chiede **al massimo 5 tipi di documento** individuati (per esempio «Contratto con il capitolato», «Offerta economica aggiudicata», «Documento con prodotto o piattaforma e localizzazione dei dati»), limite `tipi_documento_per_richiesta` (LIM-04). Il limite conta i **tipi**, non i contratti: lo stesso tipo chiesto per più CIG conta una volta (CAM-R04b). Una pratica che dopo l'accorpamento delle righe dello stesso ente supera il limite → errore di validazione (`variabili_non_valide: N tipi di documento, massimo 5`); lo sviluppatore **non** la spezza in più pratiche: due pratiche allo stesso ente violerebbero «1 richiesta aperta per ente per campagna».
+
+**CAM-R04b.** Una richiesta può riferirsi a **fino a 10 contratti (CIG) dello stesso ente**, limite `cig_per_richiesta` (LIM-04b); per **ciascun** CIG si chiedono gli stessi tipi di documento della richiesta (della categoria, 17 CAT-R11, o della riga). Le righe dello stesso ente si accorpano: i CIG distinti di tutte le righe vanno nella variabile `cig` (elenco) e in `contratti` (elenco di `{cig, oggetto, anno}` dalle colonne `cig`, `oggetto_gara`, `anno_gara`); senza `riferimento` vale «CIG a, b, …». Oltre 10 CIG → errore di validazione (`variabili_non_valide: N CIG, massimo 10`), mai spezzata (come CAM-R04): chi ha più contratti con lo stesso ente li divide in campagne o giri successivi, che rispettano LIM-01. Senza categoria e senza documenti propri, i CIG diventano **un** tipo di documento («Contratto e atti relativi ai CIG …»), non un documento per CIG. Il modello `richiesta_generalizzato` v3 elenca i contratti uno per riga (17 CAT-R23). Decisione di Fabio Pietrosanti del 2/12/2026: riduce il numero di richieste verso lo stesso ente (10 contratti in una richiesta invece di 2-10 richieste a N giorni di distanza, LIM-01); il carico per l'ente cresce con i **tipi** di documento, mentre i contratti dello stesso ente si cercano negli stessi archivi e negli stessi fascicoli. Entrambi i limiti, come gli altri, una campagna li può solo stringere (CAM-R05).
 
 **CAM-R05.** I limiti di campagna possono solo essere **più restrittivi** dei default di istanza. Una campagna pubblica con un limite più largo è rifiutata al caricamento. In istanza privata l'amministratore può cambiare i default; la pagina pubblica mostra sempre i **limiti effettivi** di ogni campagna.
 
@@ -90,7 +92,8 @@ Tutti i limiti numerici stanno in una tabella di configurazione dell'istanza (`l
 |---|---|---|---|
 | **LIM-01** | `giorni_fra_richieste_per_ente`: al massimo 1 richiesta ogni N giorni allo stesso ente, tutta la piattaforma. *Serve a non dare noia all'ente.* | **7** | trigger `trg_slot_n_giorni` (01 § 6) e controllo nella stessa transazione dello slot (LIM-R01); una campagna può solo aumentarlo |
 | LIM-03 | richieste aperte per ente, per campagna | 1 | vincolo DB |
-| LIM-04 | documenti per richiesta | ≤ 5 | validazione al caricamento |
+| LIM-04 | `tipi_documento_per_richiesta`: tipi di documento per richiesta (CAM-R04) | ≤ 5 | validazione al caricamento |
+| LIM-04b | `cig_per_richiesta`: contratti (CIG) dello stesso ente per richiesta, ciascuno con gli stessi tipi (CAM-R04b) | ≤ 10 | validazione al caricamento |
 | LIM-05 | invii+seguiti al giorno verso lo stesso dominio PEC destinatario | ≤ 3 [da verificare: vedi LIM-R07] | scheduler |
 | LIM-06 | invii al giorno per campagna | ≤ 500, con rampa (§ 5) | scheduler |
 | LIM-07 | finestra oraria | lun-ven 9:00-12:00 Europe/Rome | scheduler |
@@ -311,3 +314,6 @@ CAM-R06 allineato a 07: nessun token approva o riprende. SCH-R41 attuato: le ric
 
 ### 0.6 (2/12/2026) — categorie di richiesta
 CAM-R01b: campagna con categoria di richiesta (17 § 4); i documenti della categoria si compongono dopo l'accorpamento delle righe dello stesso ente; la categoria entra nell'impronta della prova a secco (CAM-R12). Nuove campagne con il modello `richiesta_generalizzato` v2 (17 § 5); quelle già create restano sulla v1.
+
+### 0.7 (2/12/2026) — fino a 10 CIG per richiesta (decisione di Fabio)
+CAM-R04 riscritta: il limite di 5 conta i **tipi** di documento, non i contratti. Nuova CAM-R04b: fino a 10 CIG dello stesso ente per richiesta, ciascuno con gli stessi tipi; variabili `cig` e `contratti` (colonne `cig`, `oggetto_gara`, `anno_gara`); senza categoria i CIG sono un solo tipo di documento. Limiti `tipi_documento_per_richiesta` (LIM-04, 5) e `cig_per_richiesta` (LIM-04b, 10) fra i limiti d'istanza, stringibili per campagna (CAM-R05); le campagne create prima li ereditano dai default. Modello `richiesta_generalizzato` v3 con l'elenco dei contratti (17 CAT-R23). Rapporto di caricamento: per ente anche `tipi_documento` e `cig`.

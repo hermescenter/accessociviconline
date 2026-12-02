@@ -5,7 +5,7 @@ description: "API pubbliche e private (risorse, endpoint, token, ruoli, webhook,
 
 # 07 — API, sicurezza e privacy
 
-**Versione 0.9 (2/12/2026), bozza per revisione; M4 in corso.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
+**Versione 0.10 (2/12/2026), bozza per revisione; M4 in corso.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
 
 Convenzioni:
 - i requisiti hanno un codice: `API-Rnn` (API), `SEC-Rnn` (sicurezza), `PRIV-Rnn` (privacy);
@@ -360,6 +360,7 @@ Da fare in altre spec: 01 resta la fonte dei ruoli (solo `utente` e `amministrat
 | 0.1 | 1/12/2026 | prima stesura |
 | 0.2 | 1/12/2026 | revisione di coerenza con 01, 04, 08: ruoli, stati e percorsi unificati, `data_prevista`, audit IP separato, ritiro e backup, SSRF, basi giuridiche (vedi «Revisione») |
 | 0.7 | 2/12/2026 | attuati webhook, Idempotency-Key (7 giorni, come SCH-R53), limiti di frequenza, tabella `audit` (issue #12; dettaglio in fondo) |
+| 0.10 | 2/12/2026 | `POST /api/v1/pratiche` con `cig` facoltativo (≤ 10, 04 CAM-R04b); rapporto di caricamento delle righe con `tipi_documento` e `cig` per ente; limiti `tipi_documento_per_richiesta` e `cig_per_richiesta` nella campagna |
 | 0.8 | 2/12/2026 | correzioni dalla revisione di #12: segreto del webhook mai salvato nell'idempotenza, chiave prenotata prima della vista (409 se in corso), limite per IP sulle rotte pubbliche anche con token, 429 e blocchi in audit, token in query bloccato e contato, webhook su più IP, eliminazione con evento e audit |
 
 
@@ -427,7 +428,7 @@ Codice di colla sulle librerie già in uso (funzioni di cache di Django, SDK `mc
 - **Ambiti dei token** (13 MCP-R13, proposta accolta come predefinito): `ambiti` ∈ {`api`, `mcp`}, predefinito entrambi; `aco token crea --ambito api|mcp`. Un token senza `api` riceve 403 sull'API, senza `mcp` 403 su `/mcp`. La migrazione `0007` porta i token esistenti (`campagne`, `pratiche`) a `["api", "mcp"]`.
 - **PATCH della campagna**: titolo, descrizione, pubblica, limiti (solo più stretti, CAM-R05), `ident_esterno`, casella del richiedente; solo in `bozza` o `prova_a_secco`, altrimenti 409; la modifica riporta a `bozza` ed è registrata nell'evento `campagna.modificata` (campi cambiati, stato precedente). L'`ETag` della campagna è lo sha256 della sua rappresentazione privata, lo stesso in `GET` e in `PATCH`; `If-Match` mancante → 428, diverso → 412, controllato nella stessa transazione della modifica.
 - **Riesame in blocco via API**: `GET …/riesame` restituisce l'anteprima (stessa selezione `seguiti.silenzi_da_riesaminare` della web e della CLI); `POST …/riesame` con un token → 403, come l'approvazione della campagna: un riesame parte verso l'ente, quindi lo conferma una persona (API-R22) [proposta per Fabio, D-24].
-- **Bozza di pratica** `POST /api/v1/pratiche` (richiesto da 13 MCP-R20 per `crea_bozza_pratica`): stessa funzione `aco.api.azioni.crea_bozza` dello strumento MCP; evento `pratica.bozza_creata` con `origine` (`api`/`mcp`) e `data_prevista` calcolata, non riservata (MCP-R20c); idempotenza con `Idempotency-Key` (API-R07) o `chiave_idempotenza` nel corpo.
+- **Bozza di pratica** `POST /api/v1/pratiche` (richiesto da 13 MCP-R20 per `crea_bozza_pratica`): stessa funzione `aco.api.azioni.crea_bozza` dello strumento MCP; evento `pratica.bozza_creata` con `origine` (`api`/`mcp`) e `data_prevista` calcolata, non riservata (MCP-R20c); idempotenza con `Idempotency-Key` (API-R07) o `chiave_idempotenza` nel corpo. Corpo: `documenti` sono i tipi di documento (1-5, 04 CAM-R04); `cig`, facoltativo, fino a 10 CIG dello stesso ente con gli stessi tipi per ciascuno (CAM-R04b), oltre → 422; i CIG diventano le variabili `cig`, `contratti` e `riferimento` della pratica.
 - **SEC-R09**: ogni lettura del documento d'identità o della delega per comporre un PDF scrive una riga di audit `documento.lettura` con oggetto e motivo (`richiesta_generalizzato pratica ACO-…`); il fac-simile della prova a secco non legge il documento.
 - **SEC-R15**: l'evento `audit.ancora` (solo hash e data) è pubblico ed esce in `GET /api/v1/pub/registro` e nella pagina `/registro/`; il trigger `trg_evento_pubblico` (01 EVT-R03) lo ammette solo senza pratica né campagna.
 - **MCP su HTTP** (§ 4bis, API-R61): vedi 13 rev. 0.8; stessi contatori di frequenza dell'API (MCP-R26), token in query revocato (API-R19), 401 contati come tentativi falliti (API-R21), 401/403 in audit.

@@ -230,12 +230,14 @@ def crea_server(utente=None, *, da_token: bool = False, **opzioni) -> MCPServer:
     @sync
     def crea_bozza_pratica(codice_ipa: str, documenti: list[str], chiave_idempotenza: str,
                            tipo: str = "generalizzato", richiedente: int | None = None, periodo: str | None = None,
-                           finalita: str | None = None) -> dict:
+                           finalita: str | None = None, cig: list[str] | None = None) -> dict:
         """Crea una pratica in stato «bozza» verso un ente (POST /api/v1/pratiche). Non invia: la persona la
         apre da url_approvazione, vede l'anteprima con firma e documento e la approva. data_prevista è
-        indicativa, non riservata. Stessa chiave_idempotenza (UUID) → stessa bozza."""
+        indicativa, non riservata. Stessa chiave_idempotenza (UUID) → stessa bozza. documenti sono i tipi di
+        documento (al massimo 5); cig, facoltativo, sono fino a 10 contratti dello stesso ente per i quali si
+        chiedono gli stessi tipi."""
         return A.crea_bozza(_utente(), codice_ipa=codice_ipa, documenti=documenti, tipo=tipo,
-                            richiedente=richiedente, periodo=periodo, finalita=finalita,
+                            richiedente=richiedente, periodo=periodo, finalita=finalita, cig=cig,
                             chiave_idempotenza=chiave_idempotenza, origine="mcp", attore=_CHI.get()[1])
 
     return s

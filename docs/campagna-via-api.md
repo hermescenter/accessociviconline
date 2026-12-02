@@ -5,7 +5,7 @@ description: "Guida per chi scrive un programma che prepara campagne di accesso 
 
 # Programmare una campagna via API
 
-**Versione 0.1 (2/12/2026), M6.** Esempi di base e regole in [API REST e MCP](api.md); specifica in [04](spec/04-campagne-scheduler.md) e [07](spec/07-api-sicurezza.md). Primo cliente: lo strumento `tools/accesso_civico/campagna_aco.py` di [analisi-spesa-ict](https://analisi-spesa-ict.mxmap.it/progetto/accesso-civico-campagne/).
+**Versione 0.2 (2/12/2026), M6.** Esempi di base e regole in [API REST e MCP](api.md); specifica in [04](spec/04-campagne-scheduler.md) e [07](spec/07-api-sicurezza.md). Primo cliente: lo strumento `tools/accesso_civico/campagna_aco.py` di [analisi-spesa-ict](https://analisi-spesa-ict.mxmap.it/progetto/accesso-civico-campagne/).
 
 ## Il flusso in breve
 
@@ -56,7 +56,7 @@ pdf = h.get("/campagne/c1/prova/c_h501.pdf").content
 
 ## Regole utili
 
-- **Righe**: `codice_ipa` obbligatorio; `documenti` (lista, o testo separato da `;`) e/o `cig` (+ `oggetto_gara`); ogni altra colonna diventa variabile della pratica (per esempio `periodo`, `finalita`, `norma`, `ufficio`). Righe dello stesso ente → una pratica, al massimo 5 documenti. Ricaricare **sostituisce** l'elenco e riporta la campagna in bozza.
+- **Righe**: `codice_ipa` obbligatorio; `documenti` (tipi di documento: lista, o testo separato da `;`) e/o `cig` (+ `oggetto_gara`, `anno_gara`); ogni altra colonna diventa variabile della pratica (per esempio `periodo`, `finalita`, `norma`, `ufficio`). Righe dello stesso ente → una pratica con al massimo 5 tipi di documento, chiesti per ciascuno di al massimo 10 CIG (04 CAM-R04, CAM-R04b; dalla 0.2 di questa pagina, decisione di Fabio del 2/12/2026). Con una categoria che ha `variabili_obbligatorie: [cig]` una riga senza CIG è scartata. Ricaricare **sostituisce** l'elenco e riporta la campagna in bozza.
 - **Prova a secco**: compone il testo di ogni pratica e il calendario; non scrive slot né messaggi; vale 7 giorni e solo per le stesse righe e lo stesso template. Il rapporto completo (con dati personali) resta nell'archivio privato dell'istanza; l'API restituisce i primi 5 testi.
 - **PDF di prova**: è lo stesso PDF che partirebbe (testo, firma, documento d'identità allegato), con codice `ACO-PROVA` al posto del codice pratica; non si archivia e non lascia eventi. Risponde 404 per un ente fuori dalle righe valide, 409 se la via di invio non è valida (casella non domicilio digitale senza firma o documento). L'intestazione `X-Sha256-Testo` è l'impronta del testo.
 - **Idempotenza**: il codice della campagna è unico; ricreare lo stesso codice risponde 409. Un programma che riparte legge `GET /campagne/{codice}` e ricarica le righe solo se la campagna è ancora in `bozza` o `prova_a_secco`.

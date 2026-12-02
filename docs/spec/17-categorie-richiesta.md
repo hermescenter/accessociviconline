@@ -5,7 +5,7 @@ description: "La categoria di richiesta come oggetto riusabile e versionato: for
 
 # 17 — Categorie di richiesta
 
-**Versione 0.1 (2/12/2026), attuata (#16).** Riferimenti: [modello di richiesta](../legale/modello-richiesta.md) 0.2 (testo base + blocco di categoria, clausola di ripiego per i motivi ostativi), [04](04-campagne-scheduler.md) (campagne), [05](05-llm.md) (classificazione delle risposte), [03](03-workflow-termini.md) (stati ed esiti), [01](01-dominio-dati.md) § 5.4bis (tabelle). Origine: indicazione di Fabio del 2/12/2026, «rendere il più possibile funzionalità riusabili in Accesso Civico Online»; il primo uso sono le quattro campagne ICT dell'osservatorio analisi-spesa-ict.
+**Versione 0.2 (2/12/2026), attuata (#16).** Riferimenti: [modello di richiesta](../legale/modello-richiesta.md) 0.2 (testo base + blocco di categoria, clausola di ripiego per i motivi ostativi), [04](04-campagne-scheduler.md) (campagne), [05](05-llm.md) (classificazione delle risposte), [03](03-workflow-termini.md) (stati ed esiti), [01](01-dominio-dati.md) § 5.4bis (tabelle). Origine: indicazione di Fabio del 2/12/2026, «rendere il più possibile funzionalità riusabili in Accesso Civico Online»; il primo uso sono le quattro campagne ICT dell'osservatorio analisi-spesa-ict.
 
 Prefisso dei requisiti: **CAT-**.
 
@@ -45,7 +45,8 @@ Validato con pydantic (`aco.campagne.categorie.Categoria`, campi sconosciuti rif
 | `categorie_ipa` | no | categorie IndicePA suggerite per i filtri | `[L6]` |
 | `riferimento` | sì | che cosa identifica ogni richiesta | CIG del contratto di utenza con anno |
 | `periodo` | no | periodo predefinito | 2022-2026 |
-| `documenti_richiesti` | sì | 1-5 voci; segnaposto `{nome}` riempiti dalle variabili della riga | Contratto di utenza relativo ai CIG {cig} |
+| `documenti_richiesti` | sì | 1-5 **tipi** di documento (04 CAM-R04), chiesti per ciascun CIG della richiesta (fino a 10, CAM-R04b); segnaposto `{nome}` riempiti dalle variabili della riga | Contratto di utenza con gli allegati economici |
+| `variabili_obbligatorie` | no | variabili che ogni pratica deve avere (CAT-R14) | `[cig]` |
 | `documenti_esclusi` | no | ciò che non si chiede | indirizzi IP e schemi di rete |
 | `ripiego` | no | elenco di voci per motivo ostativo (sotto) | |
 | `finalita` | no | finalità dichiarata, facoltativa per legge | |
@@ -75,11 +76,13 @@ ripiego:
 - **CAT-R11.** Variabili di ogni pratica, dalla meno alla più forte: categoria → variabili comuni del caricamento → colonne della riga. Una riga può sovrascrivere `documenti`, `documenti_esclusi`, `ripiego`, `finalita`, `periodo`, `riferimento`, `ufficio`. Senza `documenti` propri, la riga usa i documenti della categoria con i segnaposto riempiti **dopo** l'accorpamento delle righe dello stesso ente (i CIG di tutte le righe, separati da virgola); con CIG e senza `riferimento` vale «CIG a, b». Un segnaposto senza valore scarta la riga (`variabili_non_valide`, con il motivo).
 - **CAT-R12.** Normalizzazione delle voci di riga: `documenti_esclusi` come elenco o testo separato da «;»; `ripiego` come elenco strutturato (§ 3) o testo libero, che vale per qualsiasi motivo. La chiave `ripiego_motivi_ostativi` (testo, come la passa analisi-spesa-ict) è letta come `ripiego`. Un ripiego non valido scarta la riga.
 - **CAT-R13.** Ogni pratica porta in `variabili.categoria` codice, versione, sha256 e nome della categoria usata: il testo inviato resta ricostruibile.
+- **CAT-R14.** Una categoria può dichiarare `variabili_obbligatorie` (per esempio `[cig]`): una pratica senza quella variabile dopo l'accorpamento è scartata (`variabili_non_valide: manca la variabile cig`). Serve alle categorie che chiedono gli stessi tipi di documento **per ciascun CIG** (04 CAM-R04b) senza ripetere i CIG nel testo di ogni documento: con il modello v3 i contratti si elencano una volta sola (CAT-R23). Le quattro categorie di esempio B, C e D sono passate a questa forma (nuova versione all'importazione, CAT-R04); un segnaposto `{cig}` nei documenti resta ammesso e si riempie come prima («a, b»).
 
-## 5. Modello di richiesta v2
+## 5. Modello di richiesta v2 e v3
 
 - **CAT-R20.** `richiesta_generalizzato-v2.j2` segue il modello di richiesta 0.2: oggetto con il riferimento, documenti numerati con riferimento e periodo, **«Non si chiedono»** con i documenti esclusi e i dati personali, modalità (link se già pubblicato, nessuna elaborazione), **accesso parziale** (art. 5-bis c. 4) con il ripiego per motivo (base, voci che servono, rinunce) e la richiesta di motivare limite per limite, **dialogo** (Circolare FOIA 2/2017), finalità facoltativa con l'avviso di pubblicazione, termini e riesame.
-- **CAT-R21.** La v2 è la versione corrente per le pratiche nuove, con o senza categoria (senza ripiego il paragrafo dell'accesso parziale si chiude sull'oscuramento). La **v1 resta** per le pratiche e le campagne create prima: il PDF si rigenera sempre con la versione del modello legata alla pratica (`pratica.template_versione`), mai con quella corrente (TPL-R01). Un test controlla lo sha256 del file v1.
+- **CAT-R21.** La v2 è stata la versione corrente per le pratiche nuove (dalla 0.2 di questa spec lo è la v3, CAT-R23), con o senza categoria (senza ripiego il paragrafo dell'accesso parziale si chiude sull'oscuramento). La **v1 resta** per le pratiche e le campagne create prima: il PDF si rigenera sempre con la versione del modello legata alla pratica (`pratica.template_versione`), mai con quella corrente (TPL-R01). Un test controlla lo sha256 del file v1.
+- **CAT-R23.** `richiesta_generalizzato-v3.j2` è la v2 più l'**elenco dei contratti** (04 CAM-R04b): con la variabile `contratti` la frase del CHIEDE diventa «per il contratto indicato sotto» o «per ciascuno degli N contratti indicati sotto», segue il blocco «Contratti (CIG)» con una riga per CIG (`- CIG X (anno) — oggetto`) e, con più di un contratto, «Se per un contratto un documento non esiste o non è detenuto, è sufficiente indicarlo per quel contratto» [proposta per Fabio e per la revisione legale: frase nuova rispetto al modello 0.2]. Senza contratti il testo è identico alla v2. La v3 è la versione corrente per le pratiche nuove; la v2, come la v1, resta per le pratiche e le campagne create prima (TPL-R01, sha256 della v2 controllato da un test). Nell'oggetto resta il `riferimento` («CIG a, b, …»).
 - **CAT-R22.** Scostamento dalla v1 [proposta per Fabio]: la v2, come il modello 0.2, non contiene più l'invito a pubblicare i documenti sul sito dell'ente (10 § 5 lo dava «dentro la richiesta»); resta il seguito INV-R01 dopo l'accoglimento.
 
 ## 6. Confronto con il ripiego
@@ -114,17 +117,20 @@ Regole deterministiche, nessun LLM. Modulo `aco.risposte.ripiego`.
 
 ## 9. Criteri di accettazione
 
-1. Le quattro categorie di esempio si importano, rispettano lo schema e i 5 documenti; reimportarle non crea versioni (CAT-R04).
+1. Le quattro categorie di esempio si importano, rispettano lo schema e i 5 tipi di documento; reimportarle non crea versioni (CAT-R04).
 2. Un `UPDATE` su una versione fallisce con `CATEGORIA_VERSIONE_IMMUTABILE`; export YAML e JSON reimportati danno lo stesso sha256.
 3. Un utente diverso dal creatore non aggiunge versioni (403 via API), l'amministratore sì.
 4. Campagna con categoria B e due righe dello stesso ente: una pratica con i documenti della categoria e i due CIG; una riga con `ripiego_motivi_ostativi` e `documenti_esclusi` testuali li sovrascrive; una riga senza CIG è scartata con il motivo.
 5. Una pratica creata con la v1 si rigenera con la v1 dopo l'arrivo della v2; una nuova usa la v2 con «Non si chiedono», accesso parziale e ripiego.
 6. Diniego parziale per interessi economici: compaiono solo le voci di quel motivo; tutte arrivate → pratica chiusa, esito `parziale`, dettaglio `parziale_utile`; una mancante → riesame proposto con gli argomenti, che entrano nel PDF del riesame.
 
-Test: `tests/test_categorie.py`.
+7. Campagna con la categoria D e 10 righe dello stesso ente: una pratica con 3 tipi di documento e 10 CIG, testo v3 con «per ciascuno dei 10 contratti» e una riga per CIG (anche nel PDF); 11 CIG → riga scartata; una riga senza CIG è scartata per `variabili_obbligatorie` (CAT-R14).
+
+Test: `tests/test_categorie.py`, `tests/test_cig_per_richiesta.py`.
 
 ## Registro delle revisioni
 
 | versione | data | cambiamento |
 |---|---|---|
 | 0.1 | 2026-12-02 | prima stesura e attuazione: oggetto versionato, formato YAML/JSON, campagne con override per riga, modello v2, confronto con il ripiego, interfacce web/API/CLI/MCP, quattro esempi ICT |
+| 0.2 | 2026-12-02 | decisione di Fabio: fino a 10 CIG dello stesso ente per richiesta, gli stessi tipi di documento per ciascuno (04 CAM-R04/R04b); `documenti_richiesti` sono **tipi**; nuovo campo `variabili_obbligatorie` (CAT-R14); modello v3 con l'elenco dei contratti (CAT-R23); esempi B, C, D senza `{cig}` nei documenti; criterio 7 |

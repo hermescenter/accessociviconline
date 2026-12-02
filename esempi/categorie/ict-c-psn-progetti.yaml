@@ -15,11 +15,12 @@ base_giuridica: "art. 5, comma 2, d.lgs. 33/2013"
 destinatari: "enti aderenti al PSN (anche con fondi PNRR Misura 1.1)"
 riferimento: "CIG del contratto di utenza o di adesione con anno; codice del piano (…-PPdF-PnRn) quando noto"
 periodo: "2022-2026"
+variabili_obbligatorie: [cig]  # ogni riga porta almeno un CIG; i tipi di documento valgono per ciascun CIG
 documenti_richiesti:
-  - "Piano dei fabbisogni e Progetto del piano dei fabbisogni (tutte le revisioni) relativi ai CIG {cig}"
-  - "Contratto di utenza con gli allegati economici relativo ai CIG {cig}"
-  - "Elenco dei servizi attivati con tipologia (Housing, Hosting, Private, Hybrid, Secure Public Cloud), fornitore tecnologico e localizzazione (data center o region), relativo ai CIG {cig}"
-  - "Varianti del progetto o del contratto relative ai CIG {cig}"
+  - "Piano dei fabbisogni e Progetto del piano dei fabbisogni (tutte le revisioni)"
+  - "Contratto di utenza con gli allegati economici"
+  - "Elenco dei servizi attivati con tipologia (Housing, Hosting, Private, Hybrid, Secure Public Cloud), fornitore tecnologico e localizzazione (data center o region)"
+  - "Varianti del progetto o del contratto"
 documenti_esclusi:
   - "indirizzi IP e schemi di rete"
   - "configurazioni di sicurezza e credenziali"

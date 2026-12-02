@@ -29,6 +29,14 @@ def aggiungi_parser(sub):
     x.add_argument("--data-nascita", help="AAAA-MM-GG")
     x.add_argument("--luogo", help="luogo della firma")
     x.add_argument("--nome-pubblico")
+    x = rs.add_parser("organizzazione", help="persona giuridica rappresentata da una persona fisica (10 RAP-R01)")
+    x.add_argument("--persona", help="id o codice fiscale della persona fisica (predefinito: l'unica dell'utente)")
+    x.add_argument("--denominazione", required=True, help="es. Associazione Hermes")
+    x.add_argument("--codice-fiscale", required=True, help="codice fiscale o partita IVA dell'organizzazione")
+    x.add_argument("--sede", required=True, help="sede legale")
+    x.add_argument("--rapporto", default="legale_rappresentante",
+                   choices=("legale_rappresentante", "delegato", "socio", "dipendente"))
+    x.add_argument("--documento", help="visura, statuto o delega (PDF), allegato al PDF della richiesta")
     x = rs.add_parser("documento", help="carica il documento d'identità (blob privato 0600)")
     x.add_argument("richiedente", help="id o codice fiscale")
     x.add_argument("file")
@@ -84,7 +92,9 @@ def _di(u, rif):
         if q.count() != 1:
             raise SystemExit("indica --richiedente (id o codice fiscale)")
         return q.first()
-    r = (q.filter(id=int(rif)) if str(rif).isdigit() else q.filter(codice_fiscale__iexact=rif)).first()
+    # prima il codice fiscale: quello di un'organizzazione è di 11 cifre e non va letto come id
+    r = q.filter(codice_fiscale__iexact=str(rif)).first() or (q.filter(id=int(rif)).first() if str(rif).isdigit()
+                                                               else None)
     if r is None:
         raise SystemExit(f"Richiedente non trovato: {rif}")
     return r
@@ -124,6 +134,8 @@ def _richiedente(args, u) -> int:
                                        dati_personali={k: v for k, v in d.items() if v}, **base)
         print(f"Richiedente {r.id}: {r.denominazione}")
         return 0
+    if args.azione == "organizzazione":
+        return _organizzazione(args, u, ora)
     r = _di(u, args.richiedente)
     f = Path(args.file)
     caricato = SimpleUploadedFile(f.name, f.read_bytes())
@@ -193,4 +205,47 @@ def _casella(args, u) -> int:
         esito = caselle.prova(c)  # login SMTP e IMAP, nessun invio (PEC-R07)
         print(f"Prova: {'riuscita' if esito['ok'] else 'non riuscita'} · SMTP {esito['smtp']} · IMAP {esito['imap']}")
         return 0 if esito["ok"] else 1
+    return 0
+
+
+def _organizzazione(args, u, ora) -> int:
+    """Come il passo «organizzazione» della procedura guidata (aco.web.guidata): persona giuridica e
+    rappresentanza; la casella PEC dell'organizzazione si aggiunge poi con «aco casella aggiungi --richiedente»."""
+    from datetime import date
+
+    from django.db import transaction
+
+    from aco.core import archivio
+    from aco.pratiche.models import Rappresentanza, Richiedente
+    from aco.web import moduli
+
+    form = moduli.PersonaGiuridica({"denominazione": args.denominazione, "codice_fiscale": args.codice_fiscale,
+                                    "sede": args.sede, "rapporto": args.rapporto})
+    if not form.is_valid():
+        return _errori(form)
+    d = form.cleaned_data
+    pf = _di(u, args.persona) if args.persona else Richiedente.objects.filter(
+        utente=u, tipo="persona_fisica").order_by("id").first()
+    if pf is None or pf.tipo != "persona_fisica":
+        raise SystemExit("serve una persona fisica: «aco richiedente crea» o --persona")
+    blob = None
+    if args.documento:
+        blob = archivio.salva(Path(args.documento).read_bytes(), tipo_mime="application/pdf",
+                              nome_origine="delega", privato=True, contiene_dati_personali=True)
+    with transaction.atomic():
+        pg, _ = Richiedente.objects.get_or_create(
+            codice_fiscale=d["codice_fiscale"],
+            defaults={"utente": u, "tipo": "persona_giuridica", "denominazione": d["denominazione"],
+                      "dati_personali": {"sede": d["sede"]}, "creato_il": ora})
+        if pg.utente_id != u.id or pg.tipo != "persona_giuridica":
+            print("Errore: codice fiscale già registrato sull'istanza (chiedi all'amministratore)")
+            return 1
+        rap = Rappresentanza.objects.filter(persona_fisica=pf, persona_giuridica=pg).first()
+        if rap:  # stessa organizzazione: si aggiorna, niente doppioni (come la web)
+            rap.rapporto, rap.documento_blob = d["rapporto"], blob or rap.documento_blob
+            rap.save(update_fields=["rapporto", "documento_blob"])
+        else:
+            Rappresentanza.objects.create(persona_fisica=pf, persona_giuridica=pg, rapporto=d["rapporto"],
+                                          documento_blob=blob, valido_dal=date.today())
+    print(f"Richiedente {pg.id}: {pg.denominazione}, {d['rapporto'].replace('_', ' ')} {pf.denominazione}")
     return 0

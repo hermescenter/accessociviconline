@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Categorie di richiesta (spec 17): il blocco di categoria del modello di richiesta come oggetto riusabile.
 
-Una categoria dice a chi si scrive, che cosa si chiede (≤ 5 documenti, con segnaposto come ``{cig}``), che cosa
+Una categoria dice a chi si scrive, che cosa si chiede (≤ 5 tipi di documento, chiesti per ciascuno dei ≤ 10 CIG
+dello stesso ente; segnaposto come ``{cig}``), che cosa
 non si chiede, che cosa basta in subordine per ciascun motivo ostativo (ripiego) e la finalità. Si importa ed
 esporta in YAML o JSON (formato ``aco.categoria-richiesta/1``); ogni cambiamento crea una versione nuova,
 immutabile (CAT-R03). Una campagna la referenzia; ogni riga può sovrascriverne le voci (CAT-R11).
@@ -22,7 +23,7 @@ from aco.core import eventi
 from aco.pratiche.models import CategoriaRichiesta, CategoriaRichiestaVersione, RuoloUtente
 
 FORMATO = "aco.categoria-richiesta/1"
-MAX_DOCUMENTI = 5  # CAM-R04: una richiesta chiede al massimo 5 documenti
+MAX_DOCUMENTI = 5  # CAM-R04: una richiesta chiede al massimo 5 TIPI di documento (per ciascun CIG, CAM-R04b)
 
 # motivo ostativo -> (etichetta nel testo, base normativa predefinita); modello-richiesta.md, clausola di ripiego
 MOTIVI_RIPIEGO = {
@@ -69,6 +70,7 @@ class Categoria(BaseModel):
     riferimento: str = Field(min_length=3)
     periodo: str | None = None
     documenti_richiesti: list[str] = Field(min_length=1, max_length=MAX_DOCUMENTI)
+    variabili_obbligatorie: list[str] = []  # CAT-R14: es. [cig]; una riga senza quella variabile è scartata
     documenti_esclusi: list[str] = []
     ripiego: list[VoceRipiego] = []
     finalita: str | None = None
@@ -85,6 +87,14 @@ class Categoria(BaseModel):
             for n in nomi:
                 if not n.isidentifier():
                     raise ValueError(f"segnaposto non valido in «{d}»: {{{n}}}")
+        return v
+
+    @field_validator("variabili_obbligatorie")
+    @classmethod
+    def _nomi(cls, v):
+        for n in v:
+            if not n.isidentifier():
+                raise ValueError(f"nome di variabile non valido: {n!r}")
         return v
 
     @field_validator("ripiego")
@@ -276,6 +286,9 @@ def variabili_base(cv: CategoriaRichiestaVersione) -> dict:
 def componi_documenti(cv: CategoriaRichiestaVersione, valori: dict) -> list[str]:
     """Documenti della categoria con i segnaposto riempiti dalle variabili della riga (elenco → «a, b»)."""
     piatti = {k: ", ".join(map(str, v)) if isinstance(v, (list, tuple)) else v for k, v in valori.items()}
+    assenti = [n for n in cv.dati.get("variabili_obbligatorie", []) if piatti.get(n) in (None, "")]
+    if assenti:  # CAT-R14
+        raise CategoriaNonValida(f"manca la variabile {', '.join(assenti)} (variabili_obbligatorie della categoria)")
     uscita = []
     for d in cv.dati["documenti_richiesti"]:
         mancanti = [n for n in _segnaposto(d) if piatti.get(n) in (None, "")]

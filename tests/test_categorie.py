@@ -52,7 +52,7 @@ def test_esempi_ict_validi_e_senza_dati_di_campagna(db):
         motivi = {r["motivo"] for r in d["ripiego"]}
         assert {"dati_personali", "non_detenuto"} <= motivi and len(motivi) >= 3
     c = categorie.trova("ict-c-psn-progetti").dati
-    assert any("{cig}" in x for x in c["documenti_richiesti"])
+    assert c["variabili_obbligatorie"] == ["cig"]  # CAT-R14: i tipi valgono per ciascun CIG (CAM-R04b)
     assert "indirizzi IP e schemi di rete" in c["documenti_esclusi"]
     assert all(e["nuova_versione"] is False for e in _importa_esempi())  # reimportare non crea versioni
 
@@ -128,8 +128,8 @@ def test_campagna_con_categoria_righe_e_override(base):
     assert rap["righe_accettate"] == 4 and {s["riga"] for s in rap["scartate"]} == {5, 6}
     assert all(s["motivo"].startswith("variabili_non_valide") for s in rap["scartate"])
     v = {r.ente.codice_ipa: r.variabili for r in c.righe.filter(esito_validazione="ok").select_related("ente")}
-    assert v["c_000"]["documenti"][0] == ("Ordinativo di fornitura o contratto attuativo, con gli allegati, "
-                                          "relativi ai CIG 9A1B2C3D4E, 7C6B5A4D3E")
+    assert v["c_000"]["documenti"][0] == "Ordinativo di fornitura o contratto attuativo, con gli allegati"
+    assert v["c_000"]["cig"] == ["9A1B2C3D4E", "7C6B5A4D3E"]  # CAM-R04b: gli stessi tipi per ciascun CIG
     assert len(v["c_000"]["documenti"]) == 4 and v["c_000"]["riferimento"] == "CIG 9A1B2C3D4E, 7C6B5A4D3E"
     assert v["c_000"]["categoria"]["codice"] == "ict-b-convenzioni-acquisti" and v["c_000"]["periodo"] == "2020-2026"
     assert {r["motivo"] for r in v["c_000"]["ripiego"]} >= {"interessi_economici", "dati_personali"}
@@ -143,7 +143,8 @@ def test_campagna_con_categoria_righe_e_override(base):
     assert "— CIG 9A1B2C3D4E, 7C6B5A4D3E — rif. pratica ACO-PROVA" in t
     assert "**Non si chiedono**: fatture integrali e documenti di pagamento;" in t
     assert "- interessi economici e commerciali, segreti tecnici (art. 5-bis, comma 2, lett. c): l'elenco " in t
-    assert "Carico stimato" not in t  # testo v2, non v1
+    assert "Carico stimato" not in t  # testo v3, non v1
+    assert "per ciascuno dei 2 contratti indicati sotto" in t and "- CIG 7C6B5A4D3E\n" in t  # CAT-R23
 
 
 def test_categoria_e_prova_a_secco(base):
@@ -179,7 +180,7 @@ def _testo_pdf(dati: bytes) -> str:
     return " ".join(p.extract_text() for p in PdfReader(io.BytesIO(dati)).pages)
 
 
-def test_v1_resta_per_le_pratiche_esistenti_e_v2_per_le_nuove(base):
+def test_v1_resta_per_le_pratiche_esistenti_e_la_corrente_per_le_nuove(base):
     v1_file = (pdf_mod.MODELLI / "richiesta_generalizzato-v1.j2").read_bytes().replace(b"\r\n", b"\n")  # checkout Windows
     assert hashlib.sha256(v1_file).hexdigest() == V1_SHA256
     v1 = pdf_mod.template_versione("richiesta_generalizzato", 1)
@@ -187,7 +188,7 @@ def test_v1_resta_per_le_pratiche_esistenti_e_v2_per_le_nuove(base):
     nuova = _pratica(base, {"documenti": ["Contratto"], "documenti_esclusi": ["offerta tecnica"],
                             "riferimento": "CIG Z1", "ripiego": MINIMA["ripiego"],
                             "finalita": "ricerca sulla spesa ICT"}, ente=base.enti[1])
-    assert nuova.template_versione.versione == 2 and nuova.template_versione.schema_variabili["ripiego"]
+    assert nuova.template_versione.versione == 3 and nuova.template_versione.schema_variabili["ripiego"]
     t1 = _testo_pdf(pdf_mod.archivio.leggi(seguiti.anteprima(vecchia).blob.sha256))
     t2 = _testo_pdf(pdf_mod.archivio.leggi(seguiti.anteprima(nuova).blob.sha256))
     t1, t2 = " ".join(t1.split()), " ".join(t2.split())

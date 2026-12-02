@@ -5,7 +5,7 @@ title: Politica di invio
 
 # Politica di invio: limiti per non pesare sugli enti
 
-**Versione 0.3 (1/12/2026).** Questi limiti sono **pubblici** e sono il default della piattaforma. Una campagna può renderli più restrittivi; una **campagna pubblica non può allentarli**. Un'istanza privata può cambiarli, ma la dashboard pubblica mostra sempre i limiti effettivi di ogni campagna.
+**Versione 0.4 (2/12/2026).** Questi limiti sono **pubblici** e sono il default della piattaforma. Una campagna può renderli più restrittivi; una **campagna pubblica non può allentarli**. Un'istanza privata può cambiarli, ma la dashboard pubblica mostra sempre i limiti effettivi di ogni campagna.
 
 ## Il parametro principale: 1 richiesta ogni N giorni per ente
 
@@ -22,13 +22,16 @@ title: Politica di invio
 | limite | default | perché |
 |---|---|---|
 | richieste aperte per ente, per campagna | 1 | una richiesta alla volta per lo stesso tema |
-| documenti per richiesta | ≤ 5, individuati (CIG, numero atto, anno) | carico prevedibile, niente «tutti gli atti» |
+| tipi di documento per richiesta (`tipi_documento_per_richiesta`) | ≤ 5, individuati per nome (es. «contratto con il capitolato», «offerta economica aggiudicata») | carico prevedibile, niente «tutti gli atti» |
+| contratti (CIG) dello stesso ente per richiesta (`cig_per_richiesta`) | ≤ 10, ciascuno con gli stessi tipi di documento | meno richieste allo stesso ente; i contratti dello stesso ente si cercano negli stessi archivi |
 | invii per giorno, stesso dominio PEC destinatario | ≤ 3 | non intasare lo stesso gestore o protocollo condiviso |
 | invii per giorno, totale della campagna | ≤ 500 (rampa: 50 → 200 → 500 nelle prime tre settimane) | assorbire risposte e anomalie |
 | orario di invio | lun-ven 9:00-12:00 | protocollo presidiato |
 | invii il giorno prima di festivi e dal 5 al 25 agosto | no | termini che scadono con uffici chiusi |
 | sospensione automatica | dinieghi per irragionevolezza > 2 %, o anomalie PEC > 5 % in un giorno | revisione umana prima di proseguire |
 | sollecito | 1, al giorno 25 | promemoria, non pressione |
+
+**Perché i tipi e non i contratti** (decisione di Fabio Pietrosanti, 2/12/2026). Il lavoro dell'ufficio cresce soprattutto con i **tipi** di documento da cercare (contratto, offerta, documentazione tecnica): per i contratti dello stesso ente si aprono gli stessi archivi e gli stessi fascicoli. Esempio: 3 tipi di documento per 10 CIG del Comune X sono **una** richiesta, invece di 10 richieste che, con 1 richiesta ogni 7 giorni, durerebbero più di due mesi. Oltre 10 CIG la richiesta non si spezza: i contratti restanti vanno in una campagna o in un giro successivo, che rispetta il limite per ente.
 
 Solleciti, riesami e segnalazioni relativi a una richiesta già inviata **non** contano nel limite: sono il seguito della stessa pratica. Il riesame è previsto dall'art. 5 c. 7 d.lgs. 33/2013 (<https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2013-03-14;33>); il sollecito non ha una norma specifica ed è una nostra scelta di prassi; la segnalazione ad ANAC segue la sua disciplina [da verificare la base normativa precisa]. Se una campagna vorrebbe scrivere a un ente contattato negli ultimi N giorni, l'invio slitta e la dashboard lo mostra.
 
@@ -44,4 +47,4 @@ La stima del carico è scritta nella richiesta: «si chiedono N documenti già e
 
 ---
 
-*Registro delle revisioni.* 0.3 (1/12/2026): parametro unico `giorni_fra_richieste_per_ente` (default 7) al posto di «1 a settimana»; PEC non partita consuma lo slot; riesame in blocco per i silenzi; solo ruoli utente/amministratore; campagne pubbliche aperte a tutti. 0.2 (1/12/2026): prima versione pubblica.
+*Registro delle revisioni.* 0.4 (2/12/2026): il limite di 5 conta i tipi di documento; fino a 10 CIG dello stesso ente per richiesta, ciascuno con gli stessi tipi (04 CAM-R04, CAM-R04b; decisione di Fabio). 0.3 (1/12/2026): parametro unico `giorni_fra_richieste_per_ente` (default 7) al posto di «1 a settimana»; PEC non partita consuma lo slot; riesame in blocco per i silenzi; solo ruoli utente/amministratore; campagne pubbliche aperte a tutti. 0.2 (1/12/2026): prima versione pubblica.

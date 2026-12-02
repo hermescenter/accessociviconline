@@ -5,7 +5,7 @@ description: "Come un programma (per esempio analisi-spesa-ict) crea una campagn
 
 # API REST e MCP: esempi
 
-**Versione 0.3 (2/12/2026), M4 e categorie di richiesta.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
+**Versione 0.4 (2/12/2026), M4, categorie di richiesta, fino a 10 CIG per richiesta.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
 
 ## Token
 
@@ -35,22 +35,22 @@ Content-Type: application/json
 
 I limiti possono solo essere più stretti di quelli dell'istanza (1 richiesta ogni 7 giorni per ente, 500 invii al giorno per campagna, 3 al giorno per dominio PEC): `{"invii_giorno_campagna": 900}` riceve 422.
 
-2. Carica gli enti, da CSV o da JSON. Le righe dello stesso ente diventano **una** pratica (al massimo 5 documenti); le righe non valide tornano con il motivo.
+2. Carica gli enti, da CSV o da JSON. Le righe dello stesso ente diventano **una** pratica: al massimo 5 **tipi** di documento, chiesti per ciascuno di al massimo 10 CIG dello stesso ente (04 CAM-R04, CAM-R04b); le righe non valide tornano con il motivo (per esempio `variabili_non_valide: 11 CIG, massimo 10`). Colonne per i contratti: `cig` (uno o più, separati da `,` o `;`), `oggetto_gara`, `anno_gara`. I limiti `tipi_documento_per_richiesta` (5) e `cig_per_richiesta` (10) si possono solo stringere in `limiti`.
 
 ```http
 POST /api/v1/campagne/spesaict-cloud-2027/enti
 Content-Type: text/csv
 
-codice_ipa,cig,oggetto_gara
-c_e472,9A1B2C3D4E,Servizi cloud IaaS
-c_e472,7C6B5A4D3E,Backup in cloud
-c_h501,8F7E6D5C4B,Migrazione al Polo Strategico Nazionale
+codice_ipa,cig,oggetto_gara,anno_gara
+c_e472,9A1B2C3D4E,Servizi cloud IaaS,2024
+c_e472,7C6B5A4D3E,Backup in cloud,2025
+c_h501,8F7E6D5C4B,Migrazione al Polo Strategico Nazionale,2023
 ```
 
 ```json
 {"righe_accettate": 3, "scartate": [],
- "enti": {"c_e472": {"pratiche": 1, "righe_accorpate": 2, "data_prevista": "2027-01-11"},
-          "c_h501": {"pratiche": 1, "righe_accorpate": 1, "data_prevista": "2027-01-11"}}}
+ "enti": {"c_e472": {"pratiche": 1, "righe_accorpate": 2, "tipi_documento": 1, "cig": 2, "data_prevista": "2027-01-11"},
+          "c_h501": {"pratiche": 1, "righe_accorpate": 1, "tipi_documento": 1, "cig": 1, "data_prevista": "2027-01-11"}}}
 ```
 
 Oppure da filtri su IndicePA, con documenti comuni a tutti gli enti:

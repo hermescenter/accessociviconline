@@ -200,6 +200,7 @@ class RipiegoIn(Schema):
 class BozzaIn(Schema):
     codice_ipa: str
     documenti: list[str]
+    cig: list[str] | None = None  # ≤ 10 contratti dello stesso ente, gli stessi tipi di documento per ciascuno
     tipo: str = "generalizzato"
     richiedente: int | None = None
     casella: str | None = None

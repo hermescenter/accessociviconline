@@ -9,17 +9,18 @@ nome: "B. Acquisti effettivi tramite convenzioni"
 descrizione: >-
   Che cosa è stato comprato davvero con le convenzioni cloud e licenze (prodotti, licenze, servizi cloud,
   quantità), per separare cloud e licenze installate e attribuire la giurisdizione. Una riga per ente con i CIG
-  derivati; i segnaposto {cig} si riempiono con i CIG della riga.
+  derivati; i documenti si chiedono per ciascun CIG della riga (fino a 10 per ente).
 tipo_accesso: generalizzato
 base_giuridica: "art. 5, comma 2, d.lgs. 33/2013"
 destinatari: "enti aderenti (stazione appaltante dei CIG derivati in BDNCP)"
 riferimento: "CIG derivati con anno; convenzione o accordo quadro e lotto"
 periodo: "2020-2026"
+variabili_obbligatorie: [cig]  # ogni riga porta almeno un CIG; i tipi di documento valgono per ciascun CIG
 documenti_richiesti:
-  - "Ordinativo di fornitura o contratto attuativo, con gli allegati, relativi ai CIG {cig}"
-  - "Piano dei fabbisogni (e progetto dei fabbisogni approvato) relativo ai CIG {cig}"
-  - "Elenco dei prodotti, licenze o servizi acquistati con quantità e prezzi unitari, relativo ai CIG {cig}"
-  - "Atti di rinnovo, estensione o modifica relativi ai CIG {cig}"
+  - "Ordinativo di fornitura o contratto attuativo, con gli allegati"
+  - "Piano dei fabbisogni (e progetto dei fabbisogni approvato)"
+  - "Elenco dei prodotti, licenze o servizi acquistati con quantità e prezzi unitari"
+  - "Atti di rinnovo, estensione o modifica"
 documenti_esclusi:
   - "fatture integrali e documenti di pagamento"
   - "configurazioni tecniche"

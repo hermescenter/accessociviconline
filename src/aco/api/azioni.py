@@ -43,6 +43,7 @@ def _risposta(p, data: str) -> dict:
 def crea_bozza(utente, *, codice_ipa: str, documenti: list[str], tipo: str = "generalizzato",
                richiedente: int | None = None, casella: str | None = None, periodo: str | None = None,
                finalita: str | None = None, chiave_idempotenza: str | None = None, origine: str,
+               cig: list[str] | None = None,
                attore: str) -> dict:
     """Pratica singola in ``bozza`` (03; 13 MCP-R18): come «nuova pratica» della web, senza anteprima,
     approvazione né invio. ``data_prevista`` è calcolata e non riservata (MCP-R20c). Con
@@ -58,7 +59,10 @@ def crea_bozza(utente, *, codice_ipa: str, documenti: list[str], tipo: str = "ge
         raise ValueError("tipo: generalizzato o semplice")
     documenti = [d.strip() for d in documenti or [] if d and d.strip()]
     if not 1 <= len(documenti) <= S.MAX_DOCUMENTI:
-        raise ValueError(f"da 1 a {S.MAX_DOCUMENTI} documenti (CAM-R04)")
+        raise ValueError(f"da 1 a {S.MAX_DOCUMENTI} documenti, intesi come tipi di documento (CAM-R04)")
+    cig = list(dict.fromkeys(str(x).strip() for x in cig or [] if x and str(x).strip()))
+    if len(cig) > S.MAX_CIG:
+        raise ValueError(f"al massimo {S.MAX_CIG} CIG dello stesso ente (CAM-R04b)")
     if chiave_idempotenza is not None:
         try:
             chiave_idempotenza = str(uuid.UUID(str(chiave_idempotenza)))
@@ -89,7 +93,9 @@ def crea_bozza(utente, *, codice_ipa: str, documenti: list[str], tipo: str = "ge
         tv = pdf_mod.template_versione(tipi[tipo])
         p = crea_pratica(ente=ente, richiedente=rich, casella=cas, template_versione=tv, tipo_accesso=tipo,
                          oggetto=f"Richiesta di accesso civico {tipo}",
-                         variabili={"documenti": documenti, "periodo": periodo, "finalita": finalita, "ufficio": ""},
+                         variabili={"documenti": documenti, "periodo": periodo, "finalita": finalita, "ufficio": "",
+                                    **({"cig": cig, "contratti": [{"cig": x} for x in cig],
+                                        "riferimento": "CIG " + ", ".join(cig)} if cig else {})},
                          pec_destinatario=ente.pec_istituzionale, motivo_instradamento="pec IndicePA",
                          attore=attore)
         data = S.data_prevista_ente(ente)

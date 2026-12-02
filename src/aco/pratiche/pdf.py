@@ -25,7 +25,9 @@ from aco.pratiche.models import DocumentoRichiedente, Rappresentanza, Template, 
 
 MODELLI = Path(__file__).parent / "modelli"
 VERSIONI = {  # tipo di template -> versione corrente del file in modelli/ (TPL-R01: mai modificare, aggiungere)
-    "richiesta_generalizzato": 2,  # v2: modello di richiesta 0.2 (17 CAT-R20); la v1 resta per le pratiche esistenti
+    # v3: v2 + elenco dei contratti (CIG) per i quali si chiedono gli stessi tipi di documento (17 CAT-R23, 04
+    # CAM-R04b); v2: modello di richiesta 0.2 (CAT-R20); v1 e v2 restano per le pratiche già create
+    "richiesta_generalizzato": 3,
     "richiesta_semplice": 1, "sollecito": 1, "riesame": 1,
     "istanza_potere_sostitutivo": 1,
 }
@@ -48,6 +50,7 @@ class Via:
     documento: object | None            # DocumentoRichiedente da allegare (art. 65 CAD)
     delega: object | None               # blob della delega o visura
     regola: str
+    rapporto: str | None = None         # rapporto con la persona giuridica (RAP-R01), se c'è
     avvisi: list = field(default_factory=list)
 
 
@@ -58,6 +61,10 @@ SCHEMA_VARIABILI = {
     2: {"documenti": "lista", "periodo": "testo", "finalita": "testo", "ufficio": "testo", "riferimento": "testo",
         "documenti_esclusi": "lista", "ripiego": "lista di {motivo, base, serve, rinuncia} (17 § 3)",
         "categoria": "{codice, versione, sha256, nome}"},
+    3: {"documenti": "lista di tipi di documento (≤ 5, CAM-R04)", "periodo": "testo", "finalita": "testo",
+        "ufficio": "testo", "riferimento": "testo", "cig": "lista (≤ 10, CAM-R04b)",
+        "contratti": "lista di {cig, oggetto, anno} (17 CAT-R23)", "documenti_esclusi": "lista",
+        "ripiego": "lista di {motivo, base, serve, rinuncia} (17 § 3)", "categoria": "{codice, versione, sha256, nome}"},
 }
 
 
@@ -83,20 +90,21 @@ def template_versione(tipo: str, versione: int | None = None) -> TemplateVersion
 def via(pratica, oggi: date | None = None) -> Via:
     oggi = oggi or date.today()
     r = pratica.richiedente
-    rappresentato, delega = None, None
+    rappresentato, delega, rapporto = None, None, None
     if r.tipo == "persona_giuridica":
         rap = (Rappresentanza.objects.filter(persona_giuridica=r, valido_dal__lte=oggi)
                .exclude(valido_al__lt=oggi).select_related("persona_fisica").first())
         if rap is None:
             raise ViaNonValida("persona giuridica senza persona fisica collegata (RAP-R04)")
-        rappresentato, r, delega = r, rap.persona_fisica, rap.documento_blob
+        rappresentato, r, delega, rapporto = r, rap.persona_fisica, rap.documento_blob, rap.rapporto
     firma = firme.attiva(r)
     doc = (DocumentoRichiedente.objects.filter(richiedente=r, tipo__in=DOCUMENTI_IDENTITA)
            .exclude(scade_il__lt=oggi).order_by("-caricato_il").first())
     if pratica.casella.e_domicilio_digitale:
-        return Via(r, rappresentato, firma, None, delega, "c-bis: domicilio digitale")
+        return Via(r, rappresentato, firma, None, delega, "c-bis: domicilio digitale", rapporto=rapporto)
     if firma and doc:
-        return Via(r, rappresentato, firma, doc, delega, "c: firma in immagine e documento d'identità")
+        return Via(r, rappresentato, firma, doc, delega, "c: firma in immagine e documento d'identità",
+                   rapporto=rapporto)
     manca = " e ".join(x for x, ok in (("firma", firma), ("documento d'identità valido", doc)) if not ok)
     raise ViaNonValida(f"via_non_valida: casella non domicilio digitale, manca {manca} (14 FIR-R17)")
 
@@ -114,10 +122,12 @@ def contesto(pratica, v: Via, **extra) -> dict:
     r = _persona(v.firmatario)
     if v.rappresentato is not None:
         r["ente_rappresentato"] = {**_persona(v.rappresentato), "denominazione": v.rappresentato.denominazione}
-        r["rapporto"] = "legale rappresentante" if not v.delega else "delegato"
+        # RAP-R01: la frase viene dal rapporto registrato (il legale rappresentante allega la visura, che non
+        # lo rende un delegato); socio e dipendente agiscono come delegati
+        r["rapporto"] = "legale rappresentante" if v.rapporto == "legale_rappresentante" else "delegato"
     else:
         r["ente_rappresentato"] = None
-    var = {"documenti": [], "periodo": None, "finalita": None, "ufficio": None, "norma": None,
+    var = {"documenti": [], "contratti": [], "cig": [], "periodo": None, "finalita": None, "ufficio": None, "norma": None,
            "argomenti": None, "data_diniego": None, "descrizione_diniego": None, "riferimento": None,
            **(pratica.variabili or {})}
     for k in ("argomenti", "data_diniego", "descrizione_diniego"):  # dati del seguito (riesame), non della pratica

@@ -218,6 +218,7 @@ invio_abilitato = false                  # anche se true, serve l'approvazione u
 | `aco pratica riprendi-termine` / `garante` | T14 e T22 (03 § 5) | `aco pratica garante ACO-2027-AB12CD --il 2027-04-10` |
 | `aco risposte conferma` | classificazione manuale di una risposta (03 WF-R45) | `aco risposte conferma 41 --tipo diniego --motivo richiesta_massiva` |
 | `aco richiedente crea/elenco/documento` | profilo del richiedente e documento d'identità (10 § 1bis) | `aco richiedente documento 1 ci.pdf --scade-il 2031-05-01` |
+| `aco richiedente organizzazione` | persona giuridica rappresentata dalla persona fisica (10 RAP-R05) | `aco richiedente organizzazione --denominazione "Associazione X" --codice-fiscale 97000000000 --sede "Milano" --documento visura.pdf` |
 | `aco casella aggiungi/modifica/dismetti` | caselle PEC; password da `ACO_PEC_PASSWORD`, stdin o terminale, mai da argomento | `aco casella aggiungi io@pec.it --smtp-host ... --imap-host ... --prova` |
 | `aco token crea/revoca` | token API privata per un cliente | `aco token crea analisi-spesa-ict --utente analisi-spesa-ict` |
 | `aco backup` / `aco ripristina` | snapshot e ripristino (§ 6) | |
@@ -411,6 +412,7 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 
 ### Registro delle revisioni (0.3)
 
+- **0.5 (2/12/2026).** CLI-R01: `aco richiedente organizzazione` (10 RAP-R05).
 - **0.4 (2/12/2026, #14).** CLI-R01: righe per `aco pratica zip|riprendi-termine|garante`, `aco risposte conferma`, `aco richiedente`, `aco casella` (attuati).
 - **0.3 (1/12/2026).** Allineata a 11-14: uvicorn al posto di gunicorn, imap-tools, fpdf2, verifica firme in Python, Telegram con httpx, extra `[server]` per metriche e Sentry, lock portabile, modalità locale (§ 5bis), comando `accessocivico`. D-02 risolta.
 

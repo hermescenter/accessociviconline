@@ -74,11 +74,19 @@ def test_righe_accorpate_scartate_e_filtri(base):
     assert r["scartate"] == [{"riga": 4, "codice_ipa": "c_zzz", "motivo": "ente_sconosciuto"}]
     assert r["enti"]["c_000"]["data_prevista"]  # API-R14: data sempre pianificata
     riga = c.righe.get(ente__codice_ipa="c_000")
-    assert len(riga.variabili["documenti"]) == 2 and riga.variabili["righe"] == [1, 2]
-    # più di 5 documenti allo stesso ente: riga scartata, mai spezzata (CAM-R04)
-    troppi = [{"codice_ipa": "c_002", "cig": f"{i:010d}"} for i in range(6)]
-    r = S.carica_righe(c, troppi)
-    assert r["righe_accettate"] == 0 and "massimo 5" in r["scartate"][0]["motivo"]
+    # CAM-R04/R04b: due CIG dello stesso ente sono UN tipo di documento chiesto per ciascun CIG
+    assert riga.variabili["documenti"] == ["Contratto e atti relativi ai CIG 9A1B2C3D4E, 7C6B5A4D3E"]
+    assert riga.variabili["righe"] == [1, 2] and riga.variabili["cig"] == ["9A1B2C3D4E", "7C6B5A4D3E"]
+    assert riga.variabili["contratti"][1] == {"cig": "7C6B5A4D3E", "oggetto": "Backup in cloud"}
+    assert r["enti"]["c_000"]["tipi_documento"] == 1 and r["enti"]["c_000"]["cig"] == 2
+    # 10 CIG allo stesso ente: una pratica; 11: riga scartata, mai spezzata (CAM-R04b)
+    r = S.carica_righe(c, [{"codice_ipa": "c_002", "cig": f"{i:010d}"} for i in range(10)])
+    assert r["righe_accettate"] == 10 and r["enti"]["c_002"]["cig"] == 10
+    r = S.carica_righe(c, [{"codice_ipa": "c_002", "cig": f"{i:010d}"} for i in range(11)])
+    assert r["righe_accettate"] == 0 and r["scartate"][0]["motivo"] == "variabili_non_valide: 11 CIG, massimo 10"
+    # più di 5 tipi di documento allo stesso ente: riga scartata (CAM-R04)
+    r = S.carica_righe(c, [{"codice_ipa": "c_002", "documenti": [f"Tipo {i}" for i in range(6)]}])
+    assert r["righe_accettate"] == 0 and "6 tipi di documento, massimo 5" in r["scartate"][0]["motivo"]
     # filtri IndicePA: ente cessato escluso
     Ente.objects.filter(codice_ipa="c_005").update(cessato_il=ORA)
     righe = S.righe_da_filtri(regione="lazio", categoria="L6")
@@ -111,7 +119,8 @@ def test_prova_approvazione_avvio_giro(base):
     with pytest.raises(S.CampagnaNonAmmessa):
         S.approva(c, base.u, mezzo="web")  # prova a secco obbligatoria
     r = S.prova_a_secco(c)
-    assert r["esito"] == "ok" and r["righe_ok"] == 2 and "9A1B2C3D4E" in r["pratiche"][0]["testo"]
+    assert r["esito"] == "ok", r["errori"]
+    assert r["righe_ok"] == 2 and "9A1B2C3D4E" in r["pratiche"][0]["testo"]
     assert not SlotInvio.objects.exists() and not MessaggioPec.objects.exists()  # CAM-R11
     with pytest.raises(PermissionError):
         S.approva(c, base.u, mezzo="token")

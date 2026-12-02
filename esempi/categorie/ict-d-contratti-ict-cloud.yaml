@@ -14,10 +14,11 @@ base_giuridica: "art. 5, comma 2, d.lgs. 33/2013"
 destinatari: "stazioni appaltanti dei contratti incerti (priorità ai fondi PNRR Misure 1.1 e 1.2)"
 riferimento: "CIG con anno e oggetto"
 periodo: "2020-2026"
+variabili_obbligatorie: [cig]  # ogni riga porta almeno un CIG; i tipi di documento valgono per ciascun CIG
 documenti_richiesti:
-  - "Contratto con il capitolato o la descrizione del servizio, relativo ai CIG {cig}"
-  - "Offerta economica aggiudicata o dettaglio delle voci, relativo ai CIG {cig}"
-  - "Documento che indica prodotto o piattaforma e localizzazione dei dati, relativo ai CIG {cig}"
+  - "Contratto con il capitolato o la descrizione del servizio"
+  - "Offerta economica aggiudicata o dettaglio delle voci"
+  - "Documento che indica prodotto o piattaforma e localizzazione dei dati"
 documenti_esclusi:
   - "offerte tecniche dei non aggiudicatari"
   - "atti già pubblicati (basta il link)"

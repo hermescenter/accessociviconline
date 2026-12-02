@@ -5,7 +5,7 @@ description: "Profilo utente, uso di più caselle PEC, documenti per tipo di rap
 
 # 10. Profilo, documenti e parti mancanti
 
-**Versione 0.8 (2/12/2026), bozza rivista; § 4 attuato in M3.** Questa sezione copre le lacune trovate nella revisione delle sezioni 01-09. Le tabelle seguono le convenzioni di [01 § 1](01-dominio-dati.md#1-convenzioni) e fanno parte dello stesso schema. Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio D-nn]** (elenco in [index § 6](index.md#6-decisioni-aperte-per-fabio)).
+**Versione 0.10 (2/12/2026), bozza rivista; § 4 attuato in M3.** Questa sezione copre le lacune trovate nella revisione delle sezioni 01-09. Le tabelle seguono le convenzioni di [01 § 1](01-dominio-dati.md#1-convenzioni) e fanno parte dello stesso schema. Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio D-nn]** (elenco in [index § 6](index.md#6-decisioni-aperte-per-fabio)).
 
 ## 1. Profilo utente
 
@@ -93,6 +93,7 @@ In pratica `socio` e `dipendente` agiscono come delegati: il rapporto resta regi
 - **RAP-R02** Scadenze: documento d'identità alla data indicata; visura con età massima **6 mesi** [proposta, da verificare]; delega alla data `valido_al` se indicata, altrimenti 12 mesi [proposta]. Lo scheduler blocca l'invio con un documento scaduto (estende 01 RICH-R02) e manda una notifica 30 e 7 giorni prima della scadenza.
 - **RAP-R03** Caricamento: modulo web con tipo, scadenza, file (PDF, JPG, PNG; massimo 10 MB); il file si salva come blob privato `0600`, non cifrato (01 GDPR-R01, decisione J) e si mostra solo un'anteprima a bassa risoluzione al proprietario. Il tipo MIME si controlla con la libreria standard di Python (firma iniziale del file, come nel registro 0.2 di 01), senza `python-magic`.
 - **RAP-R04** Persona giuridica senza persona fisica attiva collegata: non può creare pratiche.
+- **RAP-R05** Configurazione di un'organizzazione richiedente (per esempio un'associazione nella persona del legale rappresentante): (1) la persona fisica con documento d'identità e firma (procedura guidata o `aco richiedente crea` e `aco richiedente documento`); (2) l'organizzazione e il rapporto, dal passo «organizzazione» della procedura guidata o con `aco richiedente organizzazione --denominazione … --codice-fiscale … --sede … [--rapporto legale_rappresentante] [--documento visura.pdf]`; (3) la casella PEC **dell'organizzazione** con `aco casella aggiungi … --richiedente <codice fiscale dell'organizzazione>`; (4) la campagna con quella casella: il richiedente della campagna è il titolare della casella (CAS-R05). Il PDF dice «Il/la sottoscritto/a <persona>, … in qualità di legale rappresentante di <organizzazione>, C.F./P.IVA …, con sede in …», è firmato dalla persona fisica e allega il suo documento d'identità e la visura o lo statuto, se caricati. La frase segue il `rapporto` registrato (RAP-R01), non la presenza di un allegato: fino alla 0.9 un legale rappresentante con la visura caricata era scritto come «delegato». [da fare: la formula «giusta delega del …» per il delegato; le scadenze di RAP-R02]
 
 ## 4. PDF unico: composizione, anteprima, approvazione
 
@@ -199,6 +200,7 @@ CREATE TABLE statistica_campagna (
 
 ## Registro delle revisioni
 
+- **0.10 (2/12/2026).** RAP-R05: come si configura un'organizzazione richiedente con il legale rappresentante; nuovo comando `aco richiedente organizzazione` (stesso modulo della procedura guidata); la frase del PDF segue il `rapporto` registrato. Nella CLI un codice fiscale numerico di 11 cifre (persona giuridica) si cerca prima come codice fiscale e poi come id. PDF-R01: nuove pratiche generalizzate con il modello v3 (17 CAT-R23).
 - **0.9 (2/12/2026, spec 17).** PDF-R01: la richiesta generalizzata nuova usa il modello v2 (modello di richiesta 0.2), le pratiche esistenti restano sulla v1; § 5 annota che la v2 non contiene più l'invito a pubblicare.
 
 - **0.6 (2/12/2026, #14).** § 10 attuato per la singola pratica: `aco pratica zip <codice>` (file `0600` in `<dati>/esportazioni/`) e `/io/pratiche/<codice>/zip/` (solo titolare, `Cache-Control: no-store`) con `richiesta.pdf`, `.eml` inviati e ricevuti byte per byte, ricevute con `daticert.xml`, documenti ricevuti, link, `eventi.jsonl` con gli hash della catena e `manifest.json` con gli sha256; zipfile della libreria standard, date fisse; evento `pratica.esportata`. **Scostamento da DLP-R02** [proposta per Fabio]: lo ZIP si genera alla richiesta, non in un task huey con link valido 7 giorni (una pratica pesa pochi MB); l'esportazione in blocco da `/io/esporta/` resta da fare. CLI per richiedenti e caselle (§ 1bis, § 2): `aco richiedente crea|elenco|documento`, `aco casella aggiungi|modifica|dismetti`, con la validazione dei moduli della web e la password mai da argomento.

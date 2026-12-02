@@ -28,7 +28,8 @@ from aco.pratiche.models import Campagna, CampagnaRiga, Interpretazione, Messagg
 from aco.pratiche.servizi import crea_pratica
 
 RAMPA = (50, 200, 500)  # SCH-R20: invii al giorno per settimana 1, 2, dalla 3
-MAX_DOCUMENTI = 5  # CAM-R04, LIM-04
+MAX_DOCUMENTI = 5  # CAM-R04, LIM-04: al massimo 5 TIPI di documento per richiesta (non 5 contratti)
+MAX_CIG = 10  # CAM-R04b, LIM-04b: al massimo 10 contratti (CIG) dello stesso ente per richiesta
 VALIDITA_PROVA = timedelta(days=7)  # CAM-R12
 MOTIVI_IRRAGIONEVOLEZZA = {"richiesta_massiva", "richiesta_generica"}  # 03 WF-R45 (T17c), 04 SCH-R40
 GIRI_AL_GIORNO = 36  # SCH-R02.5: 3 ore, un giro ogni 5 minuti
@@ -45,7 +46,8 @@ def _n_giorni() -> int:
 
 def limiti_istanza() -> dict:
     return {"giorni_fra_richieste_per_ente": _n_giorni(), "invii_giorno_campagna": RAMPA[-1],
-            "invii_giorno_dominio": 3, "soglia_irragionevolezza": 0.02}
+            "invii_giorno_dominio": 3, "soglia_irragionevolezza": 0.02,
+            "tipi_documento_per_richiesta": MAX_DOCUMENTI, "cig_per_richiesta": MAX_CIG}
 
 
 def valida_limiti(limiti: dict | None) -> dict:
@@ -187,23 +189,47 @@ def righe_da_filtri(*, categoria: str | None = None, regione: str | None = None,
     return [{"codice_ipa": c} for c in q.order_by("codice_ipa").values_list("codice_ipa", flat=True)]
 
 
+COLONNE_CONTRATTO = ("codice_ipa", "documenti", "cig", "oggetto_gara", "anno_gara")
+
+
 def _documenti(r: dict) -> list[str]:
+    """Tipi di documento espliciti della riga (``documenti``: elenco o testo separato da «;»)."""
     docs = r.get("documenti") or []
     if isinstance(docs, str):
         docs = [d.strip() for d in docs.split(";") if d.strip()]
+    return [str(d).strip() for d in docs if str(d).strip()]
+
+
+def _cig(r: dict) -> list[str]:
     cig = r.get("cig") or []
     if isinstance(cig, str):
-        cig = [x.strip() for x in cig.replace(";", ",").split(",") if x.strip()]
-    oggetto = r.get("oggetto_gara")
-    return list(docs) + [f"Contratto e atti del CIG {x}" + (f" ({oggetto})" if oggetto else "") for x in cig]
+        cig = cig.replace(";", ",").split(",")
+    return [str(x).strip() for x in cig if str(x).strip()]
+
+
+def _documento_dei_cig(contratti: list[dict]) -> str:
+    """Senza categoria né documenti propri: **un** tipo di documento per tutti i CIG dell'ente (CAM-R04)."""
+    if len(contratti) == 1:
+        k = contratti[0]
+        return f"Contratto e atti del CIG {k['cig']}" + (f" ({k['oggetto']})" if k.get("oggetto") else "")
+    return "Contratto e atti relativi ai CIG " + ", ".join(k["cig"] for k in contratti)
+
+
+def limiti_della(c: Campagna) -> dict:
+    """Limiti effettivi: quelli della campagna sopra i default d'istanza (le campagne create prima di
+    CAM-R04b non hanno ``cig_per_richiesta`` né ``tipi_documento_per_richiesta``)."""
+    return {**limiti_istanza(), **(c.limiti or {})}
 
 
 def carica_righe(c: Campagna, righe: list[dict], *, variabili_comuni: dict | None = None,
                  attore: str = "sistema") -> dict:
-    """CAM-R02..R04, API-R13: valida ogni riga, accorpa le righe dello stesso ente in una pratica (≤ 5
-    documenti), scarta con motivo. Ricaricare sostituisce l'elenco (solo prima dell'approvazione)."""
+    """CAM-R02..R04b, API-R13: valida ogni riga, accorpa le righe dello stesso ente in una pratica (≤ 5 tipi
+    di documento, ≤ 10 CIG, ciascuno con gli stessi tipi), scarta con motivo. Ricaricare sostituisce l'elenco
+    (solo prima dell'approvazione)."""
     if c.stato not in ("bozza", "prova_a_secco"):
         raise CampagnaNonAmmessa(f"righe modificabili solo in bozza (stato {c.stato})")
+    lim = limiti_della(c)
+    max_tipi, max_cig = lim["tipi_documento_per_richiesta"], lim["cig_per_richiesta"]
     comuni = dict(variabili_comuni or {})
     cv = c.categoria_versione
     base = cat_mod.variabili_base(cv) if cv else {}
@@ -216,43 +242,56 @@ def carica_righe(c: Campagna, righe: list[dict], *, variabili_comuni: dict | Non
         e = enti.get(codice.lower())
         motivo = ("ente_sconosciuto" if e is None else "ente_inattivo" if e.cessato_il
                   else "ente_senza_pec" if not e.pec_istituzionale else None)
-        espliciti = r.get("documenti") or comuni.get("documenti")
-        # 17 CAT-R11: senza documenti propri la riga usa quelli della categoria, composti dopo l'accorpamento
-        docs = (_documenti(r) or _documenti(comuni)) if (cv is None or espliciti) else None
-        if motivo is None and docs is not None and not docs:
+        docs = _documenti(r) or _documenti(comuni)
+        cig = _cig(r) or _cig(comuni)
+        # 17 CAT-R11: senza documenti propri la riga usa quelli della categoria, composti dopo l'accorpamento;
+        # senza categoria servono documenti propri o almeno un CIG
+        if motivo is None and cv is None and not docs and not cig:
             motivo = "variabili_non_valide"
         if motivo is None:
             try:
                 var_riga = cat_mod.normalizza_riga({k: v for k, v in {**comuni, **r}.items()
-                                                    if k not in ("codice_ipa", "documenti", "cig", "oggetto_gara")})
+                                                    if k not in COLONNE_CONTRATTO})
             except cat_mod.CategoriaNonValida as ex:
                 motivo = f"variabili_non_valide: {ex}"
         if motivo:
             scartate.append({"riga": n, "codice_ipa": codice, "motivo": motivo})
             continue
-        acc = per_ente.setdefault(e.id, {"ente": e, "riga": n, "righe": [], "documenti": [], "cig": [],
-                                         "da_categoria": docs is None, "variabili": {**base, **var_riga}})
+        acc = per_ente.setdefault(e.id, {"ente": e, "riga": n, "righe": [], "documenti": [], "contratti": {},
+                                         "da_categoria": False, "variabili": {**base, **var_riga}})
         acc["righe"].append(n)
-        if docs is None:
-            acc["da_categoria"] = True
-            acc["variabili"].update({k: v for k, v in var_riga.items() if k not in acc["variabili"]})
-        else:
+        if docs:
             acc["documenti"] += [d for d in docs if d not in acc["documenti"]]
-        cig = r.get("cig") or comuni.get("cig") or []
-        cig = [x.strip() for x in cig.replace(";", ",").split(",") if x.strip()] if isinstance(cig, str) else list(cig)
-        acc["cig"] += [x for x in cig if x not in acc["cig"]]
+        else:
+            acc["da_categoria"] = cv is not None
+            acc["variabili"].update({k: v for k, v in var_riga.items() if k not in acc["variabili"]})
+        oggetto = r.get("oggetto_gara") or comuni.get("oggetto_gara")
+        anno = r.get("anno_gara") or comuni.get("anno_gara")
+        for x in cig:  # CAM-R04b: un contratto per CIG, con oggetto e anno se la riga li porta
+            k = acc["contratti"].setdefault(x, {"cig": x})
+            if oggetto and not k.get("oggetto"):
+                k["oggetto"] = str(oggetto).strip()
+            if anno and not k.get("anno"):
+                k["anno"] = str(anno).strip()
     for acc in list(per_ente.values()):  # documenti della categoria con i CIG di tutte le righe dello stesso ente
-        if cv is not None and acc["cig"]:
-            acc["variabili"]["cig"] = acc["cig"]
-            acc["variabili"].setdefault("riferimento", "CIG " + ", ".join(acc["cig"]))
-        if acc["da_categoria"]:
-            try:
-                acc["documenti"] += [d for d in cat_mod.componi_documenti(cv, {**acc["variabili"], "cig": acc["cig"]})
+        contratti = list(acc["contratti"].values())
+        cig = [k["cig"] for k in contratti]
+        if cig:
+            acc["variabili"]["cig"] = cig
+            acc["variabili"]["contratti"] = contratti
+            acc["variabili"].setdefault("riferimento", "CIG " + ", ".join(cig))
+        try:
+            if acc["da_categoria"]:
+                acc["documenti"] += [d for d in cat_mod.componi_documenti(cv, {**acc["variabili"], "cig": cig})
                                      if d not in acc["documenti"]]
-            except cat_mod.CategoriaNonValida as ex:
-                scartate.append({"riga": acc["riga"], "codice_ipa": acc["ente"].codice_ipa,
-                                 "motivo": f"variabili_non_valide: {ex}"})
-                del per_ente[acc["ente"].id]
+            elif cv is None and cig:  # senza categoria: un solo tipo di documento per tutti i CIG
+                d = _documento_dei_cig(contratti)
+                if d not in acc["documenti"]:
+                    acc["documenti"].append(d)
+        except cat_mod.CategoriaNonValida as ex:
+            scartate.append({"riga": acc["riga"], "codice_ipa": acc["ente"].codice_ipa,
+                             "motivo": f"variabili_non_valide: {ex}"})
+            del per_ente[acc["ente"].id]
     with transaction.atomic():
         c.righe.all().delete()
         for s in scartate:
@@ -261,24 +300,29 @@ def carica_righe(c: Campagna, righe: list[dict], *, variabili_comuni: dict | Non
                                         esito_validazione=s["motivo"].split(":")[0])
         accettate = {}
         for acc in per_ente.values():
-            troppi = len(acc["documenti"]) > MAX_DOCUMENTI
+            n_tipi, n_cig = len(acc["documenti"]), len(acc["contratti"])
+            # CAM-R04/R04b: si contano i TIPI di documento (≤ 5) e i CIG (≤ 10); mai spezzare in più pratiche
+            troppo = (f"{n_tipi} tipi di documento, massimo {max_tipi}" if n_tipi > max_tipi
+                      else f"{n_cig} CIG, massimo {max_cig}" if n_cig > max_cig else None)
             var = {**acc["variabili"], "documenti": acc["documenti"], "righe": acc["righe"]}
             CampagnaRiga.objects.create(campagna=c, numero_riga=acc["riga"], ente=acc["ente"],
                                         codice_ipa_origine=acc["ente"].codice_ipa, variabili=var,
-                                        esito_validazione="variabili_non_valide" if troppi else "ok")
-            if troppi:
+                                        esito_validazione="variabili_non_valide" if troppo else "ok")
+            if troppo:
                 scartate.append({"riga": acc["riga"], "codice_ipa": acc["ente"].codice_ipa,
-                                 "motivo": f"variabili_non_valide: {len(acc['documenti'])} documenti, massimo {MAX_DOCUMENTI}"})
+                                 "motivo": f"variabili_non_valide: {troppo}"})
             else:
-                accettate[acc["ente"].codice_ipa] = len(acc["righe"])
+                accettate[acc["ente"].codice_ipa] = (len(acc["righe"]), n_tipi, n_cig)
         if c.stato != "bozza":  # CAM-R12: cambiare le righe invalida la prova
             Campagna.objects.filter(id=c.id).update(stato="bozza")
             c.stato = "bozza"
         _ev("campagna.righe_caricate", c, attore=attore,
             dati={"righe": len(righe), "pratiche": len(accettate), "scartate": len(scartate)})
     cal = calendario(c)
-    return {"righe_accettate": sum(accettate.values()), "scartate": sorted(scartate, key=lambda s: s["riga"]),
-            "enti": {k: {"pratiche": 1, "righe_accorpate": v, "data_prevista": cal["date"].get(k)}
+    return {"righe_accettate": sum(v[0] for v in accettate.values()),
+            "scartate": sorted(scartate, key=lambda s: s["riga"]),
+            "enti": {k: {"pratiche": 1, "righe_accorpate": v[0], "tipi_documento": v[1], "cig": v[2],
+                         "data_prevista": cal["date"].get(k)}
                      for k, v in accettate.items()}}
 
 
@@ -302,7 +346,7 @@ def _ultimi_slot(enti_ids, pec) -> tuple[dict, dict]:
 def calendario(c: Campagna, oggi: date | None = None) -> dict:
     """Data prevista per ogni ente (API-R14): calcolata, mai riservata (CAM-R11)."""
     oggi = oggi or giorno_roma(datetime.now(timezone.utc))
-    lim = c.limiti or limiti_istanza()
+    lim = limiti_della(c)
     n = lim["giorni_fra_richieste_per_ente"]
     righe = list(c.righe.filter(esito_validazione="ok").select_related("ente").order_by("numero_riga"))
     if c.pratiche.exists():  # dopo l'avvio contano solo le pratiche non ancora in coda
@@ -573,7 +617,7 @@ def passo_rampa(c: Campagna, ora: datetime) -> int:
 
 def budget_oggi(c: Campagna, ora: datetime) -> int:
     """min(rampa, limite di campagna, capacità della casella) − pratiche della campagna già in coda oggi."""
-    lim = c.limiti or limiti_istanza()
+    lim = limiti_della(c)
     tetto = min(RAMPA[passo_rampa(c, ora)], lim["invii_giorno_campagna"], _capacita_casella(c.casella))
     return max(0, tetto - _accodate_oggi(ora, campagna_id=c.id).count())
 
@@ -601,7 +645,7 @@ def giro(*, ora: datetime | None = None, per_giro: int | None = None, forza_fine
         return esito
     oggi = giorno_roma(ora)
     for c in Campagna.objects.filter(stato="in_invio").order_by("id"):
-        lim = c.limiti or limiti_istanza()
+        lim = limiti_della(c)
         budget = budget_oggi(c, ora)
         quota = min(budget, per_giro or math.ceil(min(budget, lim["invii_giorno_campagna"]) / GIRI_AL_GIORNO) or 0)
         dominio_oggi = defaultdict(int, Counter(x.rpartition("@")[2].lower() for x in
