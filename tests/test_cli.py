@@ -233,3 +233,17 @@ def test_toml_malformato_avvisa(dati, caplog):
     (dati / "config.toml").write_text("[lavori\n")
     assert tasks.attivo("indicepa_settimanale") is True
     assert "non è TOML valido" in caplog.text
+
+
+def test_serve_porta_occupata(capsys):
+    """#11: con la porta occupata «serve» esce con un messaggio chiaro, senza avviare nulla."""
+    import socket
+
+    from aco.cli import comandi
+
+    with socket.create_server(("127.0.0.1", 0)) as occupata:
+        porta = occupata.getsockname()[1]
+        assert comandi.porta_libera("127.0.0.1", porta)
+        assert comandi.serve("127.0.0.1", porta, 1, coda=False) == 2
+    assert "--porta" in capsys.readouterr().err
+    assert comandi.porta_libera("127.0.0.1", porta) is None

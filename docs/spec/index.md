@@ -22,7 +22,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 | 09 | [Architettura e operatività](09-architettura-operativita.md) | processi, job periodici, configurazione, CLI, deploy, backup, test; modalità locale § 5bis |
 | 10 | [Profilo, documenti, estensioni](10-profilo-documenti-estensioni.md) | profilo utente, più caselle, documenti per rapporto, PDF unico, invito a pubblicare, statistiche, download, abusi, parametri per ente (CIG) |
 | 11 | [Componenti riusati](11-componenti-riusati.md) | libreria per ogni componente, licenze, dipendenze (65 pacchetti misurati), extra opzionali, regola per aggiungerne |
-| 12 | [Uso locale](12-locale-desktop.md) | installazione con un comando, procedura guidata, cartella dati unica, un processo, segreti in file + variabili d'ambiente come sul server |
+| 12 | [Uso locale](12-locale-desktop.md) | installazione con un comando (uv tool / pipx collaudati in CI su tre sistemi, #11), procedura guidata, cartella dati unica, un processo, segreti in file + variabili d'ambiente come sul server |
 | 13 | [Interfaccia MCP](13-mcp.md) | profilo pubblico in sola lettura e privato con token, stdio e HTTP, divieti |
 | 14 | [Firma autografa](14-firma-autografa.md) | foto della firma, elaborazione con Pillow, conservazione come file privato, apposizione nei PDF, mai pubblica |
 | 15 | [Oscuramento per la pubblicazione](15-anonimizzazione.md) | dati del richiedente e di terzi, strada ibrida froide/Alaveteli, PDF con PyMuPDF, revisione umana, test con zero fughe |

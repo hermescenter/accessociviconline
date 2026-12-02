@@ -119,10 +119,29 @@ def avvia_consumer(worker: int = 2):
     return consumer
 
 
+def porta_libera(host: str, porta: int) -> str | None:
+    """None se host:porta si può aprire, altrimenti il motivo (#11: messaggio chiaro invece dell'errore di uvicorn)."""
+    import socket
+
+    try:
+        with socket.create_server((host, porta)):
+            return None
+    except OSError as e:
+        return e.strerror or str(e)
+
+
 def serve(host: str, porta: int, worker: int, coda: bool = True) -> int:
+    import sys
+
     import uvicorn
     from django.core.asgi import get_asgi_application
 
+    motivo = porta_libera(host, porta)
+    if motivo:
+        print(f"Impossibile ascoltare su {host}:{porta} ({motivo}): la porta è probabilmente già in uso, "
+              f"forse da un altro «aco serve». Chiudilo o scegli un'altra porta con «aco serve --porta N».",
+              file=sys.stderr)
+        return 2
     with blocco_serve():
         migra()  # LOC-R51: copia del database prima delle migrazioni
         consumer = avvia_consumer(worker) if coda else None
