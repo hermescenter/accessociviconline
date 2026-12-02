@@ -37,6 +37,8 @@ def _png_firma() -> bytes:
 # ---------------------------------------------------------------- accesso
 
 def test_pagine_private_chiedono_il_login(db):
+    from django.contrib.auth import get_user_model
+    get_user_model().objects.create_user(username="x@esempio.it", password="passwordlunga1")  # non primo avvio
     for url in ("/", "/io/pratiche/", "/io/campagne/", "/io/revisioni/", "/io/impostazioni/"):
         r = Client().get(url)
         assert r.status_code == 302 and r["Location"].startswith("/accesso/"), url
@@ -401,3 +403,11 @@ def test_allowed_hosts_da_configurazione(monkeypatch):
     from aco.core.config import Configurazione
     monkeypatch.setenv("ACO_ALLOWED_HOSTS", "aco.esempio.it, b.esempio.it")
     assert Configurazione().allowed_hosts.replace(" ", "").split(",") == ["aco.esempio.it", "b.esempio.it"]
+
+
+@pytest.mark.django_db
+def test_primo_avvio_porta_alla_procedura_guidata():
+    """Su un'istanza appena installata la pagina iniziale porta a /benvenuto/, non al login."""
+    from django.test import Client
+    r = Client().get("/")
+    assert r.status_code == 302 and r["Location"].endswith("/benvenuto/")

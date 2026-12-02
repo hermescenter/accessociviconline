@@ -100,6 +100,19 @@ def crea_server(utente=None) -> MCPServer:
     # ------------------------------------------------ privato (13 § 6.2), ambito dell'utente
     @s.tool()
     @_sync
+    def campagne_proprie(limite: int = 50, dopo: int = 0) -> list[dict]:
+        """Campagne proprie, anche private (GET /api/v1/campagne)."""
+        return _pagina(L.campagne_private(utente), lambda c: L.campagna(c, privata=True), limite, dopo)
+
+    @s.tool()
+    @_sync
+    def campagna_propria(codice: str) -> dict:
+        """Campagna propria con limiti, stato e numeri per stato ed esito (GET /api/v1/campagne/{codice})."""
+        return {**L.campagna(L.campagna_privata(utente, codice), privata=True),
+                "statistiche": L.statistiche(codice, privata_utente=utente)}
+
+    @s.tool()
+    @_sync
     def elenca_pratiche(campagna: str | None = None, stato: str | None = None, limite: int = 50,
                         dopo: int = 0) -> list[dict]:
         """Pratiche proprie (GET /api/v1/pratiche), senza dati identificativi del richiedente."""

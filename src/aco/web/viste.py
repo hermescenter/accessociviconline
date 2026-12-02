@@ -64,8 +64,13 @@ def _pagina(request, qs, n=50):
 
 # ---------------------------------------------------------------- cruscotto (OPS-R08)
 
-@login_required
 def cruscotto(request):
+    if not request.user.is_authenticated:
+        from aco.web.utenti import nessun_account
+        if nessun_account():  # primo avvio: dritti alla procedura guidata, non al login
+            return redirect("web:benvenuto")
+        from django.contrib.auth.views import redirect_to_login
+        return redirect_to_login(request.get_full_path())
     u = utente(request)
     passo = prossimo(u)
     if passo:

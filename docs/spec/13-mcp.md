@@ -5,7 +5,7 @@ description: "Interfaccia MCP (Model Context Protocol) accanto alle API: SDK uff
 
 # 13 — Interfaccia MCP
 
-**Versione 0.6 (1/12/2026), bozza per revisione; M4 in corso.** Attua la decisione di Fabio del 1/12/2026 (n. 4): «interfaccia MCP oltre alle API, stesse funzioni e permessi, pubblico in sola lettura e privato autenticato; invio, approvazioni e segnalazioni ANAC mai via MCP». Si appoggia su [07 — API e sicurezza](07-api-sicurezza.md) (endpoint, token, ruoli, audit) su [09 — Architettura](09-architettura-operativita.md) (processo `aco-web` sul server, WAL di ARC-R02), su [12 — Locale](12-locale-desktop.md) (processo unico, LOC-R30) e su [14 — Firma autografa](14-firma-autografa.md). Ruoli, stati ed esiti non si ridefiniscono qui: valgono 01, 03 e 07.
+**Versione 0.7 (2/12/2026), bozza per revisione; M4 in corso.** Attua la decisione di Fabio del 1/12/2026 (n. 4): «interfaccia MCP oltre alle API, stesse funzioni e permessi, pubblico in sola lettura e privato autenticato; invio, approvazioni e segnalazioni ANAC mai via MCP». Si appoggia su [07 — API e sicurezza](07-api-sicurezza.md) (endpoint, token, ruoli, audit) su [09 — Architettura](09-architettura-operativita.md) (processo `aco-web` sul server, WAL di ARC-R02), su [12 — Locale](12-locale-desktop.md) (processo unico, LOC-R30) e su [14 — Firma autografa](14-firma-autografa.md). Ruoli, stati ed esiti non si ridefiniscono qui: valgono 01, 03 e 07.
 
 **Nome del comando.** Il comando installato è `accessocivico` (12); `aco` è un alias breve installato insieme e usato in questa sezione e in 09 [proposta per Fabio]. `aco mcp` = `accessocivico mcp`, `aco serve` = `accessocivico serve`.
 
@@ -129,6 +129,8 @@ Aggiunge la lettura nel proprio ambito (stesse regole di 07 § 4.2 e 5.2) e le s
 | nome | tipo | equivalente REST | ruolo minimo | ingresso | uscita |
 |---|---|---|---|---|---|
 | `aco://privato/pratiche/{codice}` | risorsa | `GET /api/v1/pratiche/{codice}` | utente | `codice` | pratica completa **senza dati identificativi del richiedente** (MCP-R22) |
+| `campagne_proprie` | strumento | `GET /api/v1/campagne` | utente | `limite?`, `dopo?` | campagne proprie, anche private |
+| `campagna_propria` | strumento | `GET /api/v1/campagne/{codice}` + `…/statistiche` | utente | `codice` | campagna con limiti, stato e numeri per stato ed esito |
 | `elenca_pratiche` | strumento | `GET /api/v1/pratiche` | utente | `campagna?`, `stato?`, `aggiornate_dopo?` (date-time), `cursore?`, `limite?` | lista pratiche |
 | `messaggi_pratica` | strumento | `GET /api/v1/pratiche/{codice}/messaggi` | utente | `codice` | messaggi PEC e ricevute: date, tipo, oggetto, sha256, esito consegna; **senza** allegati del richiedente |
 | `testo_documento_ricevuto` | strumento | `GET /api/v1/pratiche/{codice}/documenti/{sha256}/testo` [da aggiungere in 07] | utente | `codice`, `sha256` | testo estratto di un documento **ricevuto dall'ente**; mai documenti inviati dal richiedente |
@@ -291,3 +293,6 @@ Attuato il trasporto stdio (`aco mcp`) con profilo pubblico e privato in lettura
 
 ### 0.6 (1/12/2026) — correzioni dopo la revisione di M4
 MCP spento di default (`mcp_abilitato = false`, come `llm_attivo`) e SDK in un extra `[mcp]` (`mcp>=2,<3`: `MCPServer` esiste dalla 2.x). Le viste per l'assistente non contengono nome e PEC del richiedente né le variabili delle righe (MCP-R22). `classifica_risposta` restituisce anche `esito`. Prenotazione e classificazione nella stessa transazione IMMEDIATE (nessuna doppia prenotazione). Da fare: tabella `audit` con sha256 degli argomenti (MCP-R25, R27), `prova_campagna`, `crea_bozza_pratica`, test dell'elenco esatto degli strumenti.
+
+### 0.7 (2/12/2026) — collaudo finale
+Aggiunti `campagne_proprie` e `campagna_propria` al profilo privato: nel collaudo una campagna privata creata dall'osservatorio non era leggibile via MCP (`elenca_campagne` mostra solo le pubbliche).

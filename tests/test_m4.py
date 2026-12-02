@@ -370,6 +370,10 @@ def _mcp(base):
         return testi[0] if len(testi) == 1 and isinstance(testi[0], dict) else testi
 
     assert chiama("pratica", codice=p.codice)["stato"] == "da_classificare"
+    S.crea(utente=base.u, codice="privata-mcp", titolo="Privata", richiedente=base.r, casella=base.cas)
+    assert [c["codice"] for c in chiama("campagne_proprie")] == ["privata-mcp"]
+    assert chiama("elenca_campagne") == []  # privata: non nel profilo pubblico
+    assert chiama("campagna_propria", codice="privata-mcp")["statistiche"]["pratiche"] == 0
     assert chiama("pratica", codice="ACO-2027-NONC1")  == {"errore": "non trovato"}
     coda = chiama("coda_da_classificare")
     assert coda[0]["messaggio_id"] == m.id and coda[0]["contenuto_ente"]["natura"].startswith("testo proveniente")

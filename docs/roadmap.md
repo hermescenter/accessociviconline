@@ -5,7 +5,7 @@ title: Roadmap
 
 # Roadmap
 
-**Versione 0.2 (1/12/2026).** Ogni fase ha un criterio di uscita verificabile. Le fasi 1-4 formano l'**MVP** (release 1.0) definito nella [specifica tecnica](spec/index.md#5-mvp-cosa-entra-nella-prima-release); l'ordine segue il primo cliente, analisi-spesa-ict, che ha bisogno di campagne private via API prima che di pagine pubbliche.
+**Versione 0.3 (2/12/2026).** Ogni fase ha un criterio di uscita verificabile. Le fasi 1-4 formano l'**MVP** (release 1.0) definito nella [specifica tecnica](spec/index.md#5-mvp-cosa-entra-nella-prima-release); l'ordine segue il primo cliente, analisi-spesa-ict, che ha bisogno di campagne private via API prima che di pagine pubbliche.
 
 | fase | contenuto | criterio di uscita |
 |---|---|---|
@@ -20,8 +20,14 @@ title: Roadmap
 | **8. Moduli degli enti** | compilazione dei moduli propri degli enti, in aggiunta alla nostra richiesta | il 50 % dei moduli mappati compilabile |
 | **9. Scala** | campagne da decine di migliaia di enti | campagna nazionale senza sospensioni per anomalie della piattaforma; dashboard < 300 ms su 50.000 pratiche |
 
+**Stato reale (collaudo del 2/12/2026).** Fasi 1-4 implementate e provate senza invii reali: installazione pulita, procedura guidata, campagna di 120 enti reali creata dall'osservatorio via API fino alla prova a secco, MCP in lettura, interfaccia web; LLM, MCP e cancellazione della posta estranea spenti di default. Criteri di uscita ancora aperti: 100 messaggi fra caselle proprie (fase 2) e 10 richieste reali (fase 3) con le caselle PEC di Fabio ([#9](https://github.com/hermescenter/accessociviconline/issues/9)); campagna pilota di ≥ 100 enti **inviata** e seguita via API (fase 4, [#10](https://github.com/hermescenter/accessociviconline/issues/10)); installazione dal vivo su Windows e macOS ([#11](https://github.com/hermescenter/accessociviconline/issues/11)). Fase 0: revisione legale del modello ([#1](https://github.com/hermescenter/accessociviconline/issues/1)) ancora da fare.
+
 Prima campagna prevista: atti dei contratti ICT per il progetto analisi-spesa-ict (documenti non reperibili in BDNCP né sui siti), alla fine della fase 4, in forma **privata**; diventa pubblica dopo la fase 7.
 
 ## Cambiamenti rispetto alla 0.1
 
 La mappatura con crawler passa dopo l'MVP (nell'MVP si usa la PEC di IndicePA più le correzioni manuali); campagne private e API vengono prima della trasparenza; LLM dopo l'MVP (nell'MVP la classificazione è manuale); trasparenza ed escalation unite nella fase 7.
+
+## Cambiamenti rispetto alla 0.2
+
+Aggiunto lo stato reale dopo il collaudo finale del 2/12/2026.

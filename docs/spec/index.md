@@ -161,6 +161,8 @@ Manca per chiudere M5:
 
 Manca per chiudere M6: categoria IPA in codice per gli enti nuovi importati dal TSV (filtri per categoria), approvazione e invii reali (dopo il collaudo delle due caselle PEC di Fabio), lettura notturna degli esiti dall'osservatorio, webhook.
 
+**Collaudo finale (2/12/2026): l'MVP funziona fino alla prova a secco; mancano gli invii reali.** 306 test pytest, CI verde su Linux, macOS e Windows. Provato dal vivo da un'installazione pulita (`pip install .` in un venv nuovo, 18 s, 50 pacchetti; `uv` e `pipx` non presenti sul server): `aco init`, `aco serve`, procedura guidata completa da `/benvenuto/` (account, anagrafica, casella, documento, firma generata con anteprima, limite per ente), pagine riservate, import del file IndicePA reale (23.775 enti, 6 s), token, campagna di **120 enti reali** creata dall'osservatorio via API con `campagna_aco.py`, prova a secco ok, PDF fac-simile corretti, approvazione con token rifiutata (403) e attivazione prima dell'approvazione rifiutata (409); MCP su stdio con l'extra `[mcp]`. Corretti nel collaudo: la campagna privata non era leggibile via MCP (aggiunti `campagne_proprie` e `campagna_propria`, 13 0.7); la pagina iniziale di un'istanza nuova portava al login invece che alla procedura guidata. Aperte le issue [#9](https://github.com/hermescenter/accessociviconline/issues/9) (caselle PEC reali), [#10](https://github.com/hermescenter/accessociviconline/issues/10) (lancio della prima campagna), [#11](https://github.com/hermescenter/accessociviconline/issues/11) (uv/pipx, Windows e macOS dal vivo), [#12](https://github.com/hermescenter/accessociviconline/issues/12) (residui API), [#13](https://github.com/hermescenter/accessociviconline/issues/13) (categoria IPA dal TSV), [#14](https://github.com/hermescenter/accessociviconline/issues/14) (residui CLI e web).
+
 MCP nell'MVP: entra in sola lettura perché costa poco (un modulo ≤ 400 righe che chiama le funzioni dell'API, 13 MCP-R03); se il montaggio nell'app Django ASGI [da verificare] o il peso delle dipendenze (11 § 8, punto 3) lo rendono costoso, slitta subito dopo l'MVP senza bloccarlo.
 
 **Fuori dall'MVP** (in ordine, vedi [roadmap](../roadmap.md)): LLM sulle risposte con coda di revisione (05); crawler di AT e dashboard della mappatura (06 § 3, § 5); campagne pubbliche, log pubblico, API e MCP pubblici, Telegram, statistiche trasversali (08, 10 § 8); difensore civico, potere sostitutivo, segnalazioni ANAC, firma PAdES (extra `[firma-digitale]`); invito a pubblicare (10 § 5); moduli degli enti (10 § 7); eseguibile Windows (12 LOC-R06); scala nazionale.
@@ -190,6 +192,8 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 | D-21 | primo account in modalità server: solo da terminale (`aco createsuperuser`, oggi) o codice monouso stampato da `aco init` da inserire in `/benvenuto/`? | solo da terminale | 08 § 11 |
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
+
+**Revisione 0.11 (2/12/2026, collaudo finale).** Stato reale dopo il collaudo dal vivo in § 5; issue #9-#14.
 
 **Revisione 0.10 (2/12/2026, M6).** Correzioni dalle revisioni: anteprima PDF solo in `prova_a_secco`, fac-simile senza firma e documento, nessuna scrittura nella GET; import del TSV senza cancellare codice ISTAT e categoria; D-22.
 
