@@ -44,12 +44,18 @@ def _n_giorni() -> int:
     return p.valore if p else 7
 
 
+INVII_GIORNO_DOMINIO = 3  # LIM-05, default prudente finché Fabio non decide (proposta in DECISIONI.md, 2/12/2026)
+
+
 def _invii_giorno_dominio() -> int | None:
-    """LIM-05: limite per dominio PEC destinatario, disattivo di default (None = nessun limite; decisione di
-    Fabio del 2/12/2026: il limite vale per ente, non per gestore). Un'istanza lo accende con la riga
-    ``invii_giorno_dominio`` di ``parametro_istanza``; una campagna può accenderlo nei suoi limiti."""
+    """LIM-05: limite per dominio PEC destinatario. Default prudente 3 al giorno (scenario «con limite»): la proposta
+    di toglierlo (scenario «senza limite») è in attesa di decisione di Fabio. Un'istanza lo cambia con la riga
+    ``invii_giorno_dominio`` di ``parametro_istanza``: un valore positivo è il nuovo limite, 0 lo spegne (None =
+    nessun limite); una campagna può solo stringerlo (CAM-R05)."""
     p = ParametroIstanza.objects.filter(nome="invii_giorno_dominio").first()
-    return p.valore if p and p.valore > 0 else None
+    if p is None:
+        return INVII_GIORNO_DOMINIO
+    return p.valore if p.valore > 0 else None
 
 
 def limiti_istanza() -> dict:

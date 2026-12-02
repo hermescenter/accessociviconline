@@ -387,11 +387,11 @@ CREATE TABLE campagna_riga (
 CREATE INDEX ix_campagna_riga_ente ON campagna_riga(campagna_id, ente_id);
 ```
 
-**CAMP-R01.** `limiti` contiene i limiti effettivi (esempio sotto). Una campagna può solo **restringere** i limiti di istanza (letti da `config.toml` `[limiti]`, 09 CFG-R03): per `giorni_fra_richieste_per_ente` vuol dire un valore **maggiore o uguale** a quello di istanza (`parametro_istanza`). Il controllo avviene in Python al salvataggio e di nuovo all'approvazione (rifiuto se la campagna è più larga). Il campo è facoltativo: se manca vale il valore di istanza. Un limite che l'istanza non ha (`null`, come `invii_giorno_dominio` di default) la campagna lo può accendere con un valore positivo, che è sempre più stretto di «nessun limite» (04 CAM-R05, LIM-R07).
+**CAMP-R01.** `limiti` contiene i limiti effettivi (esempio sotto). Una campagna può solo **restringere** i limiti di istanza (letti da `config.toml` `[limiti]`, 09 CFG-R03): per `giorni_fra_richieste_per_ente` vuol dire un valore **maggiore o uguale** a quello di istanza (`parametro_istanza`). Il controllo avviene in Python al salvataggio e di nuovo all'approvazione (rifiuto se la campagna è più larga). Il campo è facoltativo: se manca vale il valore di istanza. Un limite che l'istanza ha spento (`null`, come `invii_giorno_dominio` con `parametro_istanza` = 0) la campagna lo può accendere con un valore positivo, che è sempre più stretto di «nessun limite» (04 CAM-R05, LIM-R07).
 
 ```json
 {"giorni_fra_richieste_per_ente": 7, "richieste_aperte_per_ente": 1,
- "tipi_documento_per_richiesta": 5, "cig_per_richiesta": 10, "invii_giorno_dominio": null,
+ "tipi_documento_per_richiesta": 5, "cig_per_richiesta": 10, "invii_giorno_dominio": 3,
  "invii_giorno_campagna": [50, 200, 500], "fascia_oraria": ["09:00","12:00"],
  "giorni": [1,2,3,4,5], "pausa_agosto": ["08-05","08-25"],
  "soglia_sospensione_dinieghi_irragionevolezza": 0.02, "soglia_sospensione_anomalie_pec": 0.05,
@@ -847,7 +847,7 @@ BEGIN SELECT RAISE(ABORT, 'SLOT_IMMUTABILE'); END;
 
 **LIM-R04.** Solleciti, riesami, riformulazioni, istanze al potere sostitutivo e segnalazioni **non** prendono slot (seguito della stessa pratica).
 
-**LIM-R05.** Gli altri limiti della politica di invio (rampa 50→200→500, fascia 9-12 lun-ven, niente prefestivi e 5-25 agosto, limiti della casella mittente, e il limite per dominio PEC solo se acceso: `invii_giorno_dominio`, disattivo di default, `null` = nessun limite, decisione di Fabio del 2/12/2026, 04 LIM-R07) si controllano nello scheduler con query di conteggio sulla tabella `messaggio_pec` dentro la stessa transazione `BEGIN IMMEDIATE`; essendoci un solo scrittore alla volta, il conteggio è affidabile. Query di riferimento per il dominio (solo con il limite acceso):
+**LIM-R05.** Gli altri limiti della politica di invio (rampa 50→200→500, fascia 9-12 lun-ven, niente prefestivi e 5-25 agosto, limiti della casella mittente, e il limite per dominio PEC se acceso: `invii_giorno_dominio`, 3 di default, `null` = nessun limite se l'istanza lo spegne con 0; toglierlo è una proposta in attesa di Fabio, 04 LIM-R07) si controllano nello scheduler con query di conteggio sulla tabella `messaggio_pec` dentro la stessa transazione `BEGIN IMMEDIATE`; essendoci un solo scrittore alla volta, il conteggio è affidabile. Query di riferimento per il dominio (solo con il limite acceso):
 
 ```sql
 SELECT count(*) FROM messaggio_pec m JOIN pratica p ON p.id = m.pratica_id JOIN ente e ON e.id = p.ente_id
@@ -975,7 +975,7 @@ Tutti automatizzati in `tests/dati/` con pytest su un database creato dalle migr
 | CA-11 | Un blob scritto due volte con lo stesso contenuto produce un solo file e una sola riga; un blob alterato su disco è segnalato da `aco archivio verifica`. |
 | CA-12 | Un `documento_ricevuto` di una campagna privata, o non oscurato, non può avere `pubblico=1`. |
 | CA-13 | Le risposte delle API pubbliche e i `dati` degli eventi non contengono mai `codice_fiscale`, `dati_personali` né byte dei blob privati (test con un CF sentinella cercato in tutto l'output). |
-| CA-14 | Con l'istanza senza limite per dominio (default), una campagna con `invii_giorno_dominio` = 2 si salva (più stretta); con l'istanza accesa a 3, una campagna pubblica con `invii_giorno_dominio` = 5 o `null` (più larga) non può essere salvata. |
+| CA-14 | Con l'istanza a 3 (default), una campagna con `invii_giorno_dominio` = 2 si salva (più stretta), una campagna pubblica con 5 o `null` (più larga) non può essere salvata; con l'istanza spenta (0), una campagna con 2 o 5 si salva. |
 | CA-15 | Un secondo `INSERT` identico in `ruolo_utente` con `campagna_id` NULL fallisce. Un `codice` di campagna `Ab_!` è rifiutato. |
 | CA-16 | Pratica con `tipo_accesso='semplice'`: la transizione verso `riesame` è rifiutata dal trigger. |
 | CA-17 | Mancata consegna e nuovo tentativo: il secondo slot della stessa pratica è accettato solo a ≥ 7 giorni dal primo. |
@@ -1065,7 +1065,8 @@ CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE 
 
 ### Registro delle revisioni
 
-- **0.5 (2/12/2026).** Limite per dominio PEC disattivo di default (decisione di Fabio: il limite vale per ente, non per gestore): chiave `invii_giorno_dominio` = `null` nei limiti (prima `invii_giorno_per_dominio_pec` = 3), accendibile da istanza (`parametro_istanza`) o campagna; LIM-R05, CAMP-R01 e CA-14 aggiornati; nell'esempio dei limiti anche `tipi_documento_per_richiesta` e `cig_per_richiesta`.
+- **0.6 (2/12/2026).** `invii_giorno_dominio` torna a 3 di default (scenario prudente; toglierlo è una proposta in attesa di Fabio, non una decisione); spegnimento d'istanza con 0; CAMP-R01, LIM-R05, CA-14 ed esempio dei limiti aggiornati.
+- **0.5 (2/12/2026, corretta dalla 0.6).** Limite per dominio PEC disattivo di default (decisione di Fabio: il limite vale per ente, non per gestore): chiave `invii_giorno_dominio` = `null` nei limiti (prima `invii_giorno_per_dominio_pec` = 3), accendibile da istanza (`parametro_istanza`) o campagna; LIM-R05, CAMP-R01 e CA-14 aggiornati; nell'esempio dei limiti anche `tipi_documento_per_richiesta` e `cig_per_richiesta`.
 - **0.4 (2/12/2026, #16).** Categorie di richiesta (§ 5.4bis, spec 17): tabelle `categoria_richiesta` e `categoria_richiesta_versione` con trigger `trg_categoria_versione_immutabile`, colonna facoltativa `campagna.categoria_versione_id`, tabella `valutazione_ripiego` (§ 5.10). Migrazione `0008`.
 
 - **0.2 (1/12/2026).** Cartella dati come 12 LOC-R20; tabella `firma_autografa` (14); `python-magic` sostituito da stdlib; Litestream solo per il server.

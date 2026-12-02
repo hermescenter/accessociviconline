@@ -200,7 +200,7 @@ CREATE TABLE statistica_campagna (
 
 ## Registro delle revisioni
 
-- **0.11 (2/12/2026).** INV-R02: limite per dominio solo se acceso (04 LIM-05 disattivo di default, decisione di Fabio: il limite vale per ente).
+- **0.11 (2/12/2026).** INV-R02: limite per dominio solo se acceso (04 LIM-05; dalla correzione 04 0.9 acceso a 3 di default, toglierlo è una proposta in attesa di Fabio).
 - **0.10 (2/12/2026).** RAP-R05: come si configura un'organizzazione richiedente con il legale rappresentante; nuovo comando `aco richiedente organizzazione` (stesso modulo della procedura guidata); la frase del PDF segue il `rapporto` registrato. Nella CLI un codice fiscale numerico di 11 cifre (persona giuridica) si cerca prima come codice fiscale e poi come id. PDF-R01: nuove pratiche generalizzate con il modello v3 (17 CAT-R23).
 - **0.9 (2/12/2026, spec 17).** PDF-R01: la richiesta generalizzata nuova usa il modello v2 (modello di richiesta 0.2), le pratiche esistenti restano sulla v1; § 5 annota che la v2 non contiene più l'invito a pubblicare.
 
