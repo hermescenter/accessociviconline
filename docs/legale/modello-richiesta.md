@@ -1,54 +1,92 @@
 ---
-description: "Modello del PDF di richiesta di accesso civico generalizzato inviato via PEC da Accesso Civico Online, basato sul modulo che URP e RPCT conoscono."
+description: "Modello generico e parametrico della richiesta di accesso civico generalizzato inviata via PEC da Accesso Civico Online: testo base, parametri, blocchi di categoria e clausola di ripiego per i motivi ostativi."
 title: Modello di richiesta
 ---
 
-# Modello di richiesta (PDF unico)
+# Modello di richiesta (generico)
 
-**Versione 0.1, da sottoporre a revisione legale.** Base: il **«Modulo per la richiesta di accesso civico generalizzato»** che la gran parte degli enti pubblica in Amministrazione trasparente > Altri contenuti > Accesso civico, derivato dagli schemi allegati alle Linee guida ANAC 1309/2016 e alla Circolare FOIA 2/2017. È il formato che URP e RPCT riconoscono subito: stessi campi, stesso ordine, con in più un identificativo univoco e l'invito alla pubblicazione.
+**Versione 0.2 (2/12/2026), in revisione legale.** Il testo modificabile per gli avvocati è nel [documento condiviso del modello](https://claude.ai/artifact/5USNu1gdLnSWpTPNdiGtNe). Le domande per la revisione sono raccolte a parte, nella [richiesta di revisione legale](https://claude.ai/artifact/LC6NW82PoHpPqzB2HTunSe). Questa pagina riporta la versione corrente; nessuna richiesta parte prima della revisione.
 
-Il PDF è generato da un template versionato (`template/richiesta-v0.1`), ha un **codice pratica** (es. `ACO-2026-000123`) e il suo **sha256** è registrato nella pratica e nel log pubblico.
+Ogni richiesta è fatta di un **testo base**, uguale per tutti, e di un **blocco di categoria** che la campagna definisce: destinatari, documenti richiesti, documenti esclusi, ripiego in caso di motivi ostativi. Il software riempie i parametri tra parentesi graffe. Le categorie delle campagne dell'osservatorio sulla spesa ICT sono descritte nella [pagina delle campagne](https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/).
+
+## Parametri
+
+| parametro | cosa contiene | esempio |
+|---|---|---|
+| `{categoria}` | categoria definita dalla campagna | acquisti tramite convenzioni |
+| `{ente}`, `{pec_destinatario}`, `{ufficio}` | destinatario da IndicePA o dall'ufficio indicato in Amministrazione trasparente | Comune di Esempio, URP |
+| `{riferimento}` | l'atto o il contratto a cui si riferiscono i documenti | CIG 1234567890 |
+| `{periodo}` | arco temporale, sempre limitato | 2022-2025 |
+| `{documenti_richiesti}` | elenco chiuso e numerato, dalla categoria, ristretto al caso | 1. Piano dei fabbisogni; 2. contratto |
+| `{documenti_esclusi}` | ciò che **non** si chiede, dalla categoria | offerta tecnica integrale, dati personali |
+| `{ripiego}` | sottoinsieme utile se ci sono motivi ostativi | elenco dei servizi e paese dei dati |
+| `{finalita}` | finalità dichiarata, facoltativa per legge | ricerca e controllo della spesa ICT |
+| `{richiedente}`, `{qualita}` | persona fisica, o legale rappresentante / delegato di una persona giuridica | Mario Rossi, presidente di Associazione X |
+| `{codice_pratica}`, `{impronta}` | identificativo univoco e sha256 del testo | ACO-2026-000123 |
+
+Regole applicate sempre dal software:
+
+1. Un ente, una richiesta, un `{riferimento}`: mai «tutti gli atti».
+2. Solo documenti che esistono già e sono individuati per nome; nessuna elaborazione.
+3. Se un documento è già pubblicato, basta il link.
+4. Ogni campagna definisce un blocco di categoria con le stesse voci.
+
+## Testo base
+
+---
+
+**A:** {ente} — {ufficio}
+**PEC:** {pec_destinatario}
+**Oggetto:** Istanza di accesso civico generalizzato (art. 5 c. 2 d.lgs. 33/2013) — {riferimento} — rif. {codice_pratica}
+
+Il/la sottoscritto/a {richiedente}, {qualita}, chiede ai sensi dell'art. 5 c. 2 del d.lgs. 33/2013 l'accesso ai seguenti documenti, già detenuti da codesta amministrazione e relativi a {riferimento}, periodo {periodo}:
+
+{documenti_richiesti}
+
+**Non si chiedono:** {documenti_esclusi}. Non si chiedono dati personali: dove presenti, si accetta l'oscuramento.
+
+**Modalità.** Copia in formato elettronico via PEC a questo indirizzo, nel formato in cui i documenti sono già detenuti. Se un documento è già pubblicato, è sufficiente indicarne il link. La richiesta non comporta elaborazione di dati né creazione di documenti nuovi.
+
+**Accesso parziale.** Se per uno o più documenti ricorrono i limiti dell'art. 5-bis, si chiede l'accesso parziale (art. 5-bis c. 4) con oscuramento delle sole parti escluse e, in subordine, quanto indicato qui: {ripiego}. Si chiede che l'eventuale diniego indichi, per ciascun documento, il limite applicato e la motivazione.
+
+**Dialogo.** Se la richiesta appare onerosa, il/la sottoscritto/a è disponibile a ridefinirne l'oggetto (Circolare FOIA n. 2/2017), anche ricevendo i documenti in più invii.
+
+**Finalità (facoltativa).** {finalita}. I documenti ricevuti potranno essere pubblicati, previo oscuramento dei dati personali.
+
+Si ricorda il termine di 30 giorni (art. 5 c. 6) e, in caso di diniego o mancata risposta, la facoltà di riesame presso il RPCT (art. 5 c. 7).
+
+Si allega copia del documento d'identità del richiedente (art. 65 c. 1 lett. c CAD), salvo invio dal suo domicilio digitale.
+
+{luogo_data} — {firma}
+
+Identificativo della richiesta: {codice_pratica} · impronta {impronta}
 
 ---
 
-**Al** [ufficio competente / URP / ufficio indicato in Amministrazione trasparente]
-**di** [denominazione ente] — PEC: [pec destinatario]
+## Clausola di ripiego per i motivi ostativi
 
-**Oggetto: richiesta di accesso civico generalizzato ai sensi dell'art. 5, comma 2, del d.lgs. 33/2013 — pratica ACO-2026-000123**
+La clausola anticipa i dinieghi più probabili e indica un sottoinsieme che serve comunque alla finalità, così l'ente può rispondere in parte invece di negare tutto (art. 5-bis c. 4).
 
-Il/la sottoscritto/a **[nome cognome]**, nato/a a [luogo] il [data], codice fiscale [CF], residente in [indirizzo],
-[se persona giuridica:] in qualità di [legale rappresentante / delegato] di **[denominazione]**, C.F./P.IVA [..], con sede in [..],
-domicilio digitale per ogni comunicazione: **[PEC del richiedente]**,
+| motivo ostativo probabile | base | cosa ci serve comunque | cosa rinunciamo a chiedere |
+|---|---|---|---|
+| sicurezza pubblica o nazionale, sicurezza informatica | art. 5-bis c. 1 lett. a, b | tipo di servizio, prodotto, fornitore tecnologico, paese o region dei dati | architetture, indirizzi, configurazioni, vulnerabilità, nomi dei sistemi |
+| interessi economici e commerciali, segreti tecnici | art. 5-bis c. 2 lett. c | prezzi unitari aggiudicati, quantità, elenco prodotti con marchio | relazione tecnica, know-how, prezzi di altri clienti del fornitore |
+| protezione dei dati personali | art. 5-bis c. 2 lett. a | il documento con i dati personali oscurati | nominativi, recapiti, dati di utenti e dipendenti |
+| richiesta onerosa o «massiva» | Circ. FOIA 2/2017, Linee guida ANAC 1309/2016 § 4.2 | il primo documento dell'elenco, poi gli altri in invii successivi | nessuna rinuncia: si concorda il calendario |
+| documento non detenuto | art. 5 c. 2 | l'indicazione dell'ufficio o dell'ente che lo detiene | — |
 
-**CHIEDE**
-
-di accedere ai seguenti documenti / dati, detenuti da codesta amministrazione:
-
-1. [documento individuato, es. «contratto stipulato per la procedura CIG 1234567890»]
-2. [..]
-
-Arco temporale: [anno / periodo].
-
-**Modalità**: copia in formato elettronico all'indirizzo PEC sopra indicato. **Se i documenti sono già pubblicati, è sufficiente indicarne il link.** Si invita inoltre codesta amministrazione, se lo ritiene, a **pubblicare i documenti sul proprio sito** e comunicarne il link, così da renderli disponibili a tutti.
-
-**Carico stimato**: [N] documenti già esistenti, nessuna elaborazione richiesta. Il/la sottoscritto/a è disponibile a ridefinire l'oggetto della richiesta, se necessario, secondo il dialogo cooperativo previsto dalla Circolare FOIA n. 2/2017.
-
-**Finalità (facoltativa)**: [es. ricerca e pubblicazione di dati aperti sulla spesa ICT della PA].
-
-Si ricorda che il procedimento deve concludersi con provvedimento espresso e motivato entro 30 giorni (art. 5 c. 6) e che, in caso di diniego o mancata risposta, è possibile chiedere il riesame al RPCT (art. 5 c. 7).
-
-Il/la sottoscritto/a dichiara di essere informato/a che i dati personali saranno trattati ai soli fini del procedimento.
-
-Allegati: copia del documento d'identità del richiedente; [atto di delega o visura, se persona giuridica].
-
-[luogo, data] — [firma digitale / firma autografa]
-
----
-Pratica ACO-2026-000123 · modello v0.1 · generato da Accesso Civico Online · sha256 del PDF registrato nel log della pratica
+Regola del software: ogni categoria dichiara il suo `{ripiego}`. Quando arriva un diniego parziale, la piattaforma confronta ciò che è arrivato con il ripiego: se il ripiego è soddisfatto la pratica si chiude come «parziale, utile», altrimenti propone il riesame al RPCT, che resta una decisione umana.
 
 ## Varianti previste
 
 - **Sollecito** (giorno 25): richiama pratica, data e termine.
 - **Riesame al RPCT** (art. 5 c. 7): richiama la richiesta, la mancata risposta o il diniego con i suoi motivi, chiede decisione entro 20 giorni.
-- **Segnalazione ad ANAC**, con RPCT in copia: fatti, cronologia con ricevute PEC, inadempienze di sistema riscontrate.
-- **Modulo dell'ente**: se l'ente pubblica un proprio modulo, la piattaforma può compilarlo (fase successiva) o allegarlo compilato.
+- **Segnalazione ad ANAC**, con RPCT in copia: fatti, cronologia con ricevute PEC, inadempienze di sistema riscontrate. Mai automatica.
+- **Modulo dell'ente**: se l'ente pubblica un proprio modulo, la piattaforma può compilarlo o allegarlo compilato.
+
+## Registro delle revisioni
+
+| versione | data | cambiamento |
+|---|---|---|
+| 0.2 | 2026-12-02 | modello generico e parametrico: blocchi di categoria definiti dalla campagna, clausola di ripiego per i motivi ostativi, accesso parziale; revisione legale separata |
+| 0.1 | 2026-12-01 | prima bozza basata sul modulo tipo degli enti |
