@@ -248,3 +248,110 @@ def test_amministrazioni_txt_con_acoipacampi_spiega(monkeypatch):
     monkeypatch.setenv("ACO_IPA_CAMPI", '{"regione": "Regione"}')
     with pytest.raises(ErroreImport, match="ACO_IPA_CAMPI"):
         leggi_righe(b"cod_amm\tdes_amm\nc_1\tX\n")
+
+
+def test_tabella_categorie_dal_file_open_data():
+    """#13: la tabella non è copiata a mano: è il CSV open data così com'è, con sha256 e codici unici."""
+    import hashlib
+
+    from aco.enti import categorie_ipa as ci
+
+    assert hashlib.sha256(ci.FILE_CSV.read_bytes()).hexdigest() == ci.SHA256_CSV
+    codici = [c for c, _, _ in ci.CATEGORIE]
+    assert len(codici) == 53 and len(set(codici)) == 53
+    assert len(ci.PER_NOME_E_TIPOLOGIA) == 53  # (nome, tipologia) individua sempre un solo codice
+    assert {"L4", "L5", "L6", "L45", "L35"} <= set(codici)
+
+
+def test_gestori_senza_tipologia_non_riconosciuti_e_contati():
+    """#13: senza tipologia_amm «Gestori di Pubblici Servizi» è ambiguo (L37/S01G): None, e si conta."""
+    from collections import Counter
+
+    from aco.enti.categorie_ipa import codice
+    from aco.enti.indicepa import leggi_righe
+
+    assert codice("Gestori di Pubblici Servizi") is None and codice("Gestori di Pubblici Servizi", "") is None
+    assert codice("Comuni e loro Consorzi e Associazioni") == "L6"
+    ignote = Counter()
+    tsv = ("cod_amm\tdes_amm\tRegione\ttipologia_istat\tmail1\ttipo_mail1\n"
+           "g_1\tGestore\tLazio\tGestori di Pubblici Servizi\t\t\n"
+           "c_1\tComune\tLazio\tComuni e loro Consorzi e Associazioni\t\t\n")
+    r = {x["codice_ipa"]: x for x in leggi_righe(tsv.encode(), ignote)[0]}
+    assert "categoria_ipa" not in r["g_1"] and r["c_1"]["categoria_ipa"] == "L6"
+    assert ignote == Counter({("Gestori di Pubblici Servizi", ""): 1})
+
+
+def _tsv_da_db(nome, tipologia_per_codice=None):
+    """amministrazioni.txt costruito dagli enti presenti; la categoria in parole come nel file reale."""
+    from aco.enti.categorie_ipa import CATEGORIE
+
+    parole = {c: (n, t) for c, n, t in CATEGORIE}
+    righe = ["cod_amm\tdes_amm\tRegione\ttipologia_istat\ttipologia_amm\tcf\tmail1\ttipo_mail1"]
+    for e in Ente.objects.filter(fonte="indicepa", cessato_il__isnull=True).order_by("codice_ipa"):
+        n, t = (tipologia_per_codice or {}).get(e.codice_ipa) or parole.get(e.categoria_ipa, ("Altro", ""))
+        righe.append("\t".join([e.codice_ipa, e.denominazione, e.regione or "", n, t, e.codice_fiscale or "",
+                                e.pec_istituzionale or "", "Pec" if e.pec_istituzionale else ""]))
+    return _scrivi(nome, righe)
+
+
+def test_reimport_tsv_corregge_camera_marcata_ente_locale():
+    """#13: una Camera di commercio (L35) marcata ente locale per errore torna False con un reimport (_applica)."""
+    importa(str(FILE))
+    e = Ente.objects.filter(fonte="indicepa").first()
+    Ente.objects.filter(pk=e.pk).update(categoria_ipa="L35", ente_locale_o_regione=True)
+    assert importa(_tsv_da_db("amministrazioni.txt")).esito == "ok"
+    e.refresh_from_db()
+    assert e.categoria_ipa == "L35" and e.ente_locale_o_regione is False
+
+
+def test_categoria_non_riconosciuta_si_vede_e_il_flag_segue_la_categoria(caplog):
+    """#13: tipologia ignota (voce rinominata): categoria tenuta, flag ricalcolato, nota e avviso nell'import."""
+    importa(str(FILE))
+    e = Ente.objects.filter(fonte="indicepa").first()
+    Ente.objects.filter(pk=e.pk).update(categoria_ipa="L35", ente_locale_o_regione=True)
+    with caplog.at_level("WARNING"):
+        imp = importa(_tsv_da_db("amministrazioni.txt", {e.codice_ipa: ("Camere di Commercio (nuovo nome)",
+                                                                         "Pubbliche Amministrazioni")}))
+    e.refresh_from_db()
+    assert imp.esito == "ok" and e.categoria_ipa == "L35" and e.ente_locale_o_regione is False
+    assert "1 righe con categoria non riconosciuta" in imp.nota and "Camere di Commercio (nuovo nome)" in imp.nota
+    assert "categoria non riconosciuta" in caplog.text
+    assert not EnteStorico.objects.filter(ente=e, campo="categoria_ipa").exists()
+
+
+def test_filtri_categoria_e_regione_dopo_import_tsv():
+    """#13: filtri per categoria e regione, insensibili alle maiuscole, su API, lettura MCP e campagne."""
+    from django.test import Client
+
+    from aco.api.letture import cerca_enti
+    from aco.campagne.servizi import righe_da_filtri
+
+    importa(str(FILE))
+    assert importa(_tsv_da_db("amministrazioni.txt")).esito == "ok"
+    attesi = set(Ente.objects.filter(cessato_il__isnull=True, categoria_ipa="L6", regione="Lazio")
+                 .values_list("codice_ipa", flat=True))
+    assert attesi
+    assert {x.codice_ipa for x in cerca_enti(categoria="l6", regione="LAZIO")} == attesi
+    con_pec = {c for c in attesi if Ente.objects.get(codice_ipa=c).pec_istituzionale}
+    assert {r["codice_ipa"] for r in righe_da_filtri(categoria="l6", regione="lazio")} == con_pec
+    risposta = Client().get("/api/v1/pub/enti", {"categoria": "l6", "regione": "lAzIo"})
+    assert risposta.status_code == 200
+    dati = risposta.json()
+    elenco = dati.get("items", dati) if isinstance(dati, dict) else dati
+    assert {x["codice_ipa"] for x in elenco} == attesi
+
+
+def test_conta_categorie_ipa_riproduce_i_numeri():
+    """#13: il comando che rigenera i numeri del collaudo dal file (e ne controlla lo sha256)."""
+    import hashlib
+    import io
+
+    from django.core.management.base import CommandError
+
+    p = _tsv_da_db("vuoto.txt")
+    contenuto = Path(p).read_bytes()
+    out = io.StringIO()
+    call_command("conta_categorie_ipa", p, sha256=hashlib.sha256(contenuto).hexdigest(), stdout=out)
+    assert '"L6_Lazio": 0' in out.getvalue()
+    with pytest.raises(CommandError, match="sha256"):
+        call_command("conta_categorie_ipa", p, sha256="0" * 64)

@@ -1,2 +1,5 @@
 # Corpus PEC: bytes esatti, firme e sha256 non devono cambiare
 tests/dati/pec/campioni/*.eml -text
+
+# Tabella open data IndicePA copiata byte per byte: lo sha256 è verificato dai test
+src/aco/enti/categorie-enti.csv -text

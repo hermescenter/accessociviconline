@@ -6,6 +6,7 @@ config/campi_ipa.yaml con lo sha256 del file): fino ad allora si possono
 sovrascrivere con ACO_IPA_CAMPI (JSON) senza toccare il codice.
 """
 import csv
+from collections import Counter
 import io
 import json
 import logging
@@ -122,8 +123,10 @@ def _dialetto(testo: str):
         return {"delimiter": ","}  # ripiego: il formato open data IPA usa la virgola [da verificare]
 
 
-def leggi_righe(contenuto: bytes) -> tuple[list[dict], int]:
-    """Restituisce (righe deduplicate per codice, numero di duplicati scartati)."""
+def leggi_righe(contenuto: bytes, non_riconosciute: Counter | None = None) -> tuple[list[dict], int]:
+    """Restituisce (righe deduplicate per codice, numero di duplicati scartati).
+
+    Se passato, `non_riconosciute` conta le coppie (tipologia_istat, tipologia_amm) del TSV senza categoria."""
     testo = contenuto.decode("utf-8-sig")
     m = campi()
     lettore = csv.DictReader(io.StringIO(testo), **_dialetto(testo))
@@ -150,6 +153,9 @@ def leggi_righe(contenuto: bytes) -> tuple[list[dict], int]:
             cat = codice_categoria(r.get("tipologia_istat"), r.get("tipologia_amm"))
             if cat:
                 v["categoria_ipa"] = cat
+            elif non_riconosciute is not None:
+                non_riconosciute[((r.get("tipologia_istat") or "").strip(),
+                                  (r.get("tipologia_amm") or "").strip())] += 1
         if "categoria_ipa" in v:
             v["ente_locale_o_regione"] = v["categoria_ipa"] in CATEGORIE_LOCALI
         if v["codice_ipa"] in righe:
@@ -181,10 +187,18 @@ def importa(sorgente: str | None = None, forza: bool = False) -> ImportFonte:
             imp.esito = "invariato"
             imp.save()
             return imp
-        righe, duplicati = leggi_righe(contenuto)
+        ignote = Counter()
+        righe, duplicati = leggi_righe(contenuto, ignote)
         imp.righe = len(righe)
+        note = []
         if duplicati:
-            imp.nota = f"{duplicati} righe con codice_ipa ripetuto ignorate (vale la prima)"
+            note.append(f"{duplicati} righe con codice_ipa ripetuto ignorate (vale la prima)")
+        if ignote:  # #13: la mancata copertura della tabella delle categorie deve vedersi
+            elenco = "; ".join(f"«{n}» / «{t}»: {k}" for (n, t), k in ignote.most_common(10))
+            note.append(f"{sum(ignote.values())} righe con categoria non riconosciuta (categoria precedente "
+                        f"mantenuta): {elenco}")
+            log.warning("AVVISO AMMINISTRATORE: import IndicePA %s: %s", imp.id, note[-1])
+        imp.nota = " | ".join(note)
         with transaction.atomic():
             _applica(righe, imp)
     except _Annullato as e:
@@ -232,6 +246,8 @@ def _applica(righe: list[dict], imp: ImportFonte) -> None:
             e.fonte = "indicepa"
         if "ente_locale_o_regione" in v:
             e.ente_locale_o_regione = v["ente_locale_o_regione"]
+        elif e.categoria_ipa:  # categoria non riconosciuta nel TSV: il flag segue comunque la categoria tenuta
+            e.ente_locale_o_regione = e.categoria_ipa in CATEGORIE_LOCALI
         e.aggiornato_da_ipa_il = ora
         e.save()
     da_ipa = [e for e in esistenti.values() if e.fonte == "indicepa" and e.codice_ipa not in visti]
