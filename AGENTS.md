@@ -41,3 +41,7 @@ I numeri (test, requisiti, enti, versioni) si scrivono con la data e si prendono
 
 - Messaggi **in italiano**, piccoli e frequenti, con il riferimento all'issue (`#n`) quando c'è.
 - Un commit contiene il codice **e** la documentazione allineata (§ 2).
+
+## 6. Dati per ente da altri progetti (IndicePA arricchito)
+
+- Ambito soggettivo, enti fuori IndicePA, uffici e successori, recapiti per l'accesso civico arrivano dal rilascio mensile **IndicePA arricchito** di transparency-monitor (`data/releases/indicepa-arricchito/AAAA-MM/`, release `indicepa-arricchito-AAAA-MM`; regola completa in AGENTS.md di mxmap-it/transparency-monitor, issue #4). Non si correggono qui i dati degli altri progetti: un errore si segnala al progetto che lo produce. Chi importa un rilascio **dichiara la versione usata** in `config/indicepa-arricchito.txt` (`AAAA-MM`): `tools/indicepa_enriched/check_consumers.py` di transparency-monitor segnala se è indietro.
