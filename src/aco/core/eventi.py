@@ -11,7 +11,7 @@ from aco.core.models import Evento
 HASH_ZERO = "0" * 64
 
 # Elenco chiuso dei tipi (01 § 7), versionato: aggiungere, mai rinominare
-VERSIONE_TIPI = 5  # 5: impostazioni dall'interfaccia web (M5); 2: tipi pec.* di M2; 3: firma e minimizzazione di M3; 4: campagne, API, LLM di M4
+VERSIONE_TIPI = 6  # 6: webhook e ancora dell'audit (07 § 6, SEC-R15); 5: impostazioni dall'interfaccia web (M5); 2: tipi pec.* di M2; 3: firma e minimizzazione di M3; 4: campagne, API, LLM di M4
 TIPI = frozenset({
     "pratica.creata", "pratica.stato_cambiato",
     "pec.inviata", "pec.accettata", "pec.consegnata", "pec.errore", "pec.anomalia",
@@ -31,6 +31,8 @@ TIPI = frozenset({
     "risposta.classificata", "revisione.aperta", "revisione.chiusa", "api.token_creato", "api.token_revocato",
     # M5, interfaccia web (08 § 8)
     "impostazione.cambiata",
+    # M4, webhook e audit (07 API-R27, SEC-R15)
+    "webhook.disattivato", "audit.ancora",
 })
 
 

@@ -612,3 +612,92 @@ class ApiToken(models.Model):
 
     class Meta:
         db_table = "api_token"
+
+
+# ---------------------------------------------------------------- 07: audit, idempotenza, frequenza, webhook
+
+class Audit(models.Model):
+    """Registro append-only con catena di hash (07 SEC-R12..R16); trigger nella migrazione 0006."""
+    quando = models.DateTimeField()
+    attore = models.TextField()
+    canale = models.TextField()  # api, mcp, web, cli, sistema (API-R63)
+    ip_troncato = models.TextField(null=True, blank=True)
+    azione = models.TextField()
+    oggetto = models.TextField(null=True, blank=True)
+    motivo = models.TextField(null=True, blank=True)
+    esito = models.TextField()
+    hash_precedente = models.TextField()
+    hash = models.TextField(unique=True)
+
+    class Meta:
+        db_table = "audit"
+
+
+class AuditIp(models.Model):
+    """IP completo fuori dalla catena, cancellato dopo 90 giorni (SEC-R12, PRIV-R11)."""
+    audit = models.OneToOneField(Audit, primary_key=True, on_delete=models.DO_NOTHING, db_constraint=False)
+    ip = models.TextField()
+    scade_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "audit_ip"
+
+
+class Idempotenza(models.Model):
+    """Risposte salvate per Idempotency-Key (07 API-R07, 04 SCH-R53: 7 giorni)."""
+    chiave = models.TextField()
+    token_hash = models.TextField()
+    metodo_percorso = models.TextField()
+    hash_corpo = models.TextField()
+    stato_http = models.IntegerField()
+    tipo_contenuto = models.TextField()
+    risposta = models.BinaryField()
+    scade_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "idempotenza"
+        constraints = [models.UniqueConstraint(fields=["token_hash", "chiave"], name="idempotenza_unica")]
+
+
+class ContatoreFrequenza(models.Model):
+    """Contatori dei limiti di frequenza (07 § 1, API-R11, R21): una riga per chiave e finestra."""
+    chiave = models.TextField()
+    finestra = models.BigIntegerField()  # inizio del minuto in secondi epoch; per i blocchi: fine del blocco
+    conteggio = models.IntegerField(default=0)
+
+    class Meta:
+        db_table = "contatore_frequenza"
+        constraints = [models.UniqueConstraint(fields=["chiave", "finestra"], name="contatore_unico")]
+
+
+class Webhook(models.Model):
+    """Webhook di una campagna (07 § 6). Il segreto si mostra solo alla creazione."""
+    campagna = _fk(Campagna, related_name="webhook")
+    creato_da = _fk("aco_core.Utente", related_name="webhook")
+    url = models.TextField()
+    eventi = models.JSONField()
+    segreto = models.TextField()
+    stato = models.TextField(default="attivo")
+    ultimo_evento_id = models.BigIntegerField(default=0)
+    creato_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "webhook"
+        constraints = [_in("stato", ["attivo", "disattivato"], "webhook_stato")]
+
+
+class ConsegnaWebhook(models.Model):
+    """Una consegna «almeno una volta» (API-R27); stesso id evento a ogni tentativo."""
+    webhook = _fk(Webhook, related_name="consegne")
+    evento_id = models.BigIntegerField()
+    corpo = models.TextField()
+    stato = models.TextField(default="in_attesa")
+    tentativi = models.IntegerField(default=0)
+    prossimo_il = models.DateTimeField()
+    ultimo_errore = models.TextField(null=True, blank=True)
+    consegnata_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "consegna_webhook"
+        constraints = [models.UniqueConstraint(fields=["webhook", "evento_id"], name="consegna_unica"),
+                       _in("stato", ["in_attesa", "consegnata", "fallita"], "consegna_stato")]

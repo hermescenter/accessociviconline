@@ -9,7 +9,8 @@ import os
 import sys
 
 SOTTOCOMANDI = {"init", "serve", "enti", "archivio", "backup", "stato", "pec", "pratica", "firma", "scadenze", "eventi",
-               "campagna", "token", "risposte", "mcp"}
+               "campagna", "token", "risposte", "mcp",
+               "verifica-audit", "conservazione", "webhook"}
 
 
 def _django():
@@ -54,6 +55,10 @@ def _parser() -> argparse.ArgumentParser:
     pr.add_argument("casella", help="id o indirizzo della casella")
     from aco.cli import pratica
 
+    sub.add_parser("verifica-audit", help="ricalcola la catena dell'audit (07 SEC-R16)")
+    sub.add_parser("conservazione", help="IP scaduti, contatori, chiavi di idempotenza, ancora dell'audit (PRIV-R11)")
+    w = sub.add_parser("webhook", help="webhook (07 § 6)")
+    w.add_subparsers(dest="azione", required=True).add_parser("consegna", help="accoda e invia le consegne dovute")
     pratica.aggiungi_parser(sub)
     from aco.cli import m4
 
@@ -88,6 +93,16 @@ def main(argv: list[str] | None = None) -> int:
         return comandi.serve(args.host or settings.CONF.host, args.porta or settings.CONF.porta, args.worker, not args.senza_coda)
     if args.comando == "enti":
         return comandi.enti_aggiorna(args.da_file, args.forza)
+    if args.comando == "verifica-audit":
+        return comandi.verifica_audit()
+    if args.comando == "conservazione":
+        print(comandi.conservazione())
+        return 0
+    if args.comando == "webhook":
+        from aco.api import webhook
+
+        print(webhook.consegna_tutte())
+        return 0
     if args.comando == "archivio":
         return comandi.archivio_verifica()
     if args.comando == "pec":

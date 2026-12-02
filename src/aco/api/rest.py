@@ -407,6 +407,48 @@ def classifica(request, dati: ClassificaIn):
     return r
 
 
+# ---------------------------------------------------------------- webhook (07 § 6)
+
+class WebhookIn(Schema):
+    campagna: str
+    url: str
+    eventi: list[str] | None = None
+
+
+@priv.get("/webhook", response=list[dict])
+def elenco_webhook(request):
+    from aco.api import webhook as W
+    from aco.pratiche.models import Webhook
+
+    return [W.descrivi(w) for w in Webhook.objects.filter(campagna__creata_da=request.utente)
+            .select_related("campagna").order_by("id")]
+
+
+@priv.post("/webhook", response={201: dict})
+def crea_webhook(request, dati: WebhookIn):
+    """Il segreto (``whsec_…``) compare solo in questa risposta (07 § 4.3)."""
+    from aco.api import webhook as W
+
+    c = L.campagna_privata(request.utente, dati.campagna)
+    try:
+        w, segreto = W.crea(c, request.utente, dati.url, dati.eventi)
+    except W.WebhookNonValido as e:
+        raise HttpError(400, str(e)) from e
+    return Status(201, W.descrivi(w) | {"segreto": segreto})
+
+
+@priv.delete("/webhook/{wid}", response={204: None})
+def elimina_webhook(request, wid: int):
+    from aco.pratiche.models import Webhook
+
+    w = Webhook.objects.filter(id=wid, campagna__creata_da=request.utente).first()
+    if w is None:
+        raise L.NonTrovato(wid)
+    w.consegne.all().delete()
+    w.delete()
+    return Status(204, None)
+
+
 api.add_router("/pub", pub)
 api.add_router("", priv)
 

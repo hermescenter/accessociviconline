@@ -96,3 +96,16 @@ L'MCP è **spento di default**: serve l'extra `pip install "accessociviconline[m
 ## Interpretazione delle risposte
 
 Il job `risposte_interpreta` (ogni 15 minuti) classifica le risposte degli enti: prima regole certe (ricevuta di protocollo, risposta automatica: applicate da sole), poi, **solo se attivato** (`llm_attivo = true` in `config.toml` o `ACO_LLM_ATTIVO=true`, spento di default) e installato l'extra `accessociviconline[llm]`, la libreria [`llm`](https://llm.datasette.io/) con il modello `llm_modello`. Senza LLM resta una proposta a parole chiave con confidenza bassa: decide sempre una persona (`aco risposte coda`, `aco risposte conferma <id> [--tipo …] [--motivo …]`).
+
+## Webhook, idempotenza e limiti (07 § 6, API-R07, R11, R21)
+
+```bash
+# webhook sulla propria campagna: il segreto compare solo qui
+curl -X POST -H "Authorization: Bearer $ACO_TOKEN" -H "Content-Type: application/json" \
+  -d '{"campagna":"contratti-cloud-2026","url":"https://ricevente.esempio.it/aco","eventi":["pec.consegnata","risposta.classificata"]}' \
+  http://127.0.0.1:8000/api/v1/webhook
+# ripetere un POST senza duplicati (stessa chiave per 7 giorni)
+curl -X POST -H "Authorization: Bearer $ACO_TOKEN" -H "Idempotency-Key: $(uuidgen)" ...
+```
+
+Le consegne hanno le intestazioni `webhook-id`, `webhook-timestamp`, `webhook-signature` (Standard Webhooks): il ricevente le verifica, per esempio, con `standardwebhooks.Webhook(segreto).verify(corpo, intestazioni)` e deduplica su `id`. Oltre i limiti (60 richieste/minuto per IP senza token, 600 per token) la risposta è 429 con `Retry-After`. `aco verifica-audit` ricalcola la catena del registro di audit.

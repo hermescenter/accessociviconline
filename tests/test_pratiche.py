@@ -264,11 +264,13 @@ def _svuota_append_only():
     cancellazione solo per pulire e si rimettono subito (le tabelle vuote non li fanno scattare)."""
     with connection.cursor() as c:
         sql = dict(c.execute("SELECT name, sql FROM sqlite_schema WHERE type='trigger' AND name IN "
-                             "('trg_evento_no_delete','trg_slot_immutabile')").fetchall())
+                             "('trg_evento_no_delete','trg_slot_immutabile','audit_no_delete')").fetchall())
         for nome in sql:
             c.execute(f"DROP TRIGGER {nome}")
         c.execute("DELETE FROM slot_invio")
         c.execute("DELETE FROM evento")
+        c.execute("DELETE FROM audit_ip")
+        c.execute("DELETE FROM audit")
         for testo in sql.values():
             c.execute(testo)
 

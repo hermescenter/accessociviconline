@@ -16,7 +16,8 @@ from huey.contrib.djhuey import db_periodic_task
 log = logging.getLogger(__name__)
 
 LAVORI = ("indicepa_settimanale", "pec_invia", "pec_leggi", "pec_anomalie", "scadenze", "pec_minimizza",
-          "campagne_giro", "campagne_controlli", "risposte_interpreta")
+          "campagne_giro", "campagne_controlli", "risposte_interpreta",
+          "webhook_consegna", "conservazione")
 
 
 def _config_lavori() -> dict:
@@ -123,3 +124,21 @@ def risposte_interpreta():
         from aco.risposte import interpreta
 
         return interpreta.interpreta_tutti()
+
+
+@db_periodic_task(crontab(minute="*"))
+def webhook_consegna():
+    """07 API-R27: consegne dei webhook e nuovi tentativi."""
+    if attivo("webhook_consegna"):
+        from aco.api import webhook
+
+        return webhook.consegna_tutte()
+
+
+@db_periodic_task(crontab(hour="2", minute="41"))
+def conservazione():
+    """07 PRIV-R11, SEC-R15, SEC-R16: IP scaduti, contatori, chiavi di idempotenza, ancora e verifica dell'audit."""
+    if attivo("conservazione"):
+        from aco.cli.comandi import conservazione as c
+
+        return c()

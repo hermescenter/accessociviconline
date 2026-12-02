@@ -251,3 +251,41 @@ def pec(args) -> int:
         return 0
     stampa({args.casella: ricezione.leggi_casella(_casella(args.casella))} if args.casella else ricezione.leggi_tutte())
     return 0
+
+
+def verifica_audit() -> int:
+    """07 SEC-R16: ricalcola la catena dell'audit; codice 1 se alterata."""
+    from aco.api import audit
+
+    errori = audit.verifica()
+    if errori:
+        print(f"audit NON valido: righe {errori[:20]}")
+        return 1
+    print(f"audit integro, ultimo hash {audit.ultimo_hash()}")
+    return 0
+
+
+def conservazione() -> dict:
+    """07 PRIV-R11 e SEC-R15: job notturno idempotente."""
+    from datetime import date
+
+    from django.db import transaction
+
+    from aco.api import audit, frequenza
+    from aco.api.middleware import pulisci_idempotenza
+    from aco.core import eventi
+
+    esito = {"audit_ip": audit.conservazione(), "contatori": frequenza.pulisci(),
+             "idempotenza": pulisci_idempotenza(), "audit_errori": audit.verifica()}
+    if esito["audit_errori"]:
+        import logging
+
+        logging.getLogger("aco.audit").error("catena dell'audit non valida: %s", esito["audit_errori"][:20])
+    ancora = _dati() / "stato" / f"audit-{date.today().isoformat()}.txt"
+    if not ancora.exists():
+        ancora.parent.mkdir(parents=True, exist_ok=True)
+        h = audit.ultimo_hash()
+        ancora.write_text(h + "\n", encoding="utf-8")
+        with transaction.atomic():
+            eventi.scrivi("audit.ancora", dati={"hash": h, "data": date.today().isoformat()}, pubblico=False)
+    return esito

@@ -101,6 +101,11 @@ class Configurazione(BaseSettings):
     allowed_hosts: str = ""
     css_url: str = ""  # foglio di stile di Bootstrap Italia; vuoto = CDN (M5); un URL locale per PUB-R09
     luogo_firma: str = ""  # luogo predefinito del riquadro firma (14 FIR-R13)
+    # 07 API-R29: IP dei proxy fidati (separati da virgola); solo da questi si legge X-Forwarded-For
+    proxy_fidati: str = ""
+    # 07 API-R11, R21: limiti di frequenza (0 = spento)
+    limite_pubblico_minuto: int = 60
+    limite_token_minuto: int = 600
 
     @classmethod
     def settings_customise_sources(
