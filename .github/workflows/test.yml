@@ -16,6 +16,17 @@ jobs:
       - run: python -m pip install -e ".[test]"
       - run: aco --help
       - run: python -m pytest
+  documenti:
+    # Specifica e sito allineati (AGENTS.md § 2): link interni, versioni e registri, llms.txt, indice; solo libreria standard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/controlla_docs.py
+      - run: python -m pip install "pytest>=8,<10"
+      - run: python -m pytest tests/test_controlla_docs.py
   browser:
     # Collaudo in Chromium con Playwright e axe-core (08 PUB-R08, #14); negli altri job si salta
     runs-on: ubuntu-latest
