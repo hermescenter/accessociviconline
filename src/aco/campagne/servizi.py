@@ -57,10 +57,15 @@ def _invii_giorno_dominio() -> int | None:
     return v if v > 0 else None
 
 
+# CAM-R04c / CAM-R04d (decisione di Fabio del 2/12/2026): prima richiesta singola, poi le aggregate a distanza di N giorni.
+LIMITI_SI_NO = ("richiesta_singola", "prima_richiesta_singola")
+
+
 def limiti_istanza() -> dict:
     return {"giorni_fra_richieste_per_ente": _n_giorni(), "invii_giorno_campagna": RAMPA[-1],
             "invii_giorno_dominio": _invii_giorno_dominio(), "soglia_irragionevolezza": 0.02,
-            "tipi_documento_per_richiesta": MAX_DOCUMENTI, "cig_per_richiesta": MAX_CIG}
+            "tipi_documento_per_richiesta": MAX_DOCUMENTI, "cig_per_richiesta": MAX_CIG,
+            "richiesta_singola": False, "prima_richiesta_singola": False}
 
 
 def valida_limiti(limiti: dict | None) -> dict:
@@ -72,8 +77,14 @@ def valida_limiti(limiti: dict | None) -> dict:
     ignoti = set(limiti) - set(base)
     if ignoti:
         raise CampagnaNonAmmessa(f"limiti sconosciuti: {sorted(ignoti)}")
+    for k in LIMITI_SI_NO:  # sì/no: «sì» è sempre più stretto del default «no» (CAM-R05)
+        if k in limiti and not isinstance(limiti[k], bool):
+            raise CampagnaNonAmmessa(f"limite {k}: atteso true o false, non {limiti[k]!r}")
+    if limiti.get("richiesta_singola") and limiti.get("prima_richiesta_singola"):
+        raise CampagnaNonAmmessa("richiesta_singola e prima_richiesta_singola insieme: la campagna aspetterebbe se stessa "
+                                 "(CAM-R04d)")
     for k, v in limiti.items():
-        if v is None and base[k] is None:
+        if k in LIMITI_SI_NO or (v is None and base[k] is None):
             continue
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             raise CampagnaNonAmmessa(f"limite {k}: atteso un numero, non {v!r}")
@@ -330,6 +341,8 @@ def carica_righe(c: Campagna, righe: list[dict], *, variabili_comuni: dict | Non
             # CAM-R04/R04b: si contano i TIPI di documento (≤ 5) e i CIG (≤ 10); mai spezzare in più pratiche
             troppo = (f"{n_tipi} tipi di documento, massimo {max_tipi}" if n_tipi > max_tipi
                       else f"{n_cig} CIG, massimo {max_cig}" if n_cig > max_cig else None)
+            if not troppo and lim.get("richiesta_singola") and (n_tipi != 1 or n_cig > 1):  # CAM-R04c
+                troppo = f"richiesta singola: {n_tipi} tipi di documento e {n_cig} CIG, ammessi 1 tipo e al massimo 1 CIG"
             var = {**acc["variabili"], "documenti": acc["documenti"], "righe": acc["righe"]}
             CampagnaRiga.objects.create(campagna=c, numero_riga=acc["riga"], ente=acc["ente"],
                                         codice_ipa_origine=acc["ente"].codice_ipa, variabili=var,
@@ -369,8 +382,18 @@ def _ultimi_slot(enti_ids, pec) -> tuple[dict, dict]:
     return per_ente, per_pec
 
 
+def enti_con_singola_inviata(enti_ids) -> set:
+    """CAM-R04d: enti che hanno già avuto (slot di invio) una richiesta di una campagna con ``richiesta_singola``."""
+    singole = [x.id for x in Campagna.objects.only("id", "limiti") if (x.limiti or {}).get("richiesta_singola")]
+    if not singole:
+        return set()
+    return set(SlotInvio.objects.filter(ente_id__in=list(enti_ids), pratica__campagna_id__in=singole)
+               .values_list("ente_id", flat=True))
+
+
 def calendario(c: Campagna, oggi: date | None = None) -> dict:
-    """Data prevista per ogni ente (API-R14): calcolata, mai riservata (CAM-R11)."""
+    """Data prevista per ogni ente (API-R14): calcolata, mai riservata (CAM-R11). Con ``prima_richiesta_singola``
+    (CAM-R04d) gli enti che non hanno ancora avuto la richiesta singola restano senza data, fra gli slittati."""
     oggi = oggi or giorno_roma(datetime.now(timezone.utc))
     lim = limiti_della(c)
     n = lim["giorni_fra_richieste_per_ente"]
@@ -378,12 +401,17 @@ def calendario(c: Campagna, oggi: date | None = None) -> dict:
     if c.pratiche.exists():  # dopo l'avvio contano solo le pratiche non ancora in coda
         aperte = set(c.pratiche.filter(stato="bozza").values_list("ente_id", flat=True))
         righe = [r for r in righe if r.ente_id in aperte]
+    in_attesa = {}
+    if lim.get("prima_richiesta_singola"):
+        ok = enti_con_singola_inviata(r.ente_id for r in righe)
+        in_attesa = {r.ente.codice_ipa: "in attesa della richiesta singola (CAM-R04d)" for r in righe if r.ente_id not in ok}
+        righe = [r for r in righe if r.ente_id in ok]
     pec = {r.ente.pec_istituzionale.lower() for r in righe}
     per_ente, per_pec = _ultimi_slot([r.ente_id for r in righe], pec)
     capacita = min(lim["invii_giorno_campagna"], _capacita_casella(c.casella))
     lim_dom = lim["invii_giorno_dominio"]  # None = nessun limite per dominio (LIM-05 disattivo)
     da_fare = list(righe)
-    date_, slittati, per_dominio = {}, {}, Counter()
+    date_, slittati, per_dominio = {}, dict(in_attesa), Counter()
     g, primo, giorni = oggi, None, 0
     while da_fare and giorni < 3660:
         giorni += 1
@@ -681,9 +709,15 @@ def giro(*, ora: datetime | None = None, per_giro: int | None = None, forza_fine
         dominio_oggi = defaultdict(int, Counter(x.rpartition("@")[2].lower() for x in
                                                 _accodate_oggi(ora).values_list("pec_destinatario", flat=True)))
         fatte = 0
-        for p in c.pratiche.filter(stato="bozza").select_related("ente").order_by("id"):
+        bozze = list(c.pratiche.filter(stato="bozza").select_related("ente").order_by("id"))
+        singola_ok = (enti_con_singola_inviata({p.ente_id for p in bozze}) if lim.get("prima_richiesta_singola")
+                      else None)
+        for p in bozze:
             if fatte >= quota:
                 break
+            if singola_ok is not None and p.ente_id not in singola_ok:  # CAM-R04d: prima la richiesta singola
+                esito["slittate"] += 1
+                continue
             dom = p.pec_destinatario.rpartition("@")[2].lower()
             if (lim_dom and dominio_oggi[dom] >= lim_dom) or not _ente_libero(p, oggi, lim["giorni_fra_richieste_per_ente"]):
                 esito["slittate"] += 1
