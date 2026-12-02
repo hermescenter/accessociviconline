@@ -5,7 +5,7 @@ description: "API pubbliche e private (risorse, endpoint, token, ruoli, webhook,
 
 # 07 — API, sicurezza e privacy
 
-**Versione 0.8 (2/12/2026), bozza per revisione; M4 in corso.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
+**Versione 0.9 (2/12/2026), bozza per revisione; M4 in corso.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
 
 Convenzioni:
 - i requisiti hanno un codice: `API-Rnn` (API), `SEC-Rnn` (sicurezza), `PRIV-Rnn` (privacy);
@@ -103,13 +103,16 @@ Ruoli da 01 (`ruolo_utente`), vedi § 5.2.
 |---|---|---|---|
 | GET | `/api/v1/campagne` | utente | campagne visibili al token |
 | POST | `/api/v1/campagne` | utente (qualunque, anche campagne pubbliche, D-11) | crea campagna in stato `bozza` |
-| PATCH | `/api/v1/campagne/{slug}` | proprietario della campagna | modifica finché in `bozza` o `provata` (una modifica riporta a `bozza`) |
+| PATCH | `/api/v1/campagne/{slug}` | proprietario della campagna | modifica finché in `bozza` o `provata` (una modifica riporta a `bozza`); `If-Match` obbligatorio (428 senza, 412 se diverso, API-R08) |
 | POST | `/api/v1/campagne/{slug}/enti` | proprietario della campagna | carica elenco enti (JSON o CSV, max 50.000 righe) |
 | POST | `/api/v1/campagne/{slug}/prova` | proprietario della campagna | prova a secco (04 CAM-R12): calendario previsto, nessun invio; `bozza → provata` |
 | POST | `/api/v1/campagne/{slug}/approvazione` | proprietario della campagna (solo sessione web, non token); fa anche la revisione legale come attività, non come ruolo | approva template e richiedente; `provata → approvata`; **409** se manca una prova degli ultimi 7 giorni |
 | POST | `/api/v1/campagne/{slug}/attivazione` | proprietario della campagna | `approvata → attiva`, o `sospesa → attiva`; non invia nulla: è lo scheduler a inviare |
 | POST | `/api/v1/campagne/{slug}/sospensione` | proprietario della campagna | `attiva → sospesa`: ferma invii e solleciti |
 | POST | `/api/v1/campagne/{slug}/annullamento` | proprietario della campagna | `→ annullata` da qualunque stato prima di `conclusa` |
+| GET | `/api/v1/campagne/{slug}/riesame` | proprietario della campagna | anteprima del riesame in blocco delle mancate risposte (03 WF-R09): quante e quali pratiche, quante restano singole |
+| POST | `/api/v1/campagne/{slug}/riesame` | proprietario della campagna (solo sessione web o CLI) | con un token risponde **403**: la conferma invia PEC agli enti ed è un'approvazione (API-R22) [proposta per Fabio, D-24] |
+| POST | `/api/v1/pratiche` | utente | pratica singola in `bozza` (13 MCP-R18): `{codice, stato, data_prevista, url_approvazione}`; nessun invio |
 | GET | `/api/v1/pratiche?campagna=&stato=&aggiornate_dopo=` | utente | elenco, con filtro incrementale |
 | GET | `/api/v1/pratiche/{codice}` | utente | dettaglio completo (non oscurato) |
 | GET | `/api/v1/pratiche/{codice}/documenti/{sha256}` | utente | originale ricevuto |
@@ -417,3 +420,16 @@ Attuati con codice di sola colla (stdlib `hmac`, `ipaddress`, `socket`; `httpx`;
 - **Webhook:** se la connessione al primo IP risolto non parte si prova il successivo (host misti IPv4/IPv6; tutti gli IP restano controllati prima). Due esecuzioni sovrapposte di `consegna_tutte` possono consegnare due volte: ammesso dalla consegna «almeno una volta» (API-R27), il cliente deduplica su `webhook-id`. `DELETE /webhook/{id}` scrive l'evento `webhook.eliminato` e la riga di audit `webhook.elimina`.
 
 Restano da fare: cache/ETag (API-R10), ambiti dei token, PATCH della campagna, riesame in blocco via API, profilo MCP HTTP con token, lettura dei documenti d'identità registrata in audit (SEC-R09), pubblicazione dell'ancora nel log pubblico, notifica al proprietario per webhook disattivato (M6), allarme all'amministratore oltre il log.
+
+### 0.9 (2/12/2026) — residui di #12
+Codice di colla sulle librerie già in uso (funzioni di cache di Django, SDK `mcp`), nessuna dipendenza nuova:
+- **Cache ed ETag** (API-R10, API-R08): nel middleware dell'API, con `set_response_etag` e `get_conditional_response` di Django (le stesse di `ConditionalGetMiddleware`), ogni GET 200 ha un `ETag` e risponde 304 a `If-None-Match`; pubbliche `Cache-Control: public, max-age=300`, private `private, no-cache` con `Vary: Authorization`.
+- **Ambiti dei token** (13 MCP-R13, proposta accolta come predefinito): `ambiti` ∈ {`api`, `mcp`}, predefinito entrambi; `aco token crea --ambito api|mcp`. Un token senza `api` riceve 403 sull'API, senza `mcp` 403 su `/mcp`. La migrazione `0007` porta i token esistenti (`campagne`, `pratiche`) a `["api", "mcp"]`.
+- **PATCH della campagna**: titolo, descrizione, pubblica, limiti (solo più stretti, CAM-R05), `ident_esterno`, casella del richiedente; solo in `bozza` o `prova_a_secco`, altrimenti 409; la modifica riporta a `bozza` ed è registrata nell'evento `campagna.modificata` (campi cambiati, stato precedente). L'`ETag` della campagna è lo sha256 della sua rappresentazione privata, lo stesso in `GET` e in `PATCH`; `If-Match` mancante → 428, diverso → 412, controllato nella stessa transazione della modifica.
+- **Riesame in blocco via API**: `GET …/riesame` restituisce l'anteprima (stessa selezione `seguiti.silenzi_da_riesaminare` della web e della CLI); `POST …/riesame` con un token → 403, come l'approvazione della campagna: un riesame parte verso l'ente, quindi lo conferma una persona (API-R22) [proposta per Fabio, D-24].
+- **Bozza di pratica** `POST /api/v1/pratiche` (richiesto da 13 MCP-R20 per `crea_bozza_pratica`): stessa funzione `aco.api.azioni.crea_bozza` dello strumento MCP; evento `pratica.bozza_creata` con `origine` (`api`/`mcp`) e `data_prevista` calcolata, non riservata (MCP-R20c); idempotenza con `Idempotency-Key` (API-R07) o `chiave_idempotenza` nel corpo.
+- **SEC-R09**: ogni lettura del documento d'identità o della delega per comporre un PDF scrive una riga di audit `documento.lettura` con oggetto e motivo (`richiesta_generalizzato pratica ACO-…`); il fac-simile della prova a secco non legge il documento.
+- **SEC-R15**: l'evento `audit.ancora` (solo hash e data) è pubblico ed esce in `GET /api/v1/pub/registro` e nella pagina `/registro/`; il trigger `trg_evento_pubblico` (01 EVT-R03) lo ammette solo senza pratica né campagna.
+- **MCP su HTTP** (§ 4bis, API-R61): vedi 13 rev. 0.8; stessi contatori di frequenza dell'API (MCP-R26), token in query revocato (API-R19), 401 contati come tentativi falliti (API-R21), 401/403 in audit.
+
+Restano da fare: notifica al proprietario per webhook disattivato (canali di M6), allarme all'amministratore oltre il log (SEC-R16), `aco interessato esporta|cancella` (PRIV-R10).

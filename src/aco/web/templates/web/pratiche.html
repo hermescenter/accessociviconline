@@ -1,7 +1,7 @@
 {% extends "web/base.html" %}{% block titolo %}Pratiche{% endblock %}
 {% block contenuto %}
 <h1>Pratiche</h1>
-<p><a class="btn btn-primary" href="{% url 'web:pratica_nuova' %}">Nuova richiesta</a></p>
+<p><a class="btn btn-primary" href="{% url 'web:pratica_nuova' %}">Nuova richiesta</a> <a class="btn btn-outline-primary" href="{% url 'web:esporta' %}">Esporta tutte in uno ZIP</a></p>
 <form method="get" class="mb-3 d-flex flex-wrap gap-2"><label class="visually-hidden" for="f-stato">Stato</label><input id="f-stato" name="stato" placeholder="stato" value="{{ filtro.stato }}"><label class="visually-hidden" for="f-camp">Campagna</label><input id="f-camp" name="campagna" placeholder="campagna" value="{{ filtro.campagna }}"><button class="btn btn-sm btn-outline-primary">Filtra</button></form>
 <div class="tabella-scorre" tabindex="0" role="region" aria-label="Tabella scorrevole"><table class="table table-sm">
 <thead><tr><th scope="col">Codice</th><th scope="col">Ente</th><th scope="col">Stato</th><th scope="col">Esito</th><th scope="col">Campagna</th></tr></thead>

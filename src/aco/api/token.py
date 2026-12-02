@@ -12,16 +12,20 @@ from aco.core import eventi
 from aco.pratiche.models import ApiToken
 
 MAX_GIORNI = 365  # API-R18
+AMBITI = ("api", "mcp")  # 13 MCP-R13: un token può valere solo per l'API REST o solo per MCP; predefinito entrambi
 
 
 def _hash(t: str) -> str:
     return hashlib.sha256(t.encode("utf-8")).hexdigest()
 
 
-def crea(utente, nome: str, *, giorni: int = 90, ambiti=("campagne", "pratiche")) -> str:
+def crea(utente, nome: str, *, giorni: int = 90, ambiti=AMBITI) -> str:
     """Restituisce il token in chiaro **una volta**; si salvano hash, prefisso e scadenza (API-R16..R18)."""
     if not 1 <= giorni <= MAX_GIORNI:
         raise ValueError(f"scadenza fra 1 e {MAX_GIORNI} giorni")
+    ambiti = sorted(set(ambiti or ()))
+    if not ambiti or set(ambiti) - set(AMBITI):
+        raise ValueError(f"ambiti ammessi: {', '.join(AMBITI)} (almeno uno)")
     ambiente = "live" if settings.CONF.modalita == "server" else "loc"
     ora = datetime.now(timezone.utc)
     with transaction.atomic():
@@ -33,7 +37,8 @@ def crea(utente, nome: str, *, giorni: int = 90, ambiti=("campagne", "pratiche")
         t = ApiToken.objects.create(utente=utente, nome=nome, prefisso=prefisso, hash=_hash(chiaro),
                                     ambiti=list(ambiti), creato_il=ora, scade_il=ora + timedelta(days=giorni))
         eventi.scrivi("api.token_creato", attore=f"utente:{utente.id}", utente=utente,
-                      dati={"token_id": t.id, "prefisso": prefisso, "nome": nome, "scade_il": t.scade_il.isoformat()})
+                      dati={"token_id": t.id, "prefisso": prefisso, "nome": nome, "scade_il": t.scade_il.isoformat(),
+                            "ambiti": ambiti})
     return chiaro
 
 
@@ -50,6 +55,11 @@ def verifica(chiaro: str) -> ApiToken | None:
         return None
     ApiToken.objects.filter(id=t.id).update(ultimo_uso_il=ora)
     return t
+
+
+def ha_ambito(t: ApiToken, ambito: str) -> bool:
+    """MCP-R13: ``api`` per /api/v1/, ``mcp`` per /mcp."""
+    return ambito in (t.ambiti or [])
 
 
 def revoca(t: ApiToken, motivo: str, *, attore: str = "sistema"):

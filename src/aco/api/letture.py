@@ -136,7 +136,11 @@ def pratica_pubblica_per_codice(codice: str) -> Pratica:
 
 
 def registro_pubblico(dopo: int = 0):
-    return Evento.objects.filter(pubblico=True, id__gt=dopo, campagna_id__in=campagne_pubbliche().values("id")).order_by("id")
+    """Eventi pubblici delle campagne pubbliche e ancore giornaliere dell'audit (07 SEC-R15)."""
+    return Evento.objects.filter(
+        Q(campagna_id__in=campagne_pubbliche().values("id"))
+        | Q(tipo="audit.ancora", campagna_id__isnull=True, pratica_id__isnull=True),
+        pubblico=True, id__gt=dopo).order_by("id")
 
 
 def eventi_pubblici(codice_campagna: str, dopo: int = 0):

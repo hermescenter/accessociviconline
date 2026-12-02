@@ -93,6 +93,46 @@ def crea(*, utente, codice: str, titolo: str, richiedente, casella, pubblica: bo
     return c
 
 
+CAMPI_MODIFICABILI = ("titolo", "descrizione", "pubblica", "limiti", "ident_esterno", "casella")
+
+
+def modifica(c: Campagna, campi: dict, *, attore: str) -> Campagna:
+    """07 § 4.2 (PATCH): solo in ``bozza`` o ``prova_a_secco``; una modifica riporta a ``bozza`` (la prova
+    va ripetuta, CAM-R12). Stessi controlli della creazione: limiti più stretti (CAM-R05), casella del richiedente."""
+    ignoti = set(campi) - set(CAMPI_MODIFICABILI)
+    if ignoti:
+        raise CampagnaNonAmmessa(f"campi non modificabili: {sorted(ignoti)}")
+    with transaction.atomic():  # IMMEDIATE: stato letto e aggiornato sotto lo stesso lock
+        c.refresh_from_db()
+        if c.stato not in ("bozza", "prova_a_secco"):
+            raise CampagnaNonAmmessa(f"si modifica solo in bozza o dopo la prova a secco (stato {c.stato})")
+        nuovi = dict(campi)
+        if "limiti" in nuovi:
+            nuovi["limiti"] = valida_limiti(nuovi["limiti"])
+        if "casella" in nuovi:
+            cas = c.richiedente.caselle.all()
+            v = str(nuovi["casella"])
+            cas = cas.filter(indirizzo__iexact=v) if "@" in v else cas.filter(id=int(v)) if v.isdigit() else cas.none()
+            if not cas.exists():
+                raise CampagnaNonAmmessa("casella PEC non trovata fra quelle del richiedente")
+            nuovi["casella"] = cas.first()
+        if not nuovi.get("titolo", c.titolo):
+            raise CampagnaNonAmmessa("il titolo non può essere vuoto")
+        cambiati = {k: v for k, v in nuovi.items() if getattr(c, k) != v}
+        if not cambiati:
+            return c
+        for k, v in cambiati.items():
+            setattr(c, k, v)
+        stato_prima = c.stato
+        c.stato = "bozza"
+        c.save(update_fields=[*cambiati, "stato"])
+        _ev("campagna.modificata", c, attore=attore,
+            dati={"campi": sorted(cambiati), "stato_prima": stato_prima,
+                  **{k: (v.indirizzo if k == "casella" else v) for k, v in cambiati.items()
+                     if k in ("titolo", "pubblica", "limiti", "casella")}})
+    return c
+
+
 # ---------------------------------------------------------------- righe
 
 def righe_da_csv(testo: str) -> list[dict]:
@@ -252,6 +292,21 @@ def calendario(c: Campagna, oggi: date | None = None) -> dict:
             "ultima": max(date_.values(), default=None),
             "collo_dominio": {"dominio": dom, "pratiche": quanti,
                               "giorni_minimi": math.ceil(quanti / lim["invii_giorno_dominio"]) if quanti else 0}}
+
+
+def data_prevista_ente(ente, pec: str | None = None, oggi: date | None = None) -> str:
+    """Primo giorno utile in cui l'ente (o la sua PEC) è libero da N giorni (API-R14, MCP-R20c): calcolata,
+    non riservata, e senza dire chi lo ha contattato."""
+    oggi = oggi or giorno_roma(datetime.now(timezone.utc))
+    pec = (pec or ente.pec_istituzionale or "").lower()
+    per_ente, per_pec = _ultimi_slot([ente.id], {pec})
+    ultimo = max([x for x in (per_ente.get(ente.id), per_pec.get(pec)) if x], default=None)
+    g = max(oggi, ultimo + timedelta(days=_n_giorni())) if ultimo else oggi
+    for _ in range(400):
+        if giorno_utile(g):
+            break
+        g += timedelta(days=1)
+    return g.isoformat()
 
 
 # ---------------------------------------------------------------- prova a secco (CAM-R10..R12)

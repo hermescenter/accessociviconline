@@ -854,7 +854,7 @@ BEGIN SELECT RAISE(ABORT, 'EVENTO_APPEND_ONLY'); END;
 
 **EVT-R01b.** `ts_evento` e `riferimento` restano fuori dall'hash. `riferimento` governa l'idempotenza (stesso `(pratica_id, tipo, riferimento)` → si restituisce l'evento esistente, WF-R28): lo proteggono solo i trigger append-only, quindi una modifica diretta fatta dopo aver tolto i trigger **non** è rilevata dalla verifica della catena. `avvenuto_il` deve avere il fuso orario (un valore senza fuso è rifiutato) e `dati` si normalizza con un passaggio JSON prima dell'hash.
 
-**EVT-R03.** `pubblico = 1` solo se la pratica appartiene a una campagna pubblica; il trigger `trg_evento_pubblico` lo controlla. Le colonne `evento.pratica_id` e `campagna_id` restano intere senza `REFERENCES` (create in M1 prima di `pratica`): aggiungere la FK ricreerebbe `evento`; si farà con `sospesi` quando servirà [da verificare se serve].
+**EVT-R03.** `pubblico = 1` solo se la pratica appartiene a una campagna pubblica; il trigger `trg_evento_pubblico` lo controlla. Unica eccezione (2/12/2026, 07 SEC-R15, migrazione `0007`): l'evento `audit.ancora`, senza pratica né campagna, con il solo hash dell'audit e la data. Le colonne `evento.pratica_id` e `campagna_id` restano intere senza `REFERENCES` (create in M1 prima di `pratica`): aggiungere la FK ricreerebbe `evento`; si farà con `sospesi` quando servirà [da verificare se serve].
 
 **EVT-R04.** Ricostruzione: un comando `aco eventi rigioca --pratica ACO-…` ricalcola stato, esito e scadenze della pratica dai soli eventi e li confronta con la riga in `pratica`. Differenze = bug (CA-06).
 

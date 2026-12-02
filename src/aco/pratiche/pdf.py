@@ -211,6 +211,17 @@ class Generato:
     dati: bytes | None = None  # solo con ``salva=False`` (anteprima della prova a secco)
 
 
+def _leggi_privato(sha256: str, oggetto: str, pratica, tipo: str) -> bytes:
+    """07 SEC-R09/SEC-R14: ogni lettura di un documento d'identità, delega o visura scrive una riga di audit con
+    il motivo (es. «richiesta pratica ACO-2026-7K3Q9M»). Solo il worker che compone il PDF lo legge qui."""
+    from aco.api import audit
+
+    dati = archivio.leggi(sha256)
+    audit.scrivi("documento.lettura", canale="sistema", oggetto=oggetto,
+                 motivo=f"{tipo} pratica {getattr(pratica, 'codice', None) or '?'}")
+    return dati
+
+
 def genera(pratica, tipo: str, *, oggi: date | None = None, salva: bool = True, facsimile: bool = False,
            tv: TemplateVersione | None = None, **extra) -> Generato:
     """Compone il PDF unico (PDF-R01): 1) testo con riquadro firma; 3) documento d'identità; 4) delega.
@@ -225,9 +236,12 @@ def genera(pratica, tipo: str, *, oggi: date | None = None, salva: bool = True, 
     allegati = []
     if v.documento is not None and not facsimile:
         b = v.documento.blob
-        allegati.append(("Copia del documento d'identità del richiedente", archivio.leggi(b.sha256), b.tipo_mime))
+        allegati.append(("Copia del documento d'identità del richiedente",
+                         _leggi_privato(b.sha256, f"documento:{v.documento.id}", pratica, tipo), b.tipo_mime))
     if v.delega is not None:
-        allegati.append(("Atto di delega o visura", archivio.leggi(v.delega.sha256), v.delega.tipo_mime))
+        allegati.append(("Atto di delega o visura",
+                         _leggi_privato(v.delega.sha256, f"blob:{v.delega.sha256[:16]}", pratica, tipo),
+                         v.delega.tipo_mime))
     allegati += extra.pop("allegati", [])
     luogo = (v.firmatario.dati_personali or {}).get("luogo") or settings.CONF.luogo_firma
     ctx = contesto(pratica, v, **extra)

@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.http import HttpResponse, JsonResponse
+from django.utils.cache import get_conditional_response, set_response_etag
 
 from aco.api import audit, frequenza as F
 from aco.pratiche.models import Idempotenza
@@ -61,6 +62,8 @@ class ApiMiddleware:
 
         if credenziale and (resp.status_code == 401 or (not bearer and resp.status_code == 400)):
             F.fallimento(ip)  # 400 senza Bearer = token in query (revocato se valido)
+        if request.method in ("GET", "HEAD"):
+            resp = _condizionale(request, resp, pubblica)
         return self._audit(request, ip, resp, bool(credenziale))
 
     @staticmethod
@@ -109,6 +112,20 @@ class ApiMiddleware:
                     stato_http=resp.status_code, tipo_contenuto=resp.get("Content-Type", "application/json"),
                     risposta=_senza_segreti(resp.content))
         return resp
+
+
+def _condizionale(request, resp, pubblica: bool):
+    """API-R10 e API-R08 con le funzioni di Django (le stesse di ConditionalGetMiddleware): ETag sul corpo
+    (o quello della vista, es. la campagna per il PATCH), ``If-None-Match`` → 304. Le risposte pubbliche si
+    tengono in cache 5 minuti; le private solo nel client e con riconvalida."""
+    if resp.status_code != 200 or resp.streaming:
+        return resp
+    resp["Cache-Control"] = "public, max-age=300" if pubblica else "private, no-cache"
+    if not pubblica:
+        resp["Vary"] = "Authorization"
+    if not resp.has_header("ETag"):
+        set_response_etag(resp)
+    return get_conditional_response(request, etag=resp["ETag"], response=resp)
 
 
 def _senza_segreti(corpo: bytes) -> bytes:

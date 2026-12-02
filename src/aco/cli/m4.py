@@ -52,6 +52,8 @@ def aggiungi_parser(sub):
     x = ts.add_parser("crea", help="emette un token: si mostra una volta sola")
     x.add_argument("nome")
     x.add_argument("--giorni", type=int, default=90)
+    x.add_argument("--ambito", action="append", choices=("api", "mcp"),
+                   help="limita il token all'API REST o a MCP, ripetibile (13 MCP-R13; predefinito entrambi)")
     ts.add_parser("elenco")
     ts.add_parser("revoca").add_argument("prefisso")
 
@@ -112,12 +114,15 @@ def _token(args) -> int:
 
     u = _utente(args.utente)
     if args.azione == "crea":
-        chiaro = token.crea(u, args.nome, giorni=args.giorni)
+        try:
+            chiaro = token.crea(u, args.nome, giorni=args.giorni, ambiti=args.ambito or token.AMBITI)
+        except ValueError as e:
+            raise SystemExit(f"Errore: {e}") from e
         print(chiaro)
         print("Conservalo ora: non verrà più mostrato.", file=sys.stderr)
     elif args.azione == "elenco":
-        _stampa(list(ApiToken.objects.filter(utente=u).values("prefisso", "nome", "scade_il", "revocato_il",
-                                                              "ultimo_uso_il")))
+        _stampa(list(ApiToken.objects.filter(utente=u).values("prefisso", "nome", "ambiti", "scade_il",
+                                                              "revocato_il", "ultimo_uso_il")))
     else:
         t = ApiToken.objects.filter(utente=u, prefisso=args.prefisso).first()
         if t is None:

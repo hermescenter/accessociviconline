@@ -21,6 +21,7 @@ urlpatterns = [
     path("io/pratiche/<str:codice>/invia/", viste.pratica_invia, name="pratica_invia"),
     path("io/pratiche/<str:codice>/zip/", viste.pratica_zip, name="pratica_zip"),
     path("io/pratiche/<str:codice>/azione/<slug:azione>/", viste.pratica_azione, name="pratica_azione"),
+    path("io/esporta/", viste.esporta, name="esporta"),
     path("io/campagne/", viste.campagne, name="campagne"),
     path("io/campagne/nuova/", viste.campagna_nuova, name="campagna_nuova"),
     path("io/campagne/<slug:codice>/", viste.campagna, name="campagna"),

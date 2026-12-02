@@ -49,19 +49,52 @@ def file_della_pratica(p) -> list[tuple[str, bytes]]:
     return out
 
 
-def zip_pratica(p, *, attore: str) -> bytes:
+def _manifest(p, file) -> dict:
+    return {"pratica": p.codice, "stato": p.stato, "esito": p.esito,
+            "file": [{"nome": n, "byte": len(b), "sha256": hashlib.sha256(b).hexdigest()} for n, b in file]}
+
+
+def _scrivi(z: zipfile.ZipFile, nome: str, contenuto: bytes):
+    zi = zipfile.ZipInfo(nome, DATA_FISSA)
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    z.writestr(zi, contenuto)
+
+
+def _aggiungi(z: zipfile.ZipFile, p) -> tuple[list, dict]:
     file = file_della_pratica(p)
-    manifest = {"pratica": p.codice, "stato": p.stato, "esito": p.esito,
-                "file": [{"nome": n, "byte": len(b), "sha256": hashlib.sha256(b).hexdigest()} for n, b in file]}
+    manifest = _manifest(p, file)
+    for nome, contenuto in [*file, ("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2)
+                                    .encode("utf-8"))]:
+        _scrivi(z, f"{p.codice}/{nome}", contenuto)
+    return file, manifest
+
+
+def _evento(p, attore, file, sha256, *, blocco=False):
+    eventi.scrivi("pratica.esportata", attore=attore,
+                  dati={"file": len(file), "sha256": sha256, **({"blocco": True} if blocco else {})},
+                  pratica_id=p.id, ente_id=p.ente_id, campagna_id=p.campagna_id)
+
+
+def zip_pratica(p, *, attore: str) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for nome, contenuto in [*file, ("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2)
-                                        .encode("utf-8"))]:
-            zi = zipfile.ZipInfo(f"{p.codice}/{nome}", DATA_FISSA)
-            zi.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(zi, contenuto)
+        file, _ = _aggiungi(z, p)
     dati = buf.getvalue()
-    eventi.scrivi("pratica.esportata", attore=attore,
-                  dati={"file": len(file), "sha256": hashlib.sha256(dati).hexdigest()},
-                  pratica_id=p.id, ente_id=p.ente_id, campagna_id=p.campagna_id)
+    _evento(p, attore, file, hashlib.sha256(dati).hexdigest())
     return dati
+
+
+def zip_in_blocco(pratiche, destinazione, *, attore: str) -> dict:
+    """Esportazione in blocco (DLP-R01, ``/io/esporta/``): una cartella per pratica, come lo ZIP singolo, più un
+    ``manifest.json`` generale con lo sha256 del manifest di ogni pratica. Scrive su ``destinazione`` (file
+    binario aperto) per non tenere in memoria centinaia di pratiche; un evento ``pratica.esportata`` per pratica."""
+    indice = []
+    with zipfile.ZipFile(destinazione, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in pratiche:
+            file, manifest = _aggiungi(z, p)
+            m = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
+            indice.append({"pratica": p.codice, "file": len(file) + 1,
+                           "manifest_sha256": hashlib.sha256(m).hexdigest()})
+            _evento(p, attore, file, indice[-1]["manifest_sha256"], blocco=True)
+        _scrivi(z, "manifest.json", json.dumps({"pratiche": indice}, ensure_ascii=False, indent=2).encode("utf-8"))
+    return {"pratiche": len(indice)}

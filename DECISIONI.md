@@ -56,3 +56,6 @@
 | limiti secondari (domini PEC, rampa) | valori della [politica di invio](docs/limiti-di-invio.md) | revisione legale |
 | transizioni dell'accesso semplice verso il potere sostitutivo | proposta in 01 PRA-R01b, fuori dalla tabella di 03 | revisione legale |
 | template di base | modulo «tipo» degli enti, derivato da Linee guida ANAC / Circolare 2/2017 | revisione legale |
+| ZIP della pratica e del blocco «I miei dati» (10 DLP-R02, spec index D-23) | generati alla richiesta e scaricati subito (com'è oggi, anche per `/io/esporta/`), invece del task huey con link autenticato valido 7 giorni; il task solo se gli ZIP in blocco diventano troppo grandi | Fabio |
+| riesame in blocco via API (07 § 4.2, D-24) | l'API mostra l'anteprima; la conferma, che invia PEC agli enti, resta alla web e alla CLI come le altre approvazioni (API-R22) | Fabio |
+| ambiti dei token (13 MCP-R13, D-18) | attuati come proposto: `api` e `mcp`, predefinito entrambi; si può togliere la distinzione se non serve | Fabio |

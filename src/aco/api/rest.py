@@ -8,13 +8,17 @@ con un token risponde 403 (07 § 4.2, API-R22).
 from datetime import datetime
 from typing import Any
 
+import hashlib
+import json
+
 from django.db import transaction
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
 from ninja import NinjaAPI, Query, Router, Schema, Status
 from ninja.errors import HttpError
 from ninja.pagination import LimitOffsetPagination, paginate
 from ninja.security import HttpBearer
 
+from aco.api import azioni as A
 from aco.api import frequenza as F
 from aco.api import letture as L
 from aco.api import token as tok
@@ -69,6 +73,8 @@ class Token(HttpBearer):
     def authenticate(self, request, token):
         t = tok.verifica(token)
         if t is not None:
+            if not tok.ha_ambito(t, "api"):  # MCP-R13: token limitato a MCP
+                raise HttpError(403, "token senza ambito «api» (vale solo per MCP)")
             request.utente = t.utente
         return t
 
@@ -80,10 +86,6 @@ api = NinjaAPI(title="Accesso Civico Online", version="1", urls_namespace="api_v
 @api.exception_handler(L.NonTrovato)
 def _non_trovato(request, exc):
     return api.create_response(request, {"detail": "non trovato"}, status=404)
-
-
-def _cache(response):
-    response["Cache-Control"] = "public, max-age=300"  # API-R10
 
 
 # ---------------------------------------------------------------- pubblica (07 § 4.1)
@@ -158,6 +160,26 @@ class CampagnaIn(Schema):
     limiti: dict[str, Any] | None = None
     descrizione: str | None = None
     ident_esterno: str | None = None
+
+
+class CampagnaPatch(Schema):
+    titolo: str | None = None
+    descrizione: str | None = None
+    pubblica: bool | None = None
+    limiti: dict[str, Any] | None = None
+    ident_esterno: str | None = None
+    casella: str | None = None
+
+
+class BozzaIn(Schema):
+    codice_ipa: str
+    documenti: list[str]
+    tipo: str = "generalizzato"
+    richiedente: int | None = None
+    casella: str | None = None
+    periodo: str | None = None
+    finalita: str | None = None
+    chiave_idempotenza: str | None = None
 
 
 class EntiIn(Schema):
@@ -239,9 +261,38 @@ def crea_campagna(request, dati: CampagnaIn):
     return Status(201, L.campagna(c, privata=True))
 
 
+def etag_campagna(d: dict) -> str:
+    """ETag forte della rappresentazione privata della campagna (API-R08): lo stesso in GET e in PATCH."""
+    return '"' + hashlib.sha256(json.dumps(d, sort_keys=True, default=str).encode()).hexdigest()[:32] + '"'
+
+
 @priv.get("/campagne/{codice}", response=dict)
-def campagna(request, codice: str):
-    return L.campagna(L.campagna_privata(request.utente, codice), privata=True)
+def campagna(request, codice: str, response: HttpResponse):
+    d = L.campagna(L.campagna_privata(request.utente, codice), privata=True)
+    response["ETag"] = etag_campagna(d)
+    return d
+
+
+@priv.patch("/campagne/{codice}", response=dict)
+def modifica_campagna(request, codice: str, dati: CampagnaPatch, response: HttpResponse):
+    """Modifica in ``bozza`` o ``prova_a_secco`` (riporta a ``bozza``). ``If-Match`` obbligatorio con l'ETag
+    dell'ultima lettura: manca → 428, non coincide → 412 (API-R08)."""
+    S = _servizi()
+    c = L.campagna_privata(request.utente, codice)
+    se = request.headers.get("If-Match")
+    if not se:
+        raise HttpError(428, "serve If-Match con l'ETag di GET /campagne/{codice} (API-R08)")
+    with transaction.atomic():
+        attuale = etag_campagna(L.campagna(c, privata=True))
+        if se.strip() != "*" and attuale not in [x.strip().removeprefix("W/") for x in se.split(",")]:
+            raise HttpError(412, "la campagna è cambiata dall'ultima lettura: rileggila (API-R08)")
+        try:
+            c = S.modifica(c, dati.model_dump(exclude_unset=True), attore=f"token:{request.auth.prefisso}")
+        except S.CampagnaNonAmmessa as e:
+            _err(e)
+    d = L.campagna(c, privata=True)
+    response["ETag"] = etag_campagna(d)
+    return d
 
 
 @priv.post("/campagne/{codice}/enti", response=dict)
@@ -271,12 +322,11 @@ def carica_enti(request, codice: str):
 
 @priv.post("/campagne/{codice}/prova", response=dict)
 def prova(request, codice: str):
-    S = _servizi()
+    """Stessa funzione dello strumento MCP ``prova_campagna`` (MCP-R20)."""
     try:
-        r = S.prova_a_secco(L.campagna_privata(request.utente, codice), attore=f"token:{request.auth.prefisso}")
-    except S.CampagnaNonAmmessa as e:
+        return A.prova(request.utente, codice, attore=f"token:{request.auth.prefisso}")
+    except A.NonAmmessa as e:
         _err(e)
-    return {k: v for k, v in r.items() if k != "pratiche"} | {"esempi": r["pratiche"][:5]}
 
 
 @priv.get("/campagne/{codice}/prova/{codice_ipa}.pdf")
@@ -306,6 +356,28 @@ def prova_pdf(request, codice: str, codice_ipa: str):
 def approvazione(request, codice: str):
     L.campagna_privata(request.utente, codice)
     raise HttpError(403, "l'approvazione si fa solo da sessione web o CLI locale (07 § 4.2, API-R22)")
+
+
+@priv.get("/campagne/{codice}/riesame", response=dict)
+def riesame_anteprima(request, codice: str):
+    """Riesame in blocco delle mancate risposte (03 WF-R09, D-05): anteprima di ciò che si confermerebbe.
+    La conferma invia PEC agli enti, quindi è un'approvazione: solo sessione web o CLI (API-R22)."""
+    from aco.pratiche import seguiti
+
+    c = L.campagna_privata(request.utente, codice)
+    q = seguiti.silenzi_da_riesaminare(c.pratiche.all())
+    singoli = c.pratiche.filter(stato="riesame_da_decidere").exclude(id__in=q.values("id"))
+    return {"campagna": c.codice, "totale": q.count(), "pratiche": list(q.values_list("codice", flat=True)[:1000]),
+            "fuori_dal_blocco": {"totale": singoli.count(),
+                                 "motivo": "dinieghi e accesso semplice: riesame o potere sostitutivo singoli"},
+            "conferma": f"dalla web (/io/campagne/{c.codice}/) o con «aco pratica riesame --silenzi "
+                        f"--campagna {c.codice} --conferma»"}
+
+
+@priv.post("/campagne/{codice}/riesame", response=dict)
+def riesame_blocco(request, codice: str):
+    L.campagna_privata(request.utente, codice)
+    raise HttpError(403, "il riesame in blocco si conferma solo da sessione web o CLI locale (API-R22, WF-R09)")
 
 
 @priv.post("/campagne/{codice}/attivazione", response=dict)
@@ -347,6 +419,19 @@ def pratiche(request, campagna: str | None = None, stato: str | None = None,
              aggiornate_dopo: datetime | None = None):
     return Mappata(L.pratiche_private(request.utente, campagna=campagna, stato=stato, aggiornate_dopo=aggiornate_dopo),
                    L.pratica_privata)
+
+
+@priv.post("/pratiche", response={201: dict})
+def crea_bozza(request, dati: BozzaIn):
+    """Pratica singola in ``bozza`` (13 MCP-R18, stessa funzione di ``crea_bozza_pratica``): nessun invio;
+    si approva dalla web (``url_approvazione``) o dalla CLI."""
+    try:
+        r = A.crea_bozza(request.utente, **dati.model_dump(), origine="api", attore=f"token:{request.auth.prefisso}")
+    except ValueError as e:
+        raise HttpError(422, str(e)) from e
+    except A.NonAmmessa as e:
+        _err(e)
+    return Status(201, r)
 
 
 @priv.get("/pratiche/{codice}", response=dict)

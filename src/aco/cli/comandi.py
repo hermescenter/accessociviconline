@@ -77,6 +77,23 @@ def init() -> int:
     return 0
 
 
+def applicazione_asgi():
+    """Django, più MCP su HTTP (``/mcp/pub``, ``/mcp`` con token) se abilitato e con l'extra ``[mcp]`` (13 MCP-R05,
+    R07): nello stesso processo e nella stessa app ASGI."""
+    from django.conf import settings
+    from django.core.asgi import get_asgi_application
+
+    app = get_asgi_application()
+    if not settings.CONF.mcp_abilitato:
+        return app
+    try:
+        from aco.mcp_http import Applicazione
+    except ImportError as e:
+        print(f"MCP su HTTP non disponibile: manca l'SDK (pip install 'accessociviconline[mcp]'): {e}")
+        return app
+    return Applicazione(app)
+
+
 @contextmanager
 def blocco_serve():
     """Un solo «serve» per cartella dati (CA-LOC-21)."""
@@ -155,7 +172,6 @@ def serve(host: str, porta: int, worker: int, coda: bool = True) -> int:
     import sys
 
     import uvicorn
-    from django.core.asgi import get_asgi_application
 
     sock, messaggio = apri_porta(host, porta)
     if sock is None:
@@ -166,7 +182,7 @@ def serve(host: str, porta: int, worker: int, coda: bool = True) -> int:
         consumer = avvia_consumer(worker) if coda else None
         try:
             # Il socket già aperto passa a uvicorn: nessun altro può prendere la porta nel frattempo
-            config = uvicorn.Config(get_asgi_application(), host=host, port=porta, log_level="info")
+            config = uvicorn.Config(applicazione_asgi(), host=host, port=porta, log_level="info")
             uvicorn.Server(config).run(sockets=[sock])
         finally:
             if consumer is not None:
@@ -327,5 +343,6 @@ def conservazione() -> dict:
         h = audit.ultimo_hash()
         ancora.write_text(h + "\n", encoding="utf-8")
         with transaction.atomic():
-            eventi.scrivi("audit.ancora", dati={"hash": h, "data": date.today().isoformat()}, pubblico=False)
+            # SEC-R15: nel log pubblico (/api/v1/pub/registro): solo hash e data, nessun dato personale
+            eventi.scrivi("audit.ancora", dati={"hash": h, "data": date.today().isoformat()}, pubblico=True)
     return esito

@@ -119,11 +119,12 @@ WHEN NEW.ente_id IS NOT OLD.ente_id OR NEW.pec_norm IS NOT OLD.pec_norm
 BEGIN SELECT RAISE(ABORT, 'SLOT_IMMUTABILE'); END;""",
     },
     "evento": {
-        # EVT-R03: pubblico solo per pratiche o campagne pubbliche
+        # EVT-R03: pubblico solo per pratiche o campagne pubbliche; in più l'ancora giornaliera dell'audit
+        # (07 SEC-R15), che non riguarda pratiche né campagne e contiene solo un hash e una data
         "trg_evento_pubblico": """
 CREATE TRIGGER trg_evento_pubblico BEFORE INSERT ON evento
-WHEN NEW.pubblico = 1 AND NOT """ + _IN_CAMPAGNA_PUBBLICA.format(campagna="NEW.campagna_id",
-                                                                 pratica="NEW.pratica_id") + """
+WHEN NEW.pubblico = 1 AND NOT (NEW.tipo = 'audit.ancora' AND NEW.pratica_id IS NULL AND NEW.campagna_id IS NULL)
+  AND NOT """ + _IN_CAMPAGNA_PUBBLICA.format(campagna="NEW.campagna_id", pratica="NEW.pratica_id") + """
 BEGIN SELECT RAISE(ABORT, 'EVENTO_NON_PUBBLICABILE'); END;""",
     },
 }

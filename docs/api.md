@@ -5,7 +5,7 @@ description: "Come un programma (per esempio analisi-spesa-ict) crea una campagn
 
 # API REST e MCP: esempi
 
-**Versione 0.1 (1/12/2026), M4.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
+**Versione 0.2 (2/12/2026), M4.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
 
 ## Token
 
@@ -17,6 +17,8 @@ aco_loc_k3J9xQ2a_…
 ```
 
 Va sempre nell'intestazione `Authorization: Bearer …`. Un token messo nella query string (`?token=…`) viene **revocato** subito e la richiesta riceve 400 (API-R19).
+
+Ambiti (13 MCP-R13): un token vale per l'API REST (`api`) e per MCP su HTTP (`mcp`); con `--ambito` si limita a uno dei due (`aco token crea "assistente" --ambito mcp`). Un token senza l'ambito giusto riceve 403.
 
 ## Campagna da programma
 
@@ -65,6 +67,17 @@ POST /api/v1/campagne/spesaict-cloud-2027/prova
 
 Il PDF che partirebbe a un ente, in fac-simile (codice `ACO-PROVA`, senza firma né documento d'identità, non archiviato; solo dopo una prova riuscita, altrimenti 409): `GET /api/v1/campagne/spesaict-cloud-2027/prova/c_h501.pdf`. Client Python e guida passo passo: [Programmare una campagna via API](campagna-via-api.md).
 
+Finché la campagna è in `bozza` o `prova_a_secco` si modifica con `PATCH /api/v1/campagne/{codice}` (titolo, descrizione, pubblica, limiti, ident_esterno, casella), con l'`ETag` dell'ultima lettura in `If-Match`: senza → 428, se la campagna è cambiata nel frattempo → 412 (API-R08). La modifica riporta la campagna in `bozza`: la prova va ripetuta.
+
+```http
+GET /api/v1/campagne/spesaict-cloud-2027          → ETag: "9c1f…"
+PATCH /api/v1/campagne/spesaict-cloud-2027
+If-Match: "9c1f…"
+Content-Type: application/json
+
+{"titolo": "Contratti cloud 2025-2026"}
+```
+
 4. **Approvazione: solo da persona.** `POST …/approvazione` con un token risponde **403**; si approva dalla CLI locale (`aco campagna approva spesaict-cloud-2027`) o, quando ci sarà, dalla sessione web. La prova vale 7 giorni e solo per le righe e il template su cui è stata fatta.
 
 5. Avvio: `POST …/attivazione` porta la campagna `approvata` in `in_invio`. Non invia nulla: lo scheduler (job `campagne_giro` ogni 5 minuti, solo lun-ven 9-12) mette in coda le pratiche con la rampa (50, 200, 500 al giorno), 1 richiesta ogni N giorni per ente e i limiti della casella. Una campagna `sospesa` riprende solo con `{"nota": "…"}`.
@@ -75,11 +88,19 @@ Il PDF che partirebbe a un ente, in fac-simile (codice `ACO-PROVA`, senza firma 
 GET /api/v1/pratiche?campagna=spesaict-cloud-2027&aggiornate_dopo=2027-02-01T00:00:00Z&limit=100&offset=0
 ```
 
+Le letture hanno un `ETag`: con `If-None-Match` la risposta è 304 se nulla è cambiato (API-R10). Le pubbliche hanno `Cache-Control: public, max-age=300`, le private `private, no-cache`.
+
 Ogni pratica porta `variabili.documenti` (con i CIG), `righe_campagna` (i numeri di riga del CSV), `stato`, `esito`, `esito_parziale`, le scadenze e l'ultima `interpretazione` della risposta. Le liste sono paginate (`limit` ≤ 500, `offset`, `count`).
+
+7. Riesame in blocco delle mancate risposte (03 WF-R09, D-05): `GET /api/v1/campagne/{codice}/riesame` mostra quante e quali pratiche partirebbero; la conferma invia PEC agli enti, quindi è un'approvazione e si fa solo dalla web o dalla CLI (`aco pratica riesame --silenzi --campagna … --conferma`): `POST …/riesame` con un token risponde 403 (API-R22).
+
+## Pratica singola in bozza
+
+`POST /api/v1/pratiche` con `{"codice_ipa": "c_h501", "documenti": ["contratti cloud 2025"]}` (facoltativi `tipo`, `richiedente`, `casella`, `periodo`, `finalita`, `chiave_idempotenza`) crea una pratica in `bozza` e risponde `{codice, stato: "bozza", data_prevista, url_approvazione}`. Non parte nulla: la persona apre `url_approvazione`, controlla l'anteprima con firma e documento e approva. `data_prevista` è indicativa, non riservata. È la stessa funzione dello strumento MCP `crea_bozza_pratica`.
 
 ## API pubblica (senza token)
 
-`/api/v1/pub/campagne`, `/pub/campagne/{codice}`, `/pub/campagne/{codice}/pratiche`, `/pub/campagne/{codice}/eventi?dopo=`, `/pub/campagne/{codice}/statistiche`, `/pub/pratiche/{codice}`, `/pub/enti?testo=`, `/pub/enti/{codice_ipa}`, `/pub/registro?dopo=`. Solo campagne pubbliche, pratiche senza dati del richiedente; ciò che non è pubblico risponde 404.
+`/api/v1/pub/campagne`, `/pub/campagne/{codice}`, `/pub/campagne/{codice}/pratiche`, `/pub/campagne/{codice}/eventi?dopo=`, `/pub/campagne/{codice}/statistiche`, `/pub/pratiche/{codice}`, `/pub/enti?testo=`, `/pub/enti/{codice_ipa}`, `/pub/registro?dopo=`. Solo campagne pubbliche, pratiche senza dati del richiedente; ciò che non è pubblico risponde 404. Il registro contiene anche l'evento giornaliero `audit.ancora` con l'ultimo hash del registro di audit (07 SEC-R15): chi lo conserva può accorgersi di una riscrittura.
 
 ## Revisioni e classificazione
 
@@ -91,7 +112,13 @@ Ogni pratica porta `variabili.documenti` (con i CIG), `righe_campagna` (i numeri
 {"mcpServers": {"accesso-civico": {"command": "aco", "args": ["mcp"]}}}
 ```
 
-L'MCP è **spento di default**: serve l'extra `pip install "accessociviconline[mcp]"` e `mcp_abilitato = true` in `config.toml` (o `ACO_MCP_ABILITATO=true`). Il testo delle risposte esce oscurato (codice fiscale, email, IBAN, telefono, nome del richiedente) e senza nome né PEC del richiedente. `aco mcp` (stdio) espone in lettura campagne, pratiche, messaggi, eventi, enti e revisioni, più `coda_da_classificare` e `classifica_risposta`: la classificazione è una **proposta** che passa gli stessi controlli di un LLM (citazioni letterali) e va in revisione umana. Non esistono strumenti per inviare, approvare, attivare, sospendere, segnalare ad ANAC o gestire token (13 MCP-R16). `aco mcp --pubblico` espone solo il profilo pubblico.
+L'MCP è **spento di default**: serve l'extra `pip install "accessociviconline[mcp]"` e `mcp_abilitato = true` in `config.toml` (o `ACO_MCP_ABILITATO=true`). Con MCP abilitato `aco serve` espone anche Streamable HTTP (senza stato, risposte JSON) su `/mcp/pub` (profilo pubblico, senza token) e `/mcp` (profilo privato con `Authorization: Bearer` e un token con ambito `mcp`, MCP-R12): stessi limiti di frequenza dell'API, token in query revocato, audit di ogni chiamata. Sul server imposta `url_pubblico` (es. `ACO_URL_PUBBLICO=https://aco.esempio.it`) e `allowed_hosts`: servono al controllo di `Host` e `Origin` e ai link `url_approvazione`.
+
+```json
+{"mcpServers": {"accesso-civico": {"type": "http", "url": "https://aco.esempio.it/mcp",
+  "headers": {"Authorization": "Bearer aco_live_…"}}}}
+```
+ Il testo delle risposte esce oscurato (codice fiscale, email, IBAN, telefono, nome del richiedente) e senza nome né PEC del richiedente. `aco mcp` (stdio) espone in lettura campagne, pratiche, messaggi, eventi, enti e revisioni, più `prova_campagna` (prova a secco, nessun invio), `crea_bozza_pratica` (pratica in bozza da approvare dalla web) e `coda_da_classificare` e `classifica_risposta`: la classificazione è una **proposta** che passa gli stessi controlli di un LLM (citazioni letterali) e va in revisione umana. Non esistono strumenti per inviare, approvare, attivare, sospendere, segnalare ad ANAC o gestire token (13 MCP-R16). `aco mcp --pubblico` espone solo il profilo pubblico.
 
 ## Interpretazione delle risposte
 

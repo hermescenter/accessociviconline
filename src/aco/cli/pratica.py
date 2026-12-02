@@ -35,14 +35,14 @@ def _pulisci_esportazioni(d: Path) -> None:
             f.unlink(missing_ok=True)
 
 
-def _scrivi_privato(out: Path, dati: bytes, *, sostituisci: bool) -> None:
+def _scrivi_privato(out: Path, dati, *, sostituisci: bool) -> None:
     """File 0600 fin dalla creazione (O_EXCL, niente finestra con l'umask); sostituzione atomica se ammessa."""
     import os
 
     tmp = out.with_name(f".{out.name}.{os.getpid()}.tmp") if sostituisci else out
     fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0), 0o600)
     with os.fdopen(fd, "wb") as f:
-        f.write(dati)
+        dati(f) if callable(dati) else f.write(dati)
     if sostituisci:
         os.replace(tmp, out)
 
@@ -115,7 +115,9 @@ def aggiungi_parser(sub):
     g.add_argument("codice")
     g.add_argument("--il", help="AAAA-MM-GG della comunicazione (predefinito oggi)")
     z = ps.add_parser("zip", help="ZIP della pratica come prova: PDF, .eml, ricevute, eventi, manifest (10 DLP-R01)")
-    z.add_argument("codice")
+    z.add_argument("codice", nargs="?", help="codice della pratica (oppure --tutte)")
+    z.add_argument("--tutte", action="store_true", help="esportazione in blocco: tutte le pratiche (o di --utente)")
+    z.add_argument("--utente", help="con --tutte: solo le pratiche di questo utente (email)")
     z.add_argument("--out", help="file di destinazione (predefinito <dati>/esportazioni/<codice>.zip)")
     ch.add_argument("--esito", required=True, choices=ESITI)
 
@@ -222,8 +224,7 @@ def pratica(args) -> int:
             return 0
         if args.azione == "riesame":
             if args.silenzi:
-                q = Pratica.objects.filter(stato="riesame_da_decidere", esito_parziale="silenzio",
-                                           tipo_accesso="generalizzato")
+                q = seguiti.silenzi_da_riesaminare(Pratica.objects.all())
                 if args.campagna:
                     q = q.filter(campagna__codice=args.campagna)
                 if not args.conferma:
@@ -265,8 +266,12 @@ def pratica(args) -> int:
         if args.azione == "zip":
             from aco.pratiche import esporta
 
+            if bool(args.tutte) == bool(p):
+                print("Errore: indica il codice della pratica oppure --tutte")
+                return 1
             cartella = settings.DATI / "esportazioni"
-            out = Path(args.out) if args.out else cartella / f"{p.codice}.zip"
+            nome = f"{p.codice}.zip" if p else "pratiche.zip"
+            out = Path(args.out) if args.out else cartella / nome
             if args.out and out.exists():
                 print(f"Errore: {out} esiste già; scegli un altro file")
                 return 1
@@ -276,7 +281,15 @@ def pratica(args) -> int:
                 _pulisci_esportazioni(cartella)
             elif settings.DATI.resolve() not in out.resolve().parents:
                 print(f"Avviso: {out} è fuori dalla cartella dati, contiene dati personali e non verrà cancellato")
-            _scrivi_privato(out, esporta.zip_pratica(p, attore=attore), sostituisci=not args.out)  # DLP-R02
+            if args.tutte:  # DLP-R01 in blocco: scritto a pezzi, mai tutto in memoria
+                from aco.api.letture import _ambito_pratiche
+                from aco.cli.m4 import _utente
+
+                q = _ambito_pratiche(_utente(args.utente)) if args.utente else Pratica.objects.all()
+                _scrivi_privato(out, lambda f: esporta.zip_in_blocco(q.order_by("id").iterator(), f, attore=attore),
+                                sostituisci=not args.out)
+            else:
+                _scrivi_privato(out, esporta.zip_pratica(p, attore=attore), sostituisci=not args.out)  # DLP-R02
             print(out)
             return 0
         if args.azione == "chiudi":

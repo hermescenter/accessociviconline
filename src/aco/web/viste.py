@@ -224,6 +224,32 @@ def pratica_zip(request, codice):
     return r
 
 
+@login_required
+def esporta(request):
+    """Esportazione in blocco delle proprie pratiche (10 § 10, DLP-R01; art. 20 GDPR): GET mostra quante sono,
+    POST con CSRF scarica lo ZIP. Lo ZIP si compone in un file temporaneo anonimo nella cartella dati (0600,
+    cancellato alla chiusura) e si scarica a pezzi. Generazione a richiesta, non in un task con link di 7 giorni:
+    scostamento da DLP-R02 [decisione di Fabio pendente]."""
+    import tempfile
+
+    from django.conf import settings
+    from django.http import FileResponse
+
+    from aco.pratiche import esporta as E
+
+    q = L._ambito_pratiche(utente(request)).order_by("id")
+    if request.method != "POST":
+        return render(request, "web/esporta.html", {"n": q.count()})
+    cartella = settings.DATI / "esportazioni"
+    cartella.mkdir(mode=0o700, parents=True, exist_ok=True)
+    f = tempfile.TemporaryFile(dir=cartella)  # 0600, senza nome: sparisce alla chiusura
+    E.zip_in_blocco(q.iterator(), f, attore=_attore(request))
+    f.seek(0)
+    r = FileResponse(f, as_attachment=True, filename="accesso-civico-pratiche.zip", content_type="application/zip")
+    r["Cache-Control"] = "no-store"
+    return r
+
+
 # ---------------------------------------------------------------- campagne (04)
 
 @login_required
@@ -311,7 +337,7 @@ def campagna_azione(request, codice, azione):
             if request.POST.get("conferma") != "si":
                 raise S.CampagnaNonAmmessa("spunta la conferma per il riesame in blocco")
             ids = request.POST.getlist("pratica")
-            q = c.pratiche.filter(stato="riesame_da_decidere", esito_parziale="silenzio", tipo_accesso="generalizzato")
+            q = seguiti.silenzi_da_riesaminare(c.pratiche.all())
             if ids:
                 q = q.filter(codice__in=ids)
             esito = seguiti.riesame_in_blocco(list(q), attore=attore)

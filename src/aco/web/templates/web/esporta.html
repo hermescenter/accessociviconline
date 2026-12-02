@@ -1,0 +1,7 @@
+{% extends "web/base.html" %}{% block titolo %}Esporta le mie pratiche{% endblock %}
+{% block contenuto %}
+<h1>Esporta le mie pratiche</h1>
+<p>Uno ZIP con una cartella per ogni pratica: PDF della richiesta, messaggi PEC originali, ricevute con <code>daticert.xml</code>, documenti ricevuti, cronologia (<code>eventi.jsonl</code>) e <code>manifest.json</code> con lo sha256 di ogni file. Contiene dati personali, anche la copia del documento d'identità allegata alle richieste: conservalo con cura.</p>
+<p>Pratiche da esportare: <strong>{{ n }}</strong>.</p>
+{% if n %}<form method="post">{% csrf_token %}<button class="btn btn-primary">Scarica lo ZIP</button></form>{% endif %}
+{% endblock %}

@@ -159,6 +159,13 @@ def riesame(p: Pratica, *, attore: str, ora: datetime | None = None, **extra) ->
     return m
 
 
+def silenzi_da_riesaminare(pratiche):
+    """Candidati del riesame in blocco (D-05, WF-R09): mancate risposte dell'accesso generalizzato.
+    Stessa selezione per web, CLI e API."""
+    return pratiche.filter(stato="riesame_da_decidere", esito_parziale="silenzio",
+                           tipo_accesso="generalizzato").order_by("id")
+
+
 def riesame_in_blocco(pratiche, *, attore: str, ora: datetime | None = None) -> dict:
     """WF-R09 e D-05: solo le mancate risposte (silenzio); i dinieghi restano singoli."""
     esito = {"accodati": [], "esclusi": {}}
