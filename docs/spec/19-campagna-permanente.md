@@ -5,7 +5,7 @@ description: "Campagna di accesso civico che resta aperta e riceve ogni giorno r
 
 # 19 — Campagna permanente
 
-**Versione 0.1 (3/12/2026), proposta: nessun codice, nessun invio.** Requisiti **PERM-Rnn**. Issue [#18](https://github.com/hermescenter/accessociviconline/issues/18). Dipende da: 01 (dati, eventi), 03 (workflow e termini), 04 (campagne, limiti, scheduler), 05 (interpretazione delle risposte), 07 (API, webhook), 15 (oscuramento), 17 (categorie di richiesta), 18 (ambito soggettivo). Primo cliente: la [pipeline giornaliera](https://analisi-spesa-ict.mxmap.it/progetto/pipeline-giornaliera/) dell'osservatorio analisi-spesa-ict (mxmap-it/analisi-spesa-ict#86).
+**Versione 0.2 (3/12/2026), proposta: nessun codice, nessun invio.** Requisiti **PERM-Rnn**. Issue [#18](https://github.com/hermescenter/accessociviconline/issues/18). Dipende da: 01 (dati, eventi), 03 (workflow e termini), 04 (campagne, limiti, scheduler), 05 (interpretazione delle risposte), 07 (API, webhook), 15 (oscuramento), 17 (categorie di richiesta), 18 (ambito soggettivo). Primo cliente: la [pipeline giornaliera](https://analisi-spesa-ict.mxmap.it/progetto/pipeline-giornaliera/) dell'osservatorio analisi-spesa-ict (mxmap-it/analisi-spesa-ict#86).
 
 > **Attenzione: la § 5 cambia una decisione presa.** Oggi una richiesta parte solo da una campagna che una persona ha approvato **dopo** la prova a secco delle sue righe, congelate e legate agli hash (04 CAM-R06, CAM-R12; 07 API-R22). Qui la persona approva **le regole** e le righe conformi che arrivano dopo entrano in coda senza essere viste una per una. È una **proposta per Fabio**: senza il suo sì esplicito vale l'alternativa prudente PERM-R16 (un'approvazione al giorno del lotto del giorno).
 
@@ -85,7 +85,7 @@ L'osservatorio rifà ogni giorno la sua analisi: nuovi contratti dalla BDNCP, nu
 
 **PERM-R20.** Il testo si compone con le variabili lette in quel momento (come 18 AMB-R11); il PDF che parte si archivia con sha256 e resta fisso. Prova a secco quotidiana automatica del giorno dopo (senza slot né messaggi): una pratica che non si compone (variabili mancanti, ente senza PEC) torna `da_approvare` con il motivo.
 
-**PERM-R21.** Giorni e ore di invio: quelli della politica di invio e di 04 (oggi lun-ven, 0-24, senza festivi, prefestivi e 5-25 agosto). L'invio sette giorni su sette, indicato da Fabio il 3/12/2026, richiede la modifica di 04 SCH-R04 e della politica di invio con il parere della revisione legale ([analisi legale](../legale/analisi.md) § 3 punto 8): finché non è fatta, vale lun-ven.
+**PERM-R21.** Giorni e ore di invio: quelli di 04 e della politica di invio, senza regole proprie. Con la decisione di Fabio del 3/12/2026 (D-29, attuazione in 04 0.15) si invia sette giorni su sette, 0-24; le esclusioni (fine settimana, festivi, prefestivi, 5-25 agosto) restano opzioni dell'istanza. Se la consegna di notte o nei festivi sposti la decorrenza dei termini lo dice la revisione legale ([analisi legale](../legale/analisi.md) § 3 punto 8).
 
 ## 7. Ritiro automatico
 
@@ -136,7 +136,7 @@ L'osservatorio rifà ogni giorno la sua analisi: nuovi contratti dalla BDNCP, nu
 |---|---|---|
 | P-1 | approvazione per regole (PERM-R12) al posto dell'approvazione di ogni campagna con le sue righe (CAM-R06, CAM-R12) | sì, dopo un periodo con l'alternativa PERM-R16 (un'approvazione al giorno del lotto) di almeno 30 giorni senza righe respinte |
 | P-2 | valori iniziali | 50 righe nuove al giorno, campione 5 % con minimo 3, scadenza delle regole 90 giorni |
-| P-3 | invio sette giorni su sette (PERM-R21) | da confermare con la revisione legale; poi modifica di 04 SCH-R04 e della politica di invio |
+| P-3 | invio sette giorni su sette (PERM-R21) | deciso da Fabio il 3/12/2026 (D-29); resta il parere della revisione legale sulla decorrenza dei termini |
 | P-4 | revisione legale della campagna permanente (richieste generate da un programma, nel tempo, verso molti enti) | prima dell'attivazione, insieme al modello di richiesta (#1) |
 | P-5 | pubblica o privata | privata finché la fase 7 della roadmap non è chiusa, come la prima campagna |
 
@@ -144,4 +144,5 @@ L'osservatorio rifà ogni giorno la sua analisi: nuovi contratti dalla BDNCP, nu
 
 | versione | data | cambiamento |
 |---|---|---|
+| 0.2 | 2026-12-03 | PERM-R21 e P-3 allineati alla decisione di Fabio sull'invio sette giorni su sette (D-29, 04 0.15) |
 | 0.1 | 2026-12-03 | prima stesura, proposta (obiettivo di Fabio del 3/12/2026, #18): tipo `permanente`, righe via API in ogni stato attivo, deduplicazione su tutta l'istanza, regole versionate con approvazione per regole (proposta, cambia CAM-R06) e alternativa prudente per lotto giornaliero, limite di righe nuove, campione, digest, pausa, composizione allo slot, ritiro automatico, esiti per riga e documenti restituiti al cliente |
