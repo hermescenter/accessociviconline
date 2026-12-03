@@ -1,11 +1,11 @@
 ---
 title: Specifica tecnica
-description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 01-18, glossario, requisiti per sezione, MVP e stato reale di M1-M6, decisioni aperte per Fabio."
+description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 01-19, glossario, requisiti per sezione, MVP e stato reale di M1-M6, decisioni aperte per Fabio."
 ---
 
 # Specifica tecnica
 
-**Versione 0.28 (2/12/2026), bozza per revisione; M1-M6 implementati e provati senza invii reali; mancano il collaudo con caselle PEC reali (#9), la revisione legale del modello (#1) e il lancio della prima campagna (#10) (stato in § 5.0).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (predefinito 7), nessun limite per dominio PEC (2/12/2026), LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Decisioni del 2/12/2026: **categorie di richiesta** riusabili (17), **fino a 10 CIG dello stesso ente** per richiesta con al massimo 5 tipi di documento, **ambito soggettivo** e blocco «Ambito di applicazione» (18), modello di richiesta 0.3 con revisione legale in un documento separato, richiedente anche **persona giuridica** con il legale rappresentante (10 RAP-R05), **prima richiesta singola e poi una aggregata al mese** per ente (04 CAM-R04c, CAM-R04d), **più caselle PEC economiche** invece di una casella «massiva», con pool di invio, taratura dei limiti, invii nelle 24 ore e casella di ricezione separata (D-27; 02 PEC-R03f, PEC-R05d; 04 CAM-R03b, CAM-R03c, SCH-R43). Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.29 (3/12/2026), bozza per revisione; M1-M6 implementati e provati senza invii reali; mancano il collaudo con caselle PEC reali (#9), la revisione legale del modello (#1) e il lancio della prima campagna (#10) (stato in § 5.0).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (predefinito 7), nessun limite per dominio PEC (2/12/2026), LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Decisioni del 2/12/2026: **categorie di richiesta** riusabili (17), **fino a 10 CIG dello stesso ente** per richiesta con al massimo 5 tipi di documento, **ambito soggettivo** e blocco «Ambito di applicazione» (18), modello di richiesta 0.3 con revisione legale in un documento separato, richiedente anche **persona giuridica** con il legale rappresentante (10 RAP-R05), **prima richiesta singola e poi una aggregata al mese** per ente (04 CAM-R04c, CAM-R04d), **più caselle PEC economiche** invece di una casella «massiva», con pool di invio, taratura dei limiti, invii nelle 24 ore e casella di ricezione separata (D-27; 02 PEC-R03f, PEC-R05d; 04 CAM-R03b, CAM-R03c, SCH-R43). Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -29,6 +29,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 | 16 | [Batteria di test](16-test.md) | pytest, SMTP/IMAP finti, corpus PEC, termini con festività, limiti per ente e per casella, oscuramento, API/MCP, CI Linux/macOS/Windows |
 | 17 | [Categorie di richiesta](17-categorie-richiesta.md) | blocco di categoria del modello di richiesta come oggetto versionato (YAML/JSON), campagne con override per riga, modelli v2 e v3 (fino a 10 CIG dello stesso ente per richiesta), confronto con il ripiego dopo un diniego parziale |
 | 18 | [Ambito soggettivo per ente](18-ambito-soggettivo.md) | categoria dell'art. 2-bis, catena di controllo e titoli quotati per ente, importati dal file aperto dell'osservatorio; API e CLI in lettura; blocco «Ambito di applicazione» nel modello di richiesta v4 |
+| 19 | [Campagna permanente](19-campagna-permanente.md) | **proposta** (3/12/2026, #18): campagna sempre aperta che riceve righe ogni giorno via API da un osservatorio; deduplicazione per ente + CIG + documento, approvazione per regole (cambia CAM-R06, serve il sì di Fabio) o per lotto giornaliero, limite di righe nuove, campione, digest, pausa, ritiro automatico se il documento compare online, documenti ottenuti restituiti con sha256 |
 
 Regola di precedenza quando due sezioni sembrano dire cose diverse: lo **schema** è quello di 01 (più le tabelle di 10); le **librerie** quelle di 11; la **modalità locale** quella di 12; **MCP** quello di 13; la **firma** quella di 14; **stati, esiti e transizioni** sono quelli di 03; i **numeri dei limiti** sono quelli della [politica di invio](../limiti-di-invio.md). Una differenza trovata è un errore da correggere, non una scelta.
 
@@ -58,7 +59,7 @@ Regola di precedenza quando due sezioni sembrano dire cose diverse: lo **schema*
 
 ## 3. Requisiti per sezione
 
-Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio riga, di elenco, di titolo o di cella, senza ripetizioni) in ciascun file al 2/12/2026, versione 0.26: lo calcola `python tools/controlla_docs.py --conta` e la CI controlla che la tabella sia aggiornata. I criteri di accettazione sono a parte.
+Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio riga, di elenco, di titolo o di cella, senza ripetizioni) in ciascun file al 3/12/2026, versione 0.29: lo calcola `python tools/controlla_docs.py --conta` e la CI controlla che la tabella sia aggiornata. I criteri di accettazione sono a parte.
 
 | sezione | prefissi principali | requisiti |
 |---|---|---|
@@ -80,7 +81,8 @@ Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio rig
 | 16 | TST | 44 |
 | 17 | CAT | 26 |
 | 18 | AMB | 9 |
-| **totale** | | **778** |
+| 19 | PERM | 28 |
+| **totale** | | **806** |
 
 Il prefisso `LIM` compare in 01 e in 04, `DEP` in 09 e in 11, con numeri diversi: per citarli si scrive sempre la sezione (`01 LIM-R03`, `11 DEP-R50`).
 
@@ -123,6 +125,7 @@ Ordine di costruzione (ogni passo si chiude con i suoi criteri di accettazione p
 | M6 integrazione con l'osservatorio | **provata fino alla prova a secco** | campagna dell'osservatorio inviata e letta via API | categoria IPA dal TSV fatta ([#13](https://github.com/hermescenter/accessociviconline/issues/13), chiusa); approvazione e invii ([#10](https://github.com/hermescenter/accessociviconline/issues/10)); lettura notturna degli esiti |
 | categorie di richiesta (17) | **attuata** | quattro categorie ICT d'esempio importabili | D-25, D-26; `campagna_aco.py` dell'osservatorio che passa la categoria ([#16](https://github.com/hermescenter/accessociviconline/issues/16)) |
 | ambito soggettivo (18) | **attuata** | blocco «Ambito di applicazione» nella v4 | revisione legale del blocco ([#1](https://github.com/hermescenter/accessociviconline/issues/1), [#17](https://github.com/hermescenter/accessociviconline/issues/17)) |
+| campagna permanente (19) | **proposta** (3/12/2026) | campagna dell'osservatorio che riceve righe ogni giorno e le invia nei limiti di 04 | decisioni P-1..P-5 di 19 § 12 (in particolare l'approvazione per regole PERM-R12 contro quella per lotto PERM-R16), revisione legale, poi codice ([#18](https://github.com/hermescenter/accessociviconline/issues/18)) |
 | modello di richiesta 0.3 | **in revisione legale** | revisione legale chiusa | [#1](https://github.com/hermescenter/accessociviconline/issues/1); domande in un documento separato |
 
 Altre issue aperte: [#2](https://github.com/hermescenter/accessociviconline/issues/2) (giurisprudenza in testo integrale), [#3](https://github.com/hermescenter/accessociviconline/issues/3) (mappatura degli enti, dopo l'MVP), [#4](https://github.com/hermescenter/accessociviconline/issues/4) (fase 2 PEC: resta il collaudo reale di #9), [#5](https://github.com/hermescenter/accessociviconline/issues/5) (scelte aperte, vedi `DECISIONI.md`), [#7](https://github.com/hermescenter/accessociviconline/issues/7) (oscuramento: foto storta e decisioni), [#8](https://github.com/hermescenter/accessociviconline/issues/8) (modello decisionale in alternativa all'LLM, [analisi](../analisi/modelli-decisionali-email.md)).
@@ -220,10 +223,13 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 | D-26 | «parziale, utile»: basta l'esito `parziale` con il dettaglio dalla valutazione del ripiego (oggi) o serve un nuovo esito in 03 (migrazione della tabella `pratica`)? | dettaglio dalla valutazione, nessun nuovo esito | 03 § 3.2, 17 CAT-R34 |
 | D-27 | casella PEC per le campagne: quale gestore e piano (per contratto molte caselle ordinarie vietano l'invio da programma) | **decisa da Fabio il 2/12/2026**: niente Legalmail Massiva (troppo costosa); più caselle economiche, anche di gestori diversi, con limiti misurati per casella e invii nelle 24 ore; caselle di invio e di ricezione separate. Restano aperte la scelta dei gestori e la domanda legale sull'invio notturno e sul domicilio di ricezione ([analisi](../analisi/limiti-gestori-pec.md) 0.2, `DECISIONI.md`) | 02 PEC-R03f, PEC-R05d, PEC-R20, PEC-R21b; 04 CAM-R03b, CAM-R03c, SCH-R43 |
 | D-21 | primo account in modalità server: solo da terminale (`aco createsuperuser`, oggi) o codice monouso stampato da `aco init` da inserire in `/benvenuto/`? | solo da terminale | 08 § 11 |
+| D-28 | campagna permanente: le righe conformi alle regole approvate entrano in coda senza approvazione di ogni campagna (cambia CAM-R06 e CAM-R12) | sì, dopo almeno 30 giorni di approvazione per lotto giornaliero (PERM-R16) senza righe respinte; valori iniziali 50 righe al giorno, campione 5 %, regole valide 90 giorni | 19 § 5, § 12 |
 
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
 
 ## 7. Registro delle revisioni
+
+**Revisione 0.29 (3/12/2026, proposta per Fabio, #18).** Nuova sezione [19](19-campagna-permanente.md) (PERM-R01..R28), **proposta**: campagna permanente alimentata ogni giorno via API dall'osservatorio, deduplicazione su tutta l'istanza, approvazione per regole (D-28, cambia CAM-R06) con l'alternativa prudente per lotto giornaliero, limite di righe nuove, campione, digest, pausa, ritiro automatico, esiti per riga e documenti restituiti con sha256. Conteggio dei requisiti rifatto (806). Nessun codice.
 
 **Revisione 0.28 (2/12/2026, decisione di Fabio D-27, #6).** Più caselle PEC economiche invece di Legalmail Massiva: 02 0.12 (PEC-R03f ruoli delle caselle, PEC-R05d taratura dei limiti, PEC-R20 finestra 0-24, PEC-R21b lettura di tutte le caselle, PEC-R50b correlazione fra caselle, PEC-R13 `Reply-To` alla casella di ricezione), 04 0.14 (CAM-R03b pool di invio, CAM-R03c casella di ricezione, LIM-07 0-24, SCH-R02.5 distribuzione uniforme, SCH-R43 pausa e sospensione nel pool), 01 0.9 (`casella_pec.ruolo`, `casella_pec.taratura`, `campagna.casella_ricezione_id`, `campagna_casella`; migrazione `0010`), 09 0.9 (job `pec_taratura`); modello di richiesta 0.4 (`{pec_ricezione}`, modelli v5 e semplice v2), analisi legale 0.3 (domande 7 e 8), politica di invio 0.10, analisi dei gestori 0.2 con le prove archiviate (sha256) in `docs/analisi/prove-gestori-pec/`; D-27 decisa; conteggio dei requisiti rifatto (778).
 

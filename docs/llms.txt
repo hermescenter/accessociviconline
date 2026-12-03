@@ -38,6 +38,7 @@ Sito: https://hermescenter.github.io/accessociviconline/
 - [16 Batteria di test](https://hermescenter.github.io/accessociviconline/spec/16-test.html): PEC, termini, limiti, oscuramento, API, MCP; CI su Linux, macOS e Windows
 - [17 Categorie di richiesta](https://hermescenter.github.io/accessociviconline/spec/17-categorie-richiesta.html): blocco di categoria riusabile e versionato (YAML/JSON), fino a 10 CIG dello stesso ente per richiesta, confronto con il ripiego
 - [18 Ambito soggettivo per ente](https://hermescenter.github.io/accessociviconline/spec/18-ambito-soggettivo.html): categoria art. 2-bis, catena di controllo e titoli quotati dal file aperto dell'osservatorio; blocco «Ambito di applicazione» nel modello v4
+- [19 Campagna permanente](https://hermescenter.github.io/accessociviconline/spec/19-campagna-permanente.html): proposta del 3/12/2026; campagna sempre aperta alimentata ogni giorno via API da un osservatorio, deduplicazione per ente, CIG e documento, approvazione per regole o per lotto giornaliero, limite di righe nuove, campione, digest, pausa, ritiro automatico se il documento compare online, documenti ottenuti restituiti con sha256
 
 ## Dipendenze e campagne
 - [Open data «accesso civico» (analisi-spesa-ict)](https://analisi-spesa-ict.mxmap.it/progetto/opendata-accesso-civico/): fonte arricchita facoltativa per uffici, recapiti e moduli degli enti

@@ -5,7 +5,7 @@ title: Roadmap
 
 # Roadmap
 
-**Versione 0.4 (2/12/2026).** Ogni fase ha un criterio di uscita verificabile. Le fasi 1-4 formano l'**MVP** (release 1.0) definito nella [specifica tecnica](spec/index.md#5-mvp-cosa-entra-nella-prima-release); l'ordine segue il primo cliente, analisi-spesa-ict, che ha bisogno di campagne private via API prima che di pagine pubbliche.
+**Versione 0.5 (3/12/2026).** Ogni fase ha un criterio di uscita verificabile. Le fasi 1-4 formano l'**MVP** (release 1.0) definito nella [specifica tecnica](spec/index.md#5-mvp-cosa-entra-nella-prima-release); l'ordine segue il primo cliente, analisi-spesa-ict, che ha bisogno di campagne private via API prima che di pagine pubbliche.
 
 | fase | contenuto | criterio di uscita |
 |---|---|---|
@@ -22,10 +22,13 @@ title: Roadmap
 
 **Stato reale (2/12/2026, sera).** Fasi 1-4 implementate e provate **senza invii reali** (dettaglio in [spec § 5.0](spec/index.md#50-stato-reale)): installazione con `uv tool` e `pipx` collaudata in CI su Linux, macOS e Windows ([#11](https://github.com/hermescenter/accessociviconline/issues/11), chiusa); campagna di 120 enti reali creata dall'osservatorio via API fino alla prova a secco; API con webhook, idempotenza e audit ([#12](https://github.com/hermescenter/accessociviconline/issues/12), chiusa); CLI e web completi per la pratica singola ([#14](https://github.com/hermescenter/accessociviconline/issues/14), chiusa); categorie di richiesta ([spec 17](spec/17-categorie-richiesta.md), [#16](https://github.com/hermescenter/accessociviconline/issues/16)) e ambito soggettivo ([spec 18](spec/18-ambito-soggettivo.md), [#17](https://github.com/hermescenter/accessociviconline/issues/17)); nessun limite per dominio PEC (decisione di Fabio del 2/12/2026). LLM, MCP e cancellazione della posta estranea spenti di default. Criteri di uscita ancora aperti: 100 messaggi fra caselle proprie (fase 2) e 10 richieste reali (fase 3) con le caselle PEC di Fabio ([#9](https://github.com/hermescenter/accessociviconline/issues/9)); campagna pilota di ≥ 100 enti **inviata** e seguita via API (fase 4, [#10](https://github.com/hermescenter/accessociviconline/issues/10)); decisioni D-23 e D-24 ([#15](https://github.com/hermescenter/accessociviconline/issues/15)). Fase 0: revisione legale del [modello di richiesta](legale/modello-richiesta.md) 0.3 ([#1](https://github.com/hermescenter/accessociviconline/issues/1)) ancora da fare. Fase 5: alternativa all'LLM con un modello decisionale in valutazione ([#8](https://github.com/hermescenter/accessociviconline/issues/8), [analisi](analisi/modelli-decisionali-email.md)).
 
+**Campagna permanente (proposta, 3/12/2026).** Obiettivo di Fabio: dopo la prima campagna, l'osservatorio alimenta ogni giorno via API una campagna sempre aperta ([spec 19](spec/19-campagna-permanente.md), [#18](https://github.com/hermescenter/accessociviconline/issues/18)). Entra dopo la fase 4 e dopo il primo ciclo completo di risposte della prima campagna; criterio di uscita: 30 giorni di lotti giornalieri approvati senza righe respinte dal campione e senza richieste doppie verso lo stesso ente.
+
 Prima campagna prevista: atti dei contratti ICT per il progetto analisi-spesa-ict (documenti non reperibili in BDNCP né sui siti; [campagne descritte dall'osservatorio](https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/)), alla fine della fase 4, in forma **privata**; diventa pubblica dopo la fase 7.
 
 ## Registro delle revisioni
 
+- **0.5 (3/12/2026).** Campagna permanente (spec 19, proposta, #18) con il suo criterio di uscita.
 - **0.4 (2/12/2026).** Stato reale aggiornato: #11, #12, #13, #14 chiuse; categorie di richiesta, ambito soggettivo, fino a 10 CIG per richiesta, nessun limite per dominio PEC; issue aperte #1, #8, #9, #10, #15.
 - **0.3 (2/12/2026).** Aggiunto lo stato reale dopo il collaudo finale del 2/12/2026.
 - **0.2 (1/12/2026).** La mappatura con crawler passa dopo l'MVP (nell'MVP si usa la PEC di IndicePA più le correzioni manuali); campagne private e API vengono prima della trasparenza; LLM dopo l'MVP (nell'MVP la classificazione è manuale); trasparenza ed escalation unite nella fase 7.
