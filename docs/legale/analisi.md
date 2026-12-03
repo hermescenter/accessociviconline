@@ -5,7 +5,7 @@ title: Analisi legale
 
 # Analisi legale: accesso civico generalizzato su larga scala
 
-**Versione 0.3 (2/12/2026), bozza per revisione legale.** Le pronunce marcate *[riferita]* sono note da fonti secondarie e vanno lette nel testo integrale (giustizia-amministrativa.it) prima di citarle in un atto.
+**Versione 0.4 (3/12/2026), bozza per revisione legale.** Le pronunce marcate *[riferita]* sono note da fonti secondarie e vanno lette nel testo integrale (giustizia-amministrativa.it) prima di citarle in un atto.
 
 ## 1. Il diritto
 
@@ -55,7 +55,7 @@ Il criterio delle fonti è il **carico sul singolo ente**, non il numero totale 
 5. **Dialogo cooperativo**: ogni risposta che chiede di ridefinire è riconosciuta (LLM + revisione umana) e porta a una riformulazione, non a un sollecito.
 6. **Interesse conoscitivo** dichiarato (facoltativo per legge, ma utile alla valutazione del criterio 3): ricerca, open data, controllo della spesa.
 7. **Identità chiara e unica**: un richiedente identificato, con il rapporto con l'eventuale persona giuridica; niente frammentazione su più richiedenti per aggirare i limiti (sarebbe l'abuso descritto dalla circolare). Dal 2/12/2026 una campagna può inviare da **più caselle PEC dello stesso richiedente** (decisione di Fabio, D-27): il richiedente resta uno, il limite per ente resta quello del punto 2 qualunque casella invii, e ogni richiesta indica lo stesso domicilio digitale per le risposte.
-8. **Distribuzione nel tempo** (regola dal 2/12/2026, decisione di Fabio D-27): nei giorni utili (lun-ven, esclusi festivi, prefestivi e 5-25 agosto) gli invii si distribuiscono **in modo uniforme nelle 24 ore**, a istanti irregolari, mai picchi sullo stesso protocollo; ogni ente riceve comunque al massimo una richiesta ogni N giorni (punto 2). Una campagna può restringere l'orario (per esempio 9-12, la regola precedente). L'invio notturno non cambia il carico sull'ente, che protocolla nell'orario d'ufficio; resta da verificare l'effetto sulla decorrenza dei termini (domanda 7 del § 7).
+8. **Distribuzione nel tempo** (regola dal 2/12/2026, decisione di Fabio D-27): dal 3/12/2026 (decisione di Fabio D-29) **tutti i giorni**, sabato, domenica, festivi e agosto compresi, gli invii si distribuiscono **in modo uniforme nelle 24 ore** a ritmo costante, a istanti irregolari, mai picchi sullo stesso protocollo; ogni ente riceve comunque al massimo una richiesta ogni N giorni (punto 2). Una campagna può restringere l'orario (per esempio 9-12, la regola precedente). L'invio notturno o festivo non cambia il carico sull'ente, che protocolla nei suoi giorni e orari d'ufficio; resta da verificare l'effetto sulla decorrenza dei termini (domanda 7 del § 7). Le esclusioni di calendario precedenti (fine settimana, festivi, prefestivi, 5-25 agosto) restano attivabili se la revisione legale lo consiglia.
 9. **Uffici giusti**: la richiesta va all'ufficio indicato dall'ente in Amministrazione trasparente (o al modulo dell'ente), non a caso. Nella prima release si usa la PEC di IndicePA con le correzioni manuali; l'ufficio da Amministrazione trasparente viene con la mappatura (roadmap, fase 6).
 
 Rischio residuo: un ente può comunque ritenere la richiesta irragionevole. La piattaforma lo registra come esito («diniego per irragionevolezza»), propone la riformulazione e misura quanto spesso accade: se supera una soglia (es. 2 % in una campagna) la campagna si sospende per revisione.
@@ -93,7 +93,7 @@ L'esposto ad ANAC **non è automatico**: la piattaforma lo prepara, un umano lo 
 4. Campagne con più richiedenti (es. associazione + volontari): come evitare che sembrino frammentazione?
 5. Una richiesta con fino a 10 CIG dello stesso ente (5 tipi di documento per ciascuno) resta «ordinaria» per l'ente, o va scaglionata?
 6. Blocco «Ambito di applicazione» per le società con obbligazioni quotate ([modello di richiesta](modello-richiesta.md) 0.3, spec 18): la formulazione che chiede di motivare l'esclusione titolo per titolo è corretta?
-7. **Invio notturno** (D-27, 2/12/2026): una PEC consegnata di notte (o nel tardo pomeriggio) fa decorrere i 30 giorni dell'art. 5 c. 6 dalla data della ricevuta di consegna (come si assume oggi, 02 PEC-R34) o dal primo giorno lavorativo dell'ufficio? L'orario di consegna può essere letto come «carico» sul protocollo o come elemento di irragionevolezza? Se sì, le campagne si restringono a un orario d'ufficio con il limite `finestra_oraria`.
+7. **Invio notturno e festivo** (D-27, 2/12/2026; D-29, 3/12/2026): una PEC consegnata di notte (o nel tardo pomeriggio), di sabato, di domenica o in un festivo fa decorrere i 30 giorni dell'art. 5 c. 6 dalla data della ricevuta di consegna (come si assume oggi, 02 PEC-R34) o dal primo giorno lavorativo dell'ufficio? L'orario di consegna può essere letto come «carico» sul protocollo o come elemento di irragionevolezza? Se sì, le campagne si restringono a un orario d'ufficio con il limite `finestra_oraria`.
 8. **Domicilio digitale diverso dalla PEC mittente** (D-27): la richiesta parte da una casella di invio e indica come «domicilio digitale per ogni comunicazione relativa alla presente istanza» un'altra casella PEC dello stesso richiedente. È valida e opponibile all'ente l'elezione di quel domicilio per il procedimento (art. 65 c. 1 lett. c-bis e art. 3-bis CAD; art. 47 c.c. sull'elezione di domicilio speciale)? L'ente è tenuto a rispondere lì, o può rispondere validamente alla PEC mittente (che la piattaforma legge comunque)? Cambia qualcosa se nessuna delle due caselle è il domicilio digitale iscritto in INAD o INI-PEC?
 
 Dal 2/12/2026 le domande sul modello di richiesta sono raccolte in un documento separato per la revisione legale ([#1](https://github.com/hermescenter/accessociviconline/issues/1)); il richiedente previsto per le prime campagne è una persona giuridica, l'Associazione Hermes, nella persona del legale rappresentante (spec 10 RAP-R05).
@@ -108,6 +108,7 @@ Dal 2/12/2026 le domande sul modello di richiesta sono raccolte in un documento 
 
 ## Registro delle revisioni
 
+- **0.4 (3/12/2026).** Decisione di Fabio D-29: § 3 punto 8 con invii 7 giorni su 7 a ritmo costante; domanda 7 estesa a sabato, domenica e festivi.
 - **0.3 (2/12/2026).** Decisione di Fabio D-27: § 3 punto 8 con la distribuzione nelle 24 ore e punto 7 con più caselle dello stesso richiedente; § 4 domicilio digitale per le risposte separato dalla casella di invio; domande 7 (invio notturno e decorrenza dei termini) e 8 (domicilio digitale diverso dalla PEC mittente).
 - **0.2 (2/12/2026).** Limite di 5 tipi di documento e fino a 10 CIG per richiesta; instradamento della prima release; domande 5 e 6 (10 CIG, blocco «Ambito di applicazione»); revisione legale in un documento separato; richiedente persona giuridica.
 - **0.1 (1/12/2026).** Prima stesura.

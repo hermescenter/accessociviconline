@@ -9,7 +9,7 @@ import pytest
 from cryptography import x509
 
 from aco.pec import firma, trasporto
-from aco.pec.finestra import ROMA, in_finestra, prossima_apertura
+from aco.pec.finestra import ESCLUSIONI, ROMA, in_finestra, prossima_apertura
 from aco.pec.sbusta import chiavi_risposta, mittente, normalizza_msgid, sbusta
 from pec_finti import Ca, ricevuta
 
@@ -99,8 +99,8 @@ def test_classifica_smtp(codice, testo, tipo):
     (datetime(2027, 8, 26, 10, 0), True),
 ])
 def test_in_finestra_9_12(quando, atteso):
-    """Finestra di campagna 9-12 (limite ``finestra_oraria``, 04 CAM-R05)."""
-    assert in_finestra(quando.replace(tzinfo=ROMA), (9, 12)) is atteso
+    """Finestra di campagna 9-12 (limite ``finestra_oraria``, 04 CAM-R05) con tutte le esclusioni opzionali accese."""
+    assert in_finestra(quando.replace(tzinfo=ROMA), (9, 12), ESCLUSIONI) is atteso
 
 
 @pytest.mark.parametrize("quando,atteso", [
@@ -112,16 +112,53 @@ def test_in_finestra_9_12(quando, atteso):
     (datetime(2027, 8, 10, 2, 0), False),    # 5-25 agosto
 ])
 def test_in_finestra_24_ore(quando, atteso):
-    assert in_finestra(quando.replace(tzinfo=ROMA)) is atteso
+    assert in_finestra(quando.replace(tzinfo=ROMA), esclusioni=ESCLUSIONI) is atteso
+
+
+@pytest.mark.parametrize("quando", [
+    datetime(2027, 3, 6, 3, 0),      # sabato
+    datetime(2027, 3, 7, 23, 59),    # domenica
+    datetime(2027, 6, 1, 22, 0),     # prefestivo
+    datetime(2027, 6, 2, 10, 0),     # festivo
+    datetime(2027, 8, 10, 2, 0),     # 5-25 agosto
+    datetime(2029, 12, 24, 9, 0),    # vigilia di Natale, lunedì
+])
+def test_default_7_giorni_su_7(quando):
+    """04 LIM-08 (D-29, 3/12/2026): di default si invia tutti i giorni, 24 ore; le esclusioni sono opzioni."""
+    from aco.pec.finestra import giorno_utile
+    assert in_finestra(quando.replace(tzinfo=ROMA)) is True
+    assert giorno_utile(quando.date(), ()) is True
+
+
+@pytest.mark.parametrize("esclusione,giorno,atteso", [
+    ("weekend", datetime(2027, 3, 6), False), ("weekend", datetime(2027, 6, 2), True),
+    ("festivi", datetime(2027, 6, 2), False), ("festivi", datetime(2027, 3, 6), True),
+    ("prefestivi", datetime(2027, 6, 1), False), ("prefestivi", datetime(2027, 6, 2), True),
+    ("agosto", datetime(2027, 8, 10), False), ("agosto", datetime(2027, 8, 26), True),
+])
+def test_esclusioni_una_per_volta(esclusione, giorno, atteso):
+    from aco.pec.finestra import giorno_utile
+    assert giorno_utile(giorno.date(), {esclusione}) is atteso
+
+
+def test_esclusioni_dalla_configurazione(settings, monkeypatch):
+    from aco.pec.finestra import esclusioni_istanza, giorno_utile
+    assert esclusioni_istanza() == frozenset()
+    monkeypatch.setattr(settings.CONF, "invio_escludi_weekend", True)
+    assert esclusioni_istanza() == {"weekend"}
+    assert giorno_utile(datetime(2027, 3, 6).date()) is False
 
 
 def test_prossima_apertura():
     # 4xx alle 11:50 di martedì, nuovo tentativo alle 12:35 -> mercoledì alle 9 (esempio di PEC-R20, finestra 9-12)
     f = (9, 12)
     assert prossima_apertura(datetime(2027, 3, 2, 12, 35, tzinfo=ROMA), f) == datetime(2027, 3, 3, 9, 0, tzinfo=ROMA)
-    assert prossima_apertura(datetime(2027, 3, 5, 13, 0, tzinfo=ROMA), f) == datetime(2027, 3, 8, 9, 0, tzinfo=ROMA)
-    # 24 ore: venerdì sera dopo le 24 -> lunedì a mezzanotte
-    assert prossima_apertura(datetime(2027, 3, 6, 10, 0, tzinfo=ROMA)) == datetime(2027, 3, 8, 0, 0, tzinfo=ROMA)
+    # 7 giorni su 7 (D-29): venerdì dopo le 12 -> sabato alle 9; con l'esclusione del fine settimana -> lunedì
+    assert prossima_apertura(datetime(2027, 3, 5, 13, 0, tzinfo=ROMA), f) == datetime(2027, 3, 6, 9, 0, tzinfo=ROMA)
+    assert prossima_apertura(datetime(2027, 3, 5, 13, 0, tzinfo=ROMA), f, ESCLUSIONI) == datetime(2027, 3, 8, 9, 0, tzinfo=ROMA)
+    # 24 ore: sabato -> subito di default; con le esclusioni lunedì a mezzanotte
+    assert prossima_apertura(datetime(2027, 3, 6, 10, 0, tzinfo=ROMA)) == datetime(2027, 3, 6, 10, 0, tzinfo=ROMA)
+    assert prossima_apertura(datetime(2027, 3, 6, 10, 0, tzinfo=ROMA), None, ESCLUSIONI) == datetime(2027, 3, 8, 0, 0, tzinfo=ROMA)
     assert prossima_apertura(datetime(2027, 3, 2, 18, 0, tzinfo=ROMA)) == datetime(2027, 3, 2, 18, 0, tzinfo=ROMA)
 
 
@@ -150,3 +187,48 @@ def test_quota_giro_uniforme_con_variazione():
     assert residuo == 0
     assert max(per_ora) <= 12 and sum(1 for x in per_ora if x) >= 20  # nessuna raffica, quasi ogni ora qualcosa
     assert quota_giro(10, datetime(2027, 3, 2, 11, 58, tzinfo=ROMA), (9, 12), rng=rng) == 10  # ultimo giro: il resto
+
+
+def _giornata(tetto, rng, dalle=0, giri_saltati=()):
+    """Simula una giornata di giri ogni 5 minuti con quota_giro(tetto=...): istanti (minuti) degli invii."""
+    from aco.pec.finestra import quota_giro
+    ora = datetime(2027, 3, 6, dalle, 0, tzinfo=ROMA)  # un sabato: 7 giorni su 7 (D-29)
+    fatti, istanti = 0, []
+    while ora.day == 6:
+        minuto = ora.hour * 60 + ora.minute
+        if minuto not in giri_saltati:
+            q = quota_giro(tetto - fatti, ora, rng=rng, tetto=tetto)
+            fatti += q
+            istanti += [minuto] * q
+        ora += timedelta(minutes=5)
+    return istanti
+
+
+@pytest.mark.parametrize("tetto", [50, 63, 150, 200, 500])
+def test_ritmo_costante_della_taratura(tetto):
+    """SCH-R02.6 (D-29): al valore corrente della taratura gli invii sono a ritmo costante nelle 24 ore (50 al giorno =
+    in media uno ogni 28,8 minuti), mai più di ceil(1,2 x tetto/288) per giro, e il giorno resta «provato» (≥ 80 %)."""
+    import math
+    import random as _r
+
+    istanti = _giornata(tetto, _r.Random(tetto))
+    assert len(istanti) >= 0.8 * tetto and len(istanti) <= tetto       # PEC-R05d: giorno provato
+    per_giro = max(istanti.count(m) for m in set(istanti))
+    assert per_giro <= math.ceil(1.2 * tetto / 288)                    # nessuna raffica
+    per_ora = [sum(1 for m in istanti if m // 60 == h) for h in range(24)]
+    atteso = tetto / 24
+    assert max(per_ora) <= atteso + 3 * math.sqrt(atteso) + 1          # uniforme ora per ora
+    meta = sum(1 for m in istanti if m < 720)
+    assert abs(meta - len(istanti) / 2) <= 3 * math.sqrt(len(istanti)) # metà giornata, metà invii
+
+
+def test_ritmo_costante_senza_recupero():
+    """Avvio alle 18 o un'ora di pausa: niente raffica per recuperare il residuo (SCH-R02.6)."""
+    import math
+    import random as _r
+
+    tardi = _giornata(150, _r.Random(1), dalle=18)
+    assert len(tardi) <= 1.2 * 150 * 6 / 24 + 3 * math.sqrt(150 * 6 / 24)  # 6 ore su 24: al più un quarto + 20 %
+    pausa = _giornata(150, _r.Random(2), giri_saltati=set(range(600, 660, 5)))
+    dopo = [m for m in pausa if 660 <= m < 720]
+    assert len(dopo) <= 1.2 * 150 / 24 + 3 * math.sqrt(150 / 24) + 1

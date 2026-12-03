@@ -200,7 +200,13 @@ def test_giro_rispetta_la_finestra_della_campagna(base):
     _avviata(b, _enti(3), limiti={"finestra_oraria": [9, 12]})
     notte = datetime(2027, 3, 2, 2, 0, tzinfo=ROMA)
     assert S.giro(ora=notte)["accodate"] == 0
-    assert S.giro(ora=datetime(2027, 3, 2, 11, 58, tzinfo=ROMA))["accodate"] == 3  # ultimo giro: tutto il residuo
+    # SCH-R02.6 (D-29): anche all'ultimo giro niente raffica di recupero: al più ceil(1,2 x tetto / 36 giri)
+    import math
+    from aco.pec.finestra import MARGINE_RITMO
+    from aco.pratiche.models import Campagna
+    tetto = S.tetto_oggi(Campagna.objects.get(), datetime(2027, 3, 2, 11, 58, tzinfo=ROMA))
+    n = S.giro(ora=datetime(2027, 3, 2, 11, 58, tzinfo=ROMA))["accodate"]
+    assert 1 <= n <= math.ceil(MARGINE_RITMO * tetto / 36) < 3
 
 
 # ---------------------------------------------------------------- taratura (02 PEC-R05d)

@@ -5,7 +5,7 @@ description: "Modello di dominio e schema SQLite completo di Accesso Civico Onli
 
 # 01. Modello di dominio e dati
 
-**Versione 0.9 (2/12/2026), bozza; schema attuato in M1-M4 (`src/aco/*/models.py` e migrazioni).** Questa sezione traduce in tabelle la [specifica funzionale](../specifica.md) (§ 3 oggetti, § 4 stati), la [politica di invio](../limiti-di-invio.md) e le decisioni in `DECISIONI.md`. Basta per implementare senza chiedere. Dove una regola dipende da una verifica legale o da una decisione aperta è scritto **[da verificare]** o **[decisione di Fabio]**.
+**Versione 0.10 (3/12/2026), bozza; schema attuato in M1-M4 (`src/aco/*/models.py` e migrazioni).** Questa sezione traduce in tabelle la [specifica funzionale](../specifica.md) (§ 3 oggetti, § 4 stati), la [politica di invio](../limiti-di-invio.md) e le decisioni in `DECISIONI.md`. Basta per implementare senza chiedere. Dove una regola dipende da una verifica legale o da una decisione aperta è scritto **[da verificare]** o **[decisione di Fabio]**.
 
 Decisioni fisse che questa sezione rispetta:
 
@@ -859,7 +859,7 @@ BEGIN SELECT RAISE(ABORT, 'SLOT_IMMUTABILE'); END;
 
 **LIM-R04.** Solleciti, riesami, riformulazioni, istanze al potere sostitutivo e segnalazioni **non** prendono slot (seguito della stessa pratica).
 
-**LIM-R05.** Gli altri limiti della politica di invio (rampa 50→200→500, finestra oraria lun-ven 0-24 o quella della campagna, niente prefestivi e 5-25 agosto, limiti della casella mittente, e il limite per dominio PEC se acceso: `invii_giorno_dominio`, 0 = nessun limite di default, decisione di Fabio del 2/12/2026, 04 LIM-R07) si controllano nello scheduler con query di conteggio sulla tabella `messaggio_pec` dentro la stessa transazione `BEGIN IMMEDIATE`; essendoci un solo scrittore alla volta, il conteggio è affidabile. Query di riferimento per il dominio (solo con il limite acceso):
+**LIM-R05.** Gli altri limiti della politica di invio (rampa 50→200→500, finestra oraria 0-24 tutti i giorni o quella della campagna, con le esclusioni di calendario di 04 LIM-08 solo se l'istanza le accende (default nessuna, D-29 del 3/12/2026), limiti della casella mittente, e il limite per dominio PEC se acceso: `invii_giorno_dominio`, 0 = nessun limite di default, decisione di Fabio del 2/12/2026, 04 LIM-R07) si controllano nello scheduler con query di conteggio sulla tabella `messaggio_pec` dentro la stessa transazione `BEGIN IMMEDIATE`; essendoci un solo scrittore alla volta, il conteggio è affidabile. Query di riferimento per il dominio (solo con il limite acceso):
 
 ```sql
 SELECT count(*) FROM messaggio_pec m JOIN pratica p ON p.id = m.pratica_id JOIN ente e ON e.id = p.ente_id
@@ -1077,6 +1077,7 @@ CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE 
 
 ### Registro delle revisioni
 
+- **0.10 (3/12/2026, D-29).** LIM-R05: invii 7 giorni su 7; prefestivi e 5-25 agosto non sono più esclusi di default (opzioni di 04 LIM-08). Nessun cambio di schema.
 - **0.9 (2/12/2026, D-27).** Più caselle economiche (decisione di Fabio del 2/12/2026): `casella_pec.ruolo` (`invio`, `ricezione`, `invio_ricezione`, 02 PEC-R03f) e `casella_pec.taratura` (JSON, 02 PEC-R05d); `campagna.casella_ricezione_id` (04 CAM-R03c); nuova tabella `campagna_casella` per il pool di invio (04 CAM-R03b); LIM-R05 con la finestra 0-24 di default. Migrazione `aco_pratiche 0010` (`ruolo` con ALTER TABLE ADD COLUMN, senza ricreare `casella_pec`).
 - **0.8 (2/12/2026, #6).** `casella_pec`: default dei limiti 5 / 60 / **150** (era `max_per_giorno` 100, senza fonte), dai limiti pubblicati dei gestori PEC ([analisi](../analisi/limiti-gestori-pec.md), 02 PEC-R05b); i default sono lato applicazione (migrazione `0009` di solo stato, nessuna ricostruzione della tabella).
 - **0.7 (2/12/2026).** `invii_giorno_dominio` = 0 (nessun limite) di default, decisione di Fabio del 2/12/2026; LIM-R05 e CA-14 aggiornati.

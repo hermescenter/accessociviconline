@@ -91,6 +91,12 @@ class Configurazione(BaseSettings):
     cancella_posta_estranea: bool = False
     # 03 WF-R22: il sabato non sposta i termini dell'ente [da verificare con la revisione legale]
     termini_sabato_festivo: bool = False
+    # 04 LIM-08, decisione di Fabio del 3/12/2026 (D-29): si invia 7 giorni su 7, 24 ore. Le esclusioni di calendario
+    # restano OPZIONI dell'istanza, spente di default (ACO_INVIO_ESCLUDI_WEEKEND=true ecc. per accenderle).
+    invio_escludi_weekend: bool = False      # sabato e domenica
+    invio_escludi_festivi: bool = False      # festivi nazionali (holidays.Italy)
+    invio_escludi_prefestivi: bool = False   # giorno prima di un festivo nazionale
+    invio_escludi_agosto: bool = False       # 5-25 agosto
     # 05: interpretazione delle risposte con la libreria «llm» (extra [llm]). DISATTIVATA di default
     # (come cancella_posta_estranea): senza, valgono solo le regole deterministiche e la revisione umana.
     llm_attivo: bool = False

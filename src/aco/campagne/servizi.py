@@ -736,13 +736,16 @@ def passo_rampa(c: Campagna, ora: datetime) -> int:
     return min(partenza + settimane, len(RAMPA) - 1)
 
 
-def budget_oggi(c: Campagna, ora: datetime) -> int:
-    """min(rampa, limite di campagna, capacità delle caselle di invio del pool) − pratiche della campagna già in coda
-    oggi (SCH-R42, CAM-R03b)."""
+def tetto_oggi(c: Campagna, ora: datetime) -> int:
+    """min(rampa, limite di campagna, capacità delle caselle di invio del pool): invii del giorno intero (SCH-R42)."""
     lim = limiti_della(c)
-    tetto = min(RAMPA[passo_rampa(c, ora)], lim["invii_giorno_campagna"],
-                pool.capacita_pool(c, lim.get("finestra_oraria")))
-    return max(0, tetto - _accodate_oggi(ora, campagna_id=c.id).count())
+    return min(RAMPA[passo_rampa(c, ora)], lim["invii_giorno_campagna"],
+               pool.capacita_pool(c, lim.get("finestra_oraria")))
+
+
+def budget_oggi(c: Campagna, ora: datetime) -> int:
+    """Tetto di oggi − pratiche della campagna già in coda oggi (SCH-R42, CAM-R03b)."""
+    return max(0, tetto_oggi(c, ora) - _accodate_oggi(ora, campagna_id=c.id).count())
 
 
 def _ente_libero(p: Pratica, oggi: date, n: int) -> bool:
@@ -762,7 +765,8 @@ def _ente_libero(p: Pratica, oggi: date, n: int) -> bool:
 def giro(*, ora: datetime | None = None, per_giro: int | None = None, forza_finestra: bool = False, rng=None) -> dict:
     """Mette in coda le pratiche delle campagne in invio rispettando rampa, limite per ente, per casella e,
     se attivo, per dominio (LIM-05, disattivo di default); distribuisce il residuo di oggi in modo uniforme sui giri
-    rimasti nella finestra della campagna, con variazione casuale (SCH-R02.5, D-27). Ogni pratica va alla casella
+    rimasti nella finestra della campagna, con variazione casuale (SCH-R02.5, D-27), mai sopra il ritmo costante del
+    tetto di oggi (SCH-R02.6, D-29). Ogni pratica va alla casella
     del pool con la capacità residua più alta (CAM-R03b). Un ente che slitta non blocca gli altri."""
     import random
 
@@ -776,7 +780,8 @@ def giro(*, ora: datetime | None = None, per_giro: int | None = None, forza_fine
         if not forza_finestra and not in_finestra(ora, finestra):
             continue
         budget = budget_oggi(c, ora)
-        quota = min(budget, per_giro or quota_giro(budget, ora, finestra, rng))
+        # SCH-R02.6 (D-29): ritmo costante, mai sopra tetto / giri della finestra (niente raffiche di recupero)
+        quota = min(budget, per_giro or quota_giro(budget, ora, finestra, rng, tetto=tetto_oggi(c, ora)))
         caselle = pool.caselle_invio(c)
         lim_dom = lim["invii_giorno_dominio"]
         dominio_oggi = defaultdict(int, Counter(x.rpartition("@")[2].lower() for x in

@@ -322,14 +322,25 @@ def test_slot_per_ente_rinvia_la_seconda_richiesta(gestore):
     assert m2.stato_pec == "in_coda" and not SlotInvio.objects.filter(messaggio=m2).exists()
 
 
-def test_finestra_solo_per_le_richieste(gestore):
+def test_finestra_solo_per_le_richieste(gestore, settings, monkeypatch):
     g = gestore
     _richiesta(g)
     _solleciti(g, 1)
-    sabato = datetime(2027, 3, 6, 18, 0, tzinfo=timezone.utc)  # fuori dai giorni utili; le ore sono 0-24 (D-27)
+    # di default si invia 7 giorni su 7 (D-29); con l'esclusione del fine settimana accesa il sabato è fuori dai
+    # giorni utili per la richiesta, non per il sollecito
+    monkeypatch.setattr(settings.CONF, "invio_escludi_weekend", True)
+    sabato = datetime(2027, 3, 6, 18, 0, tzinfo=timezone.utc)
     stat = invio.invia_casella(g.casella, ora=sabato)
     assert (stat["inviati"], stat["rinviati"]) == (1, 1)
     assert MessaggioPec.objects.get(tipo="richiesta").stato_pec == "in_coda"
+
+
+def test_sabato_si_invia_di_default(gestore):
+    """04 LIM-08 (D-29, 3/12/2026): senza esclusioni accese la richiesta parte anche di sabato."""
+    g = gestore
+    _richiesta(g)
+    sabato = datetime(2027, 3, 6, 18, 0, tzinfo=timezone.utc)
+    assert invio.invia_casella(g.casella, ora=sabato)["inviati"] == 1
 
 
 def test_segnalazione_mai_automatica(gestore):

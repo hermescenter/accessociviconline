@@ -5,7 +5,7 @@ description: "Come un programma (per esempio analisi-spesa-ict) crea una campagn
 
 # API REST e MCP: esempi
 
-**Versione 0.6 (2/12/2026), M4, più caselle PEC per campagna, categorie di richiesta, fino a 10 CIG per richiesta, ambito soggettivo.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
+**Versione 0.7 (3/12/2026), M4, più caselle PEC per campagna, categorie di richiesta, fino a 10 CIG per richiesta, ambito soggettivo.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
 
 ## Token
 
@@ -83,7 +83,7 @@ Content-Type: application/json
 
 4. **Approvazione: solo da persona.** `POST …/approvazione` con un token risponde **403**; si approva dalla CLI locale (`aco campagna approva spesaict-cloud-2027`) o, quando ci sarà, dalla sessione web. La prova vale 7 giorni e solo per le righe e il template su cui è stata fatta.
 
-5. Avvio: `POST …/attivazione` porta la campagna `approvata` in `in_invio`. Non invia nulla: lo scheduler (job `campagne_giro` ogni 5 minuti, nei giorni lun-ven, distribuendo gli invii nelle 24 ore o nella `finestra_oraria` della campagna) mette in coda le pratiche con la rampa (50, 200, 500 al giorno), 1 richiesta ogni N giorni per ente e i limiti della casella. Una campagna `sospesa` riprende solo con `{"nota": "…"}`.
+5. Avvio: `POST …/attivazione` porta la campagna `approvata` in `in_invio`. Non invia nulla: lo scheduler (job `campagne_giro` ogni 5 minuti, tutti i giorni salvo le esclusioni opzionali dell'istanza, distribuendo gli invii a ritmo costante nelle 24 ore o nella `finestra_oraria` della campagna) mette in coda le pratiche con la rampa (50, 200, 500 al giorno), 1 richiesta ogni N giorni per ente e i limiti della casella. Una campagna `sospesa` riprende solo con `{"nota": "…"}`.
 
 6. Esiti, ogni notte:
 
@@ -169,6 +169,7 @@ Le consegne hanno le intestazioni `webhook-id`, `webhook-timestamp`, `webhook-si
 
 ## Registro delle revisioni
 
+- **0.7 (3/12/2026).** Invii 7 giorni su 7 e ritmo costante (D-29).
 - **0.6 (2/12/2026).** Pool di caselle di invio, casella di ricezione e `finestra_oraria` (D-27).
 - **0.5 (2/12/2026).** Ambito soggettivo (spec 18) e nessun limite per dominio PEC di default.
 - **0.4 (2/12/2026).** Categorie di richiesta (spec 17) e fino a 10 CIG dello stesso ente per richiesta.
