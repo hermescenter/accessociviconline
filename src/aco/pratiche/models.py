@@ -612,9 +612,14 @@ class ChiamataLlm(models.Model):
     token_output = models.IntegerField(null=True, blank=True)
     durata_ms = models.IntegerField(null=True, blank=True)
     eseguita_il = models.DateTimeField()
+    # 05 LLM-R37: sha256 di (input, pacchetto, modello, parametri); stessa chiave = risultato riusato
+    chiave_cache = models.TextField(null=True, blank=True)
+    costo_eur = models.FloatField(null=True, blank=True)  # 05 LLM-R60 (stimato se mancano i token)
 
     class Meta:
         db_table = "chiamata_llm"
+        indexes = [models.Index(fields=["chiave_cache"], condition=Q(chiave_cache__isnull=False),
+                                name="ix_chiamata_llm_cache")]
         constraints = [
             _in("tipo_fornitore", ["openai_compatibile", "cli", "llm", "regole", "mcp"], "chiamata_llm_tipo"),
             _in("esito", ["ok", "schema_non_valido", "timeout", "errore"], "chiamata_llm_esito"),
@@ -686,6 +691,88 @@ class ValutazioneRipiego(models.Model):
             _in("proposta", ["parziale_utile", "riesame", "nessun_ripiego"], "valutazione_ripiego_proposta"),
             _in("decisione", ["parziale_utile", "riesame"], "valutazione_ripiego_decisione"),
         ]
+
+
+# ---------------------------------------------------------------- 5.10bis analisi delle risposte (20)
+
+_TESTO_ESITI = ["ok", "contenitore", "vuoto", "ocr_non_disponibile", "non_supportato", "cifrato", "errore",
+                "troppi_file", "troppo_grande", "profondita", "percorso_non_ammesso"]
+
+
+class TestoDocumento(models.Model):
+    """Un documento di una risposta (corpo, allegato, file dentro p7m/zip/eml) con il testo estratto (20 ANR-R01)."""
+    __test__ = False  # il nome inizia per «Test»: pytest non deve raccoglierla
+    ESITI = _TESTO_ESITI
+    messaggio = _fk(MessaggioPec, related_name="testi")
+    numero = models.IntegerField()
+    percorso = models.TextField()
+    nome = models.TextField()
+    livello = models.IntegerField()
+    tipo_mime = models.TextField()
+    blob = _blob("blob_sha256")
+    testo_blob = _blob("testo_blob")
+    metodo = models.TextField()
+    esito = models.TextField()
+    caratteri = models.IntegerField(default=0)
+    pagine = models.IntegerField(null=True, blank=True)
+    versione_strumento = models.TextField()
+    creato_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "testo_documento"
+        constraints = [
+            _in("esito", _TESTO_ESITI, "testo_documento_esito"),
+            models.UniqueConstraint(fields=["messaggio", "versione_strumento", "percorso"], name="ux_testo_documento"),
+        ]
+
+
+class SchemaEstrazioneVersione(models.Model):
+    """Documento ``aco.schema-estrazione/1`` (20 § 3) con il suo sha256; mai modificato (ANR-R11)."""
+    codice = models.TextField()
+    versione = models.IntegerField()
+    dati = models.JSONField()
+    sha256 = models.TextField()
+    creata_da = _fk("aco_core.Utente", null=True, db_column="creata_da")
+    creata_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "schema_estrazione_versione"
+        constraints = [
+            models.CheckConstraint(condition=ExpressionWrapper(
+                RawSQL("codice NOT GLOB '*[^a-z0-9-]*' AND length(codice) BETWEEN 3 AND 60", []),
+                output_field=models.BooleanField()), name="schema_estrazione_codice"),
+            models.CheckConstraint(condition=Q(versione__gt=0), name="schema_estrazione_versione_positiva"),
+            models.UniqueConstraint(fields=["codice", "versione"], name="ux_schema_estrazione_versione"),
+        ]
+
+    def __str__(self):
+        return f"{self.codice} v{self.versione}"
+
+
+_ESTRAZIONE_STATI = ["proposta", "confermata", "corretta", "scartata"]
+
+
+class Estrazione(models.Model):
+    """Campi estratti da un documento secondo uno schema (20 ANR-R20..R27): proposta dell'LLM o decisione umana."""
+    STATI = _ESTRAZIONE_STATI
+    messaggio = _fk(MessaggioPec, related_name="estrazioni")
+    documento = _fk(TestoDocumento, null=True)
+    schema = _fk(SchemaEstrazioneVersione)
+    chiamata = _fk(ChiamataLlm, null=True)
+    autore = _fk("aco_core.Utente", null=True)
+    stato = models.TextField(default="proposta")
+    dati = models.JSONField()
+    confidenza = models.FloatField(null=True, blank=True)
+    creata_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "estrazione"
+        constraints = [
+            _in("stato", _ESTRAZIONE_STATI, "estrazione_stato"),
+            models.CheckConstraint(condition=Q(chiamata__isnull=False) | Q(autore__isnull=False),
+                                   name="estrazione_autore"),
+        ]
+        indexes = [models.Index(fields=["messaggio"], name="ix_estrazione_messaggio")]
 
 
 # ---------------------------------------------------------------- 5.12 API (M4)

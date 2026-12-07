@@ -11,7 +11,8 @@ Sito: <https://hermescenter.github.io/accessociviconline/> · Chat Telegram: <ht
 | documento | contenuto |
 |---|---|
 | [Specifica funzionale](docs/specifica.md) | attori, oggetti, flussi, stati PEC, workflow legale, API, notifiche, dashboard |
-| [Specifica tecnica](docs/spec/index.md) | sezioni 01-18 (schema, PEC, termini, campagne, LLM, API, MCP, firma, oscuramento, test, categorie di richiesta, ambito soggettivo), stato reale di M1-M6, decisioni aperte |
+| [Specifica tecnica](docs/spec/index.md) | sezioni 01-20 (schema, PEC, termini, campagne, LLM, API, MCP, firma, oscuramento, test, categorie di richiesta, ambito soggettivo, campagna permanente, analisi delle risposte), stato reale di M1-M6, decisioni aperte |
+| [Analisi delle risposte](docs/analisi-risposte.md) | testo di tutti i documenti, interpretazione solo via LLM, schema di estrazione per campagna (domande, campi, metadati) e KPI |
 | [Perché da zero](docs/perche-da-zero.md) | perché non un fork di froide o Alaveteli |
 | [Analisi legale](docs/legale/analisi.md) | FOIA massivo: norme, circolari, giurisprudenza, perché le richieste della piattaforma non sono «massive» |
 | [Politica di invio](docs/limiti-di-invio.md) | 1 richiesta ogni N giorni per ente (predefinito 7), al massimo 5 tipi di documento per fino a 10 CIG dello stesso ente, nessun limite per dominio PEC; pubblici e non modificabili al rialzo dalle campagne pubbliche |

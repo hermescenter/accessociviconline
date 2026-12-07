@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import stat
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from pydantic import SecretStr
 from pydantic_settings import (
@@ -102,6 +102,13 @@ class Configurazione(BaseSettings):
     llm_attivo: bool = False
     llm_modello: str = ""  # nome di modello della libreria llm, es. «gpt-4o-mini» o un modello locale
     llm_soglia: float = 0.8  # 05 LLM-R40/R43, in [0,5; 1,0]
+    # 05 LLM-R36b, decisione di Fabio del 7/12/2026: all'inizio l'interpretazione si fa SOLO con l'LLM.
+    # «llm»: le regole fisse non decidono, restano un segnale registrato; «regole+llm»: le regole decidono i casi
+    # certi e l'LLM il resto; «regole»: niente LLM. Senza LLM disponibile tutto va in revisione umana.
+    interpretazione_motore: Literal["llm", "regole+llm", "regole"] = "llm"
+    # 05 LLM-R60: prezzi per il costo delle chiamate (euro per milione di token); 0 = gratuito o locale
+    llm_prezzo_in_eur_mtok: float = 0.0
+    llm_prezzo_out_eur_mtok: float = 0.0
     mcp_abilitato: bool = False  # 13 MCP-R05: spento di default, come llm_attivo (decisione di Fabio)
     # Nomi a dominio accettati (Django ALLOWED_HOSTS), separati da virgola, es. «aco.esempio.it»
     allowed_hosts: str = ""

@@ -29,6 +29,7 @@
   "documento_richiedente",
   "ente",
   "ente_recapito",
+  "estrazione",
   "evento",
   "festivita",
   "firma_autografa",
@@ -42,9 +43,11 @@
   "richiedente",
   "ruolo_utente",
   "scadenza",
+  "schema_estrazione_versione",
   "slot_invio",
   "template",
   "template_versione",
+  "testo_documento",
   "utente",
   "valutazione_ripiego"
  ],
@@ -70,7 +73,9 @@
   "ux_campagna_riga_ente_ok",
   "ux_evento_idem",
   "ux_interpretazione_applicata",
-  "ix_revisione_aperte"
+  "ix_revisione_aperte",
+  "ix_chiamata_llm_cache",
+  "ix_estrazione_messaggio"
  ],
  "viste": [
   "v_pratica_ritardo"
@@ -96,7 +101,8 @@
   "trg_slot_immutabile",
   "trg_slot_n_giorni",
   "trg_template_versione_immutabile",
-  "trg_categoria_versione_immutabile"
+  "trg_categoria_versione_immutabile",
+  "trg_schema_estrazione_versione_immutabile"
  ],
  "colonne_in_piu": {
   "ente": [

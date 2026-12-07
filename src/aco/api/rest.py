@@ -12,6 +12,7 @@ import hashlib
 import json
 
 from django.db import transaction
+from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from ninja import NinjaAPI, Query, Router, Schema, Status
 from ninja.errors import HttpError
@@ -167,6 +168,17 @@ def registro_pubblico(request, dopo: int = 0):
 
 
 # ---------------------------------------------------------------- privata (07 § 4.2)
+
+@pub.get("/campagne/{codice}/kpi")
+def kpi_pubblici(request, codice: str, formato: str = "json"):
+    """KPI pubblici di una campagna pubblica (20 ANR-R33): solo aggregati, nessun valore estratto per pratica."""
+    from aco.risposte import kpi
+
+    d = kpi.kpi_campagna(L.campagna_pubblica(codice), solo_pubblici=True)
+    if formato == "csv":
+        return HttpResponse(kpi.csv_kpi(d), content_type="text/csv; charset=utf-8")
+    return d
+
 
 @pub.get("/categorie", response=list[dict])
 def categorie_pubbliche(request):
@@ -614,6 +626,94 @@ def classifica(request, dati: ClassificaIn):
     if "classificazione_id" not in r:
         raise HttpError(409, "; ".join(r["errori"]))
     return r
+
+
+# ---------------------------------------------------------------- analisi delle risposte (20)
+
+class DecisioneEstrazioneIn(Schema):
+    azione: str
+    valori: list[dict] | None = None
+    nota: str | None = None
+
+
+@priv.get("/schemi-estrazione", response=list[dict])
+def schemi_elenco(request):
+    from aco.risposte import schema_estrazione as SE
+
+    return SE.elenco()
+
+
+@priv.get("/schemi-estrazione/{codice}")
+def schema_leggi(request, codice: str, versione: int | None = None, formato: str = "json"):
+    """Documento ``aco.schema-estrazione/1``; ``formato=yaml`` restituisce il file YAML (ANR-R10)."""
+    import yaml
+
+    from aco.risposte import schema_estrazione as SE
+
+    try:
+        v = SE.trova(f"{codice}@{versione}" if versione else codice)
+    except SE.SchemaNonValido as e:
+        raise HttpError(404, str(e)) from e
+    d = SE.documento(v)
+    if formato == "yaml":
+        return HttpResponse(yaml.safe_dump(d, allow_unicode=True, sort_keys=False),
+                            content_type="application/yaml; charset=utf-8")
+    return d
+
+
+@priv.post("/schemi-estrazione", response={201: list[dict]})
+def schema_importa(request):
+    """Corpo JSON o YAML: uno schema o un elenco; stesso contenuto dell'ultima versione = nessuna versione nuova."""
+    from aco.risposte import schema_estrazione as SE
+
+    if len(request.body) > 1_000_000:
+        raise HttpError(413, "massimo 1 MB")
+    try:
+        esito = SE.importa(request.body, utente=request.utente)
+    except SE.SchemaNonValido as e:
+        raise HttpError(422, str(e)) from e
+    return Status(201, esito)
+
+
+@priv.get("/campagne/{codice}/estrazioni")
+def estrazioni(request, codice: str, dopo: int = 0, formato: str = "json"):
+    """Metadati estratti dalle risposte (20 ANR-R40), lettura incrementale con ``dopo`` (id); CSV una riga per valore."""
+    from aco.risposte import estrai
+
+    righe = estrai.esporta_campagna(L.campagna_privata(request.utente, codice), dopo=dopo)
+    if formato == "csv":
+        return HttpResponse(estrai.csv_export(righe), content_type="text/csv; charset=utf-8")
+    return {"campagna": codice, "formato": "aco.estrazione-export/1", "estrazioni": righe,
+            "ultimo_id": max((r["id"] for r in righe), default=dopo)}
+
+
+@priv.get("/campagne/{codice}/kpi")
+def kpi_privati(request, codice: str, formato: str = "json"):
+    """Tutti i KPI dello schema della campagna (o i predefiniti), JSON o CSV (20 ANR-R33)."""
+    from aco.risposte import kpi
+
+    d = kpi.kpi_campagna(L.campagna_privata(request.utente, codice))
+    if formato == "csv":
+        return HttpResponse(kpi.csv_kpi(d), content_type="text/csv; charset=utf-8")
+    return d
+
+
+@priv.post("/estrazioni/{eid}/decisione", response=dict)
+def estrazione_decisione(request, eid: int, dati: DecisioneEstrazioneIn):
+    """Conferma, corregge o scarta una proposta di estrazione: riga nuova con l'autore (20 ANR-R26)."""
+    from aco.pratiche.models import Estrazione
+    from aco.risposte import estrai
+
+    x = Estrazione.objects.filter(id=eid).filter(
+        Q(messaggio__pratica__richiedente__utente=request.utente)
+        | Q(messaggio__pratica__campagna__creata_da=request.utente)).select_related("schema", "messaggio").first()
+    if x is None:
+        raise L.NonTrovato(eid)
+    try:
+        n = estrai.decidi(x, request.utente, dati.azione, valori=dati.valori, nota=dati.nota)
+    except ValueError as e:
+        raise HttpError(422, str(e)) from e
+    return estrai.riga_export(n)
 
 
 # ---------------------------------------------------------------- webhook (07 § 6)

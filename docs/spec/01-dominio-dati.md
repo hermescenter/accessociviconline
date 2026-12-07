@@ -5,7 +5,7 @@ description: "Modello di dominio e schema SQLite completo di Accesso Civico Onli
 
 # 01. Modello di dominio e dati
 
-**Versione 0.10 (3/12/2026), bozza; schema attuato in M1-M4 (`src/aco/*/models.py` e migrazioni).** Questa sezione traduce in tabelle la [specifica funzionale](../specifica.md) (§ 3 oggetti, § 4 stati), la [politica di invio](../limiti-di-invio.md) e le decisioni in `DECISIONI.md`. Basta per implementare senza chiedere. Dove una regola dipende da una verifica legale o da una decisione aperta è scritto **[da verificare]** o **[decisione di Fabio]**.
+**Versione 0.11 (7/12/2026), bozza; schema attuato in M1-M4 (`src/aco/*/models.py` e migrazioni).** Questa sezione traduce in tabelle la [specifica funzionale](../specifica.md) (§ 3 oggetti, § 4 stati), la [politica di invio](../limiti-di-invio.md) e le decisioni in `DECISIONI.md`. Basta per implementare senza chiedere. Dove una regola dipende da una verifica legale o da una decisione aperta è scritto **[da verificare]** o **[decisione di Fabio]**.
 
 Decisioni fisse che questa sezione rispetta:
 
@@ -653,8 +653,11 @@ CREATE TABLE chiamata_llm (
   esito         TEXT NOT NULL CHECK (esito IN ('ok','schema_non_valido','timeout','errore')),
   token_input   INTEGER, token_output INTEGER,
   durata_ms     INTEGER,
-  eseguita_il   TEXT NOT NULL
+  eseguita_il   TEXT NOT NULL,
+  chiave_cache  TEXT,               -- 05 LLM-R37: sha256 di (input, pacchetto, modello, parametri)
+  costo_eur     REAL                -- 05 LLM-R60, stimato se il fornitore non dà i token
 );
+CREATE INDEX ix_chiamata_llm_cache ON chiamata_llm(chiave_cache) WHERE chiave_cache IS NOT NULL;
 
 CREATE TABLE interpretazione (
   id            INTEGER PRIMARY KEY,
@@ -700,6 +703,62 @@ CREATE TABLE valutazione_ripiego (
   autore_id    INTEGER NOT NULL REFERENCES utente(id),
   creata_il    TEXT NOT NULL
 );
+```
+
+### 5.10bis Analisi delle risposte: testo dei documenti, schemi di estrazione, estrazioni (spec 20)
+
+```sql
+-- ogni documento di una risposta (corpo, allegato, file dentro p7m/zip/eml) con il testo estratto (20 ANR-R01)
+CREATE TABLE testo_documento (
+  id            INTEGER PRIMARY KEY,
+  messaggio_id  INTEGER NOT NULL REFERENCES messaggio_pec(id),
+  numero        INTEGER NOT NULL,                       -- D0 corpo, D1, D2, ... nell'ordine di lettura
+  percorso      TEXT NOT NULL,                          -- 'allegati.zip/contratto.pdf.p7m/contratto.pdf'
+  nome          TEXT NOT NULL,
+  livello       INTEGER NOT NULL,                       -- 0 corpo; contenitori annidati al massimo 3 (05 § 9)
+  tipo_mime     TEXT NOT NULL,
+  blob_sha256   TEXT REFERENCES blob(sha256),           -- il documento
+  testo_blob    TEXT REFERENCES blob(sha256),           -- il testo estratto
+  metodo        TEXT NOT NULL,                          -- corpo, html, pdf, ocr, p7m, zip, eml, docx, odt, xlsx, testo
+  esito         TEXT NOT NULL CHECK (esito IN ('ok','contenitore','vuoto','ocr_non_disponibile','non_supportato',
+                                               'cifrato','errore','troppi_file','troppo_grande','profondita',
+                                               'percorso_non_ammesso')),
+  caratteri     INTEGER NOT NULL DEFAULT 0,
+  pagine        INTEGER,
+  versione_strumento TEXT NOT NULL,                     -- si ricalcola solo se cambia (LLM-R82)
+  creato_il     TEXT NOT NULL,
+  CONSTRAINT ux_testo_documento UNIQUE (messaggio_id, versione_strumento, percorso)
+);
+
+-- documento aco.schema-estrazione/1 (20 § 3): domande, campi, mappatura al consumatore, KPI; mai modificato
+CREATE TABLE schema_estrazione_versione (
+  id         INTEGER PRIMARY KEY,
+  codice     TEXT NOT NULL CHECK (codice NOT GLOB '*[^a-z0-9-]*' AND length(codice) BETWEEN 3 AND 60),
+  versione   INTEGER NOT NULL CHECK (versione > 0),
+  dati       TEXT NOT NULL CHECK (json_valid(dati)),
+  sha256     TEXT NOT NULL,                             -- del JSON canonico (come 17 CAT-R02)
+  creata_da  INTEGER REFERENCES utente(id),
+  creata_il  TEXT NOT NULL,
+  CONSTRAINT ux_schema_estrazione_versione UNIQUE (codice, versione)
+);
+CREATE TRIGGER trg_schema_estrazione_versione_immutabile BEFORE UPDATE ON schema_estrazione_versione
+BEGIN SELECT RAISE(ABORT, 'SCHEMA_ESTRAZIONE_VERSIONE_IMMUTABILE'); END;
+
+-- campi estratti da un documento: proposta dell'LLM (chiamata) o decisione umana (autore), mai sovrascritta
+CREATE TABLE estrazione (
+  id            INTEGER PRIMARY KEY,
+  messaggio_id  INTEGER NOT NULL REFERENCES messaggio_pec(id),
+  documento_id  INTEGER REFERENCES testo_documento(id),
+  schema_id     INTEGER NOT NULL REFERENCES schema_estrazione_versione(id),
+  chiamata_id   INTEGER REFERENCES chiamata_llm(id),
+  autore_id     INTEGER REFERENCES utente(id),
+  stato         TEXT NOT NULL DEFAULT 'proposta' CHECK (stato IN ('proposta','confermata','corretta','scartata')),
+  dati          TEXT NOT NULL CHECK (json_valid(dati)),  -- aco.estrazione/1: valori validati con citazione e confidenza
+  confidenza    REAL,                                    -- minima fra i valori validi
+  creata_il     TEXT NOT NULL,
+  CHECK (chiamata_id IS NOT NULL OR autore_id IS NOT NULL)
+);
+CREATE INDEX ix_estrazione_messaggio ON estrazione(messaggio_id);
 ```
 
 **LLM-R01.** Applicazione automatica solo se `confidenza ≥ revisione_umana_sotto_confidenza` (default 0,8) **e** `tipo` in `('ricevuta_protocollo','documenti','link')`. Tutti gli altri tipi (dinieghi, chiarimenti, controinteressati, differimento, incompetenza, altro) aprono una `revisione`. `pratica.richiede_revisione=1` finché c'è una revisione aperta sulla pratica.
@@ -1077,6 +1136,7 @@ CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE 
 
 ### Registro delle revisioni
 
+- **0.11 (7/12/2026, #19).** Analisi delle risposte (spec 20, decisioni di Fabio del 7/12/2026): § 5.10bis con le tabelle `testo_documento`, `schema_estrazione_versione` (trigger `trg_schema_estrazione_versione_immutabile`) ed `estrazione`; `chiamata_llm.chiave_cache` (cache di 05 LLM-R37, indice `ix_chiamata_llm_cache`) e `chiamata_llm.costo_eur`. Migrazione `aco_pratiche 0011`.
 - **0.10 (3/12/2026, D-29).** LIM-R05: invii 7 giorni su 7; prefestivi e 5-25 agosto non sono più esclusi di default (opzioni di 04 LIM-08). Nessun cambio di schema.
 - **0.9 (2/12/2026, D-27).** Più caselle economiche (decisione di Fabio del 2/12/2026): `casella_pec.ruolo` (`invio`, `ricezione`, `invio_ricezione`, 02 PEC-R03f) e `casella_pec.taratura` (JSON, 02 PEC-R05d); `campagna.casella_ricezione_id` (04 CAM-R03c); nuova tabella `campagna_casella` per il pool di invio (04 CAM-R03b); LIM-R05 con la finestra 0-24 di default. Migrazione `aco_pratiche 0010` (`ruolo` con ALTER TABLE ADD COLUMN, senza ricreare `casella_pec`).
 - **0.8 (2/12/2026, #6).** `casella_pec`: default dei limiti 5 / 60 / **150** (era `max_per_giorno` 100, senza fonte), dai limiti pubblicati dei gestori PEC ([analisi](../analisi/limiti-gestori-pec.md), 02 PEC-R05b); i default sono lato applicazione (migrazione `0009` di solo stato, nessuna ricostruzione della tabella).

@@ -41,6 +41,12 @@ CREATE TRIGGER trg_template_versione_immutabile BEFORE UPDATE ON template_versio
 WHEN OLD.approvato_il IS NOT NULL
 BEGIN SELECT RAISE(ABORT, 'TEMPLATE_APPROVATO_IMMUTABILE'); END;""",
     },
+    "schema_estrazione_versione": {
+        # 20 ANR-R11: una versione dello schema di estrazione non cambia mai; se ne crea una nuova
+        "trg_schema_estrazione_versione_immutabile": """
+CREATE TRIGGER trg_schema_estrazione_versione_immutabile BEFORE UPDATE ON schema_estrazione_versione
+BEGIN SELECT RAISE(ABORT, 'SCHEMA_ESTRAZIONE_VERSIONE_IMMUTABILE'); END;""",
+    },
     "categoria_richiesta_versione": {
         # 17 CAT-R03: una versione della categoria non cambia mai; se ne crea una nuova
         "trg_categoria_versione_immutabile": """

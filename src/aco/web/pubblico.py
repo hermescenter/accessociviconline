@@ -36,8 +36,11 @@ def campagne(request):
 def campagna(request, codice):
     c = L.campagna_pubblica(codice)
     pratiche = Paginator(L.pratiche_pubbliche(codice, stato=request.GET.get("stato") or None), 50)
+    from aco.risposte import kpi
+
     return render(request, "web/pubblico/campagna.html", {
-        "c": L.campagna(c), "stat": L.statistiche(codice), "pagina": pratiche.get_page(request.GET.get("pagina"))})
+        "c": L.campagna(c), "stat": L.statistiche(codice), "pagina": pratiche.get_page(request.GET.get("pagina")),
+        "kpi": kpi.kpi_campagna(c, solo_pubblici=True)})
 
 
 @solo_server

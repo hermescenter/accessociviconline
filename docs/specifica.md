@@ -5,9 +5,9 @@ title: Specifica funzionale
 
 # Specifica funzionale
 
-**Versione 0.3 (2/12/2026), per revisione collaborativa.** Stato: prima release (MVP) implementata e provata senza invii reali; nessuna richiesta è ancora partita ([roadmap](roadmap.md)).
+**Versione 0.4 (7/12/2026), per revisione collaborativa.** Stato: prima release (MVP) implementata e provata senza invii reali; nessuna richiesta è ancora partita ([roadmap](roadmap.md)).
 
-> **Specifica tecnica dettagliata:** questa pagina descrive *cosa* fa la piattaforma. Il *come* (schema SQLite, stati, PEC, scheduler, LLM, API, sicurezza, architettura, MVP e decisioni aperte) è nella [specifica tecnica](spec/index.md), sezioni 01-18. Dove le due dicono cose diverse, la specifica tecnica è più recente e va segnalata la differenza.
+> **Specifica tecnica dettagliata:** questa pagina descrive *cosa* fa la piattaforma. Il *come* (schema SQLite, stati, PEC, scheduler, LLM, API, sicurezza, architettura, MVP e decisioni aperte) è nella [specifica tecnica](spec/index.md), sezioni 01-20. Dove le due dicono cose diverse, la specifica tecnica è più recente e va segnalata la differenza.
 
 ## 1. Scopo
 
@@ -67,13 +67,14 @@ I termini si calcolano in giorni di calendario dalla **ricevuta di consegna**, c
 
 ## 5. Interpretazione delle risposte (LLM)
 
-L'LLM è facoltativo e **spento di default** (`llm_attivo`): prima girano regole deterministiche, senza LLM le risposte si classificano a mano. Quando è acceso, ogni messaggio in arrivo (testo + allegati estratti, con i dati personali oscurati) passa a un LLM con istruzioni versionate che restituisce un JSON:
+L'LLM è facoltativo e **spento di default** (`llm_attivo`); senza LLM le risposte si classificano a mano. Dal 7/12/2026 (decisione di Fabio) l'interpretazione, quando l'LLM è acceso, si fa **solo via LLM**: le regole deterministiche restano un segnale registrato, per scorporare più avanti pezzi in software dedicato ([05](spec/05-llm.md) LLM-R36b). Ogni messaggio in arrivo (corpo e testo di **tutti** i documenti: PDF, scansioni con OCR, p7m, DOCX, ODT, XLSX, ZIP, con i dati personali oscurati) passa a un LLM con istruzioni versionate che restituisce un JSON con il tipo della risposta e, per ogni documento, che documento è e a quale voce richiesta corrisponde:
 `{tipo: documenti|link|chiarimenti|diniego|differimento|controinteressati|incompetenza|ricevuta_protocollo|altro, motivi_diniego: [art. 5-bis ...], documenti_citati, link, scadenze_nuove, sintesi, confidenza}`.
 
 - confidenza alta + tipo non critico (es. ricevuta di protocollo) → stato aggiornato automaticamente;
 - dinieghi, chiarimenti, confidenza bassa → **coda di revisione umana**;
 - la sintesi è mostrata nella pratica e, per campagne pubbliche, nel log pubblico;
-- modello, versione delle istruzioni e input sono registrati (riproducibilità).
+- modello, versione delle istruzioni e input sono registrati (riproducibilità);
+- ogni campagna può dichiarare le **domande** della richiesta e i **campi** che le risposte devono riempire (schema di estrazione): l'LLM propone i valori con citazione, il software li valida, i **KPI** della campagna si calcolano da sé e i metadati vanno a chi li usa via API ([20](spec/20-analisi-risposte.md), [guida](analisi-risposte.md)).
 
 ## 6. Mappatura degli enti
 
@@ -169,6 +170,7 @@ La segnalazione ad ANAC è l'ultimo passo del workflow (§ 4.2) e **non parte ma
 
 ## Registro delle revisioni
 
+- **0.4 (7/12/2026).** Interpretazione solo via LLM, testo di tutti i documenti, schema di estrazione e KPI per campagna (decisioni di Fabio del 7/12/2026, spec 20); sezioni 01-20.
 - **0.3 (2/12/2026).** Allineata alla specifica tecnica e alle decisioni: sezioni 01-18; Django + django-ninja + huey, fpdf2, template Django (non più FastAPI, WeasyPrint, pagine statiche); password PEC nel database (decisione H); LLM spento di default; categorie di richiesta, ambito soggettivo, fino a 10 CIG per richiesta; richiedente persona giuridica; uso locale; stato dell'MVP.
 - **0.2 (1/12/2026).** Aggiunto il rimando alla [specifica tecnica](spec/index.md). Lo stack proposto nella specifica tecnica è Django + django-ninja + huey al posto di «FastAPI o simile» del § 10 [decisione di Fabio D-02]. Nessun contenuto della 0.1 è stato tolto.
 - **0.1 (1/12/2026).** Prima stesura.

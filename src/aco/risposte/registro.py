@@ -7,7 +7,6 @@ adattatori (regole, libreria llm) e l'MCP; gli effetti li applica ``interpreta.a
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
@@ -15,13 +14,17 @@ from django.db.models import Q
 
 from aco.core import archivio, eventi
 from aco.pratiche.models import TIPI_INTERPRETAZIONE, ChiamataLlm, Interpretazione, MessaggioPec, Pratica, Revisione
+from aco.risposte import pacchetti
 from aco.risposte.oscura import oscura
 from aco.risposte.testo import del_messaggio, normalizza
 
-ISTRUZIONI = Path(__file__).parent / "istruzioni" / "interpreta" / "v001"
-VERSIONE_ISTRUZIONI = "interpreta-v001"
-SCHEMA = json.loads((ISTRUZIONI / "schema.json").read_text(encoding="utf-8"))
+PACCHETTO = pacchetti.carica("interpreta")  # versione attiva (LLM-R31)
+ISTRUZIONI = PACCHETTO.cartella
+VERSIONE_ISTRUZIONI = PACCHETTO.identificativo
+SCHEMA = PACCHETTO.schema
 MOTIVI = set(SCHEMA["properties"]["motivi_diniego"]["items"]["enum"])
+CHE_DOCUMENTO = set(SCHEMA["properties"]["documenti_ricevuti"]["items"]["properties"]["che_documento"]["enum"])
+SODDISFA = set(SCHEMA["properties"]["documenti_ricevuti"]["items"]["properties"]["soddisfa"]["enum"])
 AUTOMATICI = {"ricevuta_protocollo", "risposta_automatica"}  # LLM-R40: effetti automatici sopra soglia
 PRENOTAZIONE = timedelta(minutes=15)  # LLM-R24b
 TESTO_MINIMO = 50  # 05 § 5: sotto, nessuna chiamata e revisione «testo_insufficiente»
@@ -48,10 +51,70 @@ def input_di(m: MessaggioPec) -> tuple[str, str]:
     return t, hashlib.sha256(t.encode("utf-8")).hexdigest()
 
 
-def valida(dati: dict, testo_norm: str) -> tuple[dict, list[str]]:
-    """Schema minimo e controlli contro le allucinazioni (LLM-R20/R21): un errore azzera la confidenza."""
+def contesto_di(m: MessaggioPec) -> dict:
+    """Ciò che la risposta può citare: documenti del messaggio (Dn), CIG, voci richieste e di ripiego (20 ANR-R07)."""
+    from aco.campagne import categorie
+    from aco.risposte import documenti
+
+    p = m.pratica
+    var = (p.variabili or {}) if p else {}
+    cig = [str(x).upper() for x in (var.get("cig") or [k.get("cig") for k in var.get("contratti") or []]) if x]
+    voci = [s for v in categorie.ripiego_di(var) for s in v["serve"]] if p else []
+    return {"documenti": {f"d{d.n}": d for d in documenti.del_messaggio(m) if not d.contenitore},
+            "cig": cig, "n_voci": len(categorie.lista(var.get("documenti"))), "ripiego": voci}
+
+
+def _valida_documenti(voci, testo_norm: str, ctx: dict, errori: list[str]) -> list[dict]:
+    """Ogni voce di ``documenti_ricevuti`` deve riferirsi a cose che esistono; le voci sbagliate si tolgono."""
+    buone = []
+    ripiego = {normalizza(v): v for v in ctx.get("ripiego", [])}
+    for x in voci if isinstance(voci, list) else []:
+        if not isinstance(x, dict):
+            errori.append("documento: voce non è un oggetto")
+            continue
+        rif = str(x.get("documento", "")).strip().lower()
+        doc = ctx.get("documenti", {}).get(rif)
+        e = []
+        if doc is None:
+            e.append(f"documento {rif!r} non presente nel messaggio")
+        if x.get("che_documento") not in CHE_DOCUMENTO:
+            e.append(f"documento {rif}: che_documento non ammesso {x.get('che_documento')!r}")
+        if x.get("soddisfa") not in SODDISFA:
+            e.append(f"documento {rif}: soddisfa non ammesso {x.get('soddisfa')!r}")
+        cig = [str(c).upper().strip() for c in x.get("cig") or []]
+        if ctx.get("cig") and set(cig) - set(ctx["cig"]):
+            e.append(f"documento {rif}: CIG non della pratica {sorted(set(cig) - set(ctx['cig']))}")
+        voci_r = [v for v in x.get("voci_richieste") or [] if isinstance(v, int)]
+        if any(not 1 <= v <= max(ctx.get("n_voci", 0), 0) for v in voci_r):
+            e.append(f"documento {rif}: voce richiesta inesistente {voci_r}")
+        vr = x.get("voce_ripiego")
+        if x.get("soddisfa") == "ripiego" and normalizza(vr or "") not in ripiego:
+            e.append(f"documento {rif}: voce di ripiego inesistente {vr!r}")
+        cit = x.get("citazione") or ""
+        if cit and normalizza(cit) not in testo_norm:
+            e.append(f"documento {rif}: citazione assente dal testo {cit[:60]!r}")
+        if e:
+            errori.extend(e)
+            continue
+        try:
+            conf = min(1.0, max(0.0, float(x.get("confidenza", 0))))
+        except (TypeError, ValueError):
+            conf = 0.0
+        buone.append({"documento": rif.upper(), "sha256": doc.sha256, "nome": doc.nome,
+                      "che_documento": x["che_documento"], "descrizione": str(x.get("descrizione") or "")[:300],
+                      "voci_richieste": voci_r, "cig": cig, "soddisfa": x["soddisfa"],
+                      "voce_ripiego": ripiego.get(normalizza(vr or "")) if vr else None,
+                      "citazione": cit, "confidenza": conf})
+    return buone
+
+
+def valida(dati: dict, testo_norm: str, contesto: dict | None = None) -> tuple[dict, list[str]]:
+    """Schema minimo e controlli contro le allucinazioni (LLM-R20/R21): un errore azzera la confidenza.
+
+    Con ``contesto`` (``contesto_di``) si controllano anche i ``documenti_ricevuti`` (20 ANR-R07): le voci che non
+    tornano si tolgono e i loro errori iniziano per «documento»."""
     errori = []
-    d = {"schema": "aco.interpretazione/1", "motivi_diniego": [], "documenti_citati": [], "link": [], "date": [],
+    d = {"schema": "aco.interpretazione/2", "motivi_diniego": [], "documenti_citati": [], "link": [], "date": [],
          "protocollo": None, "ufficio_competente_indicato": None, "importo_richiesto_eur": None, "sintesi": "",
          "citazioni": [], "confidenza": 0.0, "dati_personali_presenti": False,
          **(dati if isinstance(dati, dict) else {})}
@@ -88,6 +151,8 @@ def valida(dati: dict, testo_norm: str) -> tuple[dict, list[str]]:
     for x in d["date"]:
         if x.get("citazione") and normalizza(x["citazione"]) not in testo_norm:
             errori.append(f"data non citata alla lettera: {x.get('data')!r}")
+    d["documenti_ricevuti"] = _valida_documenti(d.get("documenti_ricevuti") or [], testo_norm, contesto or {}, errori) \
+        if contesto is not None else [x for x in d.get("documenti_ricevuti") or [] if isinstance(x, dict)]
     if errori:
         d["confidenza"] = 0.0
         d["errori_validazione"] = errori
@@ -113,14 +178,14 @@ def apri_revisione(m: MessaggioPec, motivo: str, *, tipo: str = "interpretazione
 
 def registra(m: MessaggioPec, dati: dict, *, fornitore: str, tipo_fornitore: str, modello: str,
              testo_inviato: str, uscita_grezza: str | None = None, durata_ms: int | None = None,
-             autore=None) -> tuple[Interpretazione, list[str]]:
-    """Chiamata (input e output nell'archivio, LLM-R34) e interpretazione **non applicata** (proposta)."""
+             autore=None, chiamata: ChiamataLlm | None = None) -> tuple[Interpretazione, list[str]]:
+    """Chiamata (input e output nell'archivio, LLM-R34) e interpretazione **non applicata** (proposta).
+    ``chiamata``: quella già registrata da ``motore.chiama`` (con cache e costo)."""
     testo_norm = normalizza(testo_inviato)
-    d, errori = valida(dati, testo_norm)
+    d, errori = valida(dati, testo_norm, contesto_di(m))
     ora = datetime.now(timezone.utc)
     with transaction.atomic():
-        chiamata = None
-        if autore is None:
+        if autore is None and chiamata is None:
             ib = archivio.salva(testo_inviato.encode("utf-8"), tipo_mime="text/plain", privato=True,
                                 contiene_dati_personali=True)
             ob = archivio.salva((uscita_grezza or json.dumps(dati, ensure_ascii=False)).encode("utf-8"),

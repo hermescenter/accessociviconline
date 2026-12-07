@@ -333,7 +333,39 @@ def campagna(request, codice):
         "per_esito": c.pratiche.exclude(esito=None).values("esito").annotate(n=Count("id")).order_by("esito"),
         "silenzi": c.pratiche.filter(stato="riesame_da_decidere", esito_parziale="silenzio",
                                      tipo_accesso="generalizzato").select_related("ente"),
+        "analisi": _analisi(c),
     })
+
+
+def _analisi(c) -> dict:
+    """Sezione «Analisi delle risposte» (20): schema di estrazione, KPI, numero di estrazioni."""
+    from aco.pratiche.models import Estrazione
+    from aco.risposte import kpi
+
+    d = kpi.kpi_campagna(c)
+    return {**d, "estrazioni": Estrazione.objects.filter(messaggio__pratica__campagna=c).count()}
+
+
+@login_required
+def campagna_analisi(request, codice, cosa, formato):
+    """Esportazioni della web per chi non usa l'API: KPI o estrazioni, JSON o CSV (20 ANR-R33, R40)."""
+    import json as _json
+
+    from aco.risposte import estrai, kpi
+
+    c = _campagna(request, codice)
+    if cosa not in ("kpi", "estrazioni") or formato not in ("json", "csv"):
+        raise Http404
+    if cosa == "kpi":
+        d = kpi.kpi_campagna(c)
+        corpo = kpi.csv_kpi(d) if formato == "csv" else _json.dumps(d, ensure_ascii=False, indent=1, default=str)
+    else:
+        righe = estrai.esporta_campagna(c)
+        corpo = estrai.csv_export(righe) if formato == "csv" else _json.dumps(righe, ensure_ascii=False, indent=1,
+                                                                               default=str)
+    r = HttpResponse(corpo, content_type=("text/csv" if formato == "csv" else "application/json") + "; charset=utf-8")
+    r["Content-Disposition"] = f'attachment; filename="{c.codice}-{cosa}.{formato}"'
+    return r
 
 
 @login_required

@@ -1,0 +1,20 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "aco.estrazione/1",
+ "type": "object",
+ "required": ["documento", "pertinente", "valori"],
+ "properties": {
+  "schema": {"const": "aco.estrazione/1"},
+  "documento": {"type": "string", "pattern": "^[Dd][0-9]{1,3}$"},
+  "pertinente": {"type": "boolean"},
+  "valori": {"type": "array", "maxItems": 500, "items": {"type": "object", "required": ["campo", "valore"],
+   "properties": {
+    "campo": {"type": "string"},
+    "valore": {"type": ["string", "number", "boolean", "null", "array"]},
+    "riga": {"type": "integer", "minimum": 0},
+    "cig": {"type": ["string", "null"]},
+    "citazione": {"type": "string"},
+    "confidenza": {"type": "number", "minimum": 0, "maximum": 1}}}},
+  "note": {"type": "string", "maxLength": 400}
+ }
+}

@@ -27,13 +27,17 @@ from aco.pratiche.models import ConsegnaWebhook, Pratica, Webhook
 
 EVENTI = ("pratica.creata", "pratica.pianificata", "pec.accettata", "pec.non_accettata", "pec.consegnata",
           "pec.mancata_consegna", "risposta.ricevuta", "risposta.classificata", "pratica.scaduta",
-          "pratica.chiusa", "revisione.richiesta", "campagna.sospesa")  # API-R24: mai rinominati
+          "pratica.chiusa", "revisione.richiesta", "campagna.sospesa",
+          "estrazione.completata")  # API-R24: mai rinominati; estrazione.completata da 20 ANR-R41
 ATTESE_S = (60, 300, 1800, 7200, 21600, 86400)  # API-R27: dopo il fallimento n-esimo
 MAX_FALLIMENTI = 6
 TIMEOUT_S = 10
 # Solo metadati, mai dati del richiedente né testi (API-R25)
 CAMPI_DATI = {"da", "a", "transizione", "stato_pec", "consegna_il", "scadenza_ente", "ricevuta_sha256",
-              "tipo", "esito", "revisione_id", "messaggio_id", "classificazione_id"}
+              "tipo", "esito", "revisione_id", "messaggio_id", "classificazione_id",
+              # 20 ANR-R41: solo identificatori e conteggi, mai i valori estratti
+              "estrazione_id", "schema", "schema_versione", "documento_sha256", "stato", "campi_validi",
+              "campi_non_validi"}
 
 
 class WebhookNonValido(ValueError):
@@ -97,7 +101,7 @@ def descrivi(w: Webhook) -> dict:
 def nome_pubblico(ev: Evento) -> str | None:
     t, d = ev.tipo, ev.dati or {}
     if t in ("pratica.creata", "pec.accettata", "pec.consegnata", "risposta.ricevuta", "risposta.classificata",
-             "campagna.sospesa"):
+             "campagna.sospesa", "estrazione.completata"):
         return t
     if t == "pec.errore":
         return "pec.mancata_consegna" if d.get("stato_pec") == "mancata_consegna" else "pec.non_accettata"

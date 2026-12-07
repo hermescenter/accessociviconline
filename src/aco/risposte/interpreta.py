@@ -1,16 +1,20 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Interpretazione delle risposte (05): regole deterministiche, libreria «llm» facoltativa, effetti (03 WF-R45).
+"""Interpretazione delle risposte (05): LLM, regole deterministiche come segnale o decisione, effetti (03 WF-R45).
 
-- prima le regole (LLM-R36): ricevute di protocollo e risposte automatiche riconosciute con certezza;
-- poi, solo se ``llm_attivo = true`` (spenta di default) e l'extra ``[llm]`` è installato, la libreria
-  ``llm`` (Simon Willison, Apache-2.0) con temperatura 0 e output vincolato allo schema (LLM-R37);
-- senza LLM (ripiego): una proposta a parole chiave con confidenza bassa, che va sempre in revisione.
-Gli effetti automatici valgono solo per ``ricevuta_protocollo``/``risposta_automatica`` sopra soglia
-(LLM-R40); tutto il resto lo conferma una persona (LLM-R41/R42), con una riga ``interpretazione`` sua.
+Il motore si sceglie con ``interpretazione_motore`` (05 LLM-R36b, decisione di Fabio del 7/12/2026):
+
+- ``llm`` (predefinito): decide la proposta dell'LLM (pacchetto ``interpreta`` attivo, libreria ``llm`` con
+  temperatura 0 e output vincolato, LLM-R37); le regole fisse girano lo stesso ma restano un **segnale**
+  registrato (``segnale_regole``) per il confronto futuro (#8). Senza LLM disponibile la proposta delle regole
+  è registrata ma non ha effetti: tutto va in revisione umana;
+- ``regole+llm``: le regole classificano con certezza ricevute di protocollo e risposte automatiche, l'LLM il resto;
+- ``regole``: nessuna chiamata all'LLM.
+
+Gli effetti automatici valgono solo per ``ricevuta_protocollo``/``risposta_automatica`` sopra soglia (LLM-R40) e
+con tutti i documenti leggibili; il resto lo conferma una persona (LLM-R41/R42), con una riga sua. Dopo la
+classificazione, se la campagna ha uno schema di estrazione (spec 20), l'LLM estrae i campi di ogni documento.
 """
-import json
 import re
-import time
 from datetime import datetime, timezone
 
 from django.conf import settings
@@ -20,8 +24,7 @@ from aco.core import eventi
 from aco.pratiche import transizioni as tr
 from aco.pratiche.models import Interpretazione, MessaggioPec, Pratica, Revisione
 from aco.risposte import registro
-from aco.risposte.registro import AUTOMATICI, ISTRUZIONI, SCHEMA, TESTO_MINIMO, apri_revisione, registra
-from aco.risposte.testo import del_messaggio
+from aco.risposte.registro import AUTOMATICI, TESTO_MINIMO, apri_revisione, registra
 
 # ---------------------------------------------------------------- regole (LLM-R36)
 
@@ -65,60 +68,103 @@ def ripiego(testo: str) -> dict:
 # ---------------------------------------------------------------- libreria llm (extra)
 
 def llm_disponibile() -> bool:
-    if not settings.CONF.llm_attivo:
-        return False
-    try:
-        import llm  # noqa: F401
-    except ImportError:
-        return False
-    return True
+    from aco.risposte import motore
+
+    return motore.disponibile()
 
 
-def chiama_llm(testo: str) -> tuple[dict, str, str, int]:
-    """Una chiamata con la libreria llm: (dati, testo inviato, uscita grezza, durata in ms)."""
-    import llm
+def motore_configurato() -> str:
+    return settings.CONF.interpretazione_motore
 
-    modello = llm.get_model(settings.CONF.llm_modello) if settings.CONF.llm_modello else llm.get_model()
-    prompt = (ISTRUZIONI / "istruzioni.md").read_text(encoding="utf-8").replace("{testo}", testo)
-    inizio = time.monotonic()
-    try:
-        risposta = modello.prompt(prompt, schema=SCHEMA, temperature=0)
-    except TypeError:  # modello senza opzione temperature
-        risposta = modello.prompt(prompt, schema=SCHEMA)
-    grezza = risposta.text()
-    durata = int((time.monotonic() - inizio) * 1000)
-    m = re.search(r"\{.*\}", grezza, re.S)
-    return json.loads(m.group(0) if m else grezza), testo, grezza, durata
+
+def richiesta_di(m: MessaggioPec) -> dict:
+    """La richiesta a cui l'ente risponde, per le istruzioni: voci, contratti, ripiego (senza dati personali)."""
+    from aco.campagne import categorie
+
+    p = m.pratica
+    var = (p.variabili or {}) if p else {}
+    contratti = var.get("contratti") or [{"cig": c} for c in var.get("cig") or []]
+    return {"documenti": categorie.lista(var.get("documenti")),
+            "contratti": [{"cig": str(k.get("cig", "")).upper(), "anno": k.get("anno")} for k in contratti],
+            "ripiego": [{"motivo": v["motivo"], "voce": x} for v in categorie.ripiego_di(var) for x in v["serve"]]}
+
+
+def chiama_llm(m: MessaggioPec):
+    """Una chiamata con il pacchetto ``interpreta`` attivo: (dati, testo inviato, esito di ``motore.chiama``)."""
+    from aco.risposte import motore
+
+    testo = registro.input_di(m)[0]  # oscurato (LLM-R24)
+    limite = registro.PACCHETTO.parametri.get("max_caratteri_input", 60000)
+    troncato = len(testo) > limite
+    prompt = registro.PACCHETTO.componi(testo=testo[:limite], richiesta=richiesta_di(m))
+    e = motore.chiama(registro.PACCHETTO, prompt)
+    dati = dict(e.dati)
+    if e.errori_schema:
+        dati.setdefault("tipo", "altro")
+        dati["errori_schema"] = e.errori_schema
+        dati["confidenza"] = 0.0
+    if troncato:  # LLM-R63: un messaggio troncato non va mai in automatico
+        dati["troncato"] = True
+    return dati, testo, e
 
 
 # ---------------------------------------------------------------- interpretazione di un messaggio
 
 def interpreta(m: MessaggioPec) -> Interpretazione | None:
     """Idempotente: un messaggio già interpretato non si ripete. Restituisce la proposta registrata."""
+    from aco.risposte import documenti
+    from aco.risposte.estrai_testo import ILLEGGIBILI, componi
+
     if m.interpretazioni.exists() or m.pratica_id is None:
         return None
-    testo = del_messaggio(m)
-    if len(testo.strip()) < TESTO_MINIMO:
-        apri_revisione(m, "testo_insufficiente")
+    docs = documenti.del_messaggio(m)  # 20 ANR-R01: documenti e testo registrati con sha256
+    testo = componi(docs)
+    illeggibili = [d for d in docs if d.esito in ILLEGGIBILI and d.percorso != "corpo"]
+    if sum(len(d.testo.strip()) for d in docs if not d.contenitore) < TESTO_MINIMO:  # le intestazioni non contano
+        apri_revisione(m, "testo_insufficiente" + (f" ({len(illeggibili)} documenti senza testo: "
+                                                   f"{illeggibili[0].esito})" if illeggibili else ""))
         return None
-    dati = regole(testo)
-    if dati is not None:
-        i, _ = registra(m, dati, fornitore="regole", tipo_fornitore="regole", modello="regole-v1", testo_inviato=testo)
-    elif llm_disponibile():
+    mot = motore_configurato()
+    segnale = regole(testo)
+    automatico = True
+    if mot != "llm" and segnale is not None:  # regole o regole+llm: le regole decidono i casi certi
+        i, _ = registra(m, segnale, fornitore="regole", tipo_fornitore="regole", modello="regole-v1", testo_inviato=testo)
+    elif mot != "regole" and llm_disponibile():
         try:
-            dati, inviato, grezza, durata = chiama_llm(registro.input_di(m)[0])  # oscurato (LLM-R24)
+            dati, inviato, e = chiama_llm(m)
+            if segnale is not None:  # 05 LLM-R36b: le regole restano un segnale, per il confronto futuro
+                dati["segnale_regole"] = {"tipo": segnale["tipo"], "confidenza": segnale["confidenza"]}
             i, _ = registra(m, dati, fornitore="llm", tipo_fornitore="llm", testo_inviato=inviato,
-                            modello=settings.CONF.llm_modello or "predefinito", uscita_grezza=grezza, durata_ms=durata)
-        except Exception as e:  # rete, modello, JSON: si ripiega senza perdere il messaggio
-            i, _ = registra(m, {**ripiego(testo), "sintesi": f"LLM non disponibile ({type(e).__name__})"},
+                            modello=e.chiamata.modello, chiamata=e.chiamata)
+            automatico = not dati.get("troncato") and not e.errori_schema
+        except Exception as ex:  # rete, modello, JSON: si ripiega senza perdere il messaggio
+            i, _ = registra(m, {**(segnale or ripiego(testo)), "sintesi": f"LLM non disponibile ({type(ex).__name__})"},
                             fornitore="regole", tipo_fornitore="regole", modello="parole-chiave-v1", testo_inviato=testo)
+            automatico = False
     else:
-        i, _ = registra(m, ripiego(testo), fornitore="regole", tipo_fornitore="regole", modello="parole-chiave-v1",
-                        testo_inviato=testo)
-    if i.tipo in AUTOMATICI and (i.confidenza or 0) >= registro.soglia():
+        proposta = segnale or ripiego(testo)
+        if mot == "llm":
+            proposta = {**proposta, "sintesi": "Segnale delle regole (motore llm senza LLM disponibile): non decide. "
+                                               + proposta.get("sintesi", "")}
+        i, _ = registra(m, proposta, fornitore="regole", tipo_fornitore="regole",
+                        modello="regole-v1" if segnale else "parole-chiave-v1", testo_inviato=testo)
+        automatico = mot != "llm"
+    if illeggibili:  # 20 ANR-R04: con documenti senza testo nessun effetto automatico
+        automatico = False
+    if automatico and i.tipo in AUTOMATICI and (i.confidenza or 0) >= registro.soglia():
         applica(i, attore="sistema")
     else:
-        apri_revisione(m, f"proposta {i.tipo} ({i.confidenza:.2f})")
+        motivo = f"proposta {i.tipo} ({i.confidenza:.2f})"
+        if illeggibili:
+            motivo += f"; testo_insufficiente in {len(illeggibili)} documenti ({', '.join(sorted({d.esito for d in illeggibili}))})"
+        apri_revisione(m, motivo)
+    if mot != "regole":
+        try:
+            from aco.risposte import estrai
+
+            estrai.estrai_messaggio(m)
+        except Exception:  # noqa: BLE001 — l'estrazione non blocca l'interpretazione (si ripete col job)
+            pass
     return i
 
 
@@ -202,8 +248,8 @@ def conferma(m: MessaggioPec, utente, *, dati: dict | None = None, dettagli: dic
     nuovi = {**base, **(dati or {}), "confidenza": 1.0}
     if dati and "citazioni" not in dati and proposta and dati.get("tipo") != proposta.tipo:
         nuovi["citazioni"] = []
-    d, errori = registro.valida(nuovi, registro.input_di(m)[0])
-    if errori and any(not e.startswith("citazione") for e in errori):
+    d, errori = registro.valida(nuovi, registro.input_di(m)[0], registro.contesto_di(m))
+    if errori and any(not e.startswith(("citazione", "documento")) for e in errori):
         raise ValueError("; ".join(errori))
     d["confidenza"] = 1.0
     i = Interpretazione.objects.create(messaggio=m, autore=utente, tipo=d["tipo"], dati=d, confidenza=1.0,

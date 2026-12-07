@@ -5,7 +5,7 @@ description: "Come un programma (per esempio analisi-spesa-ict) crea una campagn
 
 # API REST e MCP: esempi
 
-**Versione 0.7 (3/12/2026), M4, più caselle PEC per campagna, categorie di richiesta, fino a 10 CIG per richiesta, ambito soggettivo.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
+**Versione 0.8 (7/12/2026), M4, più caselle PEC per campagna, categorie di richiesta, fino a 10 CIG per richiesta, ambito soggettivo.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
 
 ## Token
 
@@ -152,7 +152,25 @@ L'MCP è **spento di default**: serve l'extra `pip install "accessociviconline[m
 
 ## Interpretazione delle risposte
 
-Il job `risposte_interpreta` (ogni 15 minuti) classifica le risposte degli enti: prima regole certe (ricevuta di protocollo, risposta automatica: applicate da sole), poi, **solo se attivato** (`llm_attivo = true` in `config.toml` o `ACO_LLM_ATTIVO=true`, spento di default) e installato l'extra `accessociviconline[llm]`, la libreria [`llm`](https://llm.datasette.io/) con il modello `llm_modello`. Senza LLM resta una proposta a parole chiave con confidenza bassa: decide sempre una persona (`aco risposte coda`, `aco risposte conferma <id> [--tipo …] [--motivo …]`).
+Il job `risposte_interpreta` (ogni 15 minuti) classifica le risposte degli enti. Dal 7/12/2026 (decisione di Fabio, D-30) il motore predefinito è **solo LLM** (`interpretazione_motore = "llm"`): le regole fisse (ricevuta di protocollo, risposta automatica) girano ma restano un segnale registrato; decide la proposta dell'LLM, **solo se attivato** (`llm_attivo = true` in `config.toml` o `ACO_LLM_ATTIVO=true`, spento di default) e installato l'extra `accessociviconline[llm]`, con il modello `llm_modello`. Senza LLM ogni risposta va in revisione: decide sempre una persona (`aco risposte coda`, `aco risposte conferma <id> [--tipo …] [--motivo …]`). Con `interpretazione_motore = "regole+llm"` torna il comportamento di prima (ricevute e risposte automatiche applicate dalle regole).
+
+## Analisi delle risposte: schemi di estrazione e KPI (spec 20)
+
+```bash
+# schema di estrazione della campagna (YAML o JSON); stesso contenuto = nessuna versione nuova
+curl -X POST -H "Authorization: Bearer $ACO_TOKEN" -H "Content-Type: application/yaml" \
+  --data-binary @esempi/estrazione/cmp-ict-d.yaml http://127.0.0.1:8000/api/v1/schemi-estrazione
+# metadati estratti dalle risposte, in modo incrementale (id > dopo); CSV: una riga per valore
+curl -H "Authorization: Bearer $ACO_TOKEN" "http://127.0.0.1:8000/api/v1/campagne/ict-d-d1-g1/estrazioni?dopo=0"
+# KPI della campagna (JSON o CSV); per le campagne pubbliche anche /api/v1/pub/campagne/{codice}/kpi
+curl -H "Authorization: Bearer $ACO_TOKEN" "http://127.0.0.1:8000/api/v1/campagne/ict-d-d1-g1/kpi?formato=csv"
+# conferma, correzione o scarto di una proposta di estrazione
+curl -X POST -H "Authorization: Bearer $ACO_TOKEN" -H "Content-Type: application/json" \
+  -d '{"azione":"correggi","valori":[{"campo":"importo","valore":"50.000 euro"}]}' \
+  http://127.0.0.1:8000/api/v1/estrazioni/42/decisione
+```
+
+Il webhook `estrazione.completata` porta solo identificatori e conteggi; i valori si leggono con `/estrazioni`. Guida: [Analisi delle risposte](analisi-risposte.md).
 
 ## Webhook, idempotenza e limiti (07 § 6, API-R07, R11, R21)
 
@@ -169,6 +187,7 @@ Le consegne hanno le intestazioni `webhook-id`, `webhook-timestamp`, `webhook-si
 
 ## Registro delle revisioni
 
+- **0.8 (7/12/2026).** Interpretazione solo LLM per default (D-30); schemi di estrazione, estrazioni, KPI e webhook `estrazione.completata` (D-31, spec 20).
 - **0.7 (3/12/2026).** Invii 7 giorni su 7 e ritmo costante (D-29).
 - **0.6 (2/12/2026).** Pool di caselle di invio, casella di ricezione e `finestra_oraria` (D-27).
 - **0.5 (2/12/2026).** Ambito soggettivo (spec 18) e nessun limite per dominio PEC di default.

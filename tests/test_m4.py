@@ -272,7 +272,20 @@ DINIEGO = ("Con riferimento alla Sua istanza si comunica che la richiesta non pu
            "manifestamente irragionevole per il numero di documenti richiesti. Si nega pertanto l'accesso.")
 
 
-def test_ricevuta_di_protocollo_automatica(base):
+def test_ricevuta_di_protocollo_solo_segnale_con_motore_llm(base, settings):
+    """Decisione di Fabio del 7/12/2026 (05 LLM-R36b): col motore «llm» (predefinito) le regole non decidono."""
+    assert settings.CONF.interpretazione_motore == "llm"
+    p = _in_attesa(base)
+    m = _risposta(p, "Gentile utente, la sua istanza è stata protocollata con numero 4471/2027 in data odierna. "
+                     "Cordiali saluti.")
+    i = interpreta.interpreta(m)
+    p.refresh_from_db()
+    assert i.tipo == "ricevuta_protocollo" and not i.applicata and p.stato == "da_classificare"
+    assert "non decide" in i.dati["sintesi"] and Revisione.objects.filter(messaggio=m, stato="aperta").exists()
+
+
+def test_ricevuta_di_protocollo_automatica(base, monkeypatch, settings):
+    monkeypatch.setattr(settings.CONF, "interpretazione_motore", "regole+llm")
     p = _in_attesa(base)
     m = _risposta(p, "Gentile utente, la sua istanza è stata protocollata con numero 4471/2027 in data odierna. "
                      "Cordiali saluti.")

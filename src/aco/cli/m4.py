@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-COMANDI = {"campagna", "token", "risposte", "mcp", "categoria"}
+COMANDI = {"campagna", "token", "risposte", "mcp", "categoria", "estrazione"}
 
 
 def _stampa(x):
@@ -95,6 +95,26 @@ def aggiungi_parser(sub):
     x.add_argument("--formato", choices=("yaml", "json"), default="yaml")
     x.add_argument("--out", help="file di destinazione (non sovrascrive un file esistente)")
 
+    z = sub.add_parser("estrazione", help="analisi delle risposte: schemi di estrazione, estrazioni e KPI (spec 20)")
+    z.add_argument("--utente")
+    zs = z.add_subparsers(dest="azione", required=True)
+    x = zs.add_parser("importa", help="importa uno o più schemi YAML o JSON (stesso contenuto = nessuna versione nuova)")
+    x.add_argument("file", nargs="+")
+    zs.add_parser("elenco", help="schemi con l'ultima versione")
+    x = zs.add_parser("estrai", help="estrae i campi dalle risposte già interpretate (LLM attivo)")
+    x.add_argument("--campagna")
+    x = zs.add_parser("esporta", help="estrazioni correnti di una campagna (JSON o CSV)")
+    x.add_argument("campagna")
+    x.add_argument("--dopo", type=int, default=0, help="solo le estrazioni con id maggiore")
+    x.add_argument("--formato", choices=("json", "csv"), default="json")
+    x = zs.add_parser("kpi", help="KPI della campagna (JSON o CSV)")
+    x.add_argument("campagna")
+    x.add_argument("--formato", choices=("json", "csv"), default="json")
+    x = zs.add_parser("decidi", help="conferma o scarta una proposta di estrazione")
+    x.add_argument("estrazione", type=int)
+    x.add_argument("decisione", choices=("conferma", "scarta"))
+    x.add_argument("--nota")
+
     m = sub.add_parser("mcp", help="server MCP su stdio per gli assistenti (spec 13)")
     m.add_argument("--utente")
     m.add_argument("--pubblico", action="store_true", help="solo profilo pubblico")
@@ -132,7 +152,51 @@ def esegui(args) -> int:
         return _risposte(args)
     if args.comando == "categoria":
         return _categoria(args)
+    if args.comando == "estrazione":
+        return _estrazione(args)
     return _campagna(args)
+
+
+def _estrazione(args) -> int:
+    from aco.api import letture
+    from aco.core.models import Utente
+    from aco.pratiche.models import Estrazione, MessaggioPec
+    from aco.risposte import estrai, kpi
+    from aco.risposte import schema_estrazione as SE
+
+    try:
+        if args.azione == "elenco":
+            _stampa(SE.elenco())
+        elif args.azione == "importa":
+            u = _utente(args.utente) if args.utente or Utente.objects.filter(attivo=True).exists() else None
+            esito = []
+            for f in args.file:
+                esito += SE.importa(Path(f).read_bytes(), utente=u)
+            _stampa(esito)
+        elif args.azione == "estrai":
+            q = MessaggioPec.objects.filter(direzione="entrata", tipo="risposta_ente", interpretazioni__isnull=False)
+            if args.campagna:
+                q = q.filter(pratica__campagna__codice=args.campagna)
+            n = sum(len(estrai.estrai_messaggio(m)) for m in q.distinct().order_by("id"))
+            _stampa({"estrazioni_nuove": n})
+        elif args.azione in ("esporta", "kpi"):
+            c = letture.campagna_privata(_utente(args.utente), args.campagna)
+            if args.azione == "kpi":
+                d = kpi.kpi_campagna(c)
+                sys.stdout.write(kpi.csv_kpi(d)) if args.formato == "csv" else _stampa(d)
+            else:
+                righe = estrai.esporta_campagna(c, dopo=args.dopo)
+                sys.stdout.write(estrai.csv_export(righe)) if args.formato == "csv" else _stampa(righe)
+        else:
+            x = Estrazione.objects.filter(id=args.estrazione).first()
+            if x is None:
+                raise SE.SchemaNonValido(f"estrazione {args.estrazione} non trovata")
+            n = estrai.decidi(x, _utente(args.utente), args.decisione, nota=args.nota)
+            print(f"estrazione {x.id}: {n.stato} (riga {n.id})")
+    except (SE.SchemaNonValido, letture.NonTrovato, ValueError, OSError) as e:
+        print(f"Errore: {e}")
+        return 1
+    return 0
 
 
 def _categoria(args) -> int:
