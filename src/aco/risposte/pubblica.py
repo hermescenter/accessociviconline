@@ -212,8 +212,12 @@ def _oscura(r: TestoDocumento, diz) -> tuple[bytes | None, str, dict, str | None
     if r.metodo == "pdf" and r.esito == "ok" and r.blob_id:
         dati, stato, conta, motivo = oscura_pdf(archivio.leggi(r.blob_id), diz)
         return dati, stato, conta, motivo, "pdf"
-    motivo = ("scansione: serve l'oscuramento a mano (15 § 4bis)" if r.metodo == "ocr"
-              else f"formato senza trattamento testato ({r.metodo}, ANO-R17)")
+    if r.metodo == "ocr" or (r.metodo == "pdf" and r.esito in ("vuoto", "ocr_non_disponibile")):
+        motivo = "scansione o PDF senza testo: serve l'oscuramento a mano (15 § 4bis, ANO-R15)"
+    elif r.metodo == "pdf":
+        motivo = f"PDF non leggibile ({r.esito}, ANO-R15)"
+    else:
+        motivo = f"formato senza trattamento testato ({r.metodo}, ANO-R17)"
     return None, "non_pubblicabile", {}, motivo, "bin"
 
 
