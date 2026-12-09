@@ -68,7 +68,7 @@ Gli enti e i CIG sono veri, le risposte no. Per non far credere a nessuno che un
 
 ## Copia scaricabile
 
-La cartella si rigenera uguale con `aco demo crea` (stesso seme). Una copia pronta (scala media, compressa) è allegata alla release [demo-2026-12-09](https://github.com/hermescenter/accessociviconline/releases/tag/demo-2026-12-09): scompattarla e avviare `aco serve --dati <cartella>`.
+La cartella si rigenera uguale con `aco demo crea` (stesso seme e stesso codice: stessi enti, codici di pratica, casi e conteggi). Una copia pronta della scala media, compressa, è preparata come asset della release `demo-2026-12-09` del repository: quando è pubblicata la si scarica, si scompatta e si avvia con `aco serve --dati <cartella>` (con una versione di ACO uguale o successiva, che applica da sé le migrazioni).
 
 ## Lacune emerse
 

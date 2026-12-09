@@ -22,7 +22,8 @@ def _django():
 
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="aco", description="Accesso Civico Online")
-    p.add_argument("--dati", help="cartella dati (altrimenti ACO_DATI / ACCESSOCIVICO_DATI, LOC-R22)")
+    p.add_argument("--dati", help="cartella dati (altrimenti ACO_DATI / ACCESSOCIVICO_DATI, LOC-R22); vale anche dopo "
+                                  "il sottocomando")
     sub = p.add_subparsers(dest="comando", required=True)
     sub.add_parser("init", help="crea la cartella dati, la configurazione d'esempio e applica le migrazioni")
     s = sub.add_parser("serve", help="processo unico: web ASGI + consumer huey (spec 12 LOC-R30)")
@@ -89,11 +90,29 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
+def _dati_in_testa(argv: list[str]) -> list[str]:
+    """«--dati DIR» vale anche dopo il sottocomando («aco serve --dati DIR», 16 DEMO-R01): si porta in testa."""
+    resto, dati, i = [], None, 0
+    while i < len(argv):
+        if argv[i] == "--dati" and i + 1 < len(argv):
+            dati, i = argv[i + 1], i + 2
+            continue
+        if argv[i].startswith("--dati="):
+            dati = argv[i].split("=", 1)[1]
+        else:
+            resto.append(argv[i])
+        i += 1
+    return ["--dati", dati, *resto] if dati else resto
+
+
 def main(argv: list[str] | None = None) -> int:
-    argv = list(sys.argv[1:] if argv is None else argv)
+    argv = _dati_in_testa(list(sys.argv[1:] if argv is None else argv))
     # --dati vale anche per l'inoltro a django-admin
+    dati_globale = None
     if len(argv) >= 2 and argv[0] == "--dati":
-        os.environ["ACO_DATI"] = os.path.expanduser(argv[1])
+        dati_globale = os.path.expanduser(argv[1])
+        if argv[2:3] != ["demo"]:  # la demo sceglie da sé la cartella (16 DEMO-R02), mai da ACO_DATI
+            os.environ["ACO_DATI"] = dati_globale
         argv = argv[2:]
     if argv and argv[0] not in SOTTOCOMANDI and not argv[0].startswith("-"):
         # Inoltro a django-admin per i comandi di amministrazione
@@ -103,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
         execute_from_command_line(["aco", *argv])
         return 0
     args = _parser().parse_args(argv)
+    args.dati = args.dati or dati_globale
     if args.comando == "demo":  # 16 § 9: cartella separata, preparata prima di caricare Django
         from aco.cli import demo
 
