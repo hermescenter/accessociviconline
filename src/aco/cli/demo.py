@@ -25,7 +25,7 @@ def aggiungi_parser(sub):
     c = ds.add_parser("crea", help="crea l'istanza demo (riproducibile: stesso seme, stessa demo)")
     c.add_argument("--dati", dest="demo_dati", help=f"cartella della demo (predefinita {PREDEFINITA})")
     c.add_argument("--scala", choices=("piccola", "media", "grande"), default="media",
-                   help="piccola ≈ 40 enti (CI), media ≈ 330 enti e qualche migliaio di PEC, grande ≈ 1000 enti")
+                   help="piccola ≈ 35 enti (CI, 2 minuti), media ≈ 280 enti e 4.500 PEC e ricevute (15 minuti), grande ≈ 900 enti")
     c.add_argument("--seme", type=int, default=None, help="seme della casualità (predefinito fisso)")
     c.add_argument("--sostituisci", action="store_true", help="ricrea una demo già presente nella cartella")
     c.add_argument("--ocr", action="store_true",

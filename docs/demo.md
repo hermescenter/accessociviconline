@@ -12,12 +12,12 @@ Un'istanza completa da guardare e provare, **senza nessuna PEC reale**: tre case
 ## Crearla e aprirla
 
 ```bash
-aco demo crea                   # scala «media», circa 10-20 minuti
+aco demo crea                   # scala «media», circa 15 minuti
 aco serve --dati ~/.local/share/accessociviconline-demo
 # poi http://127.0.0.1:8766/
 ```
 
-- `aco demo crea --scala piccola` (circa 2-3 minuti, la usa la CI) o `--scala grande` (circa 1000 enti);
+- `aco demo crea --scala piccola` (35 enti, 2 minuti, la usa la CI) o `--scala grande` (circa 900 enti, un'ora circa [stima]);
 - `--dati CARTELLA` per un'altra cartella; mai quella vera dell'istanza: il comando la rifiuta;
 - `--sostituisci` per ricrearla; `aco demo elimina` per cancellarla (solo cartelle con `DEMO.json`);
 - stesso seme, stessa demo: stessi enti, codici di pratica, casi e conteggi.
@@ -43,6 +43,23 @@ aco serve --dati ~/.local/share/accessociviconline-demo
 | analisi | interpretazioni ed estrazioni di un LLM finto deterministico (`demo-llm-finto`), revisioni umane aperte e chiuse, correzioni, KPI per campagna |
 | esiti | ogni stato della pratica e ogni esito di chiusura; difensore civico, segnalazione ANAC **preparata e mai inviata**, riapertura, annullamento, ritiro |
 | altro | campagna pubblica (A) con pagine pubbliche oscurate e registro pubblico, webhook di esempio con consegne in attesa, token API e MCP; la campagna permanente (spec 19) non c'è perché è ancora una proposta senza codice |
+
+## I numeri della scala media (9/12/2026)
+
+Misurati da `DEMO.json` della demo creata il 9/12/2026 (seme 20261209, 819 s su un server condiviso), tempo simulato dal 6/7 al 2/12/2026:
+
+| voce | numero |
+|---|---|
+| enti reali nelle campagne / nell'anagrafe | 276 / 1.017 (campione di IndicePA) |
+| pratiche | 746: 701 chiuse, 25 riesame da decidere, 11 da classificare, 3 in attesa di risposta, 1 riesame inviato, 1 escalation da decidere, 3 annullate, 1 bozza |
+| esiti delle chiuse | 429 accolta, 33 accolta con link, 11 parziale, 10 differita, 69 diniego motivato, 1 non motivato, 2 per irragionevolezza, 1 non detenuto, 8 rinviata ad altro ente, 132 silenzio, 1 ritirata, 4 non consegnabile |
+| PEC e ricevute | 4.494: 1.230 inviate (762 richieste, 283 solleciti, 183 riesami, 2 istanze al potere sostitutivo), 808 in entrata (806 risposte, 1 posta ordinaria, 1 busta di anomalia), 2.456 ricevute dei gestori (accettazione, consegna e un caso per ogni ricevuta di errore) |
+| interpretazioni | 1.432 (639 confermate o corrette da una persona); 11 revisioni ancora aperte |
+| estrazioni dei campi | 1.068 (412 confermate, 77 scartate, 579 da decidere) |
+| eventi | 22.704, con catena di hash |
+| copertura della specifica | 144/144 voci |
+
+La scala piccola (35 enti, 100 pratiche, 551 PEC e ricevute) copre le stesse 144 voci in circa 2 minuti.
 
 ## Visita guidata
 
