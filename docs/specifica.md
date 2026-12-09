@@ -5,7 +5,7 @@ title: Specifica funzionale
 
 # Specifica funzionale
 
-**Versione 0.4 (7/12/2026), per revisione collaborativa.** Stato: prima release (MVP) implementata e provata senza invii reali; nessuna richiesta è ancora partita ([roadmap](roadmap.md)).
+**Versione 0.5 (9/12/2026), per revisione collaborativa.** Stato: prima release (MVP) implementata e provata senza invii reali; nessuna richiesta è ancora partita ([roadmap](roadmap.md)).
 
 > **Specifica tecnica dettagliata:** questa pagina descrive *cosa* fa la piattaforma. Il *come* (schema SQLite, stati, PEC, scheduler, LLM, API, sicurezza, architettura, MVP e decisioni aperte) è nella [specifica tecnica](spec/index.md), sezioni 01-20. Dove le due dicono cose diverse, la specifica tecnica è più recente e va segnalata la differenza.
 
@@ -45,9 +45,9 @@ Gestire richieste di accesso civico generalizzato via PEC, singole o in **campag
 
 `in coda → inviato → accettazione ricevuta → consegna ricevuta` ; rami di errore: `non accettazione`, `mancata consegna` (casella piena, destinatario inesistente, non PEC), `preavviso di mancata consegna`, `rilevazione virus`, `nessuna ricevuta entro 24 h` (anomalia).
 
-La piattaforma **sbusta** ogni messaggio in arrivo: riconosce il tipo dalla busta (`X-Ricevuta`, `X-Trasporto`), legge `daticert.xml`, verifica la firma S/MIME del gestore, estrae `postacert.eml` e gli allegati, collega il messaggio alla pratica (Message-ID, `X-Riferimento-Message-ID`, codice pratica nell'oggetto).
+La piattaforma **sbusta** ogni messaggio in arrivo: riconosce il tipo dalla busta (`X-Ricevuta`, `X-Trasporto`), legge `daticert.xml` (la firma S/MIME del gestore si ignora: le firme digitali sono rumore tecnico, D-32), estrae `postacert.eml` e gli allegati, collega il messaggio alla pratica (Message-ID, `X-Riferimento-Message-ID`, codice pratica nell'oggetto).
 
-**Anomalie misurate e allertate**: ricevute mancanti o tardive; firma del gestore non valida; destinatario non PEC (risposta da casella ordinaria); PEC dell'ente in IndicePA errata; caselle piene; rimbalzi ripetuti sullo stesso dominio; ritardo medio di consegna per gestore.
+**Anomalie misurate e allertate**: ricevute mancanti o tardive; destinatario non PEC (risposta da casella ordinaria); PEC dell'ente in IndicePA errata; caselle piene; rimbalzi ripetuti sullo stesso dominio; ritardo medio di consegna per gestore.
 
 ### 4.2 Stati della pratica (workflow legale)
 
@@ -120,7 +120,7 @@ Prodotti: **open data** (CSV/JSON, CC BY) e **dashboard** della mappatura (quant
 | base dati | **SQLite autocontenuto** (deciso): un file per istanza, modalità WAL, nessun server di database; backup = copia del file + archivio |
 | backend e API | **Django + django-ninja + huey** (deciso, spec 11 § 2), OpenAPI 3.1; MCP con l'SDK ufficiale (extra `[mcp]`, spec 13) |
 | code e scheduler | tabelle di coda nello stesso SQLite, un processo worker; nessun servizio esterno obbligatorio |
-| PEC | IMAP/SMTP del gestore; parser della busta (`daticert.xml`) e verifica S/MIME |
+| PEC | IMAP/SMTP del gestore; parser della busta (`daticert.xml`); nessuna verifica di firme (D-32) |
 | PDF | fpdf2 da template Jinja2 versionati (spec 10 § 4), firma autografa in immagine (spec 14); firma digitale PAdES facoltativa (extra `[firma-digitale]`) |
 | archivio | file content-addressed (sha256), append-only, accanto al file SQLite |
 | frontend | template Django con Bootstrap Italia, mobile first; pagine pubbliche solo in modalità server (spec 08) |
@@ -170,6 +170,7 @@ La segnalazione ad ANAC è l'ultimo passo del workflow (§ 4.2) e **non parte ma
 
 ## Registro delle revisioni
 
+- **0.5 (9/12/2026).** Decisione D-32: firme digitali come rumore tecnico (nessuna verifica S/MIME, `.p7m` sbustati in silenzio); conversazione della pratica con allegati ad albero e scheda di ogni file (spec 08 § 8.3, 20 § 2bis).
 - **0.4 (7/12/2026).** Interpretazione solo via LLM, testo di tutti i documenti, schema di estrazione e KPI per campagna (decisioni di Fabio del 7/12/2026, spec 20); sezioni 01-20.
 - **0.3 (2/12/2026).** Allineata alla specifica tecnica e alle decisioni: sezioni 01-18; Django + django-ninja + huey, fpdf2, template Django (non più FastAPI, WeasyPrint, pagine statiche); password PEC nel database (decisione H); LLM spento di default; categorie di richiesta, ambito soggettivo, fino a 10 CIG per richiesta; richiedente persona giuridica; uso locale; stato dell'MVP.
 - **0.2 (1/12/2026).** Aggiunto il rimando alla [specifica tecnica](spec/index.md). Lo stack proposto nella specifica tecnica è Django + django-ninja + huey al posto di «FastAPI o simile» del § 10 [decisione di Fabio D-02]. Nessun contenuto della 0.1 è stato tolto.

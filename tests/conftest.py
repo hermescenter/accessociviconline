@@ -15,7 +15,8 @@ def _tls(tmp_path_factory):
 
 @pytest.fixture
 def gestore(_tls, monkeypatch, settings, db, request):
-    """Gestore PEC finto (02 PEC-R73): SMTP e IMAP locali con TLS, CA del gestore in ca-pec.pem,
+    """Gestore PEC finto (02 PEC-R73): SMTP e IMAP locali con TLS (la CA serve solo al TLS e a firmare
+    le buste come i gestori veri: la firma non si verifica, D-32),
     una casella attiva collegata a entrambi. ``@pytest.mark.tls("starttls")`` per STARTTLS."""
     from pec_finti import Casella, ServerImap, ServerSmtp
     from types import SimpleNamespace
@@ -29,7 +30,6 @@ def gestore(_tls, monkeypatch, settings, db, request):
     tls = (request.node.get_closest_marker("tls") or SimpleNamespace(args=("ssl",))).args[0]
     monkeypatch.setattr(trasporto, "contesto_ssl", lambda: cli)
     settings.DATI.mkdir(parents=True, exist_ok=True)
-    (settings.DATI / "ca-pec.pem").write_bytes(ca.pem())
     password = "segreto-di-prova-7Qx"
     smtp = ServerSmtp(srv, tls=tls, password=password).avvia()
     imap_cas = Casella("ricerca@pec.esempio.it", password)
@@ -46,4 +46,3 @@ def gestore(_tls, monkeypatch, settings, db, request):
                           utente=u, password=password, firmatario=firmatario)
     smtp.ferma()
     imap.ferma()
-    (settings.DATI / "ca-pec.pem").unlink(missing_ok=True)

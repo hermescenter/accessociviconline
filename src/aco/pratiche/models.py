@@ -420,13 +420,11 @@ _MESSAGGIOPEC_TIPI = ["richiesta", "sollecito", "riesame", "istanza_potere_sosti
 _MESSAGGIOPEC_STATI_PEC = ["in_coda", "inviato", "accettato", "non_accettato", "consegnato",
                            "preavviso_mancata_consegna", "mancata_consegna", "virus", "senza_ricevuta_24h",
                            "ricevuto", "errore_invio"]
-_MESSAGGIOPEC_FIRME = ["valida", "non_valida", "assente", "non_verificata"]
 
 
 class MessaggioPec(models.Model):
     TIPI = _MESSAGGIOPEC_TIPI
     STATI_PEC = _MESSAGGIOPEC_STATI_PEC
-    FIRME = _MESSAGGIOPEC_FIRME
     pratica = _fk(Pratica, null=True, related_name="messaggi")
     casella = _fk(CasellaPec, related_name="messaggi")
     direzione = models.TextField()
@@ -439,8 +437,7 @@ class MessaggioPec(models.Model):
     oggetto = models.TextField()
     eml_blob = _blob("eml_blob")
     postacert_blob = _blob("postacert_blob")
-    stato_pec = models.TextField()
-    firma_gestore = models.TextField(null=True, blank=True)
+    stato_pec = models.TextField()  # le firme digitali non si verificano né si registrano (D-32)
     inviato_il = models.DateTimeField(null=True, blank=True)
     ricevuto_il = models.DateTimeField(null=True, blank=True)
     imap_uid = models.IntegerField(null=True, blank=True)
@@ -460,7 +457,6 @@ class MessaggioPec(models.Model):
             _in("direzione", ["uscita", "entrata"], "messaggio_direzione"),
             _in("tipo", _MESSAGGIOPEC_TIPI, "messaggio_tipo"),
             _in("stato_pec", _MESSAGGIOPEC_STATI_PEC, "messaggio_stato_pec"),
-            _in("firma_gestore", _MESSAGGIOPEC_FIRME, "messaggio_firma", null=True),
             models.CheckConstraint(condition=Q(direzione="uscita", message_id__isnull=False)
                                    | Q(direzione="entrata", chiave_entrata__isnull=False),
                                    name="messaggio_chiave"),
@@ -492,7 +488,6 @@ class RicevutaPec(models.Model):
     tipo_ricevuta = models.TextField(null=True, blank=True)
     eml_blob = _blob("eml_blob", null=False)
     daticert_blob = _blob("daticert_blob", null=False)
-    firma_gestore = models.TextField()
     ricevuta_il = models.DateTimeField()
 
     class Meta:
@@ -500,7 +495,6 @@ class RicevutaPec(models.Model):
         constraints = [
             _in("tipo", _RICEVUTAPEC_TIPI, "ricevuta_tipo"),
             _in("tipo_ricevuta", ["completa", "breve", "sintetica"], "ricevuta_tipo_ricevuta", null=True),
-            _in("firma_gestore", MessaggioPec.FIRME, "ricevuta_firma"),
             models.UniqueConstraint(fields=["casella", "identificativo_pec", "tipo"], name="ux_ricevuta_pec"),
         ]
         indexes = [models.Index(fields=["riferimento_message_id"], name="ix_ricevuta_rif")]
@@ -647,8 +641,7 @@ class Interpretazione(models.Model):
         ]
 
 
-_REVISIONE_TIPI = ["interpretazione", "ricevuta_orfana", "messaggio_non_collegato", "firma_non_valida",
-            "pec_anomalia", "scadenza", "campagna_sospesa", "segnalazione_anac"]
+_REVISIONE_TIPI = ["interpretazione", "ricevuta_orfana", "messaggio_non_collegato", "pec_anomalia", "scadenza", "campagna_sospesa", "segnalazione_anac"]
 
 
 class Revisione(models.Model):
@@ -773,6 +766,33 @@ class Estrazione(models.Model):
                                    name="estrazione_autore"),
         ]
         indexes = [models.Index(fields=["messaggio"], name="ix_estrazione_messaggio")]
+
+
+_METADATI_STATI = ["proposta", "corretta"]
+
+
+class MetadatiDocumento(models.Model):
+    """Scheda di un file ricevuto (20 § 2bis, ANR-R08): che cos'è, titolo, autore, data, protocollo, CIG, voci,
+    se soddisfa la richiesta o il ripiego, sintesi, citazioni, confidenza. Proposta dell'LLM o correzione umana
+    (riga nuova con l'autore: la proposta resta, come 05 LLM-R42)."""
+    STATI = _METADATI_STATI
+    messaggio = _fk(MessaggioPec, related_name="metadati")
+    documento = _fk(TestoDocumento, related_name="metadati")
+    chiamata = _fk(ChiamataLlm, null=True)
+    autore = _fk("aco_core.Utente", null=True)
+    stato = models.TextField(default="proposta")
+    dati = models.JSONField()
+    confidenza = models.FloatField(null=True, blank=True)
+    creata_il = models.DateTimeField()
+
+    class Meta:
+        db_table = "metadati_documento"
+        constraints = [
+            _in("stato", _METADATI_STATI, "metadati_documento_stato"),
+            models.CheckConstraint(condition=Q(chiamata__isnull=False) | Q(autore__isnull=False),
+                                   name="metadati_documento_autore"),
+        ]
+        indexes = [models.Index(fields=["documento"], name="ix_metadati_documento")]
 
 
 # ---------------------------------------------------------------- 5.12 API (M4)

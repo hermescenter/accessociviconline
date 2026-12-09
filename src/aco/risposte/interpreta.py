@@ -165,6 +165,12 @@ def interpreta(m: MessaggioPec) -> Interpretazione | None:
             estrai.estrai_messaggio(m)
         except Exception:  # noqa: BLE001 — l'estrazione non blocca l'interpretazione (si ripete col job)
             pass
+        try:
+            from aco.risposte import descrivi
+
+            descrivi.descrivi_messaggio(m)  # 20 § 2bis: scheda di ogni file (D-32)
+        except Exception:  # noqa: BLE001 — si ripete col job risposte_descrivi
+            pass
     return i
 
 

@@ -40,9 +40,7 @@
 <h2 class="h4">Scadenze</h2>
 <ul>{% for s in scadenze %}<li>{{ s.tipo }}: {{ s.scade_il }} ({{ s.stato }}{% if s.stima %}, stima{% endif %}) · {{ s.regola }}</li>{% empty %}<li>Nessuna.</li>{% endfor %}</ul>
 {% if revisioni %}<h2 class="h4">Da rivedere</h2><ul>{% for r in revisioni %}<li>{{ r.tipo }}: {{ r.motivo }}{% if r.messaggio_id %} · <a href="{% url 'web:revisione' r.messaggio_id %}">apri</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
-<h2 class="h4">Messaggi</h2>
-<div class="tabella-scorre" tabindex="0" role="region" aria-label="Tabella scorrevole"><table class="table table-sm"><thead><tr><th scope="col">Direzione</th><th scope="col">Tipo</th><th scope="col">Oggetto</th><th scope="col">Stato PEC</th><th scope="col">Data</th></tr></thead>
-<tbody>{% for m in messaggi %}<tr><td>{{ m.direzione }}</td><td>{{ m.tipo }}</td><td>{{ m.oggetto }}</td><td>{{ m.stato_pec }}</td><td>{{ m.inviato_il|default:m.ricevuto_il|date:"d/m/Y H:i" }}</td></tr>{% empty %}<tr><td colspan="5">Nessun messaggio.</td></tr>{% endfor %}</tbody></table></div>
+{% include "web/_scambi.html" %}
 <h2 class="h4">Cronologia</h2>
 <ol>{% for e in eventi %}<li>{{ e.avvenuto_il|date:"d/m/Y H:i" }} · {{ e.tipo }}{% if e.dati.a %} → {{ e.dati.a }}{% endif %}</li>{% empty %}<li>Nessun evento.</li>{% endfor %}</ol>
 {% endblock %}

@@ -3,7 +3,7 @@
 
 - ``Ca``: CA finta (cryptography) che firma certificati TLS e certificati del gestore;
 - ``ricevuta`` / ``busta_trasporto``: messaggi PEC realistici (daticert.xml, postacert.eml,
-  firma S/MIME detached come quella dei gestori);
+  firma S/MIME detached come quella dei gestori, che il software scarta senza verificarla: D-32);
 - ``ServerSmtp``: aiosmtpd con TLS implicito o STARTTLS, AUTH e risposte programmabili;
 - ``ServerImap``: server IMAP4rev1 minimo (thread + ssl) con i comandi usati da imap-tools.
 """

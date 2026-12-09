@@ -13,6 +13,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from aco.api import letture as L
@@ -27,7 +28,7 @@ from aco.pratiche import transizioni as tr
 from aco.pratiche.models import CasellaPec, Interpretazione, MessaggioPec, Pratica, Revisione, Scadenza
 from aco.pratiche.servizi import crea_pratica
 from aco.campagne import categorie as cat_mod
-from aco.risposte import interpreta, registro, ripiego
+from aco.risposte import descrivi, interpreta, registro, ripiego, scambi
 from aco.web import moduli
 from aco.web.guidata import persona, prossimo
 from aco.web.utenti import e_amministratore, utente
@@ -136,10 +137,52 @@ def pratica_nuova(request):
 @login_required
 def pratica(request, codice):
     p = _pratica(request, codice)
+    titolare = _titolare(request, p)
     return render(request, "web/pratica.html", {
-        "p": p, "titolare": L._ambito_pratiche(utente(request)).filter(id=p.id).exists(), "eventi": Evento.objects.filter(pratica_id=p.id).order_by("id"),
-        "messaggi": p.messaggi.order_by("id"), "scadenze": termini.riepilogo(p),
-        "revisioni": p.revisioni.exclude(stato="chiusa"), **_contesto_ripiego(p)})
+        "p": p, "titolare": titolare, "eventi": Evento.objects.filter(pratica_id=p.id).order_by("id"),
+        "scambi": scambi.conversazione(p, titolare=titolare), "soddisfa": list(scambi.SODDISFA.items()),
+        "scadenze": termini.riepilogo(p), "revisioni": p.revisioni.exclude(stato="chiusa"), **_contesto_ripiego(p)})
+
+
+def _titolare(request, p) -> bool:
+    return L._ambito_pratiche(utente(request)).filter(id=p.id).exists()
+
+
+def _documento(request, codice, messaggio_id, numero):
+    """File di un messaggio della pratica (08 OPS-R22): quelli in uscita solo al titolare (firma e documento)."""
+    p = _pratica(request, codice)
+    m = p.messaggi.filter(id=messaggio_id).first()
+    if m is None or (m.direzione == "uscita" and not _titolare(request, p)):
+        raise Http404
+    r = scambi.riga_scaricabile(m, numero)
+    if r is None:
+        raise Http404
+    return p, m, r
+
+
+@login_required
+def pratica_documento(request, codice, messaggio_id, numero):
+    """Scaricamento di un file o di un contenitore originale (ZIP, email allegata) di un messaggio."""
+    return scambi.risposta_http(_documento(request, codice, messaggio_id, numero)[2])
+
+
+@login_required
+@require_POST
+def pratica_metadati(request, codice, messaggio_id, numero):
+    """Correzione umana della scheda di un file ricevuto (20 ANR-R08): riga nuova, la proposta resta."""
+    p, m, r = _documento(request, codice, messaggio_id, numero)
+    if m.direzione != "entrata":
+        raise Http404
+    valori = {k: (request.POST.get(k) or "").strip() or None
+              for k in ("che_cosa", "titolo", "autore", "data", "protocollo", "sintesi") if k in request.POST}
+    if request.POST.get("soddisfa"):
+        valori["soddisfa"] = request.POST["soddisfa"]
+    try:
+        descrivi.correggi(r, utente(request), valori, nota=request.POST.get("nota"))
+        messages.success(request, f"Scheda di «{scambi.nome_scaricamento(r)}» corretta.")
+    except ValueError as e:
+        messages.error(request, f"Scheda non salvata: {e}")
+    return redirect(reverse("web:pratica", args=[codice]) + f"#doc-{m.id}-{r.numero}")
 
 
 def _contesto_ripiego(p, dati=None) -> dict:

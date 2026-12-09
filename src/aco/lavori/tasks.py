@@ -16,7 +16,7 @@ from huey.contrib.djhuey import db_periodic_task
 log = logging.getLogger(__name__)
 
 LAVORI = ("indicepa_settimanale", "pec_invia", "pec_leggi", "pec_anomalie", "scadenze", "pec_minimizza", "pec_taratura",
-          "campagne_giro", "campagne_controlli", "risposte_interpreta",
+          "campagne_giro", "campagne_controlli", "risposte_interpreta", "risposte_descrivi",
           "webhook_consegna", "conservazione")
 
 
@@ -129,6 +129,15 @@ def risposte_interpreta():
         from aco.risposte import interpreta
 
         return interpreta.interpreta_tutti()
+
+
+@db_periodic_task(crontab(minute="*/15"))
+def risposte_descrivi():
+    """20 § 2bis (D-32): documenti di ogni messaggio in entrata registrati subito; scheda di ogni file con l'LLM."""
+    if attivo("risposte_descrivi"):
+        from aco.risposte import descrivi
+
+        return descrivi.descrivi_tutti()
 
 
 @db_periodic_task(crontab(minute="*"))

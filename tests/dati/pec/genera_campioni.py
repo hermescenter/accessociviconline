@@ -55,7 +55,7 @@ def atteso(b) -> dict:
     return {"tipo": b.tipo, "riferimento": b.riferimento, "problemi": b.problemi,
             "daticert": {k: b.daticert.get(k) for k in ("tipo", "errore", "id_pec", "msgid", "consegnato_a",
                                                          "data_certificata", "errore_esteso")},
-            "postacert": b.postacert is not None, "firmato": b.firma is not None}
+            "postacert": b.postacert is not None}
 
 
 if __name__ == "__main__":

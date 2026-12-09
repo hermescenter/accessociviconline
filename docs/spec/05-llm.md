@@ -5,7 +5,7 @@ description: "Specifica tecnica dell'interpretazione delle risposte degli enti c
 
 # 05 — Interpretazione delle risposte con LLM
 
-**Versione 0.11 (7/12/2026), bozza per revisione; prima attuazione in M4 con l'LLM spento di default (`llm_attivo = false`); dal 7/12/2026 interpretazione solo via LLM (LLM-R36b) e analisi delle risposte in [20](20-analisi-risposte.md).** Alternativa ai modelli linguistici interi: [analisi dei modelli decisionali](../analisi/modelli-decisionali-email.md) (Laya, Jev, Nev; #8).
+**Versione 0.12 (9/12/2026), bozza per revisione; prima attuazione in M4 con l'LLM spento di default (`llm_attivo = false`); dal 7/12/2026 interpretazione solo via LLM (LLM-R36b) e analisi delle risposte in [20](20-analisi-risposte.md).** Alternativa ai modelli linguistici interi: [analisi dei modelli decisionali](../analisi/modelli-decisionali-email.md) (Laya, Jev, Nev; #8).
 
 Questa sezione dettaglia i § 5 e § 10.1 della [specifica funzionale](../specifica.md). I requisiti hanno il prefisso **LLM-Rnn**. Ciò che non è verificato è marcato [da verificare].
 
@@ -182,6 +182,8 @@ Le istruzioni (prompt), gli schemi e l'insieme di riferimento sono **proprietà 
 
 Esempio: la risposta «Si trasmette in allegato il contratto richiesto; l'allegato B è escluso ai sensi dell'art. 5-bis c. 2 lett. c» va a tre modelli. Due rispondono `diniego_parziale`, uno `documenti`. Con voto «unanime» il caso va in revisione con le tre proposte affiancate; con «maggioranza» il tipo è `diniego_parziale`, che comunque va sempre in revisione (LLM-R41). Il motivo «lett. c» è accettato perché citato identico nel testo da entrambi i modelli concordi.
 
+**Stato di attuazione del § 4bis (9/12/2026).** Terzo pacchetto completo: `descrivi` v001 (20 ANR-R08, D-32), la scheda dei metadati di ogni file ricevuto (`aco.metadati-documento/1`), con le stesse garanzie (temperatura 0, schema, un nuovo tentativo, cache, costo, testo pseudonimizzato) e riga nel registro dei pacchetti.
+
 **Stato di attuazione del § 4bis (7/12/2026).** Attuati: LLM-R35 per intero (pacchetti `interpreta` v002 ed `estrai` v001 con `istruzioni.md.j2`, `schema.json`, `esempi.jsonl` sintetici, `parametri.toml`, `LEGGIMI.md`; sha256 del pacchetto in `chiamata_llm.versione_istruzioni`, es. `interpreta-v002@1a2b…`; registro in `src/aco/risposte/istruzioni/REGISTRO.md`; `interpreta` v001 resta com'era), LLM-R36b, LLM-R37 con la **cache** (`chiamata_llm.chiave_cache`) e LLM-R13 (un nuovo tentativo con l'errore di schema, validazione `jsonschema`), LLM-R60 (costo da token e prezzi `llm_prezzo_in_eur_mtok`/`llm_prezzo_out_eur_mtok`, stimato a 4 caratteri per token se mancano). Restano come sotto: LLM-R38, R39, R39b, R39c.
 
 **Stato di attuazione del § 4bis (2/12/2026).** Attuati: LLM-R35 in parte (pacchetto `src/aco/risposte/istruzioni/interpreta/v001/` con istruzioni, schema e LEGGIMI; mancano `esempi.jsonl` e `istruzioni/REGISTRO.md`), LLM-R36 (regole deterministiche prima, citazioni verificate alla lettera dopo), LLM-R37 (temperatura 0 e output vincolato allo schema tramite la libreria `llm`). Da fare: LLM-R38 (`aco llm valuta` e stabilità), LLM-R39 (giuria di più LLM), LLM-R39b (confronto pubblico), LLM-R39c (soglie di rilascio): servono l'insieme di riferimento di § 6 e le prime risposte reali (#9, #10). Un modello decisionale addestrato sulle PEC di risposta è valutato a parte (#8, [analisi](../analisi/modelli-decisionali-email.md)).
@@ -237,7 +239,7 @@ Pipeline per ogni allegato, in quest'ordine. Ogni passo registra in `estrazioni`
 
 | formato | strumento (riuso) | note |
 |---|---|---|
-| `.p7m` (CAdES) | `asn1crypto`/`cryptography` per estrarre il contenuto; in alternativa `openssl cms -verify -noverify -inform DER` (o `-inform PEM`/base64 se il file non è DER: si prova DER, poi base64/PEM) | anche `.p7m` annidati (`.pdf.p7m.p7m`), fino a 3 livelli; l'esito della verifica della firma si registra ma non blocca l'estrazione |
+| `.p7m` (CAdES) | `asn1crypto`/`cryptography` per estrarre il contenuto; in alternativa `openssl cms -verify -noverify -inform DER` (o `-inform PEM`/base64 se il file non è DER: si prova DER, poi base64/PEM) | anche `.p7m` annidati (`.pdf.p7m.p7m`), fino a 3 livelli; **nessuna verifica della firma** (decisione D-32 del 9/12/2026): il `.p7m` si sbusta in silenzio e si usa solo il documento interno, senza `.p7m` nel nome |
 | `.pdf` | `pypdfium2` o `pdfminer.six`; PDF firmati PAdES si leggono come PDF normali | |
 | PDF scansionato | **OCRmyPDF** (Tesseract, lingua `ita`) | si attiva se < 100 caratteri per pagina in media |
 | immagini (`.jpg`, `.png`, `.tif`) | Tesseract (`pytesseract`) | |
@@ -327,6 +329,7 @@ Precisazioni rispetto alla revisione: il limite del recall è stato portato a 0,
 
 ## Registro delle revisioni
 
+- **0.12 (9/12/2026).** Decisione D-32 di Fabio (#20): § 9 senza verifica della firma dei `.p7m` (sbustati in silenzio); pacchetto di compito `descrivi` v001 per la scheda di ogni file (stato del § 4bis).
 - **0.11 (7/12/2026).** Decisioni di Fabio del 7/12/2026 (#19): LLM-R36b (motore `llm` predefinito, regole solo come segnale; `regole+llm` e `regole` configurabili); pacchetti di compito completi (LLM-R35) `interpreta` v002 (classificazione di ogni documento ricevuto, schema `aco.interpretazione/2`) ed `estrai` v001; cache, nuovo tentativo, costo; stato di attuazione di § 4bis e § 9; analisi delle risposte in [20](20-analisi-risposte.md).
 - **0.10 (2/12/2026).** Versione in testa (mancava); stato di attuazione del § 4bis; rimando all'analisi dei modelli decisionali (#8); criteri 16 e incompetenza: «1 richiesta ogni N giorni per ente» al posto di «a settimana».
 - **0.7 (1/12/2026).** Decisione di Fabio: istruzioni come proprietà intellettuale, massimo determinismo a prescindere dal modello, confronto e combinazione di più LLM per alzare la confidenza. Nuovo § 4bis (LLM-R35…R39c).

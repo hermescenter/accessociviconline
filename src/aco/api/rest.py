@@ -531,6 +531,86 @@ def ripiego_valuta(request, codice: str, dati: RipiegoIn):
     return L.pratica_privata(p)
 
 
+# ---------------------------------------------------------------- scambi della pratica (08 § 8.3, 20 § 2bis, D-32)
+
+class MetadatiIn(Schema):
+    """Correzione umana della scheda di un file (20 ANR-R08): solo i campi indicati cambiano."""
+    che_cosa: str | None = None
+    categoria: str | None = None
+    titolo: str | None = None
+    autore: str | None = None
+    data: str | None = None
+    protocollo: str | None = None
+    cig: list[str] | None = None
+    voci_richieste: list[int] | None = None
+    soddisfa: str | None = None
+    voce_ripiego: str | None = None
+    sintesi: str | None = None
+    nota: str | None = None
+
+
+def _json_scambio(s: dict, codice: str) -> dict:
+    base = f"/api/v1/pratiche/{codice}/messaggi/{s['id']}/file"
+
+    def nodo(x: dict) -> dict:
+        y = {k: v for k, v in x.items() if k != "figli"}
+        if "data" in y:
+            y["data"] = L._iso(y["data"])
+        if x["tipo_nodo"] != "cartella" and s["completo"]:
+            y["url"] = f"{base}/{x['n']}"
+        y["figli"] = [nodo(f) for f in x["figli"]]
+        return y
+
+    return {**s, "data": L._iso(s["data"]), "consegnato_il": L._iso(s["consegnato_il"]),
+            "allegati": [nodo(x) for x in s["allegati"]]}
+
+
+@priv.get("/pratiche/{codice}/scambi", response=dict)
+def scambi_pratica(request, codice: str):
+    """Conversazione della pratica in ordine cronologico, con allegati ad albero e scheda di ogni file (D-32)."""
+    from aco.risposte import scambi
+
+    p = L.pratica_privata_per_codice(request.utente, codice)
+    return {"pratica": p.codice, "formato": "aco.scambi/1",
+            "messaggi": [_json_scambio(x, p.codice) for x in scambi.conversazione(p, titolare=True)]}
+
+
+def _riga_file(request, codice: str, mid: int, numero: int):
+    from aco.risposte import scambi
+
+    p = L.pratica_privata_per_codice(request.utente, codice)
+    m = p.messaggi.filter(id=mid).first()
+    r = scambi.riga_scaricabile(m, numero) if m else None
+    if r is None:
+        raise L.NonTrovato(f"{codice}/{mid}/{numero}")
+    return m, r
+
+
+@priv.get("/pratiche/{codice}/messaggi/{mid}/file/{numero}")
+def file_messaggio(request, codice: str, mid: int, numero: int):
+    """Un file o un contenitore originale (ZIP, email allegata) di un messaggio; i .p7m arrivano già sbustati."""
+    from aco.risposte import scambi
+
+    return scambi.risposta_http(_riga_file(request, codice, mid, numero)[1])
+
+
+@priv.post("/pratiche/{codice}/messaggi/{mid}/file/{numero}/scheda", response=dict)
+def scheda_correggi(request, codice: str, mid: int, numero: int, dati: MetadatiIn):
+    """Correzione umana della scheda dei metadati di un file ricevuto: riga nuova con l'autore (20 ANR-R08)."""
+    from aco.risposte import descrivi, scambi
+
+    m, r = _riga_file(request, codice, mid, numero)
+    if m.direzione != "entrata":
+        raise HttpError(409, "solo i file ricevuti hanno una scheda")
+    valori = dati.model_dump(exclude_unset=True)
+    nota = valori.pop("nota", None)
+    try:
+        descrivi.correggi(r, request.utente, valori, nota=nota)
+    except ValueError as e:
+        raise HttpError(422, str(e)) from e
+    return scambi.scheda(r, None, scambi._voci(m), [])
+
+
 # ---------------------------------------------------------------- categorie di richiesta (17)
 
 @priv.get("/categorie", response=list[dict])

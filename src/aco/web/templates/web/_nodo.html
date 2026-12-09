@@ -1,0 +1,38 @@
+<li class="nodo nodo-{{ nodo.tipo_nodo }}">{% if nodo.tipo_nodo == "cartella" %}<span class="nome-nodo"><span class="visually-hidden">Cartella </span>{{ nodo.nome }}/</span>
+<ul>{% for figlio in nodo.figli %}{% include "web/_nodo.html" with nodo=figlio %}{% endfor %}</ul>{% else %}<div class="file" id="doc-{{ s.id }}-{{ nodo.n }}">
+<p class="mb-1"><span class="nome-nodo">{% if s.completo %}<a href="{% url 'web:pratica_documento' p.codice s.id nodo.n %}">{{ nodo.nome }}</a>{% else %}{{ nodo.nome }}{% endif %}</span>
+<span class="dettagli">{% if nodo.tipo_nodo == "contenitore" %}{{ nodo.formato }}, {{ nodo.figli|length }} element{{ nodo.figli|length|pluralize:"o,i" }}{% else %}{{ nodo.formato }}{% endif %}{% if nodo.byte is not None %} · {{ nodo.byte|filesizeformat }}{% endif %}{% if nodo.pagine %} · {{ nodo.pagine }} pagin{{ nodo.pagine|pluralize:"a,e" }}{% endif %}{% if nodo.data %} · {{ nodo.data|date:"d/m/Y" }}{% endif %}</span></p>
+{% if nodo.nota_esito %}<p class="small mb-1">{{ nodo.nota_esito }}</p>{% endif %}
+{% if nodo.scheda %}{% with k=nodo.scheda %}<details class="scheda"><summary>Che cos'è: {{ k.che_cosa|default:"scheda del documento" }}<span class="visually-hidden"> ({{ nodo.nome }})</span></summary>
+<dl class="row small mb-1">
+{% if k.categoria %}<dt class="col-sm-4">Tipo di documento</dt><dd class="col-sm-8">{{ k.categoria }}</dd>{% endif %}
+{% if k.titolo %}<dt class="col-sm-4">Titolo</dt><dd class="col-sm-8">{{ k.titolo }}</dd>{% endif %}
+{% if k.autore %}<dt class="col-sm-4">Ente o autore</dt><dd class="col-sm-8">{{ k.autore }}</dd>{% endif %}
+{% if k.data %}<dt class="col-sm-4">Data</dt><dd class="col-sm-8">{{ k.data }}</dd>{% endif %}
+{% if k.protocollo %}<dt class="col-sm-4">Protocollo</dt><dd class="col-sm-8">n. {{ k.protocollo.numero }}{% if k.protocollo.data %} del {{ k.protocollo.data }}{% endif %}</dd>{% endif %}
+{% if k.cig %}<dt class="col-sm-4">CIG</dt><dd class="col-sm-8">{{ k.cig|join:", " }}</dd>{% endif %}
+{% if k.voci_richieste %}<dt class="col-sm-4">Voci della richiesta</dt><dd class="col-sm-8"><ul class="mb-0">{% for v in k.voci_richieste %}<li>{{ v.numero }}. {{ v.voce|default:"" }}</li>{% endfor %}</ul></dd>{% endif %}
+{% if k.soddisfa %}<dt class="col-sm-4">Soddisfa la richiesta?</dt><dd class="col-sm-8">{{ k.soddisfa_leggibile }}{% if k.voce_ripiego %}: «{{ k.voce_ripiego }}»{% endif %}</dd>{% endif %}
+{% if k.sintesi %}<dt class="col-sm-4">Sintesi</dt><dd class="col-sm-8">{{ k.sintesi }}</dd>{% endif %}
+{% if k.citazioni %}<dt class="col-sm-4">Dal testo</dt><dd class="col-sm-8">{% for c in k.citazioni %}<q>{{ c }}</q>{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+<dt class="col-sm-4">Fonte</dt><dd class="col-sm-8">{% if k.origine == "persona" %}corretta da una persona{% elif k.origine == "llm" %}proposta dal modello linguistico{% elif k.origine == "interpretazione" %}classificazione della risposta (modello linguistico){% else %}campi estratti{% endif %}{% if k.confidenza is not None and k.origine != "persona" %}, confidenza {{ k.confidenza|floatformat:2 }}{% endif %}{% if k.nota %} · nota: {{ k.nota }}{% endif %}</dd>
+{% if k.errori %}<dt class="col-sm-4">Controlli</dt><dd class="col-sm-8">{{ k.errori|join:"; " }}</dd>{% endif %}
+</dl>
+{% if k.campi %}<div class="tabella-scorre" tabindex="0" role="region" aria-label="Campi estratti da {{ nodo.nome }}"><table class="table table-sm small"><caption>Campi dello schema di estrazione</caption><thead><tr><th scope="col">Campo</th><th scope="col">Valore</th><th scope="col">CIG</th><th scope="col">Stato</th></tr></thead><tbody>{% for c in k.campi %}<tr><td>{{ c.campo }}{% if c.riga %} ({{ c.riga }}){% endif %}</td><td>{{ c.valore|default_if_none:"—" }}</td><td>{{ c.cig|default:"" }}</td><td>{% if c.valido %}valido{% else %}non valido{% endif %} · {{ c.stato }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+</details>{% endwith %}{% endif %}
+{% if nodo.anteprima %}<details><summary>Anteprima del testo<span class="visually-hidden"> di {{ nodo.nome }}</span></summary><pre class="testo" tabindex="0">{{ nodo.anteprima }}{% if nodo.anteprima_troncata %}
+[…] scarica il file per leggerlo tutto{% endif %}</pre></details>{% endif %}
+{% if s.direzione == "entrata" and s.completo and nodo.tipo_nodo == "file" %}{% with k=nodo.scheda %}<details><summary>Correggi la scheda<span class="visually-hidden"> di {{ nodo.nome }}</span></summary>
+<form method="post" action="{% url 'web:pratica_metadati' p.codice s.id nodo.n %}" class="mt-2" style="max-width:40rem">{% csrf_token %}
+<label class="form-label" for="md{{ s.id }}-{{ nodo.n }}-che">Che cos'è</label><input class="form-control mb-2" id="md{{ s.id }}-{{ nodo.n }}-che" name="che_cosa" value="{{ k.che_cosa|default:'' }}" maxlength="160">
+<label class="form-label" for="md{{ s.id }}-{{ nodo.n }}-tit">Titolo</label><input class="form-control mb-2" id="md{{ s.id }}-{{ nodo.n }}-tit" name="titolo" value="{{ k.titolo|default:'' }}" maxlength="300">
+<label class="form-label" for="md{{ s.id }}-{{ nodo.n }}-aut">Ente o autore</label><input class="form-control mb-2" id="md{{ s.id }}-{{ nodo.n }}-aut" name="autore" value="{{ k.autore|default:'' }}" maxlength="300">
+<label class="form-label" for="md{{ s.id }}-{{ nodo.n }}-dat">Data (gg/mm/aaaa)</label><input class="form-control mb-2" id="md{{ s.id }}-{{ nodo.n }}-dat" name="data" value="{{ k.data|default:'' }}" maxlength="40">
+<label class="form-label" for="md{{ s.id }}-{{ nodo.n }}-pro">Numero di protocollo</label><input class="form-control mb-2" id="md{{ s.id }}-{{ nodo.n }}-pro" name="protocollo" value="{{ k.protocollo.numero|default:'' }}" maxlength="80">
+<label class="form-label" for="md{{ s.id }}-{{ nodo.n }}-sod">Soddisfa la richiesta?</label><select class="form-select mb-2" id="md{{ s.id }}-{{ nodo.n }}-sod" name="soddisfa">{% for v, e in soddisfa %}<option value="{{ v }}"{% if k.soddisfa == v %} selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+<label class="form-label" for="md{{ s.id }}-{{ nodo.n }}-sin">Sintesi</label><textarea class="form-control mb-2" id="md{{ s.id }}-{{ nodo.n }}-sin" name="sintesi" rows="3" maxlength="600">{{ k.sintesi|default:'' }}</textarea>
+<label class="form-label" for="md{{ s.id }}-{{ nodo.n }}-not">Nota sulla correzione</label><input class="form-control mb-2" id="md{{ s.id }}-{{ nodo.n }}-not" name="nota" maxlength="400">
+<button class="btn btn-outline-primary btn-sm">Salva la scheda<span class="visually-hidden"> di {{ nodo.nome }}</span></button>
+</form></details>{% endwith %}{% endif %}
+</div>
+{% if nodo.figli %}<ul>{% for figlio in nodo.figli %}{% include "web/_nodo.html" with nodo=figlio %}{% endfor %}</ul>{% endif %}{% endif %}</li>

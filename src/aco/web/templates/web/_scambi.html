@@ -1,0 +1,30 @@
+{% comment %}Scambi con l'ente (08 § 8.3, D-32): conversazione in ordine cronologico, allegati ad albero, scheda di ogni file.{% endcomment %}
+<section aria-labelledby="t-scambi" class="mb-4">
+<h2 id="t-scambi" class="h4">Scambi con l'ente</h2>
+{% if scambi %}<p class="small">{{ scambi|length }} messaggi{% if scambi|length == 1 %}o{% endif %}, dal più vecchio al più recente. Le citazioni dei messaggi precedenti, le firme email e le avvertenze in calce sono ripiegate: si aprono con «Mostra».</p>
+<ol class="scambi">
+{% for s in scambi %}
+<li class="scambio scambio-{{ s.direzione }}">
+<article aria-labelledby="m{{ s.id }}-t">
+<h3 class="h5" id="m{{ s.id }}-t"><span class="etichetta">{% if s.direzione == "uscita" %}Inviato{% else %}Ricevuto{% endif %}</span> {{ s.tipo_leggibile }}</h3>
+<dl class="intestazione">
+<dt>Da</dt><dd>{{ s.da|default:"—" }}</dd>
+<dt>A</dt><dd>{{ s.a|default:"—" }}</dd>
+<dt>Data</dt><dd>{% if s.data %}<time datetime="{{ s.data|date:'c' }}">{{ s.data|date:"d/m/Y H:i" }}</time>{% else %}non ancora inviato{% endif %}</dd>
+<dt>Oggetto</dt><dd>{{ s.oggetto|default:"(senza oggetto)" }}</dd>
+{% if s.stato %}<dt>Consegna</dt><dd>{{ s.stato }}{% if s.consegnato_il %} il <time datetime="{{ s.consegnato_il|date:'c' }}">{{ s.consegnato_il|date:"d/m/Y H:i" }}</time>{% endif %}</dd>{% endif %}
+</dl>
+{% if s.corpo.testo %}<div class="corpo-mail">{{ s.corpo.testo }}</div>{% else %}<p class="text-muted">Nessun testo nel corpo del messaggio.</p>{% endif %}
+{% if s.corpo.citazione %}<details class="ripiegato"><summary>Mostra il messaggio citato</summary><div class="corpo-mail citato">{{ s.corpo.citazione }}</div></details>{% endif %}
+{% if s.corpo.coda %}<details class="ripiegato"><summary>Mostra firma e avvertenze in calce</summary><div class="corpo-mail citato">{{ s.corpo.coda }}</div></details>{% endif %}
+{% if s.allegati %}
+<h4 class="h6 mt-3" id="m{{ s.id }}-a">Allegati ({{ s.n_file }} file)</h4>
+{% if not s.completo %}<p class="small">Gli allegati inviati contengono firma e documento d'identità: li apre solo il titolare della pratica.</p>{% endif %}
+<ul class="albero" aria-labelledby="m{{ s.id }}-a">{% for nodo in s.allegati %}{% include "web/_nodo.html" %}{% endfor %}</ul>
+{% endif %}
+</article>
+</li>
+{% endfor %}
+</ol>
+{% else %}<p>Nessun messaggio.</p>{% endif %}
+</section>

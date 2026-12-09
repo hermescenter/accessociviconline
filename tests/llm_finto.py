@@ -81,6 +81,32 @@ def estrai(prompt: str) -> dict:
     return {"schema": "aco.estrazione/1", "documento": doc, "pertinente": bool(valori), "valori": valori, "note": ""}
 
 
+def descrivi(prompt: str) -> dict:
+    """Scheda di un file (pacchetto ``descrivi``): categoria dal nome o dal testo, prima riga come titolo,
+    protocollo e data con espressioni fisse; «INVENTA» aggiunge una citazione e un CIG che non esistono."""
+    testo = prompt.split("<<<FILE\n", 1)[1].rsplit("\nFILE>>>", 1)[0]
+    doc = re.search(r"Documento: (D\d+) «(.*?)»", prompt)
+    cig_rich = re.findall(r"\b[0-9A-Z]{10}\b", prompt.split("Contratti (CIG):", 1)[1].split("\n", 1)[0])
+    nome = doc.group(2).lower()
+    che = next((v for k, v in CHE if k in nome or k in testo[:200].lower()), "altro")
+    prima = next((r.strip() for r in testo.splitlines() if r.strip()), "")
+    prot = re.search(r"prot\.? n\.? ?([0-9][0-9/.\-]*)", testo, re.I)
+    data = re.search(r"\b(\d{2}/\d{2}/\d{4})\b", testo)
+    cig = [c for c in cig_rich if c in testo]
+    citazioni = [prima[:80]] if prima else []
+    if "INVENTA" in testo:
+        citazioni.append("frase che nel documento non esiste")
+        cig.append("ZZZZZZZZZZ")
+    return {"schema": "aco.metadati-documento/1", "documento": doc.group(1),
+            "che_cosa": f"{che.replace('_', ' ').capitalize()} ({doc.group(2)})", "categoria": che,
+            "titolo": prima[:120] or None, "autore": "Comune di prova" if "comune" in testo.lower() else None,
+            "data": data.group(1) if data else None,
+            "protocollo": {"numero": prot.group(1), "data": data.group(1) if data else None} if prot else None,
+            "cig": cig, "voci_richieste": VOCE.get(che, []), "soddisfa": "richiesta" if che != "altro" else "incerto",
+            "voce_ripiego": None, "sintesi": f"File {doc.group(2)} (LLM finto).", "citazioni": citazioni,
+            "confidenza": 0.8}
+
+
 class _Uso:
     def __init__(self, i, o):
         self.input, self.output = i, o
@@ -109,6 +135,8 @@ class _Modello:
             return _Risposta(testo, interpreta(testo))
         if testo.startswith("COMPITO: estrai-"):
             return _Risposta(testo, estrai(testo))
+        if testo.startswith("COMPITO: descrivi-"):
+            return _Risposta(testo, descrivi(testo))
         raise AssertionError("compito sconosciuto")
 
 

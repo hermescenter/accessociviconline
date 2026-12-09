@@ -9,11 +9,9 @@ crash dopo il blob non perde nulla), poi in una transazione righe, eventi e
 import logging
 from datetime import datetime, timezone
 
-from django.conf import settings
 from django.db import transaction
 
 from aco.core import archivio, eventi
-from aco.pec import firma as firma_mod
 from aco.pec import trasporto
 from aco.pec.caselle import cambia_stato
 from aco.pec.sbusta import chiavi_risposta, mittente, normalizza_msgid, sbusta
@@ -35,10 +33,6 @@ EVENTO_RICEVUTA = {"accettazione": "pec.accettata", "avvenuta-consegna": "pec.co
                    "non-accettazione": "pec.errore", "errore-consegna": "pec.errore",
                    "rilevazione-virus": "pec.errore"}
 STATI_CHIUSI = ("chiusa", "annullata")
-
-
-def ancore():
-    return firma_mod.carica_ancore(settings.DATI / "ca-pec.pem")
 
 
 def _nuovo_stato(attuale: str, nuovo: str) -> bool:
@@ -69,7 +63,8 @@ def _revisione(pratica):
 
 # ---------------------------------------------------------------- ricevute
 
-def _ricevuta(casella, b, blob, firma, ora, uid) -> str:
+def _ricevuta(casella, b, blob, ora, uid) -> str:
+    """Ricevuta riconosciuta dai metadati della busta (X-Ricevuta, daticert.xml); nessuna verifica di firme (D-32)."""
     ident = b.daticert.get("id_pec") or f"sha256:{blob.sha256}"
     if RicevutaPec.objects.filter(casella=casella, identificativo_pec=ident, tipo=b.tipo).exists():
         return "duplicato"
@@ -84,17 +79,17 @@ def _ricevuta(casella, b, blob, firma, ora, uid) -> str:
         errore=b.daticert.get("errore"), errore_esteso=b.daticert.get("errore_esteso"),
         tipo_ricevuta=b.daticert.get("tipo_ricevuta") if b.daticert.get("tipo_ricevuta") in
         ("completa", "breve", "sintetica") else None,
-        eml_blob=blob, daticert_blob=daticert_blob, firma_gestore=firma["esito"], ricevuta_il=ora)
+        eml_blob=blob, daticert_blob=daticert_blob, ricevuta_il=ora)
     dati = {"casella_id": casella.id, "tipo": b.tipo, "identificativo_pec": ident, "riferimento": rif,
-            "data_certificata": dc.isoformat(), "firma": firma["esito"], "busta_sha256": blob.sha256,
+            "data_certificata": dc.isoformat(), "busta_sha256": blob.sha256,
             "problemi": b.problemi, "imap_uid": uid}
     if m is None:  # 01 PEC-R04: ricevuta orfana, revisione
         eventi.scrivi("pec.non_collegato", avvenuto_il=ora, dati={**dati, "motivo": "ricevuta_orfana"})
         return "orfana"
     p = m.pratica
     anomalie = []
-    if firma["esito"] != "valida" or "daticert_mancante" in b.problemi:
-        anomalie.append("A-FIRMA" if firma["esito"] != "valida" else "DATICERT")
+    if "daticert_mancante" in b.problemi:
+        anomalie.append("DATICERT")
     if b.tipo == "avvenuta-consegna" and (b.daticert.get("consegnato_a") or "").lower() != m.a.lower():
         anomalie.append("A-DEST")  # PEC-R53
     if b.tipo == "errore-consegna" and (b.daticert.get("errore") or "") in ("no-dest", "no-dominio"):
@@ -173,7 +168,7 @@ def correla(casella, b) -> tuple[Pratica | None, str, list]:
     return None, "nessuna", []
 
 
-def _entrata(casella, b, blob, firma, ora, uid) -> str:
+def _entrata(casella, b, blob, ora, uid) -> str:
     chiave = b.daticert.get("id_pec") or f"sha256:{blob.sha256}"
     if MessaggioPec.objects.filter(casella=casella, chiave_entrata=chiave).exists():
         return "duplicato"
@@ -185,10 +180,10 @@ def _entrata(casella, b, blob, firma, ora, uid) -> str:
         pratica=pratica, casella=casella, direzione="entrata", tipo=tipo,
         message_id=normalizza_msgid(b.intestazioni.get("Message-ID")), chiave_entrata=chiave,
         da=mittente(b) or "", a=casella.indirizzo, oggetto=chiavi_risposta(b)["oggetto"] or b.intestazioni.get("Subject", ""),
-        eml_blob=blob, postacert_blob=postacert, stato_pec="ricevuto", firma_gestore=firma["esito"],
+        eml_blob=blob, postacert_blob=postacert, stato_pec="ricevuto",
         ricevuto_il=ora, imap_uid=uid, richiede_revisione=livello in ("debole", "nessuna"))
     dati = {"casella_id": casella.id, "messaggio_id": m.id, "tipo": tipo, "correlazione": livello,
-            "firma": firma["esito"], "busta_sha256": blob.sha256, "problemi": b.problemi}
+            "busta_sha256": blob.sha256, "problemi": b.problemi}
     if pratica is None:
         eventi.scrivi("pec.non_collegato", avvenuto_il=ora,
                       dati={**dati, "motivo": "messaggio_non_collegato", "candidati": candidati})
@@ -208,18 +203,17 @@ def _entrata(casella, b, blob, firma, ora, uid) -> str:
     return "collegato"
 
 
-def elabora(casella, dati: bytes, *, uid: int | None = None, ora: datetime | None = None, anc=None) -> str:
+def elabora(casella, dati: bytes, *, uid: int | None = None, ora: datetime | None = None) -> str:
     """Idempotente (PEC-R25): lo stesso messaggio due volte produce una riga e un evento."""
     ora = ora or datetime.now(timezone.utc)
     blob = archivio.salva(dati, tipo_mime="message/rfc822", nome_origine=f"imap-{uid}.eml",
                           privato=True, contiene_dati_personali=True)
     b = sbusta(dati)
-    f = firma_mod.verifica(b.firmato, b.firma, ancore() if anc is None else anc)
     with transaction.atomic():
         if b.e_ricevuta:
-            esito = _ricevuta(casella, b, blob, f, ora, uid)
+            esito = _ricevuta(casella, b, blob, ora, uid)
         else:
-            esito = _entrata(casella, b, blob, f, ora, uid)
+            esito = _entrata(casella, b, blob, ora, uid)
         if uid is not None:
             CasellaPec.objects.filter(id=casella.id).update(ultimo_imap_uid=uid)
     return esito
@@ -246,7 +240,6 @@ def leggi_casella(casella, *, ora: datetime | None = None) -> dict:
             eventi.scrivi("casella.illeggibile", dati={"casella_id": casella.id, "errore": f"{type(e).__name__}: {e}"[:500]})
         stat["errore"] = "illeggibile"
         return stat
-    anc = ancore()
     try:
         cartella = (casella.cartelle or {}).get("in", "INBOX")
         uidvalidity = mb.folder.status(cartella, ["UIDVALIDITY"])["UIDVALIDITY"]
@@ -263,7 +256,7 @@ def leggi_casella(casella, *, ora: datetime | None = None) -> dict:
             dati = trasporto.scarica(mb, uid)
             if dati is None:
                 continue
-            esito = elabora(casella, dati, uid=uid, ora=ora, anc=anc)
+            esito = elabora(casella, dati, uid=uid, ora=ora)
             stat["letti"] += 1
             stat["esiti"][esito] = stat["esiti"].get(esito, 0) + 1
         CasellaPec.objects.filter(id=casella.id).update(ultima_lettura_imap_il=ora)

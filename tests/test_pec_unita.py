@@ -1,20 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Unità senza rete (16 TST-R10, R30): sbusta sul corpus (02 PEC-R70, criterio 1), firma
-(PEC-R71, criterio 5), classificazione delle risposte SMTP (PEC-R18b), finestra (PEC-R20)."""
+"""Unità senza rete (16 TST-R10, R30): sbusta sul corpus (02 PEC-R70, criterio 1), firme ignorate (D-32, 02 § 8),
+classificazione delle risposte SMTP (PEC-R18b), finestra (PEC-R20)."""
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
-from cryptography import x509
+import importlib.util
 
-from aco.pec import firma, trasporto
+from aco.pec import trasporto
 from aco.pec.finestra import ESCLUSIONI, ROMA, in_finestra, prossima_apertura
 from aco.pec.sbusta import chiavi_risposta, mittente, normalizza_msgid, sbusta
 from pec_finti import Ca, ricevuta
 
 CORPUS = Path(__file__).parent / "dati/pec/campioni"
-CA_CORPUS = x509.load_pem_x509_certificates((CORPUS.parent / "ca-finta.pem").read_bytes())
 CAMPIONI = sorted(p.stem for p in CORPUS.glob("*.eml"))
 
 
@@ -33,8 +32,7 @@ def test_sbusta_corpus(nome):
     assert b.riferimento == atteso["riferimento"]
     assert b.problemi == atteso["problemi"]
     assert {k: b.daticert.get(k) for k in atteso["daticert"]} == atteso["daticert"]
-    esito = firma.verifica(b.firmato, b.firma, CA_CORPUS)["esito"]
-    assert esito == ("assente" if nome == "non-firmata" else "valida")
+    assert not any(p.startswith("firma") for p in b.problemi)  # D-32: la firma non è un problema né un dato
 
 
 def test_data_estiva_con_fuso_dichiarato():
@@ -52,15 +50,18 @@ def test_risposta_ente_chiavi():
     assert "perché" in chiavi_risposta(b)["oggetto"]
 
 
-def test_firma_alterata_e_ca_sconosciuta():
+def test_firme_ignorate_ricevuta_riconosciuta_dai_metadati():
+    """D-32 (9/12/2026): nessuna verifica S/MIME; firmata, alterata, da CA sconosciuta o senza firma, la ricevuta si
+    riconosce allo stesso modo dai metadati della busta (X-Ricevuta, daticert.xml)."""
+    assert importlib.util.find_spec("aco.pec.firma") is None
     ca = Ca()
     dati = ricevuta("accettazione", msgid="<m@x.it>", mittente="a@x.it", destinatario="b@y.it", firmatario=ca.emetti("G"))
-    b = sbusta(dati)
-    assert firma.verifica(b.firmato, b.firma, [ca.cert])["esito"] == "valida"
-    assert firma.verifica(b.firmato, b.firma, [Ca().cert])["esito"] == "non_verificata"  # catena_non_valida
-    alterato = sbusta(dati.replace(b"Ricevuta di accettazione", b"Ricevuta di accettaziona"))
-    assert firma.verifica(alterato.firmato, alterato.firma, [ca.cert])["esito"] == "non_valida"
-    assert firma.verifica(None, None, [ca.cert])["esito"] == "assente"
+    alterato = dati.replace(b"Ricevuta di accettazione", b"Ricevuta di accettaziona")
+    senza = ricevuta("accettazione", msgid="<m@x.it>", mittente="a@x.it", destinatario="b@y.it", firmatario=None)
+    for d in (dati, alterato, senza):
+        b = sbusta(d)
+        assert (b.tipo, b.riferimento, b.problemi) == ("accettazione", "<m@x.it>", [])
+        assert not hasattr(b, "firma") and not hasattr(b, "firmato")
 
 
 def test_xml_con_entita_rifiutato():

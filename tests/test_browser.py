@@ -170,3 +170,48 @@ def test_accessibilita_di_base_delle_pagine(base, browser, schermo, settings):  
         assert pg.locator("h1").count() == 1, url
         _axe(pg, url)
     ctx.close()
+
+
+@pytest.mark.parametrize("schermo", sorted(SCHERMI))
+def test_scambi_della_pratica_accessibili(base, browser, schermo, settings, monkeypatch):  # noqa: F811
+    """08 § 8.3 (D-32): conversazione, allegati ad albero e schede dei file senza violazioni gravi di axe-core;
+    i riquadri ripiegati si aprono con la tastiera; nessuna traccia delle firme digitali."""
+    import llm_finto
+    from aco.risposte import descrivi
+    from aco.web.utenti import crea_account
+    from test_scambi import _pratica, _risposta_complessa, _uscita
+
+    llm_finto.installa(monkeypatch, settings)
+    settings.ALLOWED_HOSTS = ["aco.test"]
+    crea_account(base.u.email, PW)
+    p = _pratica(base)
+    _uscita(p)
+    m = _risposta_complessa(p)
+    descrivi.descrivi_messaggio(m)
+    ctx = browser.new_context(locale="it-IT", accept_downloads=True, **SCHERMI[schermo])
+    pg = ctx.new_page()
+    pg.route("**/*", _servi)
+    pg.goto(f"{BASE}/accesso/")
+    pg.fill("input[name=username]", base.u.email)
+    pg.fill("input[name=password]", PW)
+    pg.locator("form button, form [type=submit]").last.click()
+    pg.wait_for_load_state()
+    pg.goto(f"{BASE}/io/pratiche/{p.codice}/")
+    assert pg.locator("h1").count() == 1 and pg.get_by_role("heading", name="Scambi con l'ente").count() == 1
+    assert pg.locator("article").count() == 2
+    _axe(pg, "scambi")
+    testo = pg.inner_text("body")
+    for parola in ("p7m", "p7s", "smime", "daticert", "postacert", "S/MIME"):
+        assert parola not in testo, parola
+    # tastiera: il riquadro della citazione si apre con Invio, come farebbe una persona
+    citazione = pg.locator("summary", has_text="Mostra il messaggio citato").first
+    citazione.focus()
+    pg.keyboard.press("Enter")
+    assert citazione.evaluate("s => s.parentElement.open")
+    for s in pg.locator("details").all():  # tutto aperto: axe controlla anche schede, anteprime e moduli
+        s.evaluate("d => d.open = true")
+    _axe(pg, "scambi aperti")
+    with pg.expect_download() as dl:
+        pg.get_by_role("link", name="contratto.pdf").click()
+    assert dl.value.suggested_filename == "contratto.pdf"
+    ctx.close()

@@ -5,7 +5,7 @@ description: "Strategia di test di tutta la piattaforma con pytest: livelli (uni
 
 # 16. Batteria di test
 
-**Versione 0.6 (2/12/2026), bozza; batteria attuata in `tests/` (413 test raccolti al 2/12/2026), CI su Linux, macOS e Windows.** Attua la decisione L di Fabio (1/12/2026): una batteria di test per tutta la piattaforma, in particolare oscuramento, PEC, termini e limiti. Sostituisce e numera di nuovo il § 9 della [09](09-architettura-operativita.md): la tabella del § 12 dice dove è finito ogni vecchio TST. Ciò che non è verificato è marcato **[da verificare]**.
+**Versione 0.7 (9/12/2026), bozza; batteria attuata in `tests/` (413 test raccolti al 2/12/2026), CI su Linux, macOS e Windows.** Attua la decisione L di Fabio (1/12/2026): una batteria di test per tutta la piattaforma, in particolare oscuramento, PEC, termini e limiti. Sostituisce e numera di nuovo il § 9 della [09](09-architettura-operativita.md): la tabella del § 12 dice dove è finito ogni vecchio TST. Ciò che non è verificato è marcato **[da verificare]**.
 
 Vale il principio «easy life» (decisioni G, H, I, J del 1/12/2026): niente test che verifichino 2FA o cifratura, ma un test di assenza (TST-R94). I disallineamenti elencati nella versione 0.2 (2FA in 10 ACC-R02 e 07; cifratura in 14, 12, 11, 05, 10; quota esaurita fra 09/01 LIM-R03 e 02 PEC-R18c; approvazione ANAC fra 07 API-R15, 12 LOC-R43 e 02 PEC-R15b; password PEC fra 01/02 e 07 SEC-R01) sono **corretti** nelle rispettive spec alla revisione G+J del 1/12/2026. Nessun disallineamento noto aperto.
 
@@ -55,7 +55,7 @@ Struttura: `tests/unita/`, `tests/integrazione/`, `tests/e2e/`, dati in `tests/d
 
 **TST-R30.** Cartella `tests/dati/pec/` con un file `.eml` e un `.json` del risultato atteso per ogni busta.
 
-**TST-R31. Ricevute reali anonimizzate.** Almeno una per tipo: accettazione, presa in carico, non accettazione, consegna completa/breve/sintetica, mancata consegna, preavviso di mancata consegna (12 h [da verificare sul DM 2/11/2005]), anomalia, rilevazione virus; da almeno 3 fornitori diversi, solo per varietà di formato del corpus (il codice resta indipendente dal fornitore, decisione H) [raccolta da fare con la casella di prova]. Si anonimizzano solo testo e indirizzi; dove si altera la busta firmata, il `.json` attende `firma: non_verificabile`. Un file intatto per tipo, se il titolare acconsente, tiene la firma valida.
+**TST-R31. Ricevute reali anonimizzate.** Almeno una per tipo: accettazione, presa in carico, non accettazione, consegna completa/breve/sintetica, mancata consegna, preavviso di mancata consegna (12 h [da verificare sul DM 2/11/2005]), anomalia, rilevazione virus; da almeno 3 fornitori diversi, solo per varietà di formato del corpus (il codice resta indipendente dal fornitore, decisione H) [raccolta da fare con la casella di prova]. Si anonimizzano testo e indirizzi; alterare la busta firmata non cambia l'atteso, perché la firma non si verifica (D-32 del 9/12/2026, 02 § 8).
 
 **TST-R32. Ricevute sintetiche.** Generate da uno script nel repository (`tests/dati/pec/genera.py`) secondo il DPR 68/2005 e le regole tecniche (DM 2/11/2005): servono a coprire i casi rari o malformati (XML `daticert.xml` mancante o non valido, codifiche strane, allegati annidati, `smime.p7s` assente).
 
@@ -167,6 +167,7 @@ I criteri di accettazione per fase della 09 (§ 10) citano i nuovi numeri.
 
 - **0.1 (1/12/2026).** Prima stesura (decisione L): livelli, corpus PEC, termini, limiti per ente e per casella (decisione I), rimando a 15, API/MCP, matrice Linux/macOS/Windows, copertura, «ogni bug un test». Riassorbe e rinumera il § 9 della 09.
 - **0.2 (1/12/2026).** Revisione avversaria: dichiarati i disallineamenti con 05, 07, 09, 10, 11, 12, 14 e test di assenza TST-R94; TST-R72 allineato a 02 PEC-R15b (CLI unica, CHECK, audit, solo sessione web); TST-R51 rimanda a 02 PEC-R18h (pause, `sospesa`, 4xx, Europe/Rome, tolto `conta_ricevute`); confine N giorni corretto; domini condivisi; CLI `aco`; `time-machine` unico; presa in carico; non-regressione sul codice riusato; TST-R62 firma e LLM; soglie marcate [S]/[proposta]; licenze e fonti.
+- **0.7 (9/12/2026).** TST-R31: le firme non si verificano (D-32), alterare la busta non cambia l'atteso; test degli scambi della pratica in `tests/test_scambi.py` e axe-core sulla conversazione in `tests/test_browser.py`.
 - **0.6 (2/12/2026).** TST-R52: nessun limite per dominio di default (decisione di Fabio); test `test_default_nessun_limite_per_dominio` e `test_limite_dominio_acceso_da_istanza`.
 - **0.5 (2/12/2026, superata dalla 0.6).** TST-R52: limite per dominio a 3 di default (04 LIM-R07 0.9, scenario prudente) e scenario «senza limite» con l'istanza a 0; test `test_default_limite_per_dominio` e `test_scenario_senza_limite_per_dominio`.
 - **0.4 (2/12/2026, corretta dalla 0.5).** TST-R52: limite per dominio disattivo di default (era una proposta, non una decisione di Fabio).

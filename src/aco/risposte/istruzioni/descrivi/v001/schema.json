@@ -1,0 +1,150 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "aco.metadati-documento/1",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "documento",
+  "che_cosa",
+  "categoria",
+  "soddisfa",
+  "sintesi",
+  "citazioni",
+  "confidenza"
+ ],
+ "properties": {
+  "schema": {
+   "const": "aco.metadati-documento/1"
+  },
+  "documento": {
+   "type": "string",
+   "pattern": "^[Dd][0-9]{1,3}$"
+  },
+  "che_cosa": {
+   "type": "string",
+   "maxLength": 160,
+   "description": "che cos'è il file, in parole semplici"
+  },
+  "categoria": {
+   "enum": [
+    "contratto",
+    "contratto_utenza",
+    "capitolato",
+    "offerta_economica",
+    "offerta_tecnica",
+    "listino",
+    "ordine",
+    "determina",
+    "delibera",
+    "piano_fabbisogni",
+    "progetto_fabbisogni",
+    "elenco_servizi",
+    "lettera_attivazione",
+    "atto_aggiuntivo",
+    "convenzione",
+    "fattura",
+    "relazione",
+    "lettera_ente",
+    "ricevuta",
+    "modulo",
+    "altro"
+   ]
+  },
+  "titolo": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "maxLength": 300
+  },
+  "autore": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "maxLength": 300,
+   "description": "ente, ufficio o società che lo ha prodotto"
+  },
+  "data": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "maxLength": 40
+  },
+  "protocollo": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "numero": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 80
+    },
+    "data": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 40
+    }
+   }
+  },
+  "cig": {
+   "type": "array",
+   "maxItems": 20,
+   "items": {
+    "type": "string",
+    "maxLength": 20
+   }
+  },
+  "voci_richieste": {
+   "type": "array",
+   "maxItems": 5,
+   "items": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 5
+   }
+  },
+  "soddisfa": {
+   "enum": [
+    "richiesta",
+    "ripiego",
+    "parziale",
+    "no",
+    "incerto"
+   ]
+  },
+  "voce_ripiego": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "maxLength": 400
+  },
+  "sintesi": {
+   "type": "string",
+   "maxLength": 600
+  },
+  "citazioni": {
+   "type": "array",
+   "maxItems": 5,
+   "items": {
+    "type": "string",
+    "maxLength": 400
+   }
+  },
+  "confidenza": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
+  }
+ }
+}

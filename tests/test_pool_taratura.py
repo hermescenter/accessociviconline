@@ -264,7 +264,7 @@ def test_taratura_segnali_dal_registro(base):
     blob = archivio.salva(b"r", tipo_mime="message/rfc822", nome_origine="r.eml", privato=True)
     RicevutaPec.objects.create(messaggio=m, casella=c, tipo="accettazione", riferimento_message_id="x",
                                identificativo_pec="id1", data_certificata=m.inviato_il + timedelta(minutes=25),
-                               eml_blob=blob, daticert_blob=blob, firma_gestore="valida", ricevuta_il=ORA)
+                               eml_blob=blob, daticert_blob=blob, ricevuta_il=ORA)
     trovati = taratura.segnali(c, ORA - timedelta(days=2), ORA)
     assert [s["tipo"] for s in trovati] == ["ritardo_accettazione"]
     assert taratura.controlla(c, ora=ORA) == "segnale"

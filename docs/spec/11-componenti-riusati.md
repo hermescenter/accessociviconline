@@ -5,7 +5,7 @@ description: "Per ogni componente la libreria scelta, la licenza, il numero di d
 
 # 11 — Componenti riusati
 
-**Versione 0.3 (2/12/2026), bozza per revisione** (0.3: PyYAML nella base; 0.2: correzioni dalla revisione, vedi nota finale). Applica le decisioni di Fabio del 1/12/2026: si costruisce da zero con un design nostro (niente fork di froide o Alaveteli), con **riuso massimo di librerie esistenti** («non reinventiamo l'acqua calda»); il programma gira anche **in locale** sul computer di una persona, con poche dipendenze, nessun servizio esterno obbligatorio, installazione con un comando e tutto in una cartella dati.
+**Versione 0.4 (9/12/2026), bozza per revisione** (0.4: niente verifica di firme, via `pyhanko-certvalidator`, D-32; 0.3: PyYAML nella base; 0.2: correzioni dalla revisione, vedi nota finale). Applica le decisioni di Fabio del 1/12/2026: si costruisce da zero con un design nostro (niente fork di froide o Alaveteli), con **riuso massimo di librerie esistenti** («non reinventiamo l'acqua calda»); il programma gira anche **in locale** sul computer di una persona, con poche dipendenze, nessun servizio esterno obbligatorio, installazione con un comando e tutto in una cartella dati.
 
 Decisioni fisse: Python, SQLite, AGPL-3.0, solo PEC, al massimo 1 richiesta ogni N giorni per ente (predefinito 7).
 
@@ -46,7 +46,7 @@ Allineamento con [09](09-architettura-operativita.md): il framework web resta **
 | SMTP | **smtplib** (stdlib, SMTPS 465) | — | PSF | 0 | Una libreria esterna non aggiunge nulla. |
 | MIME | **email** (stdlib, `policy.default`) | — | PSF | 0 | **mail-parser**: utile per debug, superfluo. Parsing MIME scritto a mano (froide, circa 450 righe): da evitare. |
 | Ricevute PEC (`daticert.xml`) | **xml.etree** (stdlib) + codice nostro (dominio italiano) | — | PSF | 0 | Nessuna libreria PEC su PyPI (`pec-parser`, `python-pec`, `pecmail`: 404). Altre su GitHub [da verificare]. |
-| Verifica S/MIME delle buste PEC (verifica di firme, **non** cifratura: resta dopo la decisione J) | **cryptography** + **asn1crypto** + **pyhanko-certvalidator** | 50.0.2 / 1.5.1 / 0.33.0 | Apache/BSD; MIT; MIT | 2 / 0 / 6 → circa 13 transitive | certvalidator porta **oscrypto** (ultimo rilascio 1.3.0, 2022: viola § 5 regola 3; problemi con OpenSSL 3 [da verificare]) e **aiohttp** con la sua catena. Proposta: extra `[verifica-pec]` o verifica con `cryptography` (`pkcs7`) + asn1crypto. Elenco dei gestori PEC AgID come àncora di fiducia [da verificare il formato]. |
+| Firme digitali (S/MIME delle buste PEC, `.p7m`) | **nessuna verifica** (decisione D-32 del 9/12/2026: rumore tecnico). **asn1crypto** solo per sbustare i `.p7m` (20 ANR-R02); **cryptography** resta per i PDF cifrati AES con password vuota (pypdf) e per i test (CA finta, TLS) | 1.5.1 / 50.0.2 | MIT; Apache/BSD | 0 / 2 | Fino al 9/12/2026: verifica S/MIME con `cryptography` + `asn1crypto` + **pyhanko-certvalidator** (6 dirette: oscrypto, aiohttp, uritools…). Tolta con la D-32: −11 pacchetti nella base. |
 | Template | **Jinja2** (testi PEC) + template Django (pagine) | 3.1.6 | BSD-3 (solo classifier) | 1 | — |
 | YAML (categorie di richiesta, 17) | **PyYAML** (`safe_load`/`safe_dump`) | 6.0.4 | MIT | 0 | **ruamel.yaml**: conserva i commenti ma è più pesante e con licenza MIT su più pacchetti; JSON solo: meno leggibile per chi scrive le categorie a mano. Validazione con **pydantic**, già nella base. |
 | PDF (richiesta, sollecito, riesame, segnalazione) | **fpdf2** | 2.9.0 | LGPL-3.0 | 2 (Pillow, fontTools) | **WeasyPrint** 70: Pango/HarfBuzz di sistema ([doc](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html)). **reportlab**: più verboso. **xhtml2pdf**: porta reportlab, svglib, html5lib. Livello PDF/A di fpdf2 [da verificare]. |
@@ -71,9 +71,11 @@ Allineamento con [09](09-architettura-operativita.md): il framework web resta **
 
 In **modalità locale** un solo processo (`accessocivico serve`) esegue web, API, MCP, coda e scheduler (consumer huey in un thread). Alla chiusura (SIGINT/SIGTERM o uscita dall'app) il thread del consumer non prende task nuovi, attende quello in corso fino a 30 s [S] e poi esce; un task interrotto resta in coda e riparte al riavvio (task idempotenti). *Accettazione:* test che invia SIGINT durante un task lungo e verifica che al riavvio il task sia completato una sola volta. In **modalità server** valgono i processi separati di 09 (da riallineare, § 8); dettagli in [12](12-locale-desktop.md). Lo stato sta nella cartella dati: `dati.db`, `coda.db`, archivio sha256, log, file cifrati. Vedi [09](09-architettura-operativita.md) per processi e cartelle.
 
-Base: django, django-ninja, uvicorn, huey, python-statemachine, imap-tools, jinja2, fpdf2 (con pillow e fonttools), cryptography, asn1crypto, pyhanko-certvalidator, holidays, pypdf, httpx, mcp, pydantic-settings.
+Base: django, django-ninja, uvicorn, huey, python-statemachine, imap-tools, jinja2, fpdf2 (con pillow e fonttools), cryptography, asn1crypto, holidays, pypdf, httpx, mcp, pydantic-settings.
 
 Conteggio misurato (`pip install --dry-run --ignore-installed --report`, Python 3.12.3, Linux, 1/12/2026): **58 pacchetti** senza keyring e senza pydantic-settings; **60** con pydantic-settings (più python-dotenv), cioè la base attuale. Prima, con keyring, erano 65. Su Windows si aggiunge pywin32 (da mcp). Il margine sul tetto di DEP-R52 (70) è di 10 pacchetti. Le voci più pesanti sono mcp (28, circa 12 condivisi), pyhanko-certvalidator (circa 13, con aiohttp); keyring (7) è stato tolto. Spostare pyHanko negli extra non toglie aiohttp, che resta via certvalidator. Proposta: togliere certvalidator dalla base (extra `[verifica-pec]` o `cryptography`), e valutare `httpx2` unico client e fastmcp.
+
+**Misura del 9/12/2026 (D-32)** con lo stesso comando sulla base di `pyproject.toml` (Python 3.12, Linux, senza extra): **37 pacchetti** senza `pyhanko-certvalidator`, 48 con (escono pyhanko-certvalidator, oscrypto, uritools, aiohttp, aiohappyeyeballs, aiosignal, attrs, frozenlist, multidict, propcache, yarl). Il conteggio di 60-61 sopra includeva `mcp`, oggi extra.
 
 ## 4. Dipendenze obbligatorie e opzionali
 
@@ -203,4 +205,5 @@ Nessuna correzione scartata: le versioni già dichiarate (Django, uvicorn, huey,
 
 **Revisione 1/12/2026 (M1).** python-statemachine: licenza MIT e manutenzione verificate su PyPI (3.2.2 del 14/10/2026); `pyproject.toml` passa da `>=2.3,<3` a `>=3.2,<4`, allineato alla versione di questa tabella. Usata in `aco/pratiche/transizioni.py`, con il trigger SQLite generato dalla stessa tabella.
 
+- **0.4 (9/12/2026), D-32.** Firme digitali come rumore tecnico: nessuna verifica S/MIME; tolta la dipendenza di base `pyhanko-certvalidator` (non più usata: −11 pacchetti, base misurata 37); `asn1crypto` resta per sbustare i `.p7m`, `cryptography` per i PDF cifrati AES di pypdf e per i test.
 - **0.3 (2/12/2026), categorie di richiesta (17).** Nuova dipendenza di base **PyYAML** (`pyyaml>=6,<7`, MIT, nessuna dipendenza transitiva, wheel per Linux, macOS e Windows): legge e scrive le categorie in YAML (17 CAT-R06). Regola di DEP-R59: licenza MIT, 1 pacchetto in più (base 61, margine 9 su DEP-R52), ultimo rilascio 6.0.4; alternative scartate ruamel.yaml (più pesante) e solo JSON (meno leggibile). La validazione usa pydantic, già presente.

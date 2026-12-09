@@ -95,7 +95,7 @@ def test_ciclo_completo_ricevute(gestore):
     assert m.stato_pec == "consegnato" and p.stato == "in_attesa_risposta"
     assert p.data_consegna == datetime(2027, 3, 2, 9, 31, 2, tzinfo=timezone.utc)  # +0100 dal daticert
     assert RicevutaPec.objects.filter(messaggio=m).count() == 2
-    assert set(RicevutaPec.objects.values_list("firma_gestore", flat=True)) == {"valida"}
+    assert not hasattr(RicevutaPec, "firma_gestore")  # D-32: nessuna verifica né stato della firma
     # rilettura dello stesso .eml (worker riavviato): niente di nuovo
     prima = Evento.objects.count()
     assert ricezione.elabora(g.casella, con) == "duplicato"
@@ -128,8 +128,8 @@ def test_mancata_consegna_senza_nuovo_invio(gestore):
     assert len(g.smtp.ricevuti) == 1
 
 
-def test_consegna_ad_alias_e_firma_non_fidata(gestore):
-    """PEC-R53 (A-DEST) e criterio 5 (CA non fidata: correlata ma in revisione)."""
+def test_consegna_ad_alias_e_firma_ignorata(gestore):
+    """PEC-R53 (A-DEST); D-32: una ricevuta firmata da una CA sconosciuta vale come le altre (la firma non si verifica)."""
     from pec_finti import Ca
 
     g = gestore
@@ -140,9 +140,10 @@ def test_consegna_ad_alias_e_firma_non_fidata(gestore):
                                       firmatario=estraneo))
     _ricarica(p, m)
     assert m.stato_pec == "consegnato" and m.richiede_revisione and p.richiede_revisione
-    assert RicevutaPec.objects.get(messaggio=m).firma_gestore == "non_verificata"
+    assert RicevutaPec.objects.filter(messaggio=m).count() == 1
     codici = set(Evento.objects.filter(tipo="pec.anomalia").values_list("dati__codice", flat=True))
-    assert codici == {"A-DEST", "A-FIRMA"}
+    assert codici == {"A-DEST"}  # nessuna anomalia sulla firma
+    assert not any("firma" in e.dati for e in Evento.objects.filter(tipo__startswith="pec."))
 
 
 def test_ricevuta_orfana(gestore):
@@ -169,7 +170,7 @@ def test_risposta_ente_e_riapertura(gestore):
     p.refresh_from_db()
     assert (p.stato, p.stato_precedente) == ("da_classificare", "in_attesa_risposta")
     entrata = MessaggioPec.objects.get(direzione="entrata")
-    assert (entrata.tipo, entrata.pratica_id, entrata.firma_gestore) == ("risposta_ente", p.id, "valida")
+    assert (entrata.tipo, entrata.pratica_id) == ("risposta_ente", p.id)
     assert entrata.postacert_blob_id
     tr.transita(p, "chiusa", "test", esito="accolta")
     tardiva = busta_trasporto(da=p.pec_destinatario, a=g.casella.indirizzo, oggetto=f"Integrazione [{p.codice}]",

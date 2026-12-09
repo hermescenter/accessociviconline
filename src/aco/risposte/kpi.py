@@ -191,7 +191,8 @@ def righe_valori(c, soglia: float) -> list[dict]:
 
 
 def righe_documenti(c) -> list[dict]:
-    q = TestoDocumento.objects.filter(messaggio__pratica__campagna=c, versione_strumento=estrai_testo.VERSIONE)
+    q = TestoDocumento.objects.filter(messaggio__pratica__campagna=c, messaggio__direzione="entrata",
+                                     versione_strumento=estrai_testo.VERSIONE)  # i nostri allegati non contano
     return [{"campagna": c.codice, "categoria_ente": t.messaggio.pratica.ente.categoria_ipa, "metodo": t.metodo,
              "esito": t.esito, "livello": t.livello, "leggibile": t.esito in ("ok", "contenitore"),
              "caratteri": t.caratteri} for t in q.select_related("messaggio__pratica__ente")]

@@ -1,9 +1,7 @@
 {
  "tipo": "accettazione",
  "riferimento": "<aco-2027-7k3q9m.1700000000.42@pec.esempio.it>",
- "problemi": [
-  "firma_assente"
- ],
+ "problemi": [],
  "daticert": {
   "tipo": "accettazione",
   "errore": "nessuno",
@@ -13,6 +11,5 @@
   "data_certificata": "2027-03-02T10:31:02+01:00",
   "errore_esteso": null
  },
- "postacert": false,
- "firmato": false
+ "postacert": false
 }

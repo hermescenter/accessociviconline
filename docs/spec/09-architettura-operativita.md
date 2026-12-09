@@ -5,7 +5,7 @@ description: "Processi (web, worker, scheduler, IMAP, bot), struttura del reposi
 
 # 09 — Architettura e operatività
 
-**Versione 0.10 (3/12/2026), bozza per revisione; CLI e processo unico attuati (M1-M6).** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
+**Versione 0.11 (9/12/2026), bozza per revisione; CLI e processo unico attuati (M1-M6).** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
 
 Decisioni fisse (`DECISIONI.md`, 1/12/2026): Python; SQLite autocontenuto, niente server di database; AGPL-3.0; solo PEC; al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (`giorni_fra_richieste_per_ente`, predefinito 7, D-01); LLM configurabili; segnalazioni ANAC mai automatiche; riuso massimo, poco codice nostro.
 
@@ -63,7 +63,7 @@ Il «cron» citato in 07 SEC-R15 è questo job, non un crontab di sistema. `aco-
 1. Lo scheduler (ogni 5 minuti, 04 SCH-R01) trova la pratica 812 per il Comune di Latina, controlla la distanza minima di N giorni (predefinito 7) dall'ultimo invio all'ente (04 LIM-01), riserva lo slot `(ente=c_e472, giorno=2026-12-09)` nella stessa transazione, marca la pratica `in_invio` (entrambe le scritture su `dati.db`) e accoda `invia_pec(812)`.
 2. Il worker genera il PDF (fpdf2, con la firma autografa se presente, 14), lo salva nell'archivio, genera il `Message-ID` con `email.utils.make_msgid(domain=...)`, **lo salva** in `messaggio_pec` con stato `in_invio`, poi invia con `smtplib.SMTP_SSL`.
 3. `aco-imap` riceve `ACCETTAZIONE:` e poi `CONSEGNA:`; salva gli `.eml`, accoda `elabora_ricevuta(sha256)`.
-4. Il worker sbusta (`email` + `lxml` su `daticert.xml`), verifica la firma (§ 1.3), collega la ricevuta con `X-Riferimento-Message-ID`, aggiorna lo stato PEC e fissa la scadenza legale dalla data della consegna.
+4. Il worker sbusta (`email` + `xml.etree` su `daticert.xml`; la firma S/MIME si scarta senza verificarla, § 1.3), collega la ricevuta con `X-Riferimento-Message-ID`, aggiorna lo stato PEC e fissa la scadenza legale dalla data della consegna.
 5. Il worker accoda le notifiche (webhook, Telegram, evento nel log pubblico).
 
 ### 1.2 Idempotenza e ripartenza
@@ -80,11 +80,11 @@ Il «cron» citato in 07 SEC-R15 è questo job, non un crontab di sistema. `aco-
 - IDLE osserva una sola cartella, e alcuni gestori mettono ricevute o anomalie in cartelle diverse [da verificare per gestore]: l'elenco delle cartelle è configurabile per casella (`cartelle = ["INBOX", ...]`) e le cartelle oltre la prima si leggono in polling;
 - IDLE si rinnova ogni ≤ 29 minuti (RFC 2177), perché alcuni server lo chiudono prima; in più un polling di riserva ogni 5 minuti su tutte le cartelle.
 
-### 1.3 Verifica delle ricevute PEC
+### 1.3 Ricevute PEC: nessuna verifica delle firme
 
-**ARC-R08.** La verifica della firma S/MIME usa librerie Python (`cryptography` + `asn1crypto` + `pyhanko-certvalidator`, 02 § 1, 11 DEP-R50: nessun binario di sistema); `openssl cms -verify` serve solo come controllo incrociato nei test, contro un bundle di certificati dei gestori accreditati, configurato in `pec.ca_bundle`. Alternativa da valutare: endesive [da verificare che verifichi firme S/MIME detached]. Il controllo dell'hash del certificato sull'indice LDAP AgID si aggiunge solo se il file LDIF è scaricabile [da verificare]. La fonte del bundle CA è anch'essa [da verificare]. **Regola per la Fase 0:** finché la fonte non è accertata si accetta l'esito `non_verificabile` con la sola verifica crittografica della firma (`openssl cms -verify -noverify`, cioè senza verifica della catena), registrando nell'esito che la catena non è stata verificata. Se Fabio preferisce, la fonte del bundle diventa invece un blocco esplicito della Fase 0 (domanda aperta 6).
+**ARC-R08.** *(riscritto il 9/12/2026, decisione D-32)* Le firme digitali sono rumore tecnico: nessuna verifica S/MIME delle buste e delle ricevute, nessun fascio di CA, nessuna CRL, nessuna dipendenza per verificarle (02 § 8). Le ricevute si riconoscono dai metadati della busta (`X-Ricevuta`, `daticert.xml`).
 
-**ARC-R09.** Esito della verifica salvato per ogni ricevuta: `valida | non_valida | non_verificabile` + messaggio. Una ricevuta `non_valida` non cambia lo stato della pratica e apre una revisione.
+**ARC-R09.** *(riscritto il 9/12/2026, D-32)* Nessun esito di firma si salva: la ricevuta vale per i suoi metadati e per lo sha256 della busta archiviata; nessuna revisione per firma.
 
 ### 1.4 Trasporto astratto
 
@@ -108,7 +108,7 @@ accessociviconline/
 │   ├── settings.py  urls.py  wsgi.py  __main__.py
 │   ├── enti/               # import IndicePA, instradamento (06)
 │   ├── campagne/           # campagne, pratiche, scheduler, limiti (04)
-│   ├── pec/                # trasporto, parser busta/daticert, verifica firma, IMAP
+│   ├── pec/                # trasporto, parser busta/daticert, IMAP (firme ignorate, D-32)
 │   ├── documenti/          # PDF (fpdf2), firma autografa in immagine (Pillow), PAdES opzionale (pyHanko), archivio sha256
 │   ├── llm/                # fornitori openai/cli, schema, registro chiamate (05)
 │   ├── scadenze/           # calcolo termini legali (holidays)
@@ -181,7 +181,6 @@ invio_escludi_agosto = false
 # host/porta/TLS di SMTP e IMAP e limiti max_per_minuto / max_per_ora / max_per_giorno
 
 [pec]
-ca_bundle = "/etc/aco/ca-gestori-pec.pem"
 allarme_senza_ricevuta_ore = 24
 
 [llm]                                    # vedi 05 e specifica § 10.1
@@ -337,7 +336,7 @@ Fuori: LLM, campagne, API, Telegram, pagine pubbliche, firma PAdES, segnalazioni
 
 Criteri di accettazione:
 
-1. 10 richieste reali a 10 enti diversi (scelte con Fabio), tutte con ricevuta di consegna verificata (anche `non_verificabile` con sola verifica crittografica, ARC-R08) e scadenza calcolata uguale a quella calcolata a mano.
+1. 10 richieste reali a 10 enti diversi (scelte con Fabio), tutte con ricevuta di consegna (riconosciuta dai metadati della busta, ARC-R08: le firme non si verificano, D-32) e scadenza calcolata uguale a quella calcolata a mano.
 2. Seconda richiesta allo stesso ente entro N giorni: rifiutata dal database, rinviata dallo scheduler alla prima data utile.
 3. Ripristino da backup provato una volta.
 4. 16 TST-R31, R40, R50, R24 verdi.
@@ -377,7 +376,7 @@ Accettazione: per ogni evento della tabella legale (E1–E12 della ricerca legal
 3. Uso delle CLI in abbonamento solo per istanze personali o di sviluppo, API o modelli locali in produzione (termini d'uso [da verificare]).
 4. ~~Slot liberato se l'invio non parte~~: deciso, non si libera (D-07).
 5. Destinazione dei backup fuori sede (fornitore S3-compatibile, giurisdizione).
-6. Fase 0: accettare ricevute `non_verificabile` con sola verifica crittografica, oppure bloccare la Fase 0 finché non c'è una fonte certa del bundle CA (ARC-R08).
+6. *(chiusa dalla D-32 del 9/12/2026: nessuna verifica delle firme, quindi nessun bundle CA)* Fase 0: accettare ricevute `non_verificabile` con sola verifica crittografica, oppure bloccare la Fase 0 finché non c'è una fonte certa del bundle CA (ARC-R08).
 
 ## Registro delle revisioni
 
@@ -418,6 +417,7 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 
 ### Registro delle revisioni (0.3)
 
+- **0.11 (9/12/2026).** D-32: § 1.1 passo 4 e § 1.3 (ARC-R08, ARC-R09) senza verifica delle firme delle ricevute PEC; albero dei moduli allineato (#20).
 - **0.10 (3/12/2026).** D-29: giro dello scheduler tutti i giorni e a ritmo costante; esempio di configurazione con le opzioni `invio_escludi_*` (spente) di 04 LIM-08.
 - **0.9 (2/12/2026).** D-27: finestra di invio 0-24 di default nell'esempio di configurazione; job giornaliero `pec_taratura` (02 PEC-R05d) nella tabella dei job.
 - **0.8 (2/12/2026).** CFG-R03: `invii_giorno_dominio` = 0 di default (nessun limite), decisione di Fabio del 2/12/2026.

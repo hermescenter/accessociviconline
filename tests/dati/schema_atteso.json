@@ -35,6 +35,7 @@
   "firma_autografa",
   "interpretazione",
   "messaggio_pec",
+  "metadati_documento",
   "parametro_istanza",
   "pratica",
   "rappresentanza",
@@ -75,7 +76,8 @@
   "ux_interpretazione_applicata",
   "ix_revisione_aperte",
   "ix_chiamata_llm_cache",
-  "ix_estrazione_messaggio"
+  "ix_estrazione_messaggio",
+  "ix_metadati_documento"
  ],
  "viste": [
   "v_pratica_ritardo"

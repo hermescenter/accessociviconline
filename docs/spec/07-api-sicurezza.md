@@ -5,7 +5,7 @@ description: "API pubbliche e private (risorse, endpoint, token, ruoli, webhook,
 
 # 07 — API, sicurezza e privacy
 
-**Versione 0.10 (2/12/2026), bozza per revisione; attuata in M4 e nei residui di #12 (chiusa), invii reali da fare.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
+**Versione 0.11 (9/12/2026), bozza per revisione; attuata in M4 e nei residui di #12 (chiusa), invii reali da fare.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
 
 Convenzioni:
 - i requisiti hanno un codice: `API-Rnn` (API), `SEC-Rnn` (sicurezza), `PRIV-Rnn` (privacy);
@@ -66,7 +66,7 @@ Nomi condivisi con le altre spec (non ridefiniti qui): ruoli e tipi di comunicaz
 | `pratica` | codice, campagna, ente, stato, esito, `data_prevista`, `scadenza_ente`, `in_ritardo` (calcolato), date PEC, parametri (es. CIG) | sì, oscurata | sì |
 | `evento` | id progressivo, tipo, pratica, data, dati, sha256 dell'oggetto collegato | sì | sì |
 | `documento` | sha256, nome, tipo MIME, dimensione, provenienza (inviato / ricevuto), stato di oscuramento | solo versione oscurata e approvata | originale solo con ruolo adatto |
-| `messaggio_pec` | message-id, tipo ricevuta, `daticert` estratto, esito verifica firma, sha256 dell'`.eml` | metadati sì, `.eml` no | sì |
+| `messaggio_pec` | message-id, tipo ricevuta, `daticert` estratto, sha256 dell'`.eml` (nessun esito di firma: D-32) | metadati sì, `.eml` no | sì |
 | `ente` | codice IPA, denominazione, categoria, PEC, mappatura accesso civico (spec 06) | sì | sì |
 | `revisione` | elemento in coda di revisione umana (risposta da classificare, oscuramento, bozza riesame, bozza `segnalazione_anac`) | no | sì |
 | `statistiche` | per campagna: imbuto stati, esiti, tempi | sì | sì |
@@ -117,6 +117,9 @@ Ruoli da 01 (`ruolo_utente`), vedi § 5.2.
 | GET | `/api/v1/pratiche/{codice}` | utente | dettaglio completo (non oscurato) |
 | GET | `/api/v1/pratiche/{codice}/documenti/{sha256}` | utente | originale ricevuto |
 | GET | `/api/v1/pratiche/{codice}/messaggi` | utente | messaggi PEC e ricevute |
+| GET | `/api/v1/pratiche/{codice}/scambi` | utente | conversazione `aco.scambi/1` (08 § 8.3): messaggi in ordine cronologico, corpo diviso in testo, citazione e coda, allegati ad albero con `url`, scheda dei metadati di ogni file (D-32) |
+| GET | `/api/v1/pratiche/{codice}/messaggi/{id}/file/{n}` | utente | un file o un contenitore originale; `.p7m` già sbustati; `attachment`, `nosniff`, `no-store` |
+| POST | `/api/v1/pratiche/{codice}/messaggi/{id}/file/{n}/scheda` | utente | correzione umana della scheda di un file ricevuto (20 ANR-R09b): riga nuova, la proposta resta; 422 se CIG, voci o `soddisfa` non validi |
 | GET | `/api/v1/revisioni?tipo=` | proprietario della campagna | coda di revisione |
 | POST | `/api/v1/revisioni/{id}/decisione` | proprietario della campagna (per `segnalazione_anac` serve anche un amministratore) | approva / respinge / corregge |
 | GET/POST/DELETE | `/api/v1/webhook` | proprietario della campagna | gestione webhook |
@@ -360,6 +363,7 @@ Da fare in altre spec: 01 resta la fonte dei ruoli (solo `utente` e `amministrat
 | 0.1 | 1/12/2026 | prima stesura |
 | 0.2 | 1/12/2026 | revisione di coerenza con 01, 04, 08: ruoli, stati e percorsi unificati, `data_prevista`, audit IP separato, ritiro e backup, SSRF, basi giuridiche (vedi «Revisione») |
 | 0.7 | 2/12/2026 | attuati webhook, Idempotency-Key (7 giorni, come SCH-R53), limiti di frequenza, tabella `audit` (issue #12; dettaglio in fondo) |
+| 0.11 | 9/12/2026 | decisione D-32 (#20): `GET /pratiche/{codice}/scambi`, scaricamento dei file dei messaggi e correzione della scheda dei metadati; nessun esito di firma fra i dati dei messaggi |
 | 0.10 | 2/12/2026 | `POST /api/v1/pratiche` con `cig` facoltativo (≤ 10, 04 CAM-R04b); rapporto di caricamento delle righe con `tipi_documento` e `cig` per ente; limiti `tipi_documento_per_richiesta` e `cig_per_richiesta` nella campagna |
 | 0.8 | 2/12/2026 | correzioni dalla revisione di #12: segreto del webhook mai salvato nell'idempotenza, chiave prenotata prima della vista (409 se in corso), limite per IP sulle rotte pubbliche anche con token, 429 e blocchi in audit, token in query bloccato e contato, webhook su più IP, eliminazione con evento e audit |
 

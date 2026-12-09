@@ -19,7 +19,7 @@ import jinja2
 RADICE = Path(__file__).parent / "istruzioni"
 FILE = ("istruzioni.md.j2", "schema.json", "esempi.jsonl", "parametri.toml", "LEGGIMI.md")
 # versione attiva per compito (LLM-R31: la sceglie la configurazione; qui il default)
-ATTIVI = {"interpreta": "v002", "estrai": "v001"}
+ATTIVI = {"interpreta": "v002", "estrai": "v001", "descrivi": "v001"}
 
 
 class PacchettoNonValido(ValueError):

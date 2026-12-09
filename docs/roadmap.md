@@ -5,13 +5,13 @@ title: Roadmap
 
 # Roadmap
 
-**Versione 0.6 (7/12/2026).** Ogni fase ha un criterio di uscita verificabile. Le fasi 1-4 formano l'**MVP** (release 1.0) definito nella [specifica tecnica](spec/index.md#5-mvp-cosa-entra-nella-prima-release); l'ordine segue il primo cliente, analisi-spesa-ict, che ha bisogno di campagne private via API prima che di pagine pubbliche.
+**Versione 0.7 (9/12/2026).** Ogni fase ha un criterio di uscita verificabile. Le fasi 1-4 formano l'**MVP** (release 1.0) definito nella [specifica tecnica](spec/index.md#5-mvp-cosa-entra-nella-prima-release); l'ordine segue il primo cliente, analisi-spesa-ict, che ha bisogno di campagne private via API prima che di pagine pubbliche.
 
 | fase | contenuto | criterio di uscita |
 |---|---|---|
 | **0. Progetto** (in chiusura) | specifica funzionale e [tecnica](spec/index.md), analisi legale, politica di invio, modello di richiesta, prototipo interfacce; decisioni D-01…D-11 | revisione collaborativa chiusa; revisione legale del modello; decisioni D-01, D-02, D-03, D-07 prese |
 | **1. Fondamenta** (MVP, M1) | schema SQLite con trigger, eventi con catena di hash, archivio sha256, import IndicePA, job periodici, backup | schema identico alla spec (CA-01); import IPA ripetibile; ripristino da backup provato |
-| **2. Nucleo PEC** (MVP, M2) | caselle, invio, sbustamento, ricevute, verifica firme, anomalie | 100 messaggi di prova fra caselle proprie con tutti gli stati riconosciuti |
+| **2. Nucleo PEC** (MVP, M2) | caselle, invio, sbustamento, ricevute (firme ignorate dal 9/12/2026, D-32), anomalie | 100 messaggi di prova fra caselle proprie con tutti gli stati riconosciuti |
 | **3. Pratica singola** (MVP, M3) | profilo, richiedenti e documenti per rapporto, più caselle, PDF unico con anteprima, limite 1 richiesta ogni N giorni per ente, termini, sollecito, riesame, classificazione manuale, ZIP della pratica | 10 richieste reali, revisionate a mano, ciclo completo |
 | **4. Campagne private e API** (MVP, M4 → **release 1.0**) | caricamento, prova a secco, limiti, calendario, sospensioni, variabili per ente (CIG), API privata, webhook, riesame in blocco | campagna pilota di ≥ 100 enti per analisi-spesa-ict, creata e seguita via API (categorie di richiesta riusabili, fino a 10 CIG dello stesso ente per richiesta, blocco «Ambito di applicazione» per le società con obbligazioni quotate) |
 | **5. Interpretazione** | LLM sulle risposte (solo LLM all'inizio, D-30), coda di revisione, analisi delle risposte con schemi di estrazione e KPI per campagna ([spec 20](spec/20-analisi-risposte.md), D-31), misure di accuratezza | ≥ 95 % di accordo con la revisione umana su 200 risposte |
@@ -30,6 +30,7 @@ Prima campagna prevista: atti dei contratti ICT per il progetto analisi-spesa-ic
 
 ## Registro delle revisioni
 
+- **0.7 (9/12/2026).** Fase 2: le ricevute non verificano più le firme (D-32); il criterio di uscita resta.
 - **0.6 (7/12/2026).** Fase 5: interpretazione solo LLM all'inizio (D-30) e analisi delle risposte con schemi di estrazione e KPI (D-31, spec 20), attuate senza risposte reali.
 - **0.5 (3/12/2026).** Campagna permanente (spec 19, proposta, #18) con il suo criterio di uscita.
 - **0.4 (2/12/2026).** Stato reale aggiornato: #11, #12, #13, #14 chiuse; categorie di richiesta, ambito soggettivo, fino a 10 CIG per richiesta, nessun limite per dominio PEC; issue aperte #1, #8, #9, #10, #15.

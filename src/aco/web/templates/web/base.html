@@ -16,6 +16,20 @@
   .passi li{padding:.2rem .6rem;border-radius:1rem;background:#eef;font-size:.9rem}
   .passi li.attivo{background:#06c;color:#fff}.passi li.fatto{background:#cfe8d6}
   pre.testo{white-space:pre-wrap;background:#f6f6f6;padding:.75rem;max-height:30rem;overflow:auto}
+  /* scambi della pratica (08 § 8.3): contrasto ≥ 4,5:1, la direzione si legge anche nel titolo, non solo nel colore */
+  .scambi{list-style:none;padding:0}
+  .scambio{border-left:4px solid #5c6f82;background:#f7f7f7;padding:.75rem 1rem;margin-bottom:1rem;border-radius:.25rem}
+  .scambio-uscita{border-left-color:#06c;background:#f0f6fc}
+  .scambio .etichetta{display:inline-block;font-size:.8rem;font-weight:600;background:#fff;border:1px solid #5c6f82;color:#1a1a1a;padding:0 .4rem;border-radius:.2rem;margin-right:.3rem}
+  .intestazione{display:grid;grid-template-columns:max-content 1fr;gap:.1rem .75rem;font-size:.95rem;margin-bottom:.5rem}
+  .intestazione dt{font-weight:600}.intestazione dd{margin:0;overflow-wrap:anywhere}
+  .corpo-mail{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #d9dadb;padding:.75rem;border-radius:.25rem}
+  .corpo-mail.citato{color:#33475b;background:#fafafa}
+  details.ripiegato,details.scheda{margin:.4rem 0}
+  details>summary{cursor:pointer;color:#0059b3;text-decoration:underline}
+  .albero,.albero ul{list-style:none;padding-left:1.1rem;border-left:1px dotted #8a9aab}
+  .albero{padding-left:.5rem}
+  .nodo{margin:.35rem 0}.nome-nodo{font-weight:600;overflow-wrap:anywhere}.dettagli{font-size:.9rem;color:#33475b}
 </style>
 </head>
 <body>

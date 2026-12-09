@@ -11,9 +11,11 @@ Strumenti (riuso, nessuna dipendenza nuova obbligatoria):
 - PDF: ``pypdf``; se la media è sotto 100 caratteri per pagina il PDF è «scansionato» e passa all'OCR;
 - OCR (facoltativo): ``ocrmypdf`` se installato (extra ``[ocr]``), altrimenti ``pytesseract`` o il comando
   ``tesseract`` sulle immagini delle pagine; senza OCR il documento ha esito ``ocr_non_disponibile``;
-- ``.p7m`` (CAdES): ``asn1crypto`` (DER, BER, base64 o PEM), anche annidati;
+- ``.p7m`` (CAdES): ``asn1crypto`` (DER, BER, base64 o PEM), anche annidati; si **sbusta in silenzio**: la firma
+  non si verifica e non si mostra (decisione D-32 del 9/12/2026), il documento interno prende il nome senza ``.p7m``;
 - DOCX, ODT, XLSX: ``zipfile`` e ``xml.etree`` della libreria standard (testo, paragrafi e righe di tabella);
-- ``daticert.xml`` e ``smime.p7s`` della busta PEC sono esclusi.
+- rumore tecnico escluso ovunque, anche dentro ZIP ed email allegate: ``daticert.xml``, ``smime.p7s``, firme
+  staccate ``.p7s``, marche temporali ``.tsr``, parti ``application/pkcs7-signature`` (``RUMORE``).
 """
 from __future__ import annotations
 
@@ -31,13 +33,15 @@ from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-VERSIONE = "estrai-testo-v1"
+VERSIONE = "estrai-testo-v2"  # v2 (9/12/2026): rumore tecnico escluso anche nei contenitori, HTML ripulito
 MAX_LIVELLI = 3            # 05 § 9: ricorsione complessiva
 MAX_FILE_ZIP = 50          # oltre, l'archivio intero è rifiutato
 MAX_BYTE_ZIP = 200 * 1024 * 1024  # decompressi, misurati a flusso
 MIN_CARATTERI_PAGINA = 100  # sotto questa media il PDF è considerato scansionato
 MAX_RIGHE_FOGLIO = 500
-ESCLUSI = {"daticert.xml", "smime.p7s"}
+ESCLUSI = {"daticert.xml", "certdata.xml", "smime.p7s"}
+ESTENSIONI_RUMORE = (".p7s", ".tsr")
+MIME_RUMORE = {"application/pkcs7-signature", "application/x-pkcs7-signature", "application/timestamp-reply"}
 IMMAGINI = (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".gif")
 TESTO = (".txt", ".csv", ".xml", ".json", ".htm", ".html")
 # esiti che lasciano il documento senza testo utile: la risposta va in revisione (ANR-R04)
@@ -70,23 +74,58 @@ class Documento:
 
 # ---------------------------------------------------------------- formati
 
+def rumore(nome: str, mime: str = "") -> bool:
+    """File tecnici della PEC e delle firme digitali: non sono documenti, non si mostrano (D-32)."""
+    n = (nome or "").lower().rsplit("/", 1)[-1]
+    return n in ESCLUSI or n.endswith(ESTENSIONI_RUMORE) or (mime or "").lower() in MIME_RUMORE
+
+
+_BLOCCHI = {"br", "p", "div", "tr", "li", "table", "h1", "h2", "h3", "h4", "h5", "h6", "hr"}
+_SALTA = {"script", "style", "head", "title", "template", "noscript"}
+
+
 class _SoloTesto(HTMLParser):
+    """Solo il testo, mai il markup: script e stili scartati; ``blockquote`` segnato per le citazioni."""
+
     def __init__(self):
-        super().__init__()
+        super().__init__(convert_charrefs=True)
         self.parti = []
+        self.salta = 0
 
     def handle_data(self, data):
-        self.parti.append(data)
+        if not self.salta:
+            self.parti.append(data)
 
     def handle_starttag(self, tag, attrs):
-        if tag in ("br", "p", "div", "tr", "li"):
+        if tag in _SALTA:
+            self.salta += 1
+        elif tag == "blockquote":
+            self.parti.append("\n\x01")
+        elif tag in _BLOCCHI:
+            self.parti.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in _SALTA:
+            self.salta = max(0, self.salta - 1)
+        elif tag == "blockquote":
+            self.parti.append("\x02\n")
+        elif tag in _BLOCCHI:
             self.parti.append("\n")
 
 
 def da_html(html: str) -> str:
+    """Testo semplice da HTML: niente markup né script; i ``blockquote`` diventano righe che iniziano con «> »."""
     p = _SoloTesto()
     p.feed(html)
-    return re.sub(r"[ \t]+", " ", "".join(p.parti)).strip()
+    p.close()
+    righe, livello = [], 0
+    for riga in "".join(p.parti).replace("\xa0", " ").split("\n"):
+        prima = livello
+        livello = max(0, livello + riga.count("\x01") - riga.count("\x02"))
+        riga = re.sub(r"[ \t]+", " ", riga.replace("\x01", "").replace("\x02", "")).strip()
+        quanti = max(prima, livello)
+        righe.append(("> " * quanti + riga) if quanti and riga else riga)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(righe)).strip()
 
 
 def _decodifica(dati: bytes) -> str:
@@ -304,6 +343,8 @@ class _Visita:
         return d
 
     def file(self, nome: str, dati: bytes, livello: int, padre: str, mime: str = "") -> None:
+        if rumore(nome, mime):
+            return
         percorso = f"{padre}/{nome}" if padre else nome
         base = {"percorso": percorso, "nome": nome, "livello": livello, "dati": dati,
                 "tipo_mime": mime or "application/octet-stream"}
@@ -418,7 +459,7 @@ class _Visita:
 
         for parte in parti(msg):
             tipo, nome = parte.get_content_type(), parte.get_filename() or ""
-            if nome.lower() in ESCLUSI or tipo in ("application/pkcs7-signature", "application/x-pkcs7-signature"):
+            if rumore(nome, tipo):
                 continue
             if tipo == "message/rfc822":
                 interno = parte.get_payload()

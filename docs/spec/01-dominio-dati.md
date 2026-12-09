@@ -5,7 +5,7 @@ description: "Modello di dominio e schema SQLite completo di Accesso Civico Onli
 
 # 01. Modello di dominio e dati
 
-**Versione 0.11 (7/12/2026), bozza; schema attuato in M1-M4 (`src/aco/*/models.py` e migrazioni).** Questa sezione traduce in tabelle la [specifica funzionale](../specifica.md) (§ 3 oggetti, § 4 stati), la [politica di invio](../limiti-di-invio.md) e le decisioni in `DECISIONI.md`. Basta per implementare senza chiedere. Dove una regola dipende da una verifica legale o da una decisione aperta è scritto **[da verificare]** o **[decisione di Fabio]**.
+**Versione 0.12 (9/12/2026), bozza; schema attuato in M1-M4 (`src/aco/*/models.py` e migrazioni).** Questa sezione traduce in tabelle la [specifica funzionale](../specifica.md) (§ 3 oggetti, § 4 stati), la [politica di invio](../limiti-di-invio.md) e le decisioni in `DECISIONI.md`. Basta per implementare senza chiedere. Dove una regola dipende da una verifica legale o da una decisione aperta è scritto **[da verificare]** o **[decisione di Fabio]**.
 
 Decisioni fisse che questa sezione rispetta:
 
@@ -504,7 +504,7 @@ CREATE TABLE messaggio_pec (
   stato_pec TEXT NOT NULL CHECK (stato_pec IN (
     'in_coda','inviato','accettato','non_accettato','consegnato','preavviso_mancata_consegna',
     'mancata_consegna','virus','senza_ricevuta_24h','ricevuto','errore_invio')),
-  firma_gestore TEXT CHECK (firma_gestore IN ('valida','non_valida','assente','non_verificata')),
+  -- nessuna colonna sulle firme digitali: non si verificano (D-32, 02 § 8; firma_gestore tolta nella 0.12)
   inviato_il   TEXT,
   ricevuto_il  TEXT,
   imap_uid     INTEGER,
@@ -538,7 +538,6 @@ CREATE TABLE ricevuta_pec (
   tipo_ricevuta TEXT CHECK (tipo_ricevuta IN ('completa','breve','sintetica')),
   eml_blob     TEXT NOT NULL REFERENCES blob(sha256),
   daticert_blob TEXT NOT NULL REFERENCES blob(sha256),
-  firma_gestore TEXT NOT NULL CHECK (firma_gestore IN ('valida','non_valida','assente','non_verificata')),
   ricevuta_il  TEXT NOT NULL,             -- quando l'abbiamo letta via IMAP
   UNIQUE (casella_id, identificativo_pec, tipo)
 );
@@ -557,7 +556,7 @@ CREATE INDEX ix_ricevuta_rif ON ricevuta_pec(riferimento_message_id);
 
 **PEC-R08.** Se dopo 24 h da `inviato_il`, misurate fino all'**ultima lettura IMAP riuscita** della casella (non all'orologio), non c'è ricevuta di consegna né di errore: `stato_pec='senza_ricevuta_24h'`, evento `pec.anomalia` e revisione. Se arriva dopo, la ricevuta vince e la revisione si chiude.
 
-**PEC-R09.** Firma: `firma_gestore='non_valida'` non scarta la ricevuta (resta come prova), ma apre una revisione e la pratica **non** fa partire le scadenze finché un umano non conferma.
+**PEC-R09.** Firme digitali: nessuna verifica e nessuna colonna (decisione D-32 del 9/12/2026, 02 § 8). La ricevuta vale per i suoi metadati (`X-Ricevuta`, `daticert.xml`); le scadenze partono dalla `data_certificata` della consegna come in PEC-R07. Fino alla 0.11 `firma_gestore='non_valida'` apriva una revisione e bloccava le scadenze.
 
 **PEC-R10.** Se la casella IMAP non è leggibile, non si genera nessuna anomalia `senza_ricevuta_24h`: si genera l'evento `casella.illeggibile` e una revisione.
 
@@ -565,10 +564,10 @@ CREATE INDEX ix_ricevuta_rif ON ricevuta_pec(riferimento_message_id);
 
 Esempio di `ricevuta_pec`:
 
-| tipo | riferimento_message_id | identificativo_pec | data_certificata | consegna | firma_gestore |
-|---|---|---|---|---|---|
-| `accettazione` | `<aco.2026-7k3q9m.r1.a8f3@…>` | `opec210.20261202091402.12345.01.1.1@pec.gestore.example` | `2026-12-02T08:14:02Z` | | valida |
-| `avvenuta-consegna` | `<aco.2026-7k3q9m.r1.a8f3@…>` | `opec210.20261202091402.12345.01.1.1@pec.gestore.example` | `2026-12-02T08:14:09Z` | `protocollo@pec.comune.esempio.it` | valida |
+| tipo | riferimento_message_id | identificativo_pec | data_certificata | consegna |
+|---|---|---|---|---|
+| `accettazione` | `<aco.2026-7k3q9m.r1.a8f3@…>` | `opec210.20261202091402.12345.01.1.1@pec.gestore.example` | `2026-12-02T08:14:02Z` | |
+| `avvenuta-consegna` | `<aco.2026-7k3q9m.r1.a8f3@…>` | `opec210.20261202091402.12345.01.1.1@pec.gestore.example` | `2026-12-02T08:14:09Z` | `protocollo@pec.comune.esempio.it` |
 
 Caso limite: consegna il 2/12 alle 00:30 ora italiana = 1/12 23:30 UTC. Il giorno 0 dei termini è il **2/12** (si converte in Europe/Rome prima di prendere la data).
 
@@ -676,7 +675,7 @@ CREATE UNIQUE INDEX ux_interpretazione_applicata ON interpretazione(messaggio_id
 
 CREATE TABLE revisione (
   id          INTEGER PRIMARY KEY,
-  tipo TEXT NOT NULL CHECK (tipo IN ('interpretazione','ricevuta_orfana','messaggio_non_collegato','firma_non_valida',
+  tipo TEXT NOT NULL CHECK (tipo IN ('interpretazione','ricevuta_orfana','messaggio_non_collegato',
                                      'pec_anomalia','scadenza','campagna_sospesa','segnalazione_anac')),
   pratica_id  INTEGER REFERENCES pratica(id),
   messaggio_id INTEGER REFERENCES messaggio_pec(id),
@@ -759,7 +758,25 @@ CREATE TABLE estrazione (
   CHECK (chiamata_id IS NOT NULL OR autore_id IS NOT NULL)
 );
 CREATE INDEX ix_estrazione_messaggio ON estrazione(messaggio_id);
+
+-- scheda dei metadati di un file ricevuto (20 § 2bis, ANR-R08, D-32): proposta dell'LLM o correzione umana
+CREATE TABLE metadati_documento (
+  id            INTEGER PRIMARY KEY,
+  messaggio_id  INTEGER NOT NULL REFERENCES messaggio_pec(id),
+  documento_id  INTEGER NOT NULL REFERENCES testo_documento(id),
+  chiamata_id   INTEGER REFERENCES chiamata_llm(id),
+  autore_id     INTEGER REFERENCES utente(id),
+  stato         TEXT NOT NULL DEFAULT 'proposta' CHECK (stato IN ('proposta','corretta')),
+  dati          TEXT NOT NULL CHECK (json_valid(dati)),  -- aco.metadati-documento/1: che_cosa, titolo, autore, data,
+                                                         -- protocollo, cig, voci_richieste, soddisfa, sintesi, citazioni
+  confidenza    REAL,
+  creata_il     TEXT NOT NULL,
+  CHECK (chiamata_id IS NOT NULL OR autore_id IS NOT NULL)
+);
+CREATE INDEX ix_metadati_documento ON metadati_documento(documento_id);
 ```
+
+Per ogni file vale l'ultima riga: una correzione umana è una riga nuova con l'autore, la proposta resta (come `estrazione`).
 
 **LLM-R01.** Applicazione automatica solo se `confidenza ≥ revisione_umana_sotto_confidenza` (default 0,8) **e** `tipo` in `('ricevuta_protocollo','documenti','link')`. Tutti gli altri tipi (dinieghi, chiarimenti, controinteressati, differimento, incompetenza, altro) aprono una `revisione`. `pratica.richiede_revisione=1` finché c'è una revisione aperta sulla pratica.
 
@@ -1051,7 +1068,7 @@ Tutti automatizzati in `tests/dati/` con pytest su un database creato dalle migr
 | CA-16 | Pratica con `tipo_accesso='semplice'`: la transizione verso `riesame` è rifiutata dal trigger. |
 | CA-17 | Mancata consegna e nuovo tentativo: il secondo slot della stessa pratica è accettato solo a ≥ 7 giorni dal primo. |
 | CA-18 | Catena di hash con web e worker che scrivono eventi in parallelo (due processi, 1.000 eventi): nessun `hash_prec` duplicato, catena verificabile. |
-| CA-19 | Ricevuta con `firma_gestore='non_valida'`: nessuna `scadenza` creata finché un umano non conferma (PEC-R09). |
+| CA-19 | Ricevuta di consegna firmata da una CA sconosciuta, alterata o senza firma: stato `consegnato` e scadenze create come per le altre; nessuna revisione (PEC-R09, D-32). |
 | CA-20 | Consegna alle 23:30 UTC del 31/10/2026 (cambio dall'ora legale, ora 00:30 del 1/11 in Italia [da verificare: il cambio è il 25/10/2026]) → giorno 0 calcolato in Europe/Rome; stesso test sul giorno del cambio d'ora. |
 | CA-21 | Se la campagna passa da pubblica a privata, il comportamento scelto in DOC-R01 (rifiuto o propagazione) è verificato. Un messaggio in entrata senza Message-ID si salva e la seconda lettura IMAP non lo duplica. |
 
@@ -1136,6 +1153,7 @@ CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE 
 
 ### Registro delle revisioni
 
+- **0.12 (9/12/2026, #20).** Decisione D-32 di Fabio: firme digitali come rumore tecnico. Tolte `messaggio_pec.firma_gestore` e `ricevuta_pec.firma_gestore` e il tipo di revisione `firma_non_valida` (migrazione `aco_pratiche 0012`: le revisioni aperte di quel tipo diventano `pec_anomalia` chiuse con decisione `firma_ignorata_d32`); PEC-R09 e CA-19 riscritti. Nuova tabella `metadati_documento` (§ 5.10bis, 20 § 2bis) e tipo di evento `documento.descritto` (versione dei tipi 12).
 - **0.11 (7/12/2026, #19).** Analisi delle risposte (spec 20, decisioni di Fabio del 7/12/2026): § 5.10bis con le tabelle `testo_documento`, `schema_estrazione_versione` (trigger `trg_schema_estrazione_versione_immutabile`) ed `estrazione`; `chiamata_llm.chiave_cache` (cache di 05 LLM-R37, indice `ix_chiamata_llm_cache`) e `chiamata_llm.costo_eur`. Migrazione `aco_pratiche 0011`.
 - **0.10 (3/12/2026, D-29).** LIM-R05: invii 7 giorni su 7; prefestivi e 5-25 agosto non sono più esclusi di default (opzioni di 04 LIM-08). Nessun cambio di schema.
 - **0.9 (2/12/2026, D-27).** Più caselle economiche (decisione di Fabio del 2/12/2026): `casella_pec.ruolo` (`invio`, `ricezione`, `invio_ricezione`, 02 PEC-R03f) e `casella_pec.taratura` (JSON, 02 PEC-R05d); `campagna.casella_ricezione_id` (04 CAM-R03c); nuova tabella `campagna_casella` per il pool di invio (04 CAM-R03b); LIM-R05 con la finestra 0-24 di default. Migrazione `aco_pratiche 0010` (`ruolo` con ALTER TABLE ADD COLUMN, senza ricreare `casella_pec`).

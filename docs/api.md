@@ -5,7 +5,7 @@ description: "Come un programma (per esempio analisi-spesa-ict) crea una campagn
 
 # API REST e MCP: esempi
 
-**Versione 0.8 (7/12/2026), M4, più caselle PEC per campagna, categorie di richiesta, fino a 10 CIG per richiesta, ambito soggettivo.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
+**Versione 0.9 (9/12/2026), M4, scambi della pratica con allegati e schede (D-32), più caselle PEC per campagna, categorie di richiesta, fino a 10 CIG per richiesta, ambito soggettivo.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
 
 ## Token
 
@@ -154,6 +154,22 @@ L'MCP è **spento di default**: serve l'extra `pip install "accessociviconline[m
 
 Il job `risposte_interpreta` (ogni 15 minuti) classifica le risposte degli enti. Dal 7/12/2026 (decisione di Fabio, D-30) il motore predefinito è **solo LLM** (`interpretazione_motore = "llm"`): le regole fisse (ricevuta di protocollo, risposta automatica) girano ma restano un segnale registrato; decide la proposta dell'LLM, **solo se attivato** (`llm_attivo = true` in `config.toml` o `ACO_LLM_ATTIVO=true`, spento di default) e installato l'extra `accessociviconline[llm]`, con il modello `llm_modello`. Senza LLM ogni risposta va in revisione: decide sempre una persona (`aco risposte coda`, `aco risposte conferma <id> [--tipo …] [--motivo …]`). Con `interpretazione_motore = "regole+llm"` torna il comportamento di prima (ricevute e risposte automatiche applicate dalle regole).
 
+## Scambi della pratica: conversazione, file e schede (D-32, spec 08 § 8.3, 20 § 2bis)
+
+```bash
+# conversazione in ordine cronologico (aco.scambi/1): corpo diviso in testo, citazione e coda;
+# allegati ad albero (contenitori, cartelle, file con url), scheda dei metadati di ogni file
+curl -H "Authorization: Bearer $ACO_TOKEN" http://127.0.0.1:8000/api/v1/pratiche/ACO-2027-7K3Q9M/scambi
+# un file (i .p7m arrivano già sbustati) o un contenitore originale (ZIP, email allegata)
+curl -OJ -H "Authorization: Bearer $ACO_TOKEN" http://127.0.0.1:8000/api/v1/pratiche/ACO-2027-7K3Q9M/messaggi/12/file/3
+# correzione umana della scheda: solo i campi indicati cambiano, la proposta del modello resta
+curl -X POST -H "Authorization: Bearer $ACO_TOKEN" -H "Content-Type: application/json" \
+  -d '{"che_cosa":"Offerta economica dell'"'"'aggiudicatario","cig":["9A1B2C3D4E"],"soddisfa":"richiesta"}' \
+  http://127.0.0.1:8000/api/v1/pratiche/ACO-2027-7K3Q9M/messaggi/12/file/3/scheda
+```
+
+Il job `risposte_descrivi` (ogni 15 minuti) registra i documenti di ogni messaggio in entrata e, con l'LLM attivo, compila la scheda di ogni file, anche dentro ZIP ed email allegate e anche per i messaggi non classificati come risposta. Le firme digitali non compaiono mai: nessuna verifica, nessuno stato (D-32).
+
 ## Analisi delle risposte: schemi di estrazione e KPI (spec 20)
 
 ```bash
@@ -187,6 +203,7 @@ Le consegne hanno le intestazioni `webhook-id`, `webhook-timestamp`, `webhook-si
 
 ## Registro delle revisioni
 
+- **0.9 (9/12/2026).** Scambi della pratica (`/pratiche/{codice}/scambi`), scaricamento dei file dei messaggi, correzione della scheda dei metadati, job `risposte_descrivi`; firme digitali ignorate (D-32).
 - **0.8 (7/12/2026).** Interpretazione solo LLM per default (D-30); schemi di estrazione, estrazioni, KPI e webhook `estrazione.completata` (D-31, spec 20).
 - **0.7 (3/12/2026).** Invii 7 giorni su 7 e ritmo costante (D-29).
 - **0.6 (2/12/2026).** Pool di caselle di invio, casella di ricezione e `finestra_oraria` (D-27).

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Sbustamento di un messaggio PEC (02 § 7): funzione pura, bytes -> Busta (PEC-R02).
 
+La firma S/MIME della busta (``smime.p7s``) si scarta: nessuna verifica (decisione D-32 del 9/12/2026, 02 § 8).
+
 Nessun accesso a rete o database. MIME con ``email`` (stdlib), XML con ``xml.etree``
 (11 § 2); il DOCTYPE è rifiutato, quindi niente entità esterne.
 """
@@ -32,8 +34,6 @@ class Busta:
     postacert: bytes | None = None
     allegati: list = field(default_factory=list)  # [{nome, tipo_mime, sha256}]
     problemi: list = field(default_factory=list)
-    firmato: bytes | None = None  # contenuto firmato (CRLF), per firma.py
-    firma: bytes | None = None    # smime.p7s DER
 
     @property
     def e_ricevuta(self) -> bool:
@@ -101,21 +101,6 @@ def leggi_daticert(dati: bytes) -> tuple[dict, list]:
     return d, problemi
 
 
-def _parti_firmate(dati: bytes, boundary: str) -> tuple[bytes | None, bytes | None]:
-    """Primo corpo di multipart/signed così com'è sul filo (RFC 1847), con CRLF."""
-    norm = dati.replace(b"\r\n", b"\n")
-    delim = b"\n--" + boundary.encode()
-    inizio = norm.find(delim)
-    if inizio < 0:
-        return None, None
-    inizio += len(delim)
-    inizio = norm.index(b"\n", inizio) + 1
-    fine = norm.find(delim, inizio)
-    if fine < 0:
-        return None, None
-    return norm[inizio:fine].replace(b"\n", b"\r\n"), None
-
-
 def _decodifica(parte) -> bytes:
     import base64
     import quopri
@@ -135,18 +120,11 @@ def sbusta(dati: bytes) -> Busta:
             intest[h] = str(v).strip()
     b = Busta(tipo="posta-ordinaria", intestazioni=intest)
 
+    # D-32: la firma S/MIME del gestore è rumore tecnico; non si verifica né si registra (02 § 8).
     contenuto = msg
     if msg.get_content_type() == "multipart/signed":
-        b.firmato, _ = _parti_firmate(dati, msg.get_param("boundary") or "")
         parti = msg.get_payload()
         contenuto = parti[0] if parti else msg
-        for p in parti[1:]:
-            if p.get_content_type() in ("application/pkcs7-signature", "application/x-pkcs7-signature"):
-                b.firma = p.get_payload(decode=True)
-        if b.firmato is None:
-            b.problemi.append("firma_illeggibile")
-    else:
-        b.problemi.append("firma_assente")
 
     for parte in contenuto.walk() if contenuto.is_multipart() else [contenuto]:
         if parte is contenuto and contenuto.is_multipart():
