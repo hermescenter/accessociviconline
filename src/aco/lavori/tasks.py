@@ -33,6 +33,8 @@ def _config_lavori() -> dict:
 
 
 def attivo(nome: str) -> bool:
+    if getattr(settings.CONF, "demo", False):  # 16 DEMO-R08: nell'istanza demo nessun job (niente PEC, ora vera)
+        return False
     spenti = {x.strip() for x in os.environ.get("ACO_LAVORI_DISATTIVATI", "").split(",") if x.strip()}
     if nome in spenti or "tutti" in spenti:
         return False

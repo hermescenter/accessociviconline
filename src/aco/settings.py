@@ -39,6 +39,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "aco.api.middleware.ApiMiddleware",  # 07: limiti, Idempotency-Key, audit
 ]
+if CONF.demo:  # 16 DEMO-R08: fascia «DEMO» e noindex su ogni pagina dell'istanza dimostrativa
+    MIDDLEWARE.insert(1, "aco.web.demo.FasciaDemo")
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
     "APP_DIRS": True,

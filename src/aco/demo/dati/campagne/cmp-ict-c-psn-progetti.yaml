@@ -1,0 +1,91 @@
+# Campagna C: documenti dei progetti PSN acquistati dagli enti (#86, #58, #55). PROPOSTA, nessun invio.
+formato: spesaict.accesso-civico-campagna/1
+id: cmp-ict-c-psn-progetti
+versione: "0.2"
+lettera: C
+titolo: "Polo Strategico Nazionale: piani dei fabbisogni, progetti e contratti di utenza degli enti"
+scopo: >-
+  Ottenere dagli enti che hanno aderito al Polo Strategico Nazionale il piano dei fabbisogni, il progetto del piano
+  dei fabbisogni approvato (con l'allegato economico o il configuratore), il contratto di utenza e le lettere di
+  attivazione o gli atti aggiuntivi, per sapere quali servizi hanno scelto (Industry Standard, Secure Public Cloud
+  AWS/Azure/Google/Oracle, PSN Managed, Hybrid Cloud) e in quale region.
+domanda_analisi: >-
+  Quale parte della spesa PSN è infrastruttura in Italia e quale è cloud degli hyperscaler (extra-UE): dai dati ANAC
+  il servizio è scritto nell'oggetto per l'1 % del valore (approfondimento-psn-ea.md); i progetti dei piani dei
+  fabbisogni lo dicono per riga (psn-database/documenti-psn.csv, 51 documenti già letti).
+priorita: 1
+tipo_accesso: generalizzato
+progetto: {nome: analisi-spesa-ict, url: "https://analisi-spesa-ict.mxmap.it/", issue: "#86 #58 #55"}
+responsabile: {nome: Fabio Pietrosanti, ruolo: responsabile della campagna}
+richiedente_id: null
+perimetro:
+  enti: "Amministrazioni aderenti al PSN (cf_amministrazione_appaltante), solo Pubbliche Amministrazioni in IndicePA"
+  documenti: "Piano dei fabbisogni, progetto approvato con allegato economico, contratto di utenza, lettere di attivazione e atti aggiuntivi"
+  periodo: "CIG 2022-2026"
+criteri:
+  - "CIG derivati della convenzione PSN (cig_accordo_quadro 9066973ECE) e CIG che l'imbuto attribuisce al PSN (provider «Polo Strategico Nazionale» in lavoro/imbuto/ict.csv o servizio psn in report/metodo/pnrr-contratti-v3.csv)"
+  - "esclusi i CIG con documenti già acquisiti in report/convenzioni/psn-database/documenti-psn.csv"
+  - "una richiesta per ente con al massimo 10 CIG, ordinati per importo; 4 documenti per richiesta"
+  - "perimetro dell'accesso civico del programma (perimetro_foia): restano tutte le PA e tutte le società in controllo pubblico, anche fuori da IndicePA (indicepa-expand, MEF 2023); escono con motivo quotate, partecipate di minoranza, gestori e stazioni appaltanti senza prova di controllo pubblico"
+  - "solo CIG da 5.000 € (importo_min_cig del programma, decisione di Fabio del 2/12/2026)"
+costruzione:
+  sorgente: bdncp-derivati
+  anni: [2022, 2023, 2024, 2025, 2026]
+  cig_per_richiesta: 10
+  cig_extra: [imbuto-psn, pnrr-psn]
+  escludi_cig_da: report/convenzioni/psn-database/documenti-psn.csv
+sotto_campagne:
+  - id: c1-centrali
+    titolo: "Amministrazioni centrali (PNRR Misura 1.1 PAC)"
+    filtro: {categorie: [centrali]}
+    priorita: 1
+  - id: c2-sanita
+    titolo: "Aziende sanitarie e ospedaliere (PNRR Misura 1.1 ASL/AO)"
+    filtro: {categorie: [sanita]}
+    priorita: 1
+  - id: c3-regioni-enti-locali
+    titolo: "Regioni, agenzie regionali, comuni e altri enti locali"
+    filtro: {categorie: [regioni, comuni]}
+    priorita: 2
+  - id: c4-altri
+    titolo: "Università, scuole e altri enti"
+    filtro: {}
+    priorita: 3
+padri: {9066973ECE: "Convenzione PSN"}
+modello_richiesta:
+  categoria: "C. Progetti del Polo Strategico Nazionale"
+  destinatari: "enti aderenti al PSN (anche con fondi PNRR Misura 1.1)"
+  riferimento: "CIG del contratto di utenza o di adesione con anno; codice del piano (…-PPdF-PnRn) quando noto"
+  obiettivo: "sapere quali servizi PSN ha scelto l'ente (Housing, Hosting, Private, Hybrid, Secure Public Cloud), con quale fornitore tecnologico e dove (data center o region), per separare infrastruttura in Italia e cloud degli hyperscaler"
+  documenti_richiesti:
+    - "Piano dei fabbisogni e Progetto del piano dei fabbisogni (tutte le revisioni) relativi ai CIG {cig}"
+    - "Contratto di utenza con gli allegati economici relativo ai CIG {cig}"
+    - "Elenco dei servizi attivati con tipologia (Housing, Hosting, Private, Hybrid, Secure Public Cloud), fornitore tecnologico e localizzazione (data center o region), relativo ai CIG {cig}"
+    - "Varianti del progetto o del contratto relative ai CIG {cig}"
+  documenti_esclusi:
+    - "indirizzi IP e schemi di rete"
+    - "configurazioni di sicurezza e credenziali"
+    - "piani di disaster recovery di dettaglio"
+    - "nomi dei sistemi"
+  ripiego_motivi_ostativi: "elenco dei servizi con la sola tipologia, il fornitore e il paese o la region; in subordine il Piano con le parti tecniche oscurate"
+  periodo: "2022-2026"
+selezione:
+  sorgente: "BDNCP, dataset cig (archivio content-addressed) + lavoro/imbuto/ict.csv + report/metodo/pnrr-contratti-v3.csv"
+  comando: ".venv/bin/python tools/verifiche/campagne_accesso_civico_ict.py"
+parametri: {tetto_voci: 5, cadenza_giorni: 7, tetto_pec_giorno: 100, intervallo_secondi: 120, sollecito_dopo: 25}
+aco: {tipo: generalizzato, pubblica: false, template: richiesta_generalizzato-v3, codice: "ict-c-{sotto}-g{giro}"}
+modelli:
+  istanza: {path: config/accesso-civico/modelli/istanza.md, sha256: 8e5d53d3d399cf5914c2b129c9596567e00cd27406571a2c91ce172f42e03ddc, versione: "0.1"}
+  sollecito: {path: config/accesso-civico/modelli/sollecito.md, sha256: 62fd38bbbc231cf16ecde97c3800325c5d37f3f84ed8d7d23b989b3b4490becf, versione: "0.1"}
+  riesame-silenzio: {path: config/accesso-civico/modelli/riesame-silenzio.md, sha256: 39d0acf2eaf20aeb2660a5218fa5d2fa07e3228da88b8c9fe07f1d2bcc4e91f1, versione: "0.1"}
+  riesame-diniego: {path: config/accesso-civico/modelli/riesame-diniego.md, sha256: 0843bf0e8409a0a33613e12164fca3e9510dc02c30c91f1628d83438510e52b8, versione: "0.1"}
+template: {scopo_nell_istanza: false, link_pubblico: true, allegati: [], pec_richiedente_pubblica: false, nota: "testo del modello richiesta_generalizzato-v1 di Accesso Civico Online"}
+ondate: []
+licenza_dati: "[LICENZA: da decidere, proposta CC-BY-4.0]"
+stato: proposta
+creata: 2026-12-02
+approvata: null
+note: >-
+  La richiesta parallela a DTD della ripartizione aggregata per servizio (raccomandazione R26) e il listino del PSN
+  stanno nella campagna A (sotto-campagna a2-psn-dtd). Alcuni progetti hanno una clausola di confidenzialità
+  (documenti-psn.csv): il ripiego chiede almeno l'allegato economico.

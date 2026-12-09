@@ -1,0 +1,45 @@
+# Esempio di categoria di richiesta (spec 17), importabile con «aco categoria importa <file>».
+# Ripresa dal blocco «modello_richiesta» della campagna D dell'osservatorio sulla spesa ICT (analisi-spesa-ict,
+# versione 0.1 del 2/12/2026): solo la categoria, nessun dato di campagna (enti, CIG, calendario).
+# Il ripiego, nell'origine un testo libero, qui è diviso per motivo ostativo secondo la clausola di ripiego del
+# modello di richiesta 0.2 (docs/legale/modello-richiesta.md). PROPOSTA: testo da approvare, nessun invio.
+formato: aco.categoria-richiesta/1
+codice: ict-d-contratti-ict-cloud
+nome: "D. Altri contratti ICT e cloud"
+descrizione: >-
+  Contratti ICT il cui oggetto non dice se il servizio è cloud né di quale giurisdizione: i documenti spostano il
+  contratto dal residuo incerto a «escluso certo» o «incluso certo».
+tipo_accesso: generalizzato
+base_giuridica: "art. 5, comma 2, d.lgs. 33/2013"
+destinatari: "stazioni appaltanti dei contratti incerti (priorità ai fondi PNRR Misure 1.1 e 1.2)"
+riferimento: "CIG con anno e oggetto"
+periodo: "2020-2026"
+variabili_obbligatorie: [cig]  # ogni riga porta almeno un CIG; i tipi di documento valgono per ciascun CIG
+documenti_richiesti:
+  - "Contratto con il capitolato o la descrizione del servizio"
+  - "Offerta economica aggiudicata o dettaglio delle voci"
+  - "Documento che indica prodotto o piattaforma e localizzazione dei dati"
+documenti_esclusi:
+  - "offerte tecniche dei non aggiudicatari"
+  - "atti già pubblicati (basta il link)"
+  - "configurazioni"
+  - "dati personali"
+ripiego:
+  - motivo: sicurezza
+    serve:
+      - "l'indicazione del prodotto, del fornitore tecnologico e del paese dei dati"
+      - "il capitolato con le parti tecniche oscurate"
+    rinuncia: ["architetture", "indirizzi", "configurazioni", "vulnerabilità", "nomi dei sistemi"]
+  - motivo: interessi_economici
+    serve:
+      - "l'indicazione del prodotto, del fornitore tecnologico e del paese dei dati"
+      - "l'importo per voce dell'offerta economica aggiudicata"
+    rinuncia: ["offerta tecnica", "know-how del fornitore"]
+  - motivo: dati_personali
+    serve: ["i documenti con i dati personali oscurati"]
+    rinuncia: ["nominativi e recapiti di referenti e dipendenti"]
+  - motivo: non_detenuto
+    serve: ["l'indicazione dell'ufficio o dell'ente che detiene il documento"]
+fonte:
+  url: "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/config/accesso-civico/campagne/cmp-ict-d-contratti-incerti.yaml"
+  nota: "blocco modello_richiesta 0.1 del 2/12/2026; ripiego diviso per motivo da Accesso Civico Online"

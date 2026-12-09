@@ -5,7 +5,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 
 # Specifica tecnica
 
-**Versione 0.32 (9/12/2026), bozza per revisione; M1-M6 implementati e provati senza invii reali; mancano il collaudo con caselle PEC reali (#9), la revisione legale del modello (#1) e il lancio della prima campagna (#10) (stato in § 5.0).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (predefinito 7), nessun limite per dominio PEC (2/12/2026), LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Decisioni del 2/12/2026: **categorie di richiesta** riusabili (17), **fino a 10 CIG dello stesso ente** per richiesta con al massimo 5 tipi di documento, **ambito soggettivo** e blocco «Ambito di applicazione» (18), modello di richiesta 0.3 con revisione legale in un documento separato, richiedente anche **persona giuridica** con il legale rappresentante (10 RAP-R05), **prima richiesta singola e poi una aggregata al mese** per ente (04 CAM-R04c, CAM-R04d), **più caselle PEC economiche** invece di una casella «massiva», con pool di invio, taratura dei limiti, invii nelle 24 ore e casella di ricezione separata (D-27; 02 PEC-R03f, PEC-R05d; 04 CAM-R03b, CAM-R03c, SCH-R43). Decisione del 3/12/2026: invii **7 giorni su 7** a **ritmo costante**, prima campagna con 1 casella di ricezione e 3 di invio, tutto inviato entro 4 mesi (D-29; 04 LIM-08, SCH-R02.6; 02 PEC-R05d). Decisioni del 7/12/2026: interpretazione delle risposte **solo via LLM** all'inizio, regole come segnale (D-30; 05 LLM-R36b), e **framework configurabile** di analisi delle risposte con domande, campi, metadati e KPI per campagna (D-31; 20). Decisione del 9/12/2026: **scambi della pratica** leggibili (conversazione, allegati ad albero, scheda dei metadati di ogni file con correzione umana) e **firme digitali come rumore tecnico**, mai verificate né mostrate (D-32; 02 § 8, 08 § 8.3, 20 § 2bis). Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.33 (9/12/2026), bozza per revisione; M1-M6 implementati e provati senza invii reali; mancano il collaudo con caselle PEC reali (#9), la revisione legale del modello (#1) e il lancio della prima campagna (#10) (stato in § 5.0).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (predefinito 7), nessun limite per dominio PEC (2/12/2026), LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Decisioni del 2/12/2026: **categorie di richiesta** riusabili (17), **fino a 10 CIG dello stesso ente** per richiesta con al massimo 5 tipi di documento, **ambito soggettivo** e blocco «Ambito di applicazione» (18), modello di richiesta 0.3 con revisione legale in un documento separato, richiedente anche **persona giuridica** con il legale rappresentante (10 RAP-R05), **prima richiesta singola e poi una aggregata al mese** per ente (04 CAM-R04c, CAM-R04d), **più caselle PEC economiche** invece di una casella «massiva», con pool di invio, taratura dei limiti, invii nelle 24 ore e casella di ricezione separata (D-27; 02 PEC-R03f, PEC-R05d; 04 CAM-R03b, CAM-R03c, SCH-R43). Decisione del 3/12/2026: invii **7 giorni su 7** a **ritmo costante**, prima campagna con 1 casella di ricezione e 3 di invio, tutto inviato entro 4 mesi (D-29; 04 LIM-08, SCH-R02.6; 02 PEC-R05d). Decisioni del 7/12/2026: interpretazione delle risposte **solo via LLM** all'inizio, regole come segnale (D-30; 05 LLM-R36b), e **framework configurabile** di analisi delle risposte con domande, campi, metadati e KPI per campagna (D-31; 20). Decisione del 9/12/2026: **scambi della pratica** leggibili (conversazione, allegati ad albero, scheda dei metadati di ogni file con correzione umana) e **firme digitali come rumore tecnico**, mai verificate né mostrate (D-32; 02 § 8, 08 § 8.3, 20 § 2bis). Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -26,7 +26,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 | 13 | [Interfaccia MCP](13-mcp.md) | profilo pubblico in sola lettura e privato con token, stdio e HTTP, divieti |
 | 14 | [Firma autografa](14-firma-autografa.md) | foto della firma, elaborazione con Pillow, conservazione come file privato, apposizione nei PDF, mai pubblica |
 | 15 | [Oscuramento per la pubblicazione](15-anonimizzazione.md) | dati del richiedente e di terzi, strada ibrida froide/Alaveteli, PDF con PyMuPDF, revisione umana, test con zero fughe |
-| 16 | [Batteria di test](16-test.md) | pytest, SMTP/IMAP finti, corpus PEC, termini con festività, limiti per ente e per casella, oscuramento, API/MCP, CI Linux/macOS/Windows |
+| 16 | [Batteria di test](16-test.md) | pytest, SMTP/IMAP finti, corpus PEC, termini con festività, limiti per ente e per casella, oscuramento, API/MCP, CI Linux/macOS/Windows, istanza demo (`aco demo crea`) |
 | 17 | [Categorie di richiesta](17-categorie-richiesta.md) | blocco di categoria del modello di richiesta come oggetto versionato (YAML/JSON), campagne con override per riga, modelli v2 e v3 (fino a 10 CIG dello stesso ente per richiesta), confronto con il ripiego dopo un diniego parziale |
 | 18 | [Ambito soggettivo per ente](18-ambito-soggettivo.md) | categoria dell'art. 2-bis, catena di controllo e titoli quotati per ente, importati dal file aperto dell'osservatorio; API e CLI in lettura; blocco «Ambito di applicazione» nel modello di richiesta v4 |
 | 19 | [Campagna permanente](19-campagna-permanente.md) | **proposta** (3/12/2026, #18): campagna sempre aperta che riceve righe ogni giorno via API da un osservatorio; deduplicazione per ente + CIG + documento, approvazione per regole (cambia CAM-R06, serve il sì di Fabio) o per lotto giornaliero, limite di righe nuove, campione, digest, pausa, ritiro automatico se il documento compare online, documenti ottenuti restituiti con sha256 |
@@ -60,7 +60,7 @@ Regola di precedenza quando due sezioni sembrano dire cose diverse: lo **schema*
 
 ## 3. Requisiti per sezione
 
-Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio riga, di elenco, di titolo o di cella, senza ripetizioni) in ciascun file al 9/12/2026, versione 0.32: lo calcola `python tools/controlla_docs.py --conta` e la CI controlla che la tabella sia aggiornata. I criteri di accettazione sono a parte.
+Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio riga, di elenco, di titolo o di cella, senza ripetizioni) in ciascun file al 9/12/2026, versione 0.33: lo calcola `python tools/controlla_docs.py --conta` e la CI controlla che la tabella sia aggiornata. I criteri di accettazione sono a parte.
 
 | sezione | prefissi principali | requisiti |
 |---|---|---|
@@ -79,12 +79,12 @@ Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio rig
 | 13 | MCP | 31 |
 | 14 | FIR | 32 |
 | 15 | ANO | 28 |
-| 16 | TST | 44 |
+| 16 | TST, DEMO | 56 |
 | 17 | CAT | 26 |
 | 18 | AMB | 9 |
 | 19 | PERM | 28 |
 | 20 | ANR | 27 |
-| **totale** | | **840** |
+| **totale** | | **852** |
 
 Il prefisso `LIM` compare in 01 e in 04, `DEP` in 09 e in 11, con numeri diversi: per citarli si scrive sempre la sezione (`01 LIM-R03`, `11 DEP-R50`).
 
@@ -131,6 +131,8 @@ Ordine di costruzione (ogni passo si chiude con i suoi criteri di accettazione p
 | analisi delle risposte (20) | **attuata senza risposte reali** (7/12/2026) | prime risposte reali interpretate ed estratte, misura sull'insieme di riferimento | motore `llm` predefinito (D-30), schemi di estrazione e KPI (D-31), schemi A-E dell'osservatorio come esempi; mancano le risposte reali (#9, #10), la misura di 05 § 6 e la coda web campo per campo ([#19](https://github.com/hermescenter/accessociviconline/issues/19)) |
 | scambi della pratica e firme (D-32) | **attuata** (9/12/2026) | conversazione leggibile e accessibile con allegati e scheda di ogni file, firme mai mostrate | conversazione cronologica con corpo ripulito, allegati ad albero, scheda dei metadati dall'LLM con correzione (web e API), job `risposte_descrivi`, verifica S/MIME tolta ([#20](https://github.com/hermescenter/accessociviconline/issues/20)); misura del pacchetto `descrivi` con risposte reali (#9, #10) |
 | modello di richiesta 0.3 | **in revisione legale** | revisione legale chiusa | [#1](https://github.com/hermescenter/accessociviconline/issues/1); domande in un documento separato |
+
+Istanza demo (9/12/2026, [#21](https://github.com/hermescenter/accessociviconline/issues/21)): `aco demo crea` costruisce con il codice reale qualche mese di campagne, pratiche e PEC finte con enti e CIG reali e copertura di ogni stato e transizione ([16 § 14](16-test.md#14-istanza-demo-richiesta-di-fabio-del-9122026), [pagina Demo](../demo.md)); le lacune che ha mostrato sono in 16 § 14.1.
 
 Altre issue aperte: [#2](https://github.com/hermescenter/accessociviconline/issues/2) (giurisprudenza in testo integrale), [#3](https://github.com/hermescenter/accessociviconline/issues/3) (mappatura degli enti, dopo l'MVP), [#4](https://github.com/hermescenter/accessociviconline/issues/4) (fase 2 PEC: resta il collaudo reale di #9), [#5](https://github.com/hermescenter/accessociviconline/issues/5) (scelte aperte, vedi `DECISIONI.md`), [#7](https://github.com/hermescenter/accessociviconline/issues/7) (oscuramento: foto storta e decisioni), [#8](https://github.com/hermescenter/accessociviconline/issues/8) (modello decisionale in alternativa all'LLM, [analisi](../analisi/modelli-decisionali-email.md)).
 
@@ -232,6 +234,8 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
 
 ## 7. Registro delle revisioni
+
+**Revisione 0.33 (9/12/2026, richiesta di Fabio, #21).** Istanza demo: 16 0.8 con il § 14 (DEMO-R01..R12, attuato) e le lacune emerse (§ 14.1); stato in § 5.0; pagina [Demo](../demo.md); conteggio dei requisiti rifatto (852).
 
 **Revisione 0.32 (9/12/2026, decisione di Fabio D-32, #20).** Scambi della pratica e firme digitali come rumore tecnico: 02 0.14 (§ 8 riscritto, nessuna verifica S/MIME, `firma.py` e `A-FIRMA` tolti), 08 0.7 (§ 8.3, OPS-R20-R25), 20 0.2 (§ 2bis, ANR-R08, R09, R09b; `estrai-testo-v2`), 01 0.12 (`firma_gestore` tolta, `metadati_documento`, migrazione `0012`), 05 0.12 (pacchetto `descrivi` v001), 07 0.11 (API degli scambi), 09 0.11 (ARC-R08, R09), 11 0.4 (via `pyhanko-certvalidator`, base 37 pacchetti), 16 0.7; stato in § 5.0; conteggio dei requisiti rifatto (840).
 

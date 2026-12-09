@@ -1,0 +1,57 @@
+{
+ "versione": "0.9",
+ "data": "2026-12-07",
+ "programma": {
+  "limiti": {
+   "giorni_fra_richieste_per_ente": 7,
+   "richieste_aperte_per_ente_per_campagna": 1,
+   "max_documenti_per_richiesta": 5,
+   "max_tipi_documento_per_richiesta": 5,
+   "max_cig_per_richiesta": 10,
+   "invii_giorno_dominio_pec": null,
+   "rampa_campagna": [
+    50,
+    200,
+    500
+   ],
+   "giorni_invio": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "escludi_festivi": false,
+   "niente_vigilia_festivi": false,
+   "pausa_agosto": null
+  },
+  "casella": {
+   "caselle": 3,
+   "caselle_ricezione": 1,
+   "gestore": "caselle PEC economiche (es. Postecertifica Base), limiti misurati con la taratura di ACO",
+   "finestra_ore": 24,
+   "max_per_minuto": 10,
+   "max_per_ora": 120,
+   "max_per_giorno": 200,
+   "taratura": {
+    "inizio": 50,
+    "passo": 0.25,
+    "soglia_giorno_provato": 0.8
+   }
+  },
+  "inizio_ipotetico": "2027-01-11",
+  "scenari": {
+   "minimo": 7,
+   "prudente": 37
+  },
+  "ordine_campagne": [
+   "cmp-ict-a-convenzioni-documenti",
+   "cmp-ict-c-psn-progetti",
+   "cmp-ict-b-convenzioni-acquisti",
+   "cmp-ict-d-contratti-incerti",
+   "cmp-ict-e-pnrr-residuo"
+  ]
+ }
+}

@@ -18,7 +18,8 @@ from aco.core.models import Evento
 def solo_server(vista):
     @wraps(vista)
     def avvolta(request, *a, **k):
-        if settings.CONF.modalita != "server":
+        # 16 DEMO-R10: nell'istanza demo (che ascolta su 127.0.0.1) le pagine pubbliche si vedono anche in locale
+        if settings.CONF.modalita != "server" and not getattr(settings.CONF, "demo", False):
             raise Http404
         try:
             return vista(request, *a, **k)

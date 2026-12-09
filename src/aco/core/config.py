@@ -78,6 +78,10 @@ class Configurazione(BaseSettings):
     file_toml: ClassVar[Path | None] = None
 
     modalita: str = "locale"  # locale | server (LOC-R31/R32)
+    # 16 § 9 (DEMO-R08): istanza dimostrativa creata da «aco demo crea». Fascia «DEMO» su ogni pagina, noindex, PDF
+    # marcati, invio e lettura PEC solo verso 127.0.0.1 (le caselle demo puntano a domini .invalid), pagine pubbliche
+    # servite anche in modalità locale. Lo scrive solo «aco demo crea» nel config.toml della cartella demo.
+    demo: bool = False
     host: str = "127.0.0.1"
     porta: int = 8765
     debug: bool = False

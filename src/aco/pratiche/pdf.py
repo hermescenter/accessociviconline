@@ -188,6 +188,14 @@ def versione_della_pratica(pratica, tipo: str) -> TemplateVersione:
 class _Pdf(FPDF):
     piede = ""
 
+    def header(self):
+        if getattr(settings.CONF, "demo", False):  # 16 DEMO-R07: ogni PDF dell'istanza demo è marcato
+            self.set_font("testo", "B", 8)
+            self.set_text_color(190, 0, 0)
+            self.cell(0, 4, "DOCUMENTO DIMOSTRATIVO — istanza demo di Accesso Civico Online, nessuna PEC reale",
+                      align="C", new_x="LMARGIN", new_y="NEXT")
+            self.set_text_color(0)
+
     def footer(self):
         self.set_y(-12)
         self.set_font("testo", size=7)

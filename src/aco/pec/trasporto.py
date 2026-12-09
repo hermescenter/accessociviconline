@@ -26,6 +26,17 @@ def contesto_ssl() -> ssl.SSLContext:
     return ssl.create_default_context()
 
 
+LOCALI = ("127.0.0.1", "::1", "localhost")
+
+
+def controlla_demo(host: str) -> None:
+    """16 DEMO-R09: un'istanza demo non si collega mai a un server PEC vero (solo ai server finti locali)."""
+    from django.conf import settings
+
+    if getattr(settings.CONF, "demo", False) and host not in LOCALI:
+        raise OSError(f"istanza demo: connessione PEC verso {host} non ammessa (DEMO-R09)")
+
+
 class ErroreCredenziali(Exception):
     """Login rifiutato (535, 5.7.8, LOGIN IMAP): casella sospesa (PEC-R24b)."""
 
@@ -69,6 +80,7 @@ class ConnessioneSmtp:
 
     def apri(self) -> None:
         c = self.casella
+        controlla_demo(c.smtp_host)
         try:
             if c.smtp_tls == "ssl":
                 self.smtp = smtplib.SMTP_SSL(c.smtp_host, c.smtp_porta, timeout=TIMEOUT, context=contesto_ssl())
@@ -110,6 +122,7 @@ class ConnessioneSmtp:
 def apri_imap(casella):
     """MailBox di imap-tools già autenticata; ErroreCredenziali se il login è rifiutato."""
     c = casella
+    controlla_demo(c.imap_host)
     if c.imap_tls == "ssl":
         mb = MailBox(c.imap_host, c.imap_porta, timeout=TIMEOUT, ssl_context=contesto_ssl())
     else:

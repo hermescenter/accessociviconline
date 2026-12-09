@@ -1,0 +1,204 @@
+# Schema di estrazione della campagna A (aco.schema-estrazione/1, spec 20 di Accesso Civico Online).
+# Domande della richiesta -> campi che le risposte devono riempire -> metadati dell'osservatorio (assi dell'imbuto).
+# PROPOSTA del 7/12/2026 (#91): decisioni di Fabio del 7/12/2026 (interpretazione solo via LLM; domande e metadati
+# dichiarati per campagna). Nessuna risposta reale: i numeri arrivano con le prime risposte.
+# Mappatura agli assi: sito/content/progetto/metodo-cloud-provider.md (via L7) e formato-classificazione.md.
+formato: aco.schema-estrazione/1
+codice: cmp-ict-a
+nome: 'A. Convenzioni e accordi quadro ICT: documenti mancanti'
+descrizione: Che cosa compra la PA con ciascun lotto (prodotto, marchio, prezzo) e quanto è stato ordinato per amministrazione
+  e anno.
+applica_a:
+  campagne: [ict-a-*]
+  categorie: [ict-a-convenzioni-documenti]
+soglia_confidenza: 0.8
+consumatore:
+  nome: analisi-spesa-ict
+  url: https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/#analisi-delle-risposte
+  versione_mappa: '0.1'
+  webhook: [estrazione.completata]
+domande:
+- codice: A1
+  testo: Quali prodotti e marchi sono nel listino o nell'offerta economica aggiudicata, a che prezzo?
+  voci_richieste: [1]
+  campi: [prodotto, marchio, codice_prodotto, prezzo_unitario, unita_prezzo, modello_servizio]
+- codice: A2
+  testo: Quanto è stato ordinato (transato o erogato) per amministrazione aderente e per anno?
+  voci_richieste: [4]
+  campi: [amministrazione, amministrazione_cf, anno, importo_transato]
+- codice: A3
+  testo: Gli allegati citati negli atti pubblicati sono arrivati?
+  voci_richieste: [2]
+  campi: [allegati_citati_ricevuti, allegati_mancanti]
+- codice: A4
+  testo: Quali sono il lotto e la convenzione a cui si riferisce il documento?
+  voci_richieste: [3]
+  campi: [lotto, cig_lotto]
+campi:
+- nome: prodotto
+  descrizione: Nome del prodotto o servizio del listino (es. «Microsoft 365 E3», «Azure Backup»).
+  tipo: testo
+  ripetibile: true
+  obbligatorio: true
+  validazione: {lunghezza_max: 200}
+  consumatore: {campo: lotto.prodotto, asse: prodotto}
+- nome: marchio
+  descrizione: Marchio o produttore del prodotto (es. Microsoft, Oracle, VMware).
+  tipo: testo
+  ripetibile: true
+  validazione: {lunghezza_max: 120}
+  consumatore: {campo: lotto.marchio, asse: giurisdizione, nota: si attribuisce con config/marchi_cloud.yaml e config/lotti_cloud.yaml
+      (via 1)}
+- nome: codice_prodotto
+  descrizione: Codice articolo o SKU del listino.
+  tipo: testo
+  ripetibile: true
+  citazione: facoltativa
+  validazione: {lunghezza_max: 80}
+- nome: prezzo_unitario
+  descrizione: Prezzo unitario della voce, in euro.
+  tipo: importo_eur
+  unita: EUR
+  ripetibile: true
+  validazione: {min: 0, max: 100000000.0}
+  consumatore: {campo: lotto.prezzo_unitario, asse: importo}
+- nome: unita_prezzo
+  descrizione: Unità a cui si riferisce il prezzo (es. utente/mese, GB/mese, licenza, vCPU/ora).
+  tipo: testo
+  ripetibile: true
+  validazione: {lunghezza_max: 60}
+- nome: modello_servizio
+  descrizione: 'Modello di servizio: iaas, paas, saas (servizi cloud), licenza_on_prem (licenza installata su server dell''ente
+    o di un suo fornitore, non cloud), servizi_professionali (sviluppo, migrazione, assistenza), altro.'
+  tipo: enum
+  valori: [iaas, paas, saas, licenza_on_prem, servizi_professionali, altro]
+  sinonimi: {infrastructure as a service: iaas, platform as a service: paas, software as a service: saas, licenza perpetua: licenza_on_prem,
+    on premise: licenza_on_prem, on-premise: licenza_on_prem}
+  ripetibile: true
+  consumatore:
+    campo: imbuto.asse_cloud
+    asse: cloud
+    mappa: {iaas: incluso-certo, paas: incluso-certo, saas: incluso-certo, licenza_on_prem: escluso-certo, servizi_professionali: incerto,
+      altro: incerto}
+- nome: amministrazione
+  descrizione: Amministrazione aderente che ha ordinato.
+  tipo: testo
+  ripetibile: true
+  validazione: {lunghezza_max: 200}
+- nome: amministrazione_cf
+  descrizione: Codice fiscale dell'amministrazione aderente.
+  tipo: testo
+  ripetibile: true
+  validazione: {regex: '[0-9]{11}|[A-Z0-9]{16}'}
+  consumatore: {campo: transato.cf_amministrazione, asse: ente}
+- nome: anno
+  descrizione: Anno dell'ordinativo o del transato.
+  tipo: numero
+  ripetibile: true
+  validazione: {min: 2010, max: 2030}
+- nome: importo_transato
+  descrizione: Importo ordinato o transato per amministrazione e anno, in euro.
+  tipo: importo_eur
+  unita: EUR
+  ripetibile: true
+  validazione: {min: 0, max: 5000000000.0}
+  consumatore: {campo: transato.importo, asse: importo}
+- nome: allegati_citati_ricevuti
+  descrizione: Sono arrivati tutti gli allegati citati negli atti pubblicati? sì/no.
+  tipo: booleano
+  consumatore: {campo: disponibilita.allegati_ricevuti, asse: integrita}
+- {nome: allegati_mancanti, descrizione: Allegati citati che non sono arrivati., tipo: elenco, citazione: facoltativa}
+- nome: lotto
+  descrizione: Lotto della convenzione o dell'accordo quadro (numero o nome).
+  tipo: testo
+  validazione: {lunghezza_max: 120}
+- nome: cig_lotto
+  descrizione: CIG del lotto (padre).
+  tipo: cig
+  consumatore: {campo: lotto.cig, asse: via_1}
+kpi:
+- codice: tasso_risposta_30g
+  nome: Risposte entro 30 giorni
+  misura: quota
+  su: pratiche
+  filtro: {inviata: true}
+  numeratore:
+    giorni_prima_risposta: {<=: 30}
+  per: [campagna, categoria_ente]
+  unita: '%'
+- codice: tempo_mediano_risposta
+  nome: Tempo mediano di risposta
+  misura: mediana
+  su: pratiche
+  valore: giorni_prima_risposta
+  filtro: {risposto: true}
+  per: [campagna, categoria_ente]
+  unita: giorni
+- codice: quota_dinieghi_per_motivo
+  nome: Dinieghi per motivo (art. 5-bis e altri)
+  misura: quota
+  su: pratiche
+  filtro: {risposto: true}
+  numeratore: {diniego: true}
+  per: [campagna, motivi_diniego]
+  unita: '%'
+- codice: quota_parziali_ripiego_soddisfatto
+  nome: Parziali con ripiego soddisfatto
+  misura: quota
+  su: pratiche
+  filtro: {parziale: true}
+  numeratore: {ripiego_soddisfatto: true}
+  per: [campagna, categoria_ente]
+  unita: '%'
+- codice: documenti_ottenuti_su_richiesti
+  nome: Documenti ottenuti / richiesti
+  misura: rapporto
+  su: pratiche
+  valore: documenti_ottenuti
+  divisore: documenti_richiesti
+  filtro: {inviata: true}
+  per: [campagna, categoria_ente]
+  unita: rapporto
+  descrizione: coppie (voce richiesta, CIG) coperte da documenti classificati «richiesta» o «parziale» sul totale chiesto
+- codice: campi_sopra_soglia
+  nome: Campi estratti con confidenza sopra soglia
+  misura: quota
+  su: valori
+  numeratore: {sopra_soglia: true}
+  per: [campagna, campo]
+  unita: '%'
+- codice: euro_incerto_risolti
+  nome: Euro di incerto risolti, per asse e giurisdizione
+  misura: somma
+  valore: euro_lordi
+  per: [campagna, asse, giurisdizione]
+  unita: EUR
+  calcolato_da: consumatore
+  descrizione: calcolato da tools/verifiche/esiti_accesso_civico.py dell'osservatorio con gli stati dell'imbuto
+- codice: cig_spostati
+  nome: CIG spostati dall'incerto
+  misura: conteggio
+  per: [campagna, asse]
+  unita: CIG
+  calcolato_da: consumatore
+  descrizione: calcolato da tools/verifiche/esiti_accesso_civico.py (proposte finché non ci sono risposte vere)
+- codice: enti_silenti_al_riesame
+  nome: Enti silenti al riesame
+  misura: quota
+  su: pratiche
+  filtro: {riesame_inviato: true}
+  numeratore: {silente_al_riesame: true}
+  per: [campagna, categoria_ente]
+  unita: '%'
+- codice: costo_llm_per_risposta
+  nome: Costo LLM per risposta
+  misura: rapporto
+  su: pratiche
+  valore: costo_llm_eur
+  divisore: n_risposte
+  filtro: {risposto: true}
+  per: [campagna]
+  unita: EUR
+  pubblico: false
+fonte: {url: 'https://github.com/mxmap-it/analisi-spesa-ict/blob/main/config/accesso-civico/estrazione/cmp-ict-a.yaml', nota: 'campagna
+    A dell''osservatorio, proposta del 7/12/2026 (#91); nessuna risposta reale ancora'}

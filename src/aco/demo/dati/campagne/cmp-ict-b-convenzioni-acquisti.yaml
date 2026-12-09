@@ -1,0 +1,92 @@
+# Campagna B: che cosa è stato comprato con le convenzioni cloud e licenze (#86, #58). PROPOSTA, nessun invio.
+formato: spesaict.accesso-civico-campagna/1
+id: cmp-ict-b-convenzioni-acquisti
+versione: "0.2"
+lettera: B
+titolo: "Acquisti con le convenzioni cloud e licenze: ordinativi, piani dei fabbisogni, prodotti e quantità"
+scopo: >-
+  Ottenere dagli enti aderenti gli ordinativi o contratti attuativi (con prodotti, codici, quantità e prezzi), le
+  determine di adesione e, dove la convenzione li prevede, i piani dei fabbisogni, per i contratti derivati (CIG con
+  cig_accordo_quadro in BDNCP) delle convenzioni Microsoft Enterprise Agreement, IaaS/PaaS, SaaS, SPC Cloud e Cloud Toscana.
+domanda_analisi: >-
+  Quanta parte di ciascun contratto derivato è cloud e di quale giurisdizione: per gli Enterprise Agreement Microsoft
+  la quota SaaS/Azure rispetto alle licenze installate (oggi un intervallo 0-100 % su circa 430 M€ generici,
+  approfondimento-psn-ea.md); per IaaS/PaaS e SaaS il prodotto e la quantità; per SPC Cloud lotto 1 e Cloud Toscana i
+  servizi del piano dei fabbisogni.
+priorita: 3
+tipo_accesso: generalizzato
+progetto: {nome: analisi-spesa-ict, url: "https://analisi-spesa-ict.mxmap.it/", issue: "#86 #58"}
+responsabile: {nome: Fabio Pietrosanti, ruolo: responsabile della campagna}
+richiedente_id: null
+perimetro:
+  enti: "Amministrazioni aderenti (cf_amministrazione_appaltante del CIG derivato), solo Pubbliche Amministrazioni in IndicePA"
+  documenti: "Ordinativo o contratto attuativo, determina di adesione, piano dei fabbisogni (se previsto)"
+  periodo: "CIG derivati pubblicati 2020-2026; prima ondata 2024-2026"
+criteri:
+  - "CIG derivati in BDNCP (cig_accordo_quadro = un lotto elencato sotto), anni di pubblicazione 2020-2026, importo > 0, ultima versione del CIG"
+  - "un CIG già chiesto dalla campagna C (PSN) non si chiede qui; i CIG chiesti qui non si chiedono in D"
+  - "una richiesta per ente con al massimo 10 CIG, ordinati per importo; documenti per richiesta: 3 (4 dove c'è il piano dei fabbisogni)"
+  - "perimetro dell'accesso civico del programma (perimetro_foia): restano tutte le PA e tutte le società in controllo pubblico, anche fuori da IndicePA (indicepa-expand, MEF 2023); escono con motivo quotate, partecipate di minoranza, gestori e stazioni appaltanti senza prova di controllo pubblico"
+  - "solo CIG da 5.000 € (importo_min_cig del programma, decisione di Fabio del 2/12/2026)"
+costruzione:
+  sorgente: bdncp-derivati
+  anni: [2020, 2021, 2022, 2023, 2024, 2025, 2026]
+  cig_per_richiesta: 10
+sotto_campagne:
+  - id: b1-microsoft-ea
+    titolo: "Microsoft Enterprise Agreement 6, 7, 8, 9 e ID 2871"
+    padri: {8335254532: "EA6 ID 2187", 9013132FCE: "EA7 ID 2441", 97431204F9: "EA8 ID 2615", B1D4011AB2: "EA9 ID 2755", B9416D42F2: "EA ID 2871"}
+    piano_fabbisogni: false
+    priorita: 1
+  - id: b2-iaas-paas
+    titolo: "Crediti IaaS/PaaS: AQ Cloud IaaS e PaaS 2 (ID 2746, sei lotti per provider) e AQ ID 2213 lotto 1"
+    padri: {B6A19F425E: "2746 lotto 1 AWS", B6A19F5331: "2746 lotto 2 Google", B6A19F6404: "2746 lotto 3 Azure", B6A19F74D7: "2746 Oracle", B6A19F85AA: "2746 IBM", B6A19F967D: "2746 Aruba", 81283942ED: "2213 lotto 1 Public Cloud IaaS e PaaS"}
+    piano_fabbisogni: true
+    priorita: 2
+  - id: b3-saas
+    titolo: "SaaS: PRINCO (ID 2297 e 2928), ITSM (ID 2453), CRM e marketing (ID 2700)"
+    padri: {89910186C4: "2297 PRINCO", BAFCF54A81: "2928 PRINCO 2", 942570737B: "2453 ITSM", B33B44C1B5: "2700 Salesforce", B33B44A00F: "2700 lotto", B33B44B0E2: "2700 lotto"}
+    piano_fabbisogni: false
+    priorita: 2
+  - id: b4-spc-cloud-toscana
+    titolo: "SPC Cloud lotto 1 (contratto quadro 2016) e Sistema Cloud Toscana"
+    padri: {55187486EA: "SPC Cloud lotto 1", 7154112FF8: "Cloud Toscana"}
+    piano_fabbisogni: true
+    priorita: 3
+modello_richiesta:
+  categoria: "B. Acquisti effettivi tramite convenzioni"
+  destinatari: "enti aderenti (stazione appaltante dei CIG derivati in BDNCP)"
+  riferimento: "CIG derivati con anno; convenzione o accordo quadro e lotto"
+  obiettivo: "sapere che cosa è stato comprato davvero (prodotti, licenze, servizi cloud, quantità), per separare cloud e licenze installate e attribuire la giurisdizione"
+  documenti_richiesti:
+    - "Ordinativo di fornitura o contratto attuativo, con gli allegati, relativi ai CIG {cig}"
+    - "Piano dei fabbisogni (e progetto dei fabbisogni approvato) relativo ai CIG {cig}"
+    - "Elenco dei prodotti, licenze o servizi acquistati con quantità e prezzi unitari, relativo ai CIG {cig}"
+    - "Atti di rinnovo, estensione o modifica relativi ai CIG {cig}"
+  documenti_esclusi:
+    - "fatture integrali e documenti di pagamento"
+    - "configurazioni tecniche"
+    - "dati degli utenti (nominativi degli assegnatari delle licenze)"
+    - "atti di gara della centrale di committenza"
+  ripiego_motivi_ostativi: "elenco aggregato dei prodotti con quantità e importo per voce"
+  periodo: "2020-2026"
+selezione:
+  sorgente: "BDNCP, dataset cig (archivio content-addressed, file annuali 2020-2025 e aggiornamenti mensili 2026)"
+  comando: ".venv/bin/python tools/verifiche/campagne_accesso_civico_ict.py"
+parametri: {tetto_voci: 5, cadenza_giorni: 7, tetto_pec_giorno: 100, intervallo_secondi: 120, sollecito_dopo: 25}
+aco: {tipo: generalizzato, pubblica: false, template: richiesta_generalizzato-v3, codice: "ict-b-{sotto}-g{giro}"}
+modelli:
+  istanza: {path: config/accesso-civico/modelli/istanza.md, sha256: 8e5d53d3d399cf5914c2b129c9596567e00cd27406571a2c91ce172f42e03ddc, versione: "0.1"}
+  sollecito: {path: config/accesso-civico/modelli/sollecito.md, sha256: 62fd38bbbc231cf16ecde97c3800325c5d37f3f84ed8d7d23b989b3b4490becf, versione: "0.1"}
+  riesame-silenzio: {path: config/accesso-civico/modelli/riesame-silenzio.md, sha256: 39d0acf2eaf20aeb2660a5218fa5d2fa07e3228da88b8c9fe07f1d2bcc4e91f1, versione: "0.1"}
+  riesame-diniego: {path: config/accesso-civico/modelli/riesame-diniego.md, sha256: 0843bf0e8409a0a33613e12164fca3e9510dc02c30c91f1628d83438510e52b8, versione: "0.1"}
+template: {scopo_nell_istanza: false, link_pubblico: true, allegati: [], pec_richiedente_pubblica: false, nota: "testo del modello richiesta_generalizzato-v1 di Accesso Civico Online"}
+ondate: []
+licenza_dati: "[LICENZA: da decidere, proposta CC-BY-4.0]"
+stato: proposta
+creata: 2026-12-02
+approvata: null
+note: >-
+  Proposta: partire con B dopo la risposta di Consip alla campagna A (ordinativi e transato per marchio), che può
+  rendere superflua una parte delle richieste agli enti aderenti. L'EA7 (ID 2441, CIG 9013132FCE) non è ancora nella
+  base dati delle convenzioni (#62): i derivati si prendono da BDNCP.

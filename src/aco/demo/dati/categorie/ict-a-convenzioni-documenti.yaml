@@ -1,0 +1,44 @@
+# Esempio di categoria di richiesta (spec 17), importabile con «aco categoria importa <file>».
+# Ripresa dal blocco «modello_richiesta» della campagna A dell'osservatorio sulla spesa ICT (analisi-spesa-ict,
+# versione 0.1 del 2/12/2026): solo la categoria, nessun dato di campagna (enti, CIG, calendario).
+# Il ripiego, nell'origine un testo libero, qui è diviso per motivo ostativo secondo la clausola di ripiego del
+# modello di richiesta 0.2 (docs/legale/modello-richiesta.md). PROPOSTA: testo da approvare, nessun invio.
+formato: aco.categoria-richiesta/1
+codice: ict-a-convenzioni-documenti
+nome: "A. Convenzioni e accordi quadro ICT: documenti mancanti"
+descrizione: >-
+  Documenti delle convenzioni e degli accordi quadro ICT attesi e non pubblicati (offerte economiche e listini,
+  atti di aggiudicazione e convenzioni stipulate, flussi di monitoraggio per amministrazione aderente). Serve a
+  sapere che cosa compra la PA con ciascun lotto (prodotto, marchio, prezzo) e quanto è stato ordinato.
+tipo_accesso: generalizzato
+base_giuridica: "art. 5, comma 2, d.lgs. 33/2013"
+destinatari: "centrali di committenza (Consip, soggetti aggregatori regionali, Presidenza del Consiglio per il PSN) e stazioni appaltanti delle iniziative"
+riferimento: "iniziativa (nome, ID o CIG dei lotti) e pagina ufficiale controllata, per ogni documento"
+periodo: "2020-2026"
+documenti_richiesti:
+  - "Listini e offerte economiche aggiudicate, con l'elenco dei prodotti e dei marchi"
+  - "Allegati e appendici citati negli atti pubblicati ma non allegati"
+  - "Provvedimento di aggiudicazione, convenzione o accordo quadro stipulato e atti di modifica, proroga o incremento"
+  - "Flussi di monitoraggio del transato o erogato per amministrazione aderente (elenco degli ordinativi)"
+documenti_esclusi:
+  - "offerta tecnica integrale"
+  - "documentazione amministrativa dei concorrenti"
+  - "corrispondenza interna"
+  - "documenti già pubblicati (basta il link)"
+ripiego:
+  - motivo: interessi_economici
+    serve:
+      - "il listino dei prezzi unitari aggiudicati"
+      - "l'elenco dei prodotti con il marchio"
+    rinuncia: ["relazione tecnica", "know-how del fornitore", "prezzi praticati ad altri clienti del fornitore"]
+  - motivo: onerosita
+    serve:
+      - "per i flussi di monitoraggio, i soli totali per amministrazione aderente e anno"
+  - motivo: dati_personali
+    serve: ["i documenti con i dati personali oscurati"]
+    rinuncia: ["nominativi e recapiti di referenti e dipendenti"]
+  - motivo: non_detenuto
+    serve: ["l'indicazione dell'ufficio o dell'ente che detiene il documento"]
+fonte:
+  url: "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/config/accesso-civico/campagne/cmp-ict-a-convenzioni-documenti.yaml"
+  nota: "blocco modello_richiesta 0.1 del 2/12/2026; ripiego diviso per motivo da Accesso Civico Online"

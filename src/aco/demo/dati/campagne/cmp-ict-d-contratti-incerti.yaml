@@ -1,0 +1,91 @@
+# Campagna D: documenti dei contratti ICT incerti dell'imbuto (#86, #58, #73). PROPOSTA, nessun invio.
+formato: spesaict.accesso-civico-campagna/1
+id: cmp-ict-d-contratti-incerti
+versione: "0.3"
+lettera: D
+titolo: "Contratti ICT incerti: determine e contratti non trovati dopo i livelli L0-L6"
+scopo: >-
+  Ottenere determina e contratto (o ordinativo) dei contratti ICT che l'imbuto lascia incerti su «è cloud?» o su
+  «quale giurisdizione?» e per i quali i livelli di acquisizione L0-L6 non hanno trovato un documento che citi il CIG.
+domanda_analisi: >-
+  Spostare contratti dal residuo incerto (stati incerto-s6 e incerto-marchio di lavoro/imbuto/stati-finali.csv.gz) a
+  escluso certo o incluso certo, cominciando dai fondi PNRR cloud (Misure 1.1 e 1.2) e dagli importi più alti.
+priorita: 4
+tipo_accesso: generalizzato
+progetto: {nome: analisi-spesa-ict, url: "https://analisi-spesa-ict.mxmap.it/", issue: "#86 #58 #73"}
+responsabile: {nome: Fabio Pietrosanti, ruolo: responsabile della campagna}
+richiedente_id: null
+perimetro:
+  enti: "Stazioni appaltanti dei CIG (cf_amministrazione_appaltante), solo Pubbliche Amministrazioni in IndicePA"
+  documenti: "Determina di affidamento o adesione e contratto o ordinativo, con gli allegati che descrivono beni e servizi"
+  periodo: "CIG 2020-2026 dell'elenco unico del 20/11/2026; dal 7/12/2026 anche CIG dal 2024 da 40.000 € fuori dall'elenco (fonte F)"
+criteri:
+  - "voci delle fonti B (residuo imbuto) e C (via 6 ferma a C1) dell'elenco unico dei mancanti del 20/11/2026: CIG già passati per L0-L6 senza documento che citi il CIG"
+  - "solo CIG ancora incerti in lavoro/imbuto/stati-finali.csv.gz (incerto-s6, incerto-marchio)"
+  - "esclusi i CIG già chiesti in B o C"
+  - "una richiesta per ente con al massimo 10 CIG (3 tipi di documento, ciascuno per ogni CIG della lista: decisione di Fabio del 2/12/2026), ordinati per priorità dell'elenco e poi importo"
+  - "i CIG PNRR 1.1/1.2 incerti che non sono passati per L0-L6 non si chiedono qui: prima la ricerca in rete, poi il residuo nella campagna E"
+  - "perimetro dell'accesso civico del programma (perimetro_foia): restano tutte le PA e tutte le società in controllo pubblico, anche fuori da IndicePA (indicepa-expand, MEF 2023); escono con motivo quotate, partecipate di minoranza, gestori e stazioni appaltanti senza prova di controllo pubblico"
+  - "solo CIG da 5.000 € (importo_min_cig del programma, decisione di Fabio del 2/12/2026)"
+  - "dal 7/12/2026 (#78, 0.3): anche i CIG incerti dal 2024 da 40.000 € in su che non sono nell'elenco unico né PNRR 1.1/1.2 (fonte F, tools/verifiche/incerti_fuori_elenco.py): letti dalla via 6 senza esito o con proposta non controvalidata, marchio incerto fuori dalle convenzioni, residuo entrato dopo l'ingresso L0-L6. Restano fuori quelli con un documento che cita il CIG già archiviato (si legge, non si chiede) e il 2020-2023 (massimali e licenze non verificati)"
+costruzione:
+  sorgente: imbuto-incerti
+  ingresso: esiti/2026-11-20/accesso-civico/elenco-mancanti.csv.gz
+  fonti_elenco: [B-residuo-imbuto, C-via6-c1, F-incerti-fuori-elenco]
+  # 0.3 (#78): incerti da 40.000 € dal 2024 fuori dall'elenco, con motivo; entrano solo le righe campagna_d = si
+  ingressi_aggiuntivi: [esiti/2026-12-07/accesso-civico/incerti-fuori-elenco.csv.gz]
+  stati_incerti: [incerto-s6, incerto-marchio]
+  pnrr: report/metodo/pnrr-contratti-v3.csv
+  cig_per_richiesta: 10
+sotto_campagne:
+  - id: d1-pnrr-cloud
+    titolo: "Fondi PNRR cloud (Misure 1.1 e 1.2)"
+    filtro: {pnrr: true}
+    priorita: 1
+  - id: d2-oltre-1m
+    titolo: "Importo da 1 M€"
+    filtro: {importo_min: 1000000}
+    priorita: 2
+  - id: d3-140k-1m
+    titolo: "Importo da 140.000 € a 1 M€ (sopra la soglia dell'affidamento diretto di servizi)"
+    filtro: {importo_min: 140000}
+    priorita: 3
+  - id: d4-5k-140k
+    titolo: "Importo da 5.000 a 140.000 € (tutti, niente campione: decisione di Fabio del 2/12/2026)"
+    filtro: {}
+    priorita: 4
+modello_richiesta:
+  categoria: "D. Altri contratti ICT e cloud"
+  destinatari: "stazioni appaltanti dei contratti incerti (priorità ai fondi PNRR Misure 1.1 e 1.2)"
+  riferimento: "CIG con anno e oggetto"
+  obiettivo: "spostare il contratto dal residuo incerto a escluso certo o incluso certo, sapendo se è cloud e di quale giurisdizione"
+  documenti_richiesti:
+    - "Contratto con il capitolato o la descrizione del servizio, relativo ai CIG {cig}"
+    - "Offerta economica aggiudicata o dettaglio delle voci, relativo ai CIG {cig}"
+    - "Documento che indica prodotto o piattaforma e localizzazione dei dati, relativo ai CIG {cig}"
+  documenti_esclusi:
+    - "offerte tecniche dei non aggiudicatari"
+    - "atti già pubblicati (basta il link)"
+    - "configurazioni"
+    - "dati personali"
+  ripiego_motivi_ostativi: "indicazione del prodotto, del fornitore tecnologico e del paese dei dati; in subordine il capitolato con le parti tecniche oscurate"
+  periodo: "2020-2026"
+selezione:
+  sorgente: esiti/2026-11-20/accesso-civico/elenco-mancanti.csv.gz
+  comando: ".venv/bin/python tools/verifiche/campagne_accesso_civico_ict.py"
+parametri: {tetto_voci: 5, cadenza_giorni: 7, tetto_pec_giorno: 100, intervallo_secondi: 120, sollecito_dopo: 25}
+aco: {tipo: generalizzato, pubblica: false, template: richiesta_generalizzato-v3, codice: "ict-d-{sotto}-g{giro}"}
+modelli:
+  istanza: {path: config/accesso-civico/modelli/istanza.md, sha256: 8e5d53d3d399cf5914c2b129c9596567e00cd27406571a2c91ce172f42e03ddc, versione: "0.1"}
+  sollecito: {path: config/accesso-civico/modelli/sollecito.md, sha256: 62fd38bbbc231cf16ecde97c3800325c5d37f3f84ed8d7d23b989b3b4490becf, versione: "0.1"}
+  riesame-silenzio: {path: config/accesso-civico/modelli/riesame-silenzio.md, sha256: 39d0acf2eaf20aeb2660a5218fa5d2fa07e3228da88b8c9fe07f1d2bcc4e91f1, versione: "0.1"}
+  riesame-diniego: {path: config/accesso-civico/modelli/riesame-diniego.md, sha256: 0843bf0e8409a0a33613e12164fca3e9510dc02c30c91f1628d83438510e52b8, versione: "0.1"}
+template: {scopo_nell_istanza: false, link_pubblico: true, allegati: [], pec_richiedente_pubblica: false, nota: "testo del modello richiesta_generalizzato-v1 di Accesso Civico Online"}
+ondate: []
+licenza_dati: "[LICENZA: da decidere, proposta CC-BY-4.0]"
+stato: proposta
+creata: 2026-12-02
+approvata: null
+note: >-
+  Sostituisce, per la parte di contratti, la «campagna 0» cmp-spesa-ict-2026 (9/11/2026). Le priorità dell'elenco
+  vengono da elenco_mancanti.py (criticità x peso del valore).

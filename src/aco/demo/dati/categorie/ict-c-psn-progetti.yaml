@@ -1,0 +1,46 @@
+# Esempio di categoria di richiesta (spec 17), importabile con «aco categoria importa <file>».
+# Ripresa dal blocco «modello_richiesta» della campagna C dell'osservatorio sulla spesa ICT (analisi-spesa-ict,
+# versione 0.1 del 2/12/2026): solo la categoria, nessun dato di campagna (enti, CIG, calendario).
+# Il ripiego, nell'origine un testo libero, qui è diviso per motivo ostativo secondo la clausola di ripiego del
+# modello di richiesta 0.2 (docs/legale/modello-richiesta.md). PROPOSTA: testo da approvare, nessun invio.
+formato: aco.categoria-richiesta/1
+codice: ict-c-psn-progetti
+nome: "C. Progetti del Polo Strategico Nazionale"
+descrizione: >-
+  Quali servizi del Polo Strategico Nazionale ha scelto l'ente (Housing, Hosting, Private, Hybrid, Secure Public
+  Cloud), con quale fornitore tecnologico e dove (data center o region), per separare l'infrastruttura in Italia
+  dal cloud degli hyperscaler.
+tipo_accesso: generalizzato
+base_giuridica: "art. 5, comma 2, d.lgs. 33/2013"
+destinatari: "enti aderenti al PSN (anche con fondi PNRR Misura 1.1)"
+riferimento: "CIG del contratto di utenza o di adesione con anno; codice del piano (…-PPdF-PnRn) quando noto"
+periodo: "2022-2026"
+variabili_obbligatorie: [cig]  # ogni riga porta almeno un CIG; i tipi di documento valgono per ciascun CIG
+documenti_richiesti:
+  - "Piano dei fabbisogni e Progetto del piano dei fabbisogni (tutte le revisioni)"
+  - "Contratto di utenza con gli allegati economici"
+  - "Elenco dei servizi attivati con tipologia (Housing, Hosting, Private, Hybrid, Secure Public Cloud), fornitore tecnologico e localizzazione (data center o region)"
+  - "Varianti del progetto o del contratto"
+documenti_esclusi:
+  - "indirizzi IP e schemi di rete"
+  - "configurazioni di sicurezza e credenziali"
+  - "piani di disaster recovery di dettaglio"
+  - "nomi dei sistemi"
+ripiego:
+  - motivo: sicurezza
+    serve:
+      - "l'elenco dei servizi con la sola tipologia, il fornitore tecnologico e il paese o la region"
+      - "il Piano dei fabbisogni con le parti tecniche oscurate"
+    rinuncia: ["architetture", "indirizzi", "configurazioni", "vulnerabilità", "nomi dei sistemi"]
+  - motivo: interessi_economici
+    serve:
+      - "l'allegato economico del contratto di utenza (servizi, quantità e prezzi unitari)"
+    rinuncia: ["relazione tecnica del fornitore"]
+  - motivo: dati_personali
+    serve: ["i documenti con i dati personali oscurati"]
+    rinuncia: ["nominativi e recapiti di referenti e dipendenti"]
+  - motivo: non_detenuto
+    serve: ["l'indicazione dell'ufficio o dell'ente che detiene il documento"]
+fonte:
+  url: "https://github.com/mxmap-it/analisi-spesa-ict/blob/main/config/accesso-civico/campagne/cmp-ict-c-psn-progetti.yaml"
+  nota: "blocco modello_richiesta 0.1 del 2/12/2026 e nota sull'allegato economico; ripiego diviso per motivo da Accesso Civico Online"

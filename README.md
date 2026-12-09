@@ -6,6 +6,8 @@ Piattaforma libera per gestire **richieste di accesso civico generalizzato** (FO
 
 Sito: <https://hermescenter.github.io/accessociviconline/> · Chat Telegram: <https://t.me/+AxGZs3Ul8OYxMWI0>
 
+**Provarla senza PEC reali:** `aco demo crea && aco serve --dati ~/.local/share/accessociviconline-demo`, poi <http://127.0.0.1:8766/> con `demo@demo.invalid` / `demo-accesso-civico`: qualche mese di campagne e pratiche con enti e CIG reali, risposte inventate e marcate DEMO ([pagina Demo](docs/demo.md)).
+
 ## Documenti
 
 | documento | contenuto |

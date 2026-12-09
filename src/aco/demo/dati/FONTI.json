@@ -1,0 +1,76 @@
+{
+ "seme": "aco-demo-1",
+ "data": "2026-12-07",
+ "file": {
+  "campagne/cmp-ict-a-convenzioni-documenti.yaml": {
+   "origine": "config/accesso-civico/campagne/cmp-ict-a-convenzioni-documenti.yaml",
+   "sha256": "0a7fcab8920e3d05be2ba06b6dd143e7b224b115ebcc60e0ee9aa052033242db"
+  },
+  "campagne/cmp-ict-b-convenzioni-acquisti.yaml": {
+   "origine": "config/accesso-civico/campagne/cmp-ict-b-convenzioni-acquisti.yaml",
+   "sha256": "3a37f2b972c453cb466a5e38ab883f324d5f819f89f3d7fd221af9b758d6c50e"
+  },
+  "campagne/cmp-ict-c-psn-progetti.yaml": {
+   "origine": "config/accesso-civico/campagne/cmp-ict-c-psn-progetti.yaml",
+   "sha256": "6eb2fc15a96bf622eef4344d1de33ae522d1bf32a8b3f556dbfc5660ad55bb9f"
+  },
+  "campagne/cmp-ict-d-contratti-incerti.yaml": {
+   "origine": "config/accesso-civico/campagne/cmp-ict-d-contratti-incerti.yaml",
+   "sha256": "8bca2691d519a0d187a18fda81435a33f3f0411129a7bdc039cd940bca0db850"
+  },
+  "campagne/cmp-ict-e-pnrr-residuo.yaml": {
+   "origine": "config/accesso-civico/campagne/cmp-ict-e-pnrr-residuo.yaml",
+   "sha256": "9b8265d55f73d83811d3f3020161708b2988eece556e528a8ec46f905d002154"
+  },
+  "categorie/ict-a-convenzioni-documenti.yaml": {
+   "origine": "esempi/categorie/ict-a-convenzioni-documenti.yaml",
+   "sha256": "5e8533b36b461586175e12d76ba98e20240c8657f66a2013da2a138279479bb8"
+  },
+  "categorie/ict-b-convenzioni-acquisti.yaml": {
+   "origine": "esempi/categorie/ict-b-convenzioni-acquisti.yaml",
+   "sha256": "21b441f69d12449de7c3f4b6fa351a1bdfc2490a8e365f9ed8ed10e546b1dcb1"
+  },
+  "categorie/ict-c-psn-progetti.yaml": {
+   "origine": "esempi/categorie/ict-c-psn-progetti.yaml",
+   "sha256": "c4da248f81a0305b2296f156a6fc73af72199ab88ad215fdec7855fb0da1d69f"
+  },
+  "categorie/ict-d-contratti-ict-cloud.yaml": {
+   "origine": "esempi/categorie/ict-d-contratti-ict-cloud.yaml",
+   "sha256": "91746522d2de1476b887c9470e9b2c85752029c61786bbc7a57ff822739fb98e"
+  },
+  "estrazione/cmp-ict-a.yaml": {
+   "origine": "esempi/estrazione/cmp-ict-a.yaml",
+   "sha256": "ca7ec998363f3fb193f2913980ebc1162655f0bbb629ff63b672b6fc21827398"
+  },
+  "estrazione/cmp-ict-b.yaml": {
+   "origine": "esempi/estrazione/cmp-ict-b.yaml",
+   "sha256": "1c04abfe6e3f06107f410da20feaecd638261e7ec503b1cfae47920df6f78339"
+  },
+  "estrazione/cmp-ict-c.yaml": {
+   "origine": "esempi/estrazione/cmp-ict-c.yaml",
+   "sha256": "65d3b44863330b6b7b5be15a6ddf8ab551e3642cc23cf81e64b949472d78163d"
+  },
+  "estrazione/cmp-ict-d.yaml": {
+   "origine": "esempi/estrazione/cmp-ict-d.yaml",
+   "sha256": "542da328ceed4e4b447890a29f6f205ef378e016190f68c72395ab22f035d092"
+  },
+  "estrazione/cmp-ict-e.yaml": {
+   "origine": "esempi/estrazione/cmp-ict-e.yaml",
+   "sha256": "4927f59349b2903dbb28b0b573cf2fb8910bef65d513e386f043dfd098073b32"
+  },
+  "enti.tsv": {
+   "origine": "archivio/mirror/indicepa.gov.it/ipa-dati/dataset/502ff370-1b2c-4310-94c7-f39ceb7500e3/resource/3ed63523-ff9c-41f6-a6fe-980f3d9e501f/download/amministrazioni.txt",
+   "sha256": "112159030856758f85f723bd67380c80613bd1b90f85eba9bee8d4082b1268b1"
+  },
+  "richieste.csv.gz": {
+   "origine": "esiti/2026-12-07/accesso-civico/campagne/richieste.csv.gz",
+   "sha256": "672570a7c8b78ed267db62c4c376337bce5b02c61b3640fe3be56195bbdf3766"
+  },
+  "programma.json": {
+   "origine": "esiti/2026-12-07/accesso-civico/campagne/riepilogo.json",
+   "sha256": "a55cf96c1eb37cb2cb50cfa5fb451fc33c66b2b8e2527faf6c926beae9d5b15e"
+  }
+ },
+ "enti": 1017,
+ "righe": 1574
+}

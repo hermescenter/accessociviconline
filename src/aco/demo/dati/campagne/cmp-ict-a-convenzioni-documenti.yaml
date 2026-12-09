@@ -1,0 +1,101 @@
+# Campagna A: documenti mancanti della base dati delle convenzioni (#86, #58, #62). PROPOSTA, nessun invio.
+formato: spesaict.accesso-civico-campagna/1
+id: cmp-ict-a-convenzioni-documenti
+versione: "0.2"
+lettera: A
+titolo: "Convenzioni e accordi quadro ICT: documenti non pubblicati dalle centrali di committenza"
+scopo: >-
+  Ottenere dalle centrali di committenza (Consip, soggetti aggregatori, Presidenza del Consiglio per il PSN) i documenti
+  delle convenzioni e degli accordi quadro ICT che la base dati delle convenzioni registra come attesi e non pubblicati
+  (criticità 2 e 3): offerte economiche e listini, elenchi degli ordinativi, flussi di monitoraggio per lotto e marchio,
+  convenzioni stipulate, capitolati, aggiudicazioni.
+domanda_analisi: >-
+  Che cosa compra la PA con ciascun lotto (prodotto, marchio, prezzo) e quanto è stato ordinato per lotto e marchio:
+  con listini e flussi per marchio si attribuisce il prodotto, quindi la giurisdizione, a tutti i contratti attuativi di
+  un lotto in una volta, senza chiedere i documenti ente per ente (metodo-convenzioni-trasparenza, metodo-cloud-provider).
+priorita: 1
+tipo_accesso: generalizzato   # art. 5 c. 2 d.lgs. 33/2013
+progetto: {nome: analisi-spesa-ict, url: "https://analisi-spesa-ict.mxmap.it/", issue: "#86 #58"}
+responsabile: {nome: Fabio Pietrosanti, ruolo: responsabile della campagna}
+richiedente_id: null
+perimetro:
+  enti: "Centrali di committenza e stazioni appaltanti delle iniziative della base dati delle convenzioni (#62)"
+  documenti: "Voci di report/convenzioni/database/documenti-mancanti.csv con criticità 2 o 3"
+  periodo: "Iniziative attive o con contratti attuativi ICT 2020-2026"
+criteri:
+  - "voci della fonte A dell'elenco unico dei mancanti (esiti/2026-11-20/accesso-civico/elenco-mancanti.csv.gz) con criticità 2 o 3"
+  - "una richiesta = al massimo 5 documenti; dentro l'ente le voci in ordine di criticità e poi di valore dell'iniziativa"
+  - "le voci si raggruppano nelle 4 categorie del modello di richiesta: un documento chiesto = una categoria per un gruppo di al massimo 15 iniziative dello stesso ente; l'offerta tecnica integrale non si chiede"
+  - "gestori di pubblici servizi, stazioni appaltanti e società quotate (Hera) contati e fuori calendario; le società in controllo pubblico (Consip) restano"
+costruzione:
+  sorgente: elenco-mancanti-A
+  ingresso: esiti/2026-11-20/accesso-civico/elenco-mancanti.csv.gz
+  criticita: [2, 3]
+  # ogni voce va in una delle 4 categorie del modello di richiesta (regex sul documento atteso, la prima vince);
+  # un documento chiesto = una categoria per un gruppo di iniziative (al massimo 15 iniziative per documento)
+  categorie_documenti:
+    - {n: 0, escluso: "offerta tecnica integrale (non richiesta)", regex: "^Offerta tecnica"}
+    - {n: 1, regex: "Offerta economica|[Ll]istin|Corrispettivi e tariffe|Business Case"}
+    - {n: 4, regex: "ordinativi|Flussi di monitoraggio|Flusso dati"}
+    - {n: 3, regex: "aggiudicazione|Convenzione / accordo quadro|proroga|Schema di Accordo Quadro"}
+    - {n: 2, regex: "."}
+  max_iniziative_per_documento: 15
+  # voci senza codice fiscale nell'elenco: destinatario noto (iniziativa -> cf)
+  cf_per_iniziativa: {psn: "80188230587"}   # Presidenza del Consiglio, Dipartimento per la trasformazione digitale
+sotto_campagne:
+  - id: a1-consip-cloud-licenze
+    titolo: "Consip: iniziative cloud e licenze (IaaS/PaaS, SaaS, SPC Cloud, Cloud enabling, Microsoft EA, multibrand)"
+    filtro: {cf: ["05359681003"], iniziative: [consip-2746, consip-2213, consip-2297, consip-2928, consip-2453, consip-2700, consip-2652, consip-1403, consip-2187, consip-2615, consip-2755, consip-2599, consip-2738, consip-2480]}
+    priorita: 1
+  - id: a2-psn-dtd
+    titolo: "PSN: convenzione, listino, flussi (Presidenza del Consiglio, Dipartimento per la trasformazione digitale)"
+    filtro: {iniziative: [psn]}
+    priorita: 1
+  - id: a3-aggregatori
+    titolo: "Soggetti aggregatori regionali e altre centrali pubbliche"
+    filtro: {escludi_cf: ["05359681003", "80188230587"]}
+    priorita: 2
+  - id: a4-consip-altre-ict
+    titolo: "Consip: altre iniziative ICT (servizi applicativi, sanità digitale, system management, reti, PC, sicurezza)"
+    filtro: {cf: ["05359681003"]}
+    priorita: 3
+modello_richiesta:
+  # blocco di categoria del modello di richiesta (indicazione di Fabio del 2/12/2026); modello generico:
+  # https://hermescenter.github.io/accessociviconline/legale/modello-richiesta.html
+  categoria: "A. Convenzioni e accordi quadro ICT: documenti mancanti"
+  destinatari: "centrali di committenza (Consip, soggetti aggregatori regionali, Presidenza del Consiglio per il PSN) e stazioni appaltanti delle iniziative"
+  riferimento: "iniziativa (nome, ID o CIG dei lotti) e pagina ufficiale controllata, per ogni documento"
+  obiettivo: "sapere che cosa compra la PA con ciascun lotto (prodotto, marchio, prezzo) e quanto è stato ordinato per amministrazione, per attribuire la giurisdizione a tutti i contratti attuativi di un lotto"
+  documenti_richiesti:
+    - "listini e offerte economiche aggiudicate, con l'elenco dei prodotti e dei marchi"
+    - "allegati e appendici citati negli atti pubblicati ma non allegati"
+    - "provvedimento di aggiudicazione, convenzione o accordo quadro stipulato e atti di modifica, proroga o incremento"
+    - "flussi di monitoraggio del transato o erogato per amministrazione aderente (elenco degli ordinativi)"
+  documenti_esclusi:
+    - "offerta tecnica integrale"
+    - "documentazione amministrativa dei concorrenti"
+    - "corrispondenza interna"
+    - "documenti già pubblicati (basta il link)"
+  ripiego_motivi_ostativi: "solo il listino dei prezzi unitari e l'elenco dei prodotti con il marchio; per i flussi di monitoraggio solo i totali per amministrazione e anno"
+  periodo: "2020-2026"
+selezione:
+  sorgente: esiti/2026-11-20/accesso-civico/elenco-mancanti.csv.gz
+  comando: ".venv/bin/python tools/verifiche/campagne_accesso_civico_ict.py"
+parametri: {tetto_voci: 5, cadenza_giorni: 7, tetto_pec_giorno: 100, intervallo_secondi: 120, sollecito_dopo: 25}
+aco: {tipo: generalizzato, pubblica: false, template: richiesta_generalizzato-v1, codice: "ict-a-{sotto}-g{giro}"}
+modelli:
+  istanza: {path: config/accesso-civico/modelli/istanza.md, sha256: 8e5d53d3d399cf5914c2b129c9596567e00cd27406571a2c91ce172f42e03ddc, versione: "0.1"}
+  sollecito: {path: config/accesso-civico/modelli/sollecito.md, sha256: 62fd38bbbc231cf16ecde97c3800325c5d37f3f84ed8d7d23b989b3b4490becf, versione: "0.1"}
+  riesame-silenzio: {path: config/accesso-civico/modelli/riesame-silenzio.md, sha256: 39d0acf2eaf20aeb2660a5218fa5d2fa07e3228da88b8c9fe07f1d2bcc4e91f1, versione: "0.1"}
+  riesame-diniego: {path: config/accesso-civico/modelli/riesame-diniego.md, sha256: 0843bf0e8409a0a33613e12164fca3e9510dc02c30c91f1628d83438510e52b8, versione: "0.1"}
+template: {scopo_nell_istanza: false, link_pubblico: true, allegati: [], pec_richiedente_pubblica: false, nota: "testo del modello richiesta_generalizzato-v1 di Accesso Civico Online"}
+ondate: []
+licenza_dati: "[LICENZA: da decidere, proposta CC-BY-4.0]"
+stato: proposta
+creata: 2026-12-02
+approvata: null
+note: >-
+  Le bozze per ente già preparate il 6/11 (report/convenzioni/accesso-civico/bozze/mancanti-*) restano il testo di
+  riferimento; questa campagna le ricostruisce a blocchi di 5 documenti per Accesso Civico Online. Hera (quotata) è
+  esclusa; Trenitalia e Anas (gestori di pubblici servizi in IndicePA) restano fuori calendario finché Fabio non decide
+  sull'art. 2-bis c. 3.

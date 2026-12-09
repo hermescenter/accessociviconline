@@ -1,0 +1,214 @@
+# Schema di estrazione della campagna B (aco.schema-estrazione/1, spec 20 di Accesso Civico Online).
+# Domande della richiesta -> campi che le risposte devono riempire -> metadati dell'osservatorio (assi dell'imbuto).
+# PROPOSTA del 7/12/2026 (#91): decisioni di Fabio del 7/12/2026 (interpretazione solo via LLM; domande e metadati
+# dichiarati per campagna). Nessuna risposta reale: i numeri arrivano con le prime risposte.
+# Mappatura agli assi: sito/content/progetto/metodo-cloud-provider.md (via L7) e formato-classificazione.md.
+formato: aco.schema-estrazione/1
+codice: cmp-ict-b
+nome: B. Acquisti effettivi tramite convenzioni
+descrizione: Che cosa è stato comprato davvero con le adesioni (prodotti, licenze, servizi cloud, quantità), per separare
+  cloud e licenze installate e attribuire la giurisdizione.
+applica_a:
+  campagne: [ict-b-*]
+  categorie: [ict-b-convenzioni-acquisti]
+soglia_confidenza: 0.8
+consumatore:
+  nome: analisi-spesa-ict
+  url: https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/#analisi-delle-risposte
+  versione_mappa: '0.1'
+  webhook: [estrazione.completata]
+domande:
+- codice: B1
+  testo: Quali prodotti, licenze o servizi sono stati acquistati, in che quantità e a che prezzo?
+  voci_richieste: [1, 3]
+  campi: [prodotto, quantita, prezzo_unitario, importo_voce]
+- codice: B2
+  testo: Sono servizi cloud (IaaS, PaaS, SaaS) o licenze installate? Di quale produttore?
+  voci_richieste: [1, 2, 3]
+  campi: [modello_servizio, fornitore_tecnologico, fornitore_tecnologico_nome, giurisdizione_dichiarata]
+- codice: B3
+  testo: Per quale importo complessivo e per quale periodo?
+  voci_richieste: [1, 4]
+  campi: [importo, data_inizio, data_fine]
+campi:
+- nome: prodotto
+  descrizione: Prodotto, licenza o servizio acquistato (una riga per voce).
+  tipo: testo
+  ripetibile: true
+  obbligatorio: true
+  validazione: {lunghezza_max: 200}
+  consumatore: {campo: prodotto.nome, asse: prodotto}
+- nome: quantita
+  descrizione: Quantità della voce (licenze, utenti, GB, vCPU...).
+  tipo: numero
+  ripetibile: true
+  validazione: {min: 0}
+- nome: prezzo_unitario
+  descrizione: Prezzo unitario della voce, in euro.
+  tipo: importo_eur
+  unita: EUR
+  ripetibile: true
+  validazione: {min: 0, max: 100000000.0}
+- nome: importo_voce
+  descrizione: Importo della singola voce, in euro.
+  tipo: importo_eur
+  unita: EUR
+  ripetibile: true
+  validazione: {min: 0, max: 5000000000.0}
+  consumatore: {campo: prodotto.importo, asse: importo}
+- nome: modello_servizio
+  descrizione: 'Modello di servizio: iaas, paas, saas (servizi cloud), licenza_on_prem (licenza installata su server dell''ente
+    o di un suo fornitore, non cloud), servizi_professionali (sviluppo, migrazione, assistenza), altro.'
+  tipo: enum
+  valori: [iaas, paas, saas, licenza_on_prem, servizi_professionali, altro]
+  sinonimi: {infrastructure as a service: iaas, platform as a service: paas, software as a service: saas, licenza perpetua: licenza_on_prem,
+    on premise: licenza_on_prem, on-premise: licenza_on_prem}
+  ripetibile: true
+  consumatore:
+    campo: imbuto.asse_cloud
+    asse: cloud
+    mappa: {iaas: incluso-certo, paas: incluso-certo, saas: incluso-certo, licenza_on_prem: escluso-certo, servizi_professionali: incerto,
+      altro: incerto}
+- nome: fornitore_tecnologico
+  descrizione: 'Produttore della tecnologia o della piattaforma cloud (non il rivenditore né l''integratore): microsoft, amazon,
+    google, oracle; psn se è l''infrastruttura del Polo Strategico Nazionale; altro_it / altro_ue / altro_extra_ue per altri
+    produttori con sede in Italia, nell''UE o fuori; non_indicato se il documento non lo dice.'
+  tipo: enum
+  valori: [microsoft, amazon, google, oracle, altro_extra_ue, altro_ue, altro_it, psn, non_indicato]
+  sinonimi: {aws: amazon, amazon web services: amazon, azure: microsoft, microsoft azure: microsoft, google cloud: google,
+    gcp: google, oracle cloud: oracle, oci: oracle, polo strategico nazionale: psn}
+  ripetibile: true
+  consumatore:
+    campo: imbuto.giurisdizione
+    asse: giurisdizione
+    mappa:
+      microsoft: EXTRA-UE
+      amazon: EXTRA-UE
+      google: EXTRA-UE
+      oracle: EXTRA-UE
+      altro_extra_ue: EXTRA-UE
+      altro_ue: "UE"
+      altro_it: "IT"
+      psn: "IT"
+      non_indicato: incerto
+    nota: 'giurisdizione del PRODOTTO (controllo giuridico di chi eroga il servizio), non del rivenditore (metodo-cloud-provider.md,
+      criteri-sovranita.md: extra-UE = servizi cloud di Microsoft, Google, Amazon, Oracle chiunque li rivenda)'
+- nome: fornitore_tecnologico_nome
+  descrizione: Nome del produttore come scritto nel documento (es. «Amazon Web Services EMEA SARL»).
+  tipo: testo
+  ripetibile: true
+  validazione: {lunghezza_max: 200}
+  consumatore: {campo: prodotto.produttore, asse: giurisdizione, nota: 'lente secondaria: si confronta con config/marchi_cloud.yaml'}
+- nome: giurisdizione_dichiarata
+  descrizione: 'Solo se il documento indica sede o controllo del produttore: IT, UE o EXTRA-UE. Non dedurla: la attribuisce
+    l''osservatorio dal produttore.'
+  tipo: enum
+  valori:
+  - "IT"
+  - "UE"
+  - EXTRA-UE
+  ripetibile: true
+  consumatore: {campo: imbuto.giurisdizione_dichiarata, asse: giurisdizione, nota: 'controllo incrociato, giurisdizione del
+      PRODOTTO (controllo giuridico di chi eroga il servizio), non del rivenditore (metodo-cloud-provider.md, criteri-sovranita.md:
+      extra-UE = servizi cloud di Microsoft, Google, Amazon, Oracle chiunque li rivenda)'}
+- nome: importo
+  descrizione: Importo complessivo (IVA esclusa se il documento lo distingue), in euro.
+  tipo: importo_eur
+  unita: EUR
+  ripetibile: false
+  validazione: {min: 0, max: 5000000000.0}
+  consumatore: {campo: contratto.importo, asse: importo}
+- nome: data_inizio
+  descrizione: Data di inizio del servizio o dell'ordinativo.
+  tipo: data
+  consumatore: {campo: contratto.data_inizio, asse: periodo}
+- nome: data_fine
+  descrizione: Data di fine del servizio o dell'ordinativo.
+  tipo: data
+  consumatore: {campo: contratto.data_fine, asse: periodo}
+kpi:
+- codice: tasso_risposta_30g
+  nome: Risposte entro 30 giorni
+  misura: quota
+  su: pratiche
+  filtro: {inviata: true}
+  numeratore:
+    giorni_prima_risposta: {<=: 30}
+  per: [campagna, categoria_ente]
+  unita: '%'
+- codice: tempo_mediano_risposta
+  nome: Tempo mediano di risposta
+  misura: mediana
+  su: pratiche
+  valore: giorni_prima_risposta
+  filtro: {risposto: true}
+  per: [campagna, categoria_ente]
+  unita: giorni
+- codice: quota_dinieghi_per_motivo
+  nome: Dinieghi per motivo (art. 5-bis e altri)
+  misura: quota
+  su: pratiche
+  filtro: {risposto: true}
+  numeratore: {diniego: true}
+  per: [campagna, motivi_diniego]
+  unita: '%'
+- codice: quota_parziali_ripiego_soddisfatto
+  nome: Parziali con ripiego soddisfatto
+  misura: quota
+  su: pratiche
+  filtro: {parziale: true}
+  numeratore: {ripiego_soddisfatto: true}
+  per: [campagna, categoria_ente]
+  unita: '%'
+- codice: documenti_ottenuti_su_richiesti
+  nome: Documenti ottenuti / richiesti
+  misura: rapporto
+  su: pratiche
+  valore: documenti_ottenuti
+  divisore: documenti_richiesti
+  filtro: {inviata: true}
+  per: [campagna, categoria_ente]
+  unita: rapporto
+  descrizione: coppie (voce richiesta, CIG) coperte da documenti classificati «richiesta» o «parziale» sul totale chiesto
+- codice: campi_sopra_soglia
+  nome: Campi estratti con confidenza sopra soglia
+  misura: quota
+  su: valori
+  numeratore: {sopra_soglia: true}
+  per: [campagna, campo]
+  unita: '%'
+- codice: euro_incerto_risolti
+  nome: Euro di incerto risolti, per asse e giurisdizione
+  misura: somma
+  valore: euro_lordi
+  per: [campagna, asse, giurisdizione]
+  unita: EUR
+  calcolato_da: consumatore
+  descrizione: calcolato da tools/verifiche/esiti_accesso_civico.py dell'osservatorio con gli stati dell'imbuto
+- codice: cig_spostati
+  nome: CIG spostati dall'incerto
+  misura: conteggio
+  per: [campagna, asse]
+  unita: CIG
+  calcolato_da: consumatore
+  descrizione: calcolato da tools/verifiche/esiti_accesso_civico.py (proposte finché non ci sono risposte vere)
+- codice: enti_silenti_al_riesame
+  nome: Enti silenti al riesame
+  misura: quota
+  su: pratiche
+  filtro: {riesame_inviato: true}
+  numeratore: {silente_al_riesame: true}
+  per: [campagna, categoria_ente]
+  unita: '%'
+- codice: costo_llm_per_risposta
+  nome: Costo LLM per risposta
+  misura: rapporto
+  su: pratiche
+  valore: costo_llm_eur
+  divisore: n_risposte
+  filtro: {risposto: true}
+  per: [campagna]
+  unita: EUR
+  pubblico: false
+fonte: {url: 'https://github.com/mxmap-it/analisi-spesa-ict/blob/main/config/accesso-civico/estrazione/cmp-ict-b.yaml', nota: 'campagna
+    B dell''osservatorio, proposta del 7/12/2026 (#91); nessuna risposta reale ancora'}

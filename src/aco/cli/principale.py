@@ -10,7 +10,7 @@ import sys
 
 SOTTOCOMANDI = {"init", "serve", "enti", "archivio", "backup", "stato", "pec", "pratica", "firma", "scadenze", "eventi",
                "campagna", "token", "risposte", "mcp", "categoria", "estrazione", "ambito",
-               "verifica-audit", "conservazione", "webhook", "richiedente", "casella"}
+               "verifica-audit", "conservazione", "webhook", "richiedente", "casella", "demo"}
 
 
 def _django():
@@ -83,6 +83,9 @@ def _parser() -> argparse.ArgumentParser:
     from aco.cli import anagrafe
 
     anagrafe.aggiungi_parser(sub)
+    from aco.cli import demo
+
+    demo.aggiungi_parser(sub)
     return p
 
 
@@ -100,6 +103,13 @@ def main(argv: list[str] | None = None) -> int:
         execute_from_command_line(["aco", *argv])
         return 0
     args = _parser().parse_args(argv)
+    if args.comando == "demo":  # 16 § 9: cartella separata, preparata prima di caricare Django
+        from aco.cli import demo
+
+        if demo.prepara(args) is None:
+            return 0
+        _django()
+        return demo.esegui(args)
     if args.dati:
         os.environ["ACO_DATI"] = os.path.expanduser(args.dati)
     _django()
@@ -110,6 +120,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.comando == "init":
         return comandi.init()
     if args.comando == "serve":
+        if settings.CONF.demo and (args.host or settings.CONF.host) not in ("127.0.0.1", "localhost", "::1"):
+            print("Attenzione: istanza DEMO esposta fuori da questo computer; resta noindex e con la fascia DEMO")
         return comandi.serve(args.host or settings.CONF.host, args.porta or settings.CONF.porta, args.worker, not args.senza_coda)
     if args.comando == "enti":
         return comandi.enti_aggiorna(args.da_file, args.forza)
