@@ -50,6 +50,7 @@ CAMPAGNE = [  # (codice ACO, file dell'osservatorio, categoria di richiesta, pub
     ("ict-e-pnrr-residuo", "cmp-ict-e-pnrr-residuo", "ict-d-contratti-ict-cloud", False),
 ]
 SINGOLE = "ict-0-richieste-singole"
+AVVIO = {"ict-d-contratti-incerti": 30, "ict-e-pnrr-residuo": 60}  # giorno di avvio: una campagna nuova al mese
 UTENTE = ("demo@demo.invalid", "demo-accesso-civico", "Utente demo")
 AMMINISTRATORE = ("admin@demo.invalid", "admin-accesso-civico", "Amministratore demo")
 DOMINIO = "pec.hermes.demo.invalid"
@@ -270,6 +271,7 @@ class Motore:
         self.ripresa_campagne: dict[int, datetime] = {}
         self.enti_usati: set[str] = set()
         self.ora_inviata: dict[str, datetime] = {}
+        self.da_avviare: dict[int, list] = {}
 
     # ------------------------------------------------------------ utilità
     def nota(self, testo: str):
@@ -502,9 +504,10 @@ class Motore:
             c = S.crea(codice=codice, titolo=d["titolo"], descrizione=" ".join(str(d.get("scopo", "")).split()),
                        ident_esterno=f"{d['id']}@{d.get('versione', '')}", pubblica=pubblica, categoria=categoria,
                        limiti={"prima_richiesta_singola": True, "giorni_fra_richieste_per_ente": 30}, **comuni)
-            self._prepara_campagna(c, righe_c)
+            self._prepara_campagna(c, righe_c, giorno_avvio=AVVIO.get(codice, 0))
 
-    def _prepara_campagna(self, c, righe):
+    def _prepara_campagna(self, c, righe, *, giorno_avvio: int = 0):
+        """Righe, prova a secco e approvazione subito; l'avvio il giorno indicato (programmazione mensile)."""
         from aco.campagne import servizi as S
 
         esito = S.carica_righe(c, righe, attore=self.attore)
@@ -512,7 +515,10 @@ class Motore:
         if prova["esito"] != "ok":
             raise RuntimeError(f"prova a secco di {c.codice}: {prova['errori'][:3]}")
         S.approva(c, self.utente, mezzo="cli")
-        S.avvia(c, attore=self.attore)
+        if giorno_avvio:
+            self.da_avviare.setdefault(giorno_avvio, []).append(c)
+        else:
+            S.avvia(c, attore=self.attore)
         self.campagne[c.codice] = c
         self.stampa(f"  campagna {c.codice}: {len(esito['enti'])} pratiche, {len(esito['scartate'])} righe scartate")
 
@@ -617,6 +623,8 @@ class Motore:
                 scelto = ("documenti", SC.documenti, {}, {}, {})
             else:
                 nome, f, par, _ = rng.choices(SC.PESI, weights=[w for *_, w in SC.PESI])[0]
+                if f is SC.diniego_parziale and not self._vincoli_ok(p, {"ripiego": True}):
+                    nome, f, par = "documenti", SC.documenti, {}  # senza categoria non c'è ripiego da valutare
                 scelto = (nome, f, par, {}, {})
         nome, f, par, piano, _ = scelto
         if piano.get("smtp"):
@@ -977,6 +985,8 @@ class Motore:
         from aco.pratiche.models import Campagna, CasellaPec
 
         ora = self.orologio.ora
+        for c in self.da_avviare.pop(giorno, []):  # approvata → in_invio (04 § 7): la campagna del mese
+            S.avvia(c, attore=self.attore)
         if giorno == 9:  # 421 del gestore: pausa per limite (PEC-R18c), ripresa graduale
             u = "richieste-2@" + DOMINIO
             self.piano_casella[u] = {self.conteggio_casella.get(u, 0) + 2:

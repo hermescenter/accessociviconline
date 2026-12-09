@@ -335,12 +335,26 @@ def documento_identita() -> bytes:
     img = Image.alpha_composite(img.convert("RGBA"), strato).convert("RGB")
     ImageDraw.Draw(img).text((40, 580), "DOCUMENTO DIMOSTRATIVO — non valido, dati inventati", font=f, fill=(200, 0, 0))
     out = io.BytesIO()
-    img.resize((750, 480)).save(out, format="JPEG", quality=70)  # piccola: finisce in ogni PDF di richiesta
+    img.resize((640, 410)).save(out, format="JPEG", quality=60)  # piccola: finisce in ogni PDF di richiesta
     return out.getvalue()
 
 
 def visura_pdf(denominazione: str, cf: str, rappresentante: str) -> bytes:
-    return pdf_testo("Visura dimostrativa del registro delle associazioni", [
-        f"Denominazione: {denominazione}", f"Codice fiscale: {cf} (fittizio)",
-        f"Legale rappresentante: {rappresentante} (persona fittizia)",
-        "Atto inventato per la demo di Accesso Civico Online: non ha alcun valore."])
+    """Visura fittizia con un font di base del PDF (niente TTF incorporato): finisce in ogni PDF di richiesta."""
+    from fpdf import FPDF
+
+    pdf = FPDF(format="A4")
+    pdf.set_creator("Accesso Civico Online - DEMO")
+    pdf.add_page()
+    pdf.set_font("helvetica", "B", 9)
+    pdf.set_text_color(190, 0, 0)
+    pdf.multi_cell(0, 5, MARCA.replace("—", "-"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_text_color(0)
+    pdf.set_font("helvetica", "B", 13)
+    pdf.multi_cell(0, 8, "Visura dimostrativa del registro delle associazioni", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("helvetica", "", 10)
+    for riga in (f"Denominazione: {denominazione}", f"Codice fiscale: {cf} (fittizio)",
+                 f"Legale rappresentante: {rappresentante} (persona fittizia)",
+                 "Atto inventato per la demo di Accesso Civico Online: non ha alcun valore."):
+        pdf.multi_cell(0, 6, riga.replace("—", "-"), new_x="LMARGIN", new_y="NEXT")
+    return bytes(pdf.output())
