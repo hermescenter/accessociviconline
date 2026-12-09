@@ -1,0 +1,1 @@
+Bootstrap Italia 2.8.8 (BSD-3-Clause), copia locale da npm (registry.npmjs.org/bootstrap-italia/-/bootstrap-italia-2.8.8.tgz) per non dipendere da CDN esterni.
