@@ -1,0 +1,40 @@
+{% extends "web/base.html" %}{% block titolo %}Revisione {{ r.id }}{% endblock %}
+{% block contenuto %}
+<h1>Revisione: {{ r.get_tipo_display|default:r.tipo }}</h1>
+<p>{{ r.motivo }}</p>
+<p>Aperta il {{ r.aperta_il|date:"d/m/Y H:i" }}{% if r.pratica %} · pratica <a href="{% url 'web:pratica' r.pratica.codice %}">{{ r.pratica.codice }}</a> ({{ r.pratica.stato }}){% endif %}{% if r.campagna %} · campagna <a href="{% url 'web:campagna' r.campagna.codice %}">{{ r.campagna.codice }}</a>{% endif %}</p>
+{% if r.messaggio %}<h2 class="h5">Messaggio</h2>
+<dl class="row"><dt class="col-sm-3">Da</dt><dd class="col-sm-9">{{ r.messaggio.da|default:"-" }}</dd>
+<dt class="col-sm-3">A</dt><dd class="col-sm-9">{{ r.messaggio.a }}</dd>
+<dt class="col-sm-3">Oggetto</dt><dd class="col-sm-9">{{ r.messaggio.oggetto|default:"(senza oggetto)" }}</dd>
+<dt class="col-sm-3">Tipo</dt><dd class="col-sm-9">{{ r.messaggio.tipo }} · {{ r.messaggio.direzione }} · {{ r.messaggio.stato_pec }}</dd></dl>
+{% if testo %}<details><summary>Testo</summary><pre class="testo">{{ testo }}</pre></details>{% endif %}{% endif %}
+{% if r.ricevuta %}<h2 class="h5">Ricevuta</h2>
+<dl class="row"><dt class="col-sm-3">Tipo</dt><dd class="col-sm-9">{{ r.ricevuta.tipo }}</dd>
+<dt class="col-sm-3">Riferimento</dt><dd class="col-sm-9"><code>{{ r.ricevuta.riferimento_message_id|default:"-" }}</code></dd>
+<dt class="col-sm-3">Identificativo</dt><dd class="col-sm-9"><code>{{ r.ricevuta.identificativo_pec }}</code></dd>
+<dt class="col-sm-3">Data certificata</dt><dd class="col-sm-9">{{ r.ricevuta.data_certificata|date:"d/m/Y H:i" }}</dd></dl>{% endif %}
+{% if r.stato != "chiusa" %}
+{% if r.tipo == "messaggio_non_collegato" %}
+<form method="post" class="mb-3" style="max-width:36rem">{% csrf_token %}<input type="hidden" name="azione" value="collega">
+<label for="codice" class="form-label">Pratica (vuoto = conferma {% if r.pratica %}{{ r.pratica.codice }}{% else %}il collegamento proposto{% endif %})</label>
+<input id="codice" name="codice" class="form-control mb-2" placeholder="ACO-2026-XXXXXX">
+<label for="nota1" class="form-label">Nota (facoltativa)</label><input id="nota1" name="nota" class="form-control mb-2">
+<button class="btn btn-primary">Collega e fai avanzare la pratica</button></form>
+<form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="azione" value="estraneo"><button class="btn btn-outline-secondary">Non riguarda nessuna pratica</button></form>
+{% elif r.tipo == "ricevuta_orfana" %}
+<form method="post" class="mb-3" style="max-width:36rem">{% csrf_token %}<input type="hidden" name="azione" value="collega">
+<label for="mid" class="form-label">Message-ID del messaggio inviato a cui si riferisce</label>
+<input id="mid" name="message_id" class="form-control mb-2" placeholder="<aco-2026-xxxxxx.abcd@…>">
+<button class="btn btn-primary">Collega la ricevuta</button></form>
+<form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="azione" value="estranea"><button class="btn btn-outline-secondary">Ricevuta estranea ad ACO</button></form>
+{% else %}
+<form method="post" style="max-width:36rem">{% csrf_token %}<input type="hidden" name="azione" value="chiudi">
+<label for="decisione" class="form-label">Decisione</label>
+<select id="decisione" name="decisione" class="form-select mb-2">{% for d in decisioni %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select>
+<label for="nota" class="form-label">Nota (facoltativa)</label><input id="nota" name="nota" class="form-control mb-2">
+<button class="btn btn-primary">Chiudi la revisione</button></form>
+{% if r.tipo == "segnalazione_anac" %}<p class="mt-2">La segnalazione non parte mai da sola: si invia a mano, fuori da ACO o dal comando manuale (03 § 8, PEC-R15b).</p>{% endif %}
+{% endif %}
+{% else %}<p>Chiusa il {{ r.chiusa_il|date:"d/m/Y H:i" }}: {{ r.decisione }}</p>{% endif %}
+{% endblock %}

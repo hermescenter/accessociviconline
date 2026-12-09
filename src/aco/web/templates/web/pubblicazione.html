@@ -1,0 +1,7 @@
+{% extends "web/base.html" %}{% block titolo %}Pubblicazione{% endblock %}
+{% block contenuto %}
+<h1>Documenti da pubblicare</h1>
+<p>Documenti ricevuti nelle campagne pubbliche, con la copia oscurata proposta in automatico (dati noti del richiedente). Niente diventa pubblico senza la tua decisione: confronta originale e copia, poi pubblica, ripeti con altre parole o lascia privato.</p>
+<ul>{% for d in pagina %}<li><a href="{% url 'web:pubblicazione_documento' d.id %}">{{ d.nome_file }}</a> · {{ d.pratica.codice }} · {{ d.pratica.ente.denominazione }} · <strong>{{ d.oscuramento }}</strong>{% if d.oscuramenti.motivo %} ({{ d.oscuramenti.motivo }}){% endif %}</li>{% empty %}<li>Nessun documento da rivedere.</li>{% endfor %}</ul>
+{% include "web/_pagine.html" %}
+{% endblock %}

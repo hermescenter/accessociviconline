@@ -321,7 +321,7 @@ def test_scenari_con_llm_finto(base, finto, schemi):
     p.refresh_from_db()
     assert (i.tipo, i.applicata, p.stato) == ("ricevuta_protocollo", True, "in_attesa_risposta")
     assert i.chiamata.fornitore == "llm" and i.dati["segnale_regole"]["tipo"] == "ricevuta_protocollo"
-    assert i.chiamata.versione_istruzioni.startswith("interpreta-v002@")
+    assert i.chiamata.versione_istruzioni.startswith("interpreta-v003@")
     # diniego per interessi economici: in revisione, motivo riconosciuto
     p, m, i = esiti["diniego"]
     assert (i.tipo, i.dati["motivi_diniego"], i.applicata) == ("diniego", ["5bis_c2_c"], False)

@@ -5,7 +5,7 @@ description: "API pubbliche e private (risorse, endpoint, token, ruoli, webhook,
 
 # 07 — API, sicurezza e privacy
 
-**Versione 0.11 (9/12/2026), bozza per revisione; attuata in M4 e nei residui di #12 (chiusa), invii reali da fare.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
+**Versione 0.12 (9/12/2026), bozza per revisione; attuata in M4 e nei residui di #12 (chiusa), invii reali da fare.** Dettaglia il § 9 (API), il § 11 (requisiti non funzionali) della [specifica funzionale](../specifica.md) e il § 6 dell'[analisi legale](../legale/analisi.md).
 
 Convenzioni:
 - i requisiti hanno un codice: `API-Rnn` (API), `SEC-Rnn` (sicurezza), `PRIV-Rnn` (privacy);
@@ -121,7 +121,11 @@ Ruoli da 01 (`ruolo_utente`), vedi § 5.2.
 | GET | `/api/v1/pratiche/{codice}/messaggi/{id}/file/{n}` | utente | un file o un contenitore originale; `.p7m` già sbustati; `attachment`, `nosniff`, `no-store` |
 | POST | `/api/v1/pratiche/{codice}/messaggi/{id}/file/{n}/scheda` | utente | correzione umana della scheda di un file ricevuto (20 ANR-R09b): riga nuova, la proposta resta; 422 se CIG, voci o `soddisfa` non validi |
 | GET | `/api/v1/revisioni?tipo=` | proprietario della campagna | coda di revisione |
-| POST | `/api/v1/revisioni/{id}/decisione` | proprietario della campagna (per `segnalazione_anac` serve anche un amministratore) | approva / respinge / corregge |
+| POST | `/api/v1/revisioni/{id}/decisione` | proprietario della campagna (per `segnalazione_anac` serve anche un amministratore) | approva / respinge / corregge; per le revisioni che non sono interpretazioni (0.12, #21) `{"azione": "collega"\|"estraneo"\|"estranea"\|"chiudi", "codice", "message_id", "decisione", "nota"}`: smistamento della posta, ricevute orfane, anomalie PEC, scadenze; `segnalazione_anac` → 403 |
+| POST | `/api/v1/pratiche/{codice}/difensore-civico` | titolare o proprietario della campagna | T25 (0.12): registra il ricorso depositato fuori da ACO, `{difensore, il, notificato}`; 409 se non ammesso (03 WF-R35) |
+| POST | `/api/v1/pratiche/{codice}/esito-difensore` | titolare o proprietario della campagna | T26 (0.12): `{esito: fondato\|infondato\|inammissibile, il, nota}` |
+| POST | `/api/v1/pratiche/{codice}/correzione-destinatario`, `/riformulazione`, `/segnalazione-anac` | — | **403** con un token (0.12): T08 e T16 rimettono in coda un invio verso l'ente, T27 prepara una segnalazione ANAC; solo da sessione web o CLI (API-R22, API-R15) |
+| GET | `/api/v1/pubblicazione` | proprietario della campagna | documenti delle campagne pubbliche con la copia oscurata da rivedere (15 § 6); pubblicarli resta una decisione da web o CLI (ANO-R01) |
 | GET/POST/DELETE | `/api/v1/webhook` | proprietario della campagna | gestione webhook |
 | GET | `/api/v1/eventi?dopo=<id>` | utente | flusso eventi completo (alternativa ai webhook) |
 | POST/DELETE | `/api/v1/token` | amministratore (sessione web) | emissione e revoca |
@@ -360,6 +364,7 @@ Da fare in altre spec: 01 resta la fonte dei ruoli (solo `utente` e `amministrat
 
 | versione | data | modifica |
 |---|---|---|
+| 0.12 | 9/12/2026 | lacune emerse dalla demo (#21): decisione via API anche sulle revisioni che non sono interpretazioni (`azione`), T25 e T26 via API, 403 per T08, T16 e T27, elenco della coda di pubblicazione; `segnalata_anac` e `segnalazione_riferimento` nel dettaglio della pratica |
 | 0.1 | 1/12/2026 | prima stesura |
 | 0.2 | 1/12/2026 | revisione di coerenza con 01, 04, 08: ruoli, stati e percorsi unificati, `data_prevista`, audit IP separato, ritiro e backup, SSRF, basi giuridiche (vedi «Revisione») |
 | 0.7 | 2/12/2026 | attuati webhook, Idempotency-Key (7 giorni, come SCH-R53), limiti di frequenza, tabella `audit` (issue #12; dettaglio in fondo) |

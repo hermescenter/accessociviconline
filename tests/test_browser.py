@@ -147,7 +147,7 @@ def test_classificazione_e_zip_nel_browser(base, browser, schermo, settings):  #
 
 
 PAGINE = ("/", "/io/pratiche/", "/io/pratiche/nuova/", "/io/campagne/", "/io/campagne/nuova/", "/io/revisioni/",
-          "/io/impostazioni/")
+          "/io/estrazioni/", "/io/pubblicazione/", "/io/impostazioni/")
 
 
 @pytest.mark.parametrize("schermo", sorted(SCHERMI))

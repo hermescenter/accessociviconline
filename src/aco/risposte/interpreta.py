@@ -171,6 +171,12 @@ def interpreta(m: MessaggioPec) -> Interpretazione | None:
             descrivi.descrivi_messaggio(m)  # 20 § 2bis: scheda di ogni file (D-32)
         except Exception:  # noqa: BLE001 — si ripete col job risposte_descrivi
             pass
+    try:  # 15: nelle campagne pubbliche, copia oscurata e proposta di pubblicazione (mai pubblica da sola)
+        from aco.risposte import pubblica
+
+        pubblica.prepara_messaggio(m)
+    except Exception:  # noqa: BLE001 — l'oscuramento non blocca l'interpretazione (si ripete con la CLI)
+        pass
     return i
 
 
@@ -196,7 +202,14 @@ def _effetto(p: Pratica, i: Interpretazione, attore: str, dettagli: dict | None 
     if p.stato != "da_classificare":
         return
     d = i.dati
-    if p.stato_precedente == "riesame_inviato" and i.tipo not in AUTOMATICI:
+    if i.tipo == "parere_garante":  # il RPCT ha chiesto il parere del Garante (art. 5 c. 7): niente merito
+        tr.transita(p, p.stato_precedente, "parere_garante", attore=attore)  # T11
+        if p.stato_precedente == "riesame_inviato":  # T22: S2 + 10 giorni
+            from aco.pratiche import manuali, termini
+
+            m = i.messaggio
+            manuali.garante_sentito(p, termini.giorno(m.ricevuto_il) if m.ricevuto_il else None, attore=attore)
+    elif p.stato_precedente == "riesame_inviato" and i.tipo not in AUTOMATICI:
         tr.transita(p, "escalation_da_decidere", "risposta_riesame", attore=attore)  # T23
     elif i.tipo in AUTOMATICI:
         tr.transita(p, p.stato_precedente, "ricevuta_protocollo", attore=attore,

@@ -95,6 +95,7 @@ def pratica_privata(p: Pratica) -> dict:
             "righe_campagna": (p.variabili or {}).get("righe"), "pec_destinatario": p.pec_destinatario,
             "richiedente": {"id": p.richiedente_id, "denominazione": p.richiedente.denominazione},
             "pdf_sha256": p.pdf_blob_id, "richiede_revisione": p.richiede_revisione,
+            "segnalata_anac": p.segnalata_anac, "segnalazione_riferimento": p.segnalazione_riferimento,
             "ripiego": _ripiego(p),
             "interpretazione": None if ultima is None else {
                 "tipo": ultima.tipo, "confidenza": ultima.confidenza, "applicata": ultima.applicata,
@@ -118,7 +119,7 @@ def evento(e: Evento) -> dict:
 def revisione(r: Revisione) -> dict:
     return {"id": r.id, "tipo": r.tipo, "stato": r.stato, "motivo": r.motivo, "aperta_il": _iso(r.aperta_il),
             "pratica": r.pratica.codice if r.pratica_id else None, "messaggio_id": r.messaggio_id,
-            "campagna": r.campagna.codice if r.campagna_id else None}
+            "ricevuta_id": r.ricevuta_id, "campagna": r.campagna.codice if r.campagna_id else None}
 
 
 # ---------------------------------------------------------------- pubbliche
@@ -244,8 +245,11 @@ def eventi_privati(utente, dopo: int = 0):
 
 
 def revisioni(utente, tipo: str | None = None):
+    # posta non collegata e ricevute orfane non hanno pratica: le vede il titolare della casella che le ha ricevute
     q = Revisione.objects.exclude(stato="chiusa").filter(
-        Q(pratica__in=_ambito_pratiche(utente)) | Q(campagna__creata_da=utente)).select_related("pratica", "campagna")
+        Q(pratica__in=_ambito_pratiche(utente)) | Q(campagna__creata_da=utente)
+        | Q(pratica__isnull=True, messaggio__casella__richiedente__utente=utente)
+        | Q(pratica__isnull=True, ricevuta__casella__richiedente__utente=utente)).select_related("pratica", "campagna")
     if tipo:
         q = q.filter(tipo=tipo)
     return q.order_by("aperta_il")

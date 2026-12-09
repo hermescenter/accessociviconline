@@ -29,6 +29,7 @@ dependencies = [
   "python-dotenv>=1,<2",
   "pyyaml>=6,<7",  # categorie di richiesta in YAML (spec 17, 11 DEP-R59)
   "jsonschema>=4.18,<5",  # output dei pacchetti LLM e schemi (05 LLM-R13, 20): usata da aco.risposte.motore (11 0.5)
+  "pymupdf>=1.24,<2",  # oscuramento vero dei PDF pubblicati (15 § 4, ANO-R13; 11 § 2 «in base»), AGPL-3.0
 ]
 
 [project.optional-dependencies]

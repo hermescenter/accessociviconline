@@ -26,6 +26,9 @@ log = logging.getLogger(__name__)
 
 TIPI_USCITA = ("richiesta", "sollecito", "riesame", "istanza_potere_sostitutivo", "riformulazione",
                "segnalazione_anac")
+# Richiesta e riformulazione (T16) aprono il termine dell'ente: stessi effetti sulla pratica (T03, T33), stessa
+# finestra oraria; solo la richiesta prende lo slot per ente (LIM-R04).
+PRIMI_INVII = ("richiesta", "riformulazione")
 ATTESE_4XX = (5, 15)            # minuti fra i tentativi dopo un 4xx o un errore di rete (PEC-R18)
 MAX_TENTATIVI = 3
 PAUSE_FORNITORE = (5, 15, 45, 135)  # minuti (PEC-R18c), poi «domani all'apertura»
@@ -126,6 +129,40 @@ def da_inviare(casella, ora: datetime):
             .order_by("id"))
 
 
+# ---------------------------------------------------------------- rinvii (16 § 14.1)
+
+def rinviato(pratica, motivo: str, *, ora: datetime | None = None, data_prevista: str | None = None,
+             **dati) -> bool:
+    """Evento ``invio.rinviato`` **una volta** per pratica, motivo e data prevista dell'invio.
+
+    Lo scheduler riprova a ogni giro (anche ogni minuto): prima l'evento si ripeteva finché lo slot per ente non si
+    liberava (fino a 1440 eventi al giorno per pratica, lacuna della demo). Ora si scrive solo quando cambia il
+    motivo o la data prevista. Restituisce True se l'ha scritto."""
+    from aco.core.models import Evento
+
+    for d in Evento.objects.filter(tipo="invio.rinviato", pratica_id=pratica.id).values_list("dati", flat=True):
+        if d.get("motivo") == motivo and d.get("data_prevista") == data_prevista:
+            return False
+    eventi.scrivi("invio.rinviato", avvenuto_il=_ora(ora),
+                  dati={"motivo": motivo, "data_prevista": data_prevista, **dati},
+                  pratica_id=pratica.id, ente_id=pratica.ente_id, campagna_id=pratica.campagna_id)
+    return True
+
+
+def slot_libero_dal(m) -> str | None:
+    """Primo giorno in cui lo slot per ente (o per la stessa PEC) si libera: ultimo slot + N giorni (LIM-R02)."""
+    from django.db.models import Max
+
+    from aco.core import impostazioni
+
+    p = m.pratica
+    ultimo = (SlotInvio.objects.filter(Q(ente_id=p.ente_id) | Q(pec_norm=m.a.strip().lower()))
+              .aggregate(g=Max("giorno"))["g"])
+    if ultimo is None:
+        return None
+    return (ultimo + timedelta(days=impostazioni.valore("giorni_fra_richieste_per_ente", 7))).isoformat()
+
+
 # ---------------------------------------------------------------- invio di un lotto (§ 5.2)
 
 def _evento(tipo, m, ora, **dati):
@@ -150,8 +187,7 @@ def _prenota_slot(m, ora) -> bool:
         if "LIMITE_PER_ENTE" not in str(e):
             raise
         with transaction.atomic():
-            eventi.scrivi("invio.rinviato", avvenuto_il=ora, dati={"motivo": "LIMITE_PER_ENTE", "messaggio_id": m.id},
-                          pratica_id=p.id, ente_id=p.ente_id, campagna_id=p.campagna_id)
+            rinviato(p, "LIMITE_PER_ENTE", ora=ora, data_prevista=slot_libero_dal(m), messaggio_id=m.id)
         return False
 
 
@@ -168,8 +204,8 @@ def _esito_ok(m, ora, casella):
             CasellaPec.objects.filter(id=casella.id).update(pause_consecutive=0)
             casella.pause_consecutive = 0
         _evento("pec.inviata", m, ora, sha256=m.eml_blob_id, tentativo=m.smtp_tentativi)
-        if m.tipo == "richiesta" and m.pratica.stato == "in_coda":
-            tr.transita(m.pratica, "inviata", "invio_smtp_ok")  # T03
+        if m.tipo in PRIMI_INVII and m.pratica.stato == "in_coda":
+            tr.transita(m.pratica, "inviata", "invio_smtp_ok" if m.tipo == "richiesta" else "riformulazione_inviata")  # T03
         elif m.tipo == "sollecito" and m.pratica.stato == "in_attesa_risposta":
             tr.transita(m.pratica, "sollecitata", "sollecito_inviato")  # T19
 
@@ -185,7 +221,7 @@ def _errore_definitivo(m, ora, esito, codice_anomalia=None):
         if m.pratica_id:
             m.pratica.richiede_revisione = True
             m.pratica.save(update_fields=["richiede_revisione"])
-            if m.tipo == "richiesta" and m.pratica.stato == "in_coda":
+            if m.tipo in PRIMI_INVII and m.pratica.stato == "in_coda":
                 # T33 (Fabio, 1/12/2026): la pratica mostra l'errore; nessun ritentativo automatico (WF-R33)
                 tr.transita(m.pratica, "errore_invio", "errore_smtp_definitivo",
                             dettagli={"messaggio_id": m.id, "risposta": esito.descrizione})
@@ -199,7 +235,7 @@ def _errore_temporaneo(m, ora, esito, casella):
             _errore_definitivo(m, ora, esito, "A-SMTP")
         else:
             prossimo = ora + timedelta(minutes=ATTESE_4XX[m.smtp_tentativi - 1])
-            if m.tipo == "richiesta":
+            if m.tipo in PRIMI_INVII:
                 prossimo = prossima_apertura(prossimo, finestra_di(m))  # PEC-R18, PEC-R20
             m.prossimo_tentativo_il = prossimo
             m.save(update_fields=["smtp_esito", "prossimo_tentativo_il"])
@@ -258,14 +294,14 @@ def invia_casella(casella, *, ora: datetime | None = None, rng=random) -> dict:
     conn = None
     try:
         for m in list(da_inviare(casella, ora)[:massimo]):
-            if m.tipo == "richiesta" and not in_finestra(ora, finestra_di(m)):
+            if m.tipo in PRIMI_INVII and not in_finestra(ora, finestra_di(m)):
                 stat["rinviati"] += 1
                 continue
             scala = limite_raggiunto(casella, ora)
             if scala:
                 stat["motivo_stop"] = f"limite per {scala}"
                 break
-            if m.tipo == "richiesta" and m.pratica.stato != "in_coda":
+            if m.tipo in PRIMI_INVII and m.pratica.stato != "in_coda":
                 stat["rinviati"] += 1
                 continue
             if not _prenota_slot(m, ora):

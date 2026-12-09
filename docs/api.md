@@ -5,7 +5,7 @@ description: "Come un programma (per esempio analisi-spesa-ict) crea una campagn
 
 # API REST e MCP: esempi
 
-**Versione 0.9 (9/12/2026), M4, scambi della pratica con allegati e schede (D-32), più caselle PEC per campagna, categorie di richiesta, fino a 10 CIG per richiesta, ambito soggettivo.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
+**Versione 0.10 (9/12/2026), M4, revisioni di ogni tipo, difensore civico e coda di pubblicazione, scambi della pratica con allegati e schede (D-32), più caselle PEC per campagna, categorie di richiesta, fino a 10 CIG per richiesta, ambito soggettivo.** Specifica: [07](spec/07-api-sicurezza.md) (API), [04](spec/04-campagne-scheduler.md) (campagne), [13](spec/13-mcp.md) (MCP), [05](spec/05-llm.md) (interpretazione). La documentazione OpenAPI generata da django-ninja è su `/api/v1/docs` (schema in `/api/v1/openapi.json`) dell'istanza.
 
 ## Token
 
@@ -134,7 +134,7 @@ Quando il destinatario di una richiesta ha titoli e una conclusione, il modello 
 
 ## Revisioni e classificazione
 
-`GET /api/v1/revisioni` elenca la coda; `POST /api/v1/revisioni/{id}/decisione` con `{}` conferma la proposta, con `{"tipo": "diniego", "motivi_diniego": ["richiesta_massiva"]}` la corregge (riga separata con l'autore, 05 LLM-R42). `GET /api/v1/classificazioni/coda` e `POST /api/v1/classificazioni` sono la stessa coda dell'MCP.
+`GET /api/v1/revisioni` elenca la coda; `POST /api/v1/revisioni/{id}/decisione` con `{}` conferma la proposta, con `{"tipo": "diniego", "motivi_diniego": ["richiesta_massiva"]}` la corregge (riga separata con l'autore, 05 LLM-R42). Le altre revisioni (posta non collegata, ricevute orfane, anomalie PEC, scadenze) si decidono con `{"azione": "collega", "codice": "ACO-…"}`, `{"azione": "estraneo"}`, `{"azione": "estranea"}` o `{"azione": "chiudi", "decisione": "consegna_valida"}`; la segnalazione ANAC solo dalla web o dalla CLI (403). `POST /api/v1/pratiche/{codice}/difensore-civico` e `/esito-difensore` registrano ricorso ed esito del difensore civico (T25, T26); correzione del destinatario, riformulazione e segnalazione ANAC rispondono 403 a un token (partono verso l'ente o verso ANAC: le decide una persona). `GET /api/v1/pubblicazione` elenca i documenti delle campagne pubbliche con la copia oscurata da rivedere. `GET /api/v1/classificazioni/coda` e `POST /api/v1/classificazioni` sono la stessa coda dell'MCP.
 
 ## MCP
 
@@ -203,6 +203,7 @@ Le consegne hanno le intestazioni `webhook-id`, `webhook-timestamp`, `webhook-si
 
 ## Registro delle revisioni
 
+- **0.10 (9/12/2026).** Lacune emerse dalla demo (#21): decisione via API anche su posta non collegata, ricevute orfane, anomalie PEC e scadenze; difensore civico (T25, T26); 403 per correzione del destinatario, riformulazione e segnalazione ANAC; elenco della coda di pubblicazione con oscuramento.
 - **0.9 (9/12/2026).** Scambi della pratica (`/pratiche/{codice}/scambi`), scaricamento dei file dei messaggi, correzione della scheda dei metadati, job `risposte_descrivi`; firme digitali ignorate (D-32).
 - **0.8 (7/12/2026).** Interpretazione solo LLM per default (D-30); schemi di estrazione, estrazioni, KPI e webhook `estrazione.completata` (D-31, spec 20).
 - **0.7 (3/12/2026).** Invii 7 giorni su 7 e ritmo costante (D-29).

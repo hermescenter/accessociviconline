@@ -388,6 +388,9 @@ class Pratica(models.Model):
     data_consegna = models.DateTimeField(null=True, blank=True)
     creata_il = models.DateTimeField()
     chiusa_il = models.DateTimeField(null=True, blank=True)
+    # T27 (03 WF-R43): la pratica è entrata in una segnalazione ANAC (preparata, mai inviata in automatico)
+    segnalata_anac = models.BooleanField(default=False)
+    segnalazione_riferimento = models.TextField(null=True, blank=True)
 
     class Meta:
         db_table = "pratica"
@@ -540,8 +543,12 @@ class Festivita(models.Model):
 
 # ---------------------------------------------------------------- 5.9 documenti ricevuti
 
+_OSCURAMENTO_STATI = ["da_fare", "proposto", "fatto", "non_serve", "fallito", "non_pubblicabile"]  # 15 § 5
+
+
 class DocumentoRicevuto(models.Model):
-    """Allegati e link delle risposte (DOC-R01)."""
+    """Allegati e link delle risposte (DOC-R01) con la copia oscurata per la pubblicazione (15 § 5)."""
+    OSCURAMENTO = _OSCURAMENTO_STATI
     pratica = _fk(Pratica, related_name="documenti")
     messaggio = _fk(MessaggioPec, null=True, related_name="allegati")
     tipo = models.TextField()
@@ -551,12 +558,16 @@ class DocumentoRicevuto(models.Model):
     oscuramento = models.TextField(default="da_fare")
     blob_oscurato = _blob("blob_oscurato")
     pubblico = models.BooleanField(default=False)
+    documento = _fk("TestoDocumento", null=True)  # il file della risposta da cui nasce (20 ANR-R01)
+    oscuramenti = models.JSONField(null=True, blank=True)  # registro ANO-R19: regole e occorrenze, mai il testo
+    revisionato_da = _fk("aco_core.Utente", null=True, db_column="revisionato_da")
+    revisionato_il = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "documento_ricevuto"
         constraints = [
             _in("tipo", ["allegato", "link"], "documento_tipo"),
-            _in("oscuramento", ["da_fare", "non_serve", "fatto", "non_pubblicabile"], "documento_oscuramento"),
+            _in("oscuramento", _OSCURAMENTO_STATI, "documento_oscuramento"),
             models.CheckConstraint(condition=Q(tipo="allegato", blob__isnull=False)
                                    | Q(tipo="link", url__isnull=False), name="documento_contenuto"),
             models.CheckConstraint(condition=Q(pubblico=False) | Q(oscuramento__in=["non_serve", "fatto"]),
@@ -590,7 +601,7 @@ class SlotInvio(models.Model):
 
 TIPI_INTERPRETAZIONE = ["documenti", "link", "chiarimenti", "diniego", "diniego_parziale", "differimento",
                         "controinteressati", "incompetenza", "ricevuta_protocollo", "richiesta_pagamento",
-                        "risposta_automatica", "altro"]  # 05 § 3 (più ampio dell'elenco di 01, che segue 05)
+                        "risposta_automatica", "parere_garante", "altro"]  # 05 § 3 (più ampio dell'elenco di 01, che segue 05)
 
 
 class ChiamataLlm(models.Model):
@@ -650,6 +661,7 @@ class Revisione(models.Model):
     pratica = _fk(Pratica, null=True, related_name="revisioni")
     messaggio = _fk(MessaggioPec, null=True)
     campagna = _fk(Campagna, null=True)
+    ricevuta = _fk(RicevutaPec, null=True)  # ricevuta orfana (01 PEC-R04)
     motivo = models.TextField()
     stato = models.TextField(default="aperta")
     assegnata_a = _fk("aco_core.Utente", null=True, db_column="assegnata_a")

@@ -15,7 +15,7 @@ from aco.core import archivio, eventi
 from aco.pec import trasporto
 from aco.pec.caselle import cambia_stato
 from aco.pec.sbusta import chiavi_risposta, mittente, normalizza_msgid, sbusta
-from aco.pratiche import seguiti
+from aco.pratiche import revisioni, seguiti
 from aco.pratiche import transizioni as tr
 from aco.pratiche.models import CasellaPec, MessaggioPec, Pratica, RicevutaPec, SlotInvio
 
@@ -33,6 +33,9 @@ EVENTO_RICEVUTA = {"accettazione": "pec.accettata", "avvenuta-consegna": "pec.co
                    "non-accettazione": "pec.errore", "errore-consegna": "pec.errore",
                    "rilevazione-virus": "pec.errore"}
 STATI_CHIUSI = ("chiusa", "annullata")
+# Messaggi che aprono (o riaprono) il termine dell'ente: la richiesta e la riformulazione dopo i chiarimenti (T16,
+# WF-R25: alla consegna nuova G0 e nuova S1). Hanno gli stessi effetti sulla pratica (T03-T06, T32, T33).
+PRIMI_INVII = ("richiesta", "riformulazione")
 
 
 def _nuovo_stato(attuale: str, nuovo: str) -> bool:
@@ -42,6 +45,16 @@ def _nuovo_stato(attuale: str, nuovo: str) -> bool:
     if nuovo in FINALI:
         return True
     return _RANGO.get(nuovo, 0) > _RANGO.get(attuale, 0)
+
+
+DESCRIZIONE_ANOMALIA = {  # 02 § 10
+    "A-DEST": "consegnata a un indirizzo diverso dal destinatario: decidi se la consegna vale per il termine",
+    "A-INDICEPA": "destinatario inesistente: la PEC di IndicePA va verificata",
+    "DATICERT": "ricevuta senza daticert.xml",
+    "A-NONPEC": "messaggio non certificato (busta di anomalia) arrivato sulla casella PEC",
+    "INVIO-INCERTO": "invio interrotto dopo l'avvio dell'SMTP: verifica se è partito prima di ritentare",
+    "A-24H": "nessuna ricevuta finale da oltre 24 ore",
+}
 
 
 def _data(iso: str | None, ripiego: datetime) -> datetime:
@@ -73,7 +86,7 @@ def _ricevuta(casella, b, blob, ora, uid) -> str:
          .first() if rif else None)
     dc = _data(b.daticert.get("data_certificata"), ora)
     daticert_blob = archivio.salva(b.daticert_bytes or b"", tipo_mime="application/xml", nome_origine="daticert.xml")
-    RicevutaPec.objects.create(
+    ric = RicevutaPec.objects.create(
         messaggio=m, casella=casella, tipo=b.tipo, riferimento_message_id=rif or "", identificativo_pec=ident,
         gestore_emittente=b.daticert.get("gestore"), data_certificata=dc, consegna=b.daticert.get("consegnato_a"),
         errore=b.daticert.get("errore"), errore_esteso=b.daticert.get("errore_esteso"),
@@ -85,6 +98,8 @@ def _ricevuta(casella, b, blob, ora, uid) -> str:
             "problemi": b.problemi, "imap_uid": uid}
     if m is None:  # 01 PEC-R04: ricevuta orfana, revisione
         eventi.scrivi("pec.non_collegato", avvenuto_il=ora, dati={**dati, "motivo": "ricevuta_orfana"})
+        revisioni.apri("ricevuta_orfana", f"ricevuta {b.tipo} senza messaggio inviato da ACO (riferimento {rif or '-'})",
+                       ricevuta=ric, ora=ora)
         return "orfana"
     p = m.pratica
     anomalie = []
@@ -100,7 +115,7 @@ def _ricevuta(casella, b, blob, ora, uid) -> str:
         m.inviato_il = m.inviato_il or dc
         m.smtp_esito = m.smtp_esito or "250 (recuperato dalla ricevuta)"
         SlotInvio.objects.filter(messaggio=m, stato="prenotato").update(stato="usato")
-        if m.tipo == "richiesta" and p.stato == "in_coda":
+        if m.tipo in PRIMI_INVII and p.stato == "in_coda":
             tr.transita(p, "inviata", "invio_recuperato_da_ricevuta")
     if cambia:
         m.stato_pec = nuovo
@@ -112,11 +127,11 @@ def _ricevuta(casella, b, blob, ora, uid) -> str:
     for a in anomalie:
         _evento("pec.anomalia", p, ora, {"codice": a, "messaggio_id": m.id, "identificativo_pec": ident},
                 riferimento=f"{a}:{ident}")
-    if anomalie:
-        _revisione(p)
+    for a in anomalie:  # 02 § 10: ogni anomalia che chiede una decisione apre una revisione
+        revisioni.apri("pec_anomalia", f"{a}: {DESCRIZIONE_ANOMALIA.get(a, a)}", pratica=p, messaggio=m, ora=ora)
     if not cambia or p is None:
         return "registrata"
-    if m.tipo != "richiesta":
+    if m.tipo not in PRIMI_INVII:
         if nuovo == "consegnato":  # riesame (T21, S2) e potere sostitutivo (PS1, S_ps)
             seguiti.alla_consegna(m, dc)
         return "registrata"
@@ -187,20 +202,34 @@ def _entrata(casella, b, blob, ora, uid) -> str:
     if pratica is None:
         eventi.scrivi("pec.non_collegato", avvenuto_il=ora,
                       dati={**dati, "motivo": "messaggio_non_collegato", "candidati": candidati})
+        motivo = (f"{tipo} da {m.da or 'mittente sconosciuto'} senza pratica"
+                  + (f": candidate {', '.join(candidati[:10])}" if candidati else ""))
+        revisioni.apri("messaggio_non_collegato", motivo, messaggio=m, ora=ora)  # 01 PEC-R05
         return "da_smistare"
     _evento("risposta.ricevuta", pratica, ora, dati, riferimento=chiave)
     if b.tipo == "errore":
         _evento("pec.anomalia", pratica, ora, {"codice": "A-NONPEC", "messaggio_id": m.id}, riferimento=f"A-NONPEC:{chiave}")
+        revisioni.apri("pec_anomalia", f"A-NONPEC: {DESCRIZIONE_ANOMALIA['A-NONPEC']}", pratica=pratica, messaggio=m,
+                       ora=ora)
     if livello == "debole":  # PEC-R52: non avanza senza conferma umana
-        _revisione(pratica)
+        revisioni.apri("messaggio_non_collegato",
+                       f"collegamento debole: unica pratica aperta verso {m.da} (PEC-R52), da confermare",
+                       pratica=pratica, messaggio=m, ora=ora)
         return "collegato_debole"
+    avanza(pratica)
+    return "collegato"
+
+
+def avanza(pratica) -> None:
+    """Effetto di un messaggio dell'ente collegato a una pratica: T31 se chiusa, T10 se aperta, altrimenti
+    revisione (la pratica è già da classificare o in uno stato senza T10)."""
+    pratica.refresh_from_db()
     if pratica.stato == "chiusa":  # T31, decisione di Fabio del 1/12/2026
         tr.transita(pratica, "da_classificare", "riapertura")
     elif pratica.stato != "da_classificare" and any(pratica.stato == s for s in tr._SORGENTI_T10):
         tr.transita(pratica, "da_classificare", "messaggio_ente")  # T10
     else:
         _revisione(pratica)
-    return "collegato"
 
 
 def elabora(casella, dati: bytes, *, uid: int | None = None, ora: datetime | None = None) -> str:

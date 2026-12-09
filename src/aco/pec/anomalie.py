@@ -21,12 +21,16 @@ def _evento(m, ora, codice, **dati):
                   campagna_id=p.campagna_id if p else None)
 
 
-def _revisione(m):
+def _revisione(m, ora, codice):
+    from aco.pec.ricezione import DESCRIZIONE_ANOMALIA
+    from aco.pratiche import revisioni
+
     m.richiede_revisione = True
     m.save(update_fields=["richiede_revisione", "stato_pec"])
     if m.pratica_id and not m.pratica.richiede_revisione:
         m.pratica.richiede_revisione = True
         m.pratica.save(update_fields=["richiede_revisione"])
+    revisioni.apri("pec_anomalia", f"{codice}: {DESCRIZIONE_ANOMALIA[codice]}", pratica=m.pratica, messaggio=m, ora=ora)
 
 
 def controlla(*, ora: datetime | None = None) -> dict:
@@ -37,7 +41,7 @@ def controlla(*, ora: datetime | None = None) -> dict:
     for m in uscita.filter(stato_pec="in_coda", smtp_iniziato_il__lt=ora - INVIO_INCERTO,
                            smtp_esito__isnull=True, richiede_revisione=False):
         with transaction.atomic():
-            _revisione(m)
+            _revisione(m, ora, "INVIO-INCERTO")
             _evento(m, ora, "INVIO-INCERTO", smtp_iniziato_il=m.smtp_iniziato_il.isoformat())
         conta["invio_incerto"] += 1
     letta = uscita.filter(casella__ultima_lettura_imap_il__isnull=False)
@@ -52,10 +56,10 @@ def controlla(*, ora: datetime | None = None) -> dict:
                           inviato_il__lt=F("casella__ultima_lettura_imap_il") - timedelta(hours=24)):
         with transaction.atomic():
             m.stato_pec = "senza_ricevuta_24h"
-            _revisione(m)
+            _revisione(m, ora, "A-24H")
             _evento(m, ora, "A-24H")
             p = m.pratica
-            if p is not None and m.tipo == "richiesta" and p.stato in ("inviata", "accettata"):
+            if p is not None and m.tipo in ("richiesta", "riformulazione") and p.stato in ("inviata", "accettata"):
                 tr.transita(p, "errore_invio", "timeout_ricevute_24h")  # T07
         conta["a_24h"] += 1
     return conta

@@ -4,10 +4,11 @@
 Tutto passa dal codice reale di ACO: campagne (``campagne.servizi``: crea, carica, prova a secco, approva, avvia,
 giro), pratiche (``seguiti``, ``transizioni.transita``), invio SMTP (``pec.invio``) verso il server finto locale,
 lettura IMAP (``pec.ricezione``) dal server finto, scadenze (``pratiche.termini``), anomalie, taratura,
-interpretazione (``risposte.interpreta`` con il LLM finto), estrazione, ripiego. Le sole scritture dirette nel database
-sono la configurazione dell'istanza (utenti, richiedente, caselle, parametri) come farebbero la procedura guidata o la
-CLI. Le transizioni che nessun servizio espone ancora (T08, T16, T25, T26) passano da ``transita``: sono elencate
-in ``GUIDATE`` e nel rapporto (``LACUNE``).
+interpretazione (``risposte.interpreta`` con il LLM finto), estrazione, ripiego, azioni manuali (``pratiche.manuali``:
+T08, T14, T16, T22, T25, T26), segnalazione ANAC preparata (``pratiche.segnalazioni``, T27), smistamento della posta
+(``pec.smistamento``), revisioni (``pratiche.revisioni``), pubblicazione con oscuramento (``risposte.pubblica``). Le
+sole scritture dirette nel database sono la configurazione dell'istanza (utenti, richiedente, caselle, parametri) come
+farebbero la procedura guidata o la CLI: nessuna transizione passa più da ``transita`` senza un servizio (#21).
 """
 from __future__ import annotations
 
@@ -57,9 +58,7 @@ DOMINIO = "pec.hermes.demo.invalid"
 CASELLE = [("richieste-1@" + DOMINIO, "invio"), ("richieste-2@" + DOMINIO, "invio"),
            ("richieste-3@" + DOMINIO, "invio"), ("risposte@" + DOMINIO, "ricezione")]
 PASSWORD_PEC = "password-pec-finta-demo"
-# transizioni che la demo esegue con ``transita`` perché manca un servizio (03 § 5): finiscono fra le lacune
-GUIDATE = {"T08": "correzione del destinatario dopo un errore di invio", "T16": "riformulazione dopo i chiarimenti",
-           "T25": "ricorso al difensore civico", "T26": "esito del difensore civico"}
+DIFENSORE = "Difensore civico regionale (DEMO)"
 
 
 def roma(dt: datetime) -> datetime:
@@ -175,10 +174,20 @@ class Pratica:
         fine = roma(self.ora).date()
         self.m.prova(lambda: manuali.riprendi_termine(self.p, fine, attore=self.m.attore), "T14")
 
-    def garante(self):
-        from aco.pratiche import manuali
+    def conferma_collegamento(self) -> bool:
+        """PEC-R52: la persona conferma il collegamento debole del messaggio arrivato senza riferimenti."""
+        from aco.pec import smistamento
+        from aco.pratiche.models import Revisione
 
-        self.m.prova(lambda: manuali.garante_sentito(self.p, roma(self.ora).date(), attore=self.m.attore), "T22")
+        from django.db.models import Q
+
+        r = (Revisione.objects.filter(Q(pratica_id=self.id) | Q(pratica__isnull=True, motivo__contains=self.codice),
+                                      tipo="messaggio_non_collegato").exclude(stato="chiusa").order_by("-id").first())
+        if r is None:
+            return False
+        return self.m.prova(lambda: smistamento.collega(r.messaggio, attore=self.m.attore, codice=self.codice,
+                                                        nota="DEMO: mittente e contenuto verificati"),
+                            "collegamento debole") is not None
 
     def valuta_ripiego(self, ok: bool) -> bool:
         from aco.risposte import ripiego
@@ -192,53 +201,47 @@ class Pratica:
             return False
         return self.p.stato == "chiusa"
 
-    def segnalazione_anac(self):
-        """Segnalazione ad ANAC **preparata e mai inviata** (03 § 8, PEC-R15b): evento di proposta e revisione."""
-        from aco.core import eventi
-        from aco.pratiche.models import Revisione
+    def segnalazione_anac(self, motivo: str = "silenzio_ente_e_rpct"):
+        """Segnalazione ad ANAC **preparata e mai inviata** (03 § 8, PEC-R15b): T27 con il servizio vero."""
+        from aco.pratiche import segnalazioni
 
-        p = self.p
-        eventi.scrivi("segnalazione.proposta", attore=self.m.attore,
-                      dati={"motivo": "silenzio_ente_e_rpct", "pratiche": [p.codice], "inviata": False,
-                            "nota": "DEMO: preparata, mai inviata (03 § 8)"},
-                      pratica_id=p.id, ente_id=p.ente_id, campagna_id=p.campagna_id)
-        Revisione.objects.create(tipo="segnalazione_anac", pratica=p, motivo="segnalazione ANAC da approvare (DEMO)",
-                                 aperta_il=self.ora)
-        self.m.segnalazioni += 1
+        if self.m.prova(lambda: segnalazioni.prepara([self.p], motivo, attore=self.m.attore,
+                                                     nota="DEMO: preparata, mai inviata (03 § 8)", ora=self.ora),
+                        "T27") is not None:
+            self.m.segnalazioni += 1
 
     def difensore_civico(self):
-        self.m.guidata(self, "difensore_civico", "difensore_civico_registrato", "T25")
+        from aco.pratiche import manuali
 
-    def esito_difensore(self):
-        self.m.guidata(self, "escalation_da_decidere", "esito_difensore_civico", "T26")
+        self.m.prova(lambda: manuali.difensore_civico(self.p, attore=self.m.attore, difensore=DIFENSORE,
+                                                      il=roma(self.ora).date(), notificato=True), "T25")
+
+    def esito_difensore(self, esito: str = "fondato"):
+        from aco.pratiche import manuali
+
+        self.m.prova(lambda: manuali.esito_difensore(self.p, esito, attore=self.m.attore, il=roma(self.ora).date(),
+                                                     nota="DEMO: pronuncia inventata"), "T26")
 
     def correggi_destinatario(self):
-        """T08: nuova PEC (dall'ufficio indicato nella sezione Amministrazione trasparente) e nuovo messaggio."""
-        from aco.core import archivio
-        from aco.pec import invio
-        from aco.pratiche import seguiti
+        """T08: nuova PEC (dall'ufficio indicato nella sezione Amministrazione trasparente) e nuovo invio."""
+        from aco.pratiche import manuali
 
         p = self.p
         nuova = f"accesso.civico@{p.ente.dominio_pec or 'ente.demo.invalid'}"
-        if self.m.guidata(self, "in_coda", "correzione_destinatario", "T08", pec_destinatario=nuova):
-            p = self.p
-            invio.prepara(p, "richiesta", seguiti.CORPO["richiesta"].format(codice=p.codice), destinatario=nuova,
-                          allegati=[(f"{p.codice}.pdf", "application/pdf", archivio.leggi(p.pdf_blob_id))], ora=self.ora)
+        if self.m.prova(lambda: manuali.correggi_destinatario(
+                p, nuova, attore=self.m.attore, fonte="sezione Amministrazione trasparente (DEMO)", ora=self.ora),
+                "T08") is not None:
             self.m.piani_smtp.pop(p.codice, None)
             self.m.ricevute_prossime.pop(p.codice, None)
 
     def riformula(self):
-        """T16: la persona riformula; parte un nuovo messaggio (tipo «richiesta»: alla consegna nuova G0, WF-R25)."""
-        from aco.core import archivio
-        from aco.pec import invio
+        """T16: la persona approva la riformulazione; parte un messaggio «riformulazione» (alla consegna nuova G0)."""
+        from aco.pratiche import manuali
 
-        if self.m.guidata(self, "in_coda", "riformulazione_approvata", "T16"):
-            p = self.p
-            invio.prepara(p, "richiesta",
-                          f"Riformulazione della richiesta {p.codice} come chiesto dall'ente: si precisano i contratti "
-                          "(CIG) e il periodo; si allega di nuovo la richiesta sottoscritta con il documento d'identità.",
-                          oggetto=f"Riformulazione - {p.oggetto}",
-                          allegati=[(f"{p.codice}.pdf", "application/pdf", archivio.leggi(p.pdf_blob_id))], ora=self.ora)
+        self.m.prova(lambda: manuali.riformula(
+            self.p, "Come chiesto dall'ente, si precisa la richiesta: i contratti (CIG) indicati e il periodo 2024-2025. "
+                    "Si allega di nuovo la richiesta sottoscritta con il documento d'identità (DEMO).",
+            attore=self.m.attore, ora=self.ora), "T16")
 
     def nuova_pratica_ente_competente(self):
         self.m.pratica_manuale(self.m.ente_libero(), documenti=self.p.variabili.get("documenti", [])[:2],
@@ -266,7 +269,6 @@ class Motore:
         self.speciali = list(SC.SPECIALI)
         self.marcatori = itertools.count(1)
         self.note: list[str] = []
-        self.guidate: dict[str, int] = {}
         self.segnalazioni = 0
         self.ripresa_campagne: dict[int, datetime] = {}
         self.enti_usati: set[str] = set()
@@ -290,16 +292,6 @@ class Motore:
     @property
     def attore(self) -> str:
         return f"utente:{self.utente.id}"
-
-    def guidata(self, x: Pratica, stato: str, causa: str, codice: str, **campi) -> bool:
-        from aco.pratiche import transizioni as tr
-
-        r = self.prova(lambda: tr.transita(x.p, stato, causa, attore=self.attore,
-                                           dettagli={"demo": f"{codice} guidata dalla demo: servizio non ancora "
-                                                             "disponibile"}, **campi), codice)
-        if r is not None:
-            self.guidate[codice] = self.guidate.get(codice, 0) + 1
-        return r is not None
 
     # ------------------------------------------------------------ esecuzione
     def esegui(self) -> dict:
@@ -744,6 +736,8 @@ class Motore:
         n = next(self.marcatori)
         marca = f"DEMO-R{n:05d}"
         testo, allegati, voce = self.componi(p, tipo, opz, marca, x.rng)
+        if opz.get("senza_riferimenti"):  # nessun codice della pratica: resta solo il mittente (PEC-R52)
+            testo = testo.replace(p.codice, "inviata il mese scorso")
         LLM.REGISTRO[f"{n:05d}"] = voce
         da = (orig.a or p.pec_destinatario).lower()
         if opz.get("alla_casella_di_invio"):
@@ -774,7 +768,10 @@ class Motore:
         firma = ("Il Responsabile del procedimento\n(firmato digitalmente — firma dimostrativa)\n\n"
                  f"[{marca} — RISPOSTA DIMOSTRATIVA: testo inventato dalla demo di Accesso Civico Online, "
                  f"non è una comunicazione di {ente}]")
-        apertura = (f"Spett.le Associazione,\nin riscontro alla Vostra istanza di accesso civico {p.codice} "
+        # nelle campagne pubbliche l'ente scrive anche i dati del richiedente: l'oscuramento (15) li deve togliere
+        cortese = (f"alla c.a. di Giulia Demo Esempio, legale rappresentante (codice fiscale SMPGLD80A41H501X, PEC "
+                   f"{self.ricezione.indirizzo})\n" if p.campagna_id and p.campagna.pubblica else "")
+        apertura = (f"Spett.le Associazione,\n{cortese}in riscontro alla Vostra istanza di accesso civico {p.codice} "
                     f"(nostro prot. n. {prot} del {giorno:%d/%m/%Y}), ")
         voce = {"tipo": tipo, "citazioni": [], "motivi": [], "confidenza": 0.9}
         allegati = []
@@ -789,6 +786,9 @@ class Motore:
         def doc(modello, nome, *, formato="pdf", motivo=None, righe=3):
             r = D.righe_campi(schema, rng, contesto, righe=righe) if modello != "diniego" else []
             titolo, par = D.testo_documento(modello, ente=ente, cig=cig, righe=r, rng=rng, giorno=giorno, motivo=motivo)
+            if cortese and isinstance(par, list):
+                par = [f"Richiedente: Associazione Hermes, legale rappresentante Giulia Demo Esempio "
+                       f"({self.ricezione.indirizzo})", *par]
             if formato == "scansione":
                 return nome, "application/pdf", D.pdf_scansione(titolo, par, seme=rng.randint(0, 10**6))
             if formato == "docx":
@@ -810,7 +810,7 @@ class Motore:
                     f"presidiata nei giorni festivi. La Sua comunicazione sarà protocollata.\n\n[{marca} — RISPOSTA "
                     "AUTOMATICA DIMOSTRATIVA, inventata dalla demo]"), [], voce
         if tipo == "garante":
-            voce.update(tipo="ricevuta_protocollo", confidenza=0.92, citazioni=["richiesto il parere del garante"],
+            voce.update(tipo="parere_garante", confidenza=0.92, citazioni=["richiesto il parere del garante"],
                         sintesi="Comunicazione interlocutoria del RPCT: richiesto il parere del Garante (art. 5 c. 7).")
             return (f"In merito alla richiesta di riesame {p.codice} si comunica che è stato richiesto il parere del "
                     "Garante per la protezione dei dati personali ai sensi dell'art. 5, comma 7, del d.lgs. 33/2013: "
@@ -1034,6 +1034,59 @@ class Motore:
                                                                        "dallo slot per ente (LIM-R01)")
         if giorno in (12, 15, 18, 31):
             self._posta_estranea(giorno)
+        if giorno in (13, 16, 19):
+            self._smista_posta()
+        if giorno % 7 == 5:
+            self._decidi_anomalie()
+        if giorno % 7 == 4:
+            self._decidi_pubblicazioni()
+
+    def _smista_posta(self):
+        """La persona decide la posta estranea arrivata (01 PEC-R04, PEC-R05): ricevuta orfana estranea, newsletter e
+        PEC di terzi estranee. La busta di anomalia del giorno 31 resta in coda, da vedere."""
+        from aco.pec import smistamento
+        from aco.pratiche.models import Revisione
+
+        for r in Revisione.objects.filter(tipo__in=("ricevuta_orfana", "messaggio_non_collegato"),
+                                          pratica__isnull=True).exclude(stato="chiusa").order_by("id"):
+            if r.tipo == "ricevuta_orfana":
+                self.prova(lambda r=r: smistamento.ricevuta(r, "estranea", attore=self.attore,
+                                                            nota="DEMO: messaggio non inviato da ACO"), "orfana")
+            else:
+                self.prova(lambda r=r: smistamento.estraneo(r.messaggio, attore=self.attore,
+                                                            nota="DEMO: posta estranea alle pratiche"), "estraneo")
+
+    def _decidi_anomalie(self):
+        """Anomalie PEC (02 § 10): la persona valuta la consegna ad alias (A-DEST) e prende visione delle altre;
+        una su tre resta aperta per la visita guidata."""
+        from aco.pratiche import revisioni
+        from aco.pratiche.models import Revisione
+
+        for i, r in enumerate(Revisione.objects.filter(tipo="pec_anomalia").exclude(stato="chiusa").order_by("id")):
+            if i % 3 == 2:
+                continue
+            self.prova(lambda r=r: revisioni.chiudi(r, "consegna_valida" if r.motivo.startswith("A-DEST")
+                                                    else "presa_visione", attore=self.attore,
+                                                    nota="DEMO: verificata dalla persona"), "anomalia")
+
+    def _decidi_pubblicazioni(self):
+        """Pubblicazione con oscuramento (15 § 6): la persona pubblica le copie oscurate riuscite, ripete una volta
+        con una parola in più e lascia private quelle non pubblicabili; qualcuna resta da decidere."""
+        from aco.risposte import pubblica
+
+        for i, d in enumerate(pubblica.da_rivedere(self.utente)):
+            if i % 5 == 4:
+                continue  # resta nella coda «Pubblicazione»
+            if d.oscuramento == "proposto" and i % 5 == 1 and not (d.oscuramenti or {}).get("aggiunte"):
+                self.prova(lambda d=d: pubblica.ripeti(d, self.utente, ["Responsabile del procedimento"]), "ripeti")
+            elif d.oscuramento == "proposto" and i % 5 == 3:
+                self.prova(lambda d=d: pubblica.scarta(d, self.utente, nota="DEMO: contiene nomi di terzi da "
+                                                                            "oscurare a mano"), "scarta")
+            elif d.oscuramento == "proposto":
+                self.prova(lambda d=d: pubblica.approva(d, self.utente), "pubblica")
+            else:
+                self.prova(lambda d=d: pubblica.scarta(d, self.utente, nota="DEMO: non pubblicabile senza "
+                                                                            "oscuramento a mano"), "scarta")
 
     def _posta_estranea(self, giorno: int):
         """Posta che non riguarda nessuna pratica (02 § 9): newsletter, PEC di terzi, ricevuta orfana, busta di
@@ -1162,7 +1215,7 @@ class Motore:
             "credenziali": {"utente": UTENTE[:2], "amministratore": AMMINISTRATORE[:2], "token_api": self.tokens["api"],
                             "token_mcp": self.tokens["mcp"], "webhook_segreto": segreto},
             "conteggi": copertura.conteggi(), "copertura": copertura.copertura(),
-            "vetrina": self._vetrina(), "guidate": self.guidate, "segnalazioni_anac_preparate": self.segnalazioni,
+            "vetrina": self._vetrina(), "segnalazioni_anac_preparate": self.segnalazioni,
             "risposte_inventate": self.risposte_inviate, "chiamate_llm_finto": dict(LLM.CHIAMATE),
             "connessioni_bloccate": list(self.rete.tentativi), "note": self.note[-200:],
             "fonti": json.loads((DATI / "FONTI.json").read_text(encoding="utf-8")),

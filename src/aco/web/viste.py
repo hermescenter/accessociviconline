@@ -138,7 +138,9 @@ def pratica_nuova(request):
 def pratica(request, codice):
     p = _pratica(request, codice)
     titolare = _titolare(request, p)
+    from aco.pratiche import manuali, segnalazioni
     return render(request, "web/pratica.html", {
+        "esiti_difensore": manuali.ESITI_DIFENSORE, "motivi_anac": segnalazioni.MOTIVI,
         "p": p, "titolare": titolare, "eventi": Evento.objects.filter(pratica_id=p.id).order_by("id"),
         "scambi": scambi.conversazione(p, titolare=titolare), "soddisfa": list(scambi.SODDISFA.items()),
         "scadenze": termini.riepilogo(p), "revisioni": p.revisioni.exclude(stato="chiusa"), **_contesto_ripiego(p)})
@@ -247,13 +249,51 @@ def pratica_invia(request, codice):
     return redirect("web:pratica", codice=codice)
 
 
+AZIONI_PRATICA = ("correggi-destinatario", "riformula", "difensore", "esito-difensore", "segnala-anac")
+
+
+def _azione_pratica(request, p, azione) -> str:
+    """T08, T16, T25, T26, T27 dalla pagina della pratica: stessi servizi di CLI e demo (03 § 5)."""
+    from aco.pratiche import manuali, segnalazioni
+
+    attore, post = _attore(request), request.POST
+    data = moduli.DataFacoltativa(post)
+    il = data.cleaned_data["data"] if data.is_valid() else None
+    if azione == "correggi-destinatario":
+        manuali.correggi_destinatario(p, post.get("pec", ""), attore=attore, fonte=post.get("fonte") or None)
+        return "Destinatario corretto: la richiesta è di nuovo in coda (T08)."
+    if azione == "riformula":
+        if post.get("conferma") != "si":
+            raise manuali.NonAmmesso("spunta la conferma: la riformulazione parte verso l'ente")
+        manuali.riformula(p, post.get("testo", ""), attore=attore)
+        return "Riformulazione in coda: alla consegna ripartono i 30 giorni (T16)."
+    if azione == "difensore":
+        manuali.difensore_civico(p, attore=attore, difensore=post.get("difensore") or None, il=il,
+                                 notificato=post.get("notificato") == "si")
+        return "Ricorso al difensore civico registrato: 30 giorni per la pronuncia (T25)."
+    if azione == "esito-difensore":
+        manuali.esito_difensore(p, post.get("esito", ""), attore=attore, il=il, nota=post.get("nota") or None)
+        return "Esito del difensore civico registrato (T26)."
+    try:
+        codice = segnalazioni.prepara([p], post.get("motivo", ""), attore=attore, nota=post.get("nota") or None)
+    except segnalazioni.NonAmmessa as e:
+        raise manuali.NonAmmesso(str(e)) from e
+    return f"Segnalazione {codice} preparata (T27): non parte da sola, la trovi fra le revisioni."
+
+
 @login_required
 @require_POST
 def pratica_azione(request, codice, azione):
-    """Azioni manuali dalla pagina della pratica: T14 (fine sospensione) e T22 (Garante sentito)."""
+    """Azioni manuali dalla pagina della pratica: T08, T14, T16, T22, T25, T26, T27 e confronto con il ripiego."""
     from aco.pratiche import manuali
 
     p = _pratica(request, codice, titolare=True)
+    if azione in AZIONI_PRATICA:
+        try:
+            messages.success(request, _azione_pratica(request, p, azione))
+        except tr.TransizioneNonAmmessa as e:
+            messages.error(request, str(e))
+        return redirect("web:pratica", codice=codice)
     form = moduli.DataFacoltativa(request.POST)
     if azione == "ripiego":
         ctx = _contesto_ripiego(p, request.POST)
@@ -522,10 +562,192 @@ def categoria_esporta(request, codice, formato):
 
 @login_required
 def revisioni(request):
+    from aco.pratiche.models import Estrazione
+    from aco.risposte import estrai, pubblica
+
     u = utente(request)
     msg = registro.da_classificare(u).select_related("pratica", "pratica__ente").order_by("id")
-    return render(request, "web/revisioni.html", {"pagina": _pagina(request, msg, 20),
-                                                  "altre": L.revisioni(u).exclude(tipo="interpretazione")})
+    proposte = Estrazione.objects.filter(messaggio__pratica__in=L._ambito_pratiche(u))
+    return render(request, "web/revisioni.html", {
+        "pagina": _pagina(request, msg, 20), "altre": L.revisioni(u).exclude(tipo="interpretazione"),
+        "da_pubblicare": pubblica.da_rivedere(u).count(),
+        "estrazioni": sum(1 for x in estrai.correnti(proposte) if x.stato == "proposta")})
+
+
+@login_required
+def revisione_altra(request, rid):
+    """Revisioni che non sono interpretazioni (01 § 5.10): smistamento della posta, ricevute orfane, anomalie PEC,
+    scadenze, segnalazioni ANAC preparate. Ogni decisione chiama il servizio e chiude la revisione."""
+    from aco.pec import smistamento
+    from aco.pratiche import revisioni as R
+
+    u = utente(request)
+    r = L.revisioni(u).filter(id=rid).exclude(tipo="interpretazione").select_related("messaggio", "ricevuta").first()
+    if r is None:
+        raise Http404
+    if request.method == "POST":
+        azione, nota, attore = request.POST.get("azione"), request.POST.get("nota") or None, _attore(request)
+        try:
+            if r.tipo == "messaggio_non_collegato" and azione == "collega":
+                p = smistamento.collega(r.messaggio, attore=attore, codice=request.POST.get("codice") or None,
+                                        nota=nota)
+                messages.success(request, f"Messaggio collegato a {p.codice}: ora è {p.stato}.")
+            elif r.tipo == "messaggio_non_collegato" and azione == "estraneo":
+                smistamento.estraneo(r.messaggio, attore=attore, nota=nota)
+                messages.success(request, "Messaggio segnato come estraneo alle pratiche.")
+            elif r.tipo == "ricevuta_orfana" and azione in ("estranea", "collega"):
+                smistamento.ricevuta(r, azione, attore=attore, message_id=request.POST.get("message_id"), nota=nota)
+                messages.success(request, "Ricevuta orfana decisa.")
+            elif azione == "chiudi":
+                R.chiudi(r, request.POST.get("decisione") or "presa_visione", attore=attore, nota=nota)
+                messages.success(request, "Revisione chiusa.")
+            else:
+                raise Http404
+            return redirect("web:revisioni")
+        except (smistamento.NonCollegabile, R.NonDecidibile, tr.TransizioneNonAmmessa) as e:
+            messages.error(request, str(e))
+    testo = ""
+    if r.messaggio_id:
+        from aco.risposte.testo import del_messaggio
+
+        try:
+            testo = del_messaggio(r.messaggio)[:4000]
+        except Exception:  # noqa: BLE001 — busta illeggibile: si decide dai metadati
+            testo = ""
+    decisioni = {"pec_anomalia": ["presa_visione", "consegna_valida", "consegna_non_valida", "da_reinviare_a_mano"],
+                 "scadenza": ["presa_visione", "decisione_presa"],
+                 "segnalazione_anac": ["inviata_a_mano", "scartata", "da_rivedere_piu_avanti"],
+                 "campagna_sospesa": ["presa_visione"]}.get(r.tipo, ["presa_visione"])
+    return render(request, "web/revisione_altra.html", {"r": r, "testo": testo, "decisioni": decisioni})
+
+
+# ---------------------------------------------------------------- pubblicazione con oscuramento (15 § 6)
+
+@login_required
+def pubblicazione(request):
+    from aco.risposte import pubblica
+
+    return render(request, "web/pubblicazione.html",
+                  {"pagina": _pagina(request, pubblica.da_rivedere(utente(request)), 20)})
+
+
+@login_required
+def pubblicazione_documento(request, did):
+    """Originale e copia oscurata affiancati; pubblica, ripeti con parole aggiunte o segna come non pubblicabile.
+    Niente si pubblica senza questa decisione (ANO-R01)."""
+    from aco.risposte import pubblica
+
+    u = utente(request)
+    d = pubblica.da_rivedere(u).filter(id=did).first()
+    if d is None:
+        raise Http404
+    if request.method == "POST":
+        azione = request.POST.get("azione")
+        try:
+            if azione == "pubblica":
+                if request.POST.get("conferma") != "si":
+                    raise pubblica.NonPubblicabile("spunta la conferma: hai controllato la copia oscurata")
+                pubblica.approva(d, u)
+                messages.success(request, f"{d.nome_file} pubblicato nella pagina pubblica della pratica.")
+                return redirect("web:pubblicazione")
+            if azione == "ripeti":
+                parole = [x.strip() for x in (request.POST.get("parole") or "").splitlines() if x.strip()]
+                if not parole:
+                    raise pubblica.NonPubblicabile("scrivi almeno una parola da oscurare, una per riga")
+                pubblica.ripeti(d, u, parole)
+                messages.info(request, "Oscuramento ripetuto con le parole aggiunte: ricontrolla la copia.")
+                return redirect("web:pubblicazione_documento", did=d.id)
+            if azione == "scarta":
+                pubblica.scarta(d, u, nota=request.POST.get("nota") or None)
+                messages.success(request, "Il documento resta privato (non pubblicabile).")
+                return redirect("web:pubblicazione")
+            raise Http404
+        except pubblica.NonPubblicabile as e:
+            messages.error(request, str(e))
+    return render(request, "web/pubblicazione_documento.html", {
+        "d": d, "originale": pubblica.testo(d, oscurato=False)[:20000],
+        "oscurato": pubblica.testo(d, oscurato=True)[:20000]})
+
+
+@login_required
+def pubblicazione_file(request, did):
+    """La copia oscurata come scaricamento, per controllarla prima di pubblicarla."""
+    from aco.risposte import pubblica
+
+    d = pubblica.da_rivedere(utente(request)).filter(id=did, blob_oscurato__isnull=False).first()
+    if d is None:
+        raise Http404
+    return _file_oscurato(d)
+
+
+def _file_oscurato(d):
+    from django.utils.http import content_disposition_header
+
+    r = HttpResponse(archivio.leggi(d.blob_oscurato_id),
+                     content_type="application/pdf" if d.nome_file.endswith(".pdf") else "text/plain; charset=utf-8")
+    r["Content-Disposition"] = content_disposition_header(True, d.nome_file)
+    r["X-Content-Type-Options"] = "nosniff"
+    r["Content-Security-Policy"] = "sandbox; default-src 'none'"
+    return r
+
+
+# ---------------------------------------------------------------- estrazioni, campo per campo (20 ANR-R25)
+
+def _estrazioni_da_decidere(u):
+    from aco.pratiche.models import Estrazione
+    from aco.risposte import estrai
+
+    q = Estrazione.objects.filter(messaggio__pratica__in=L._ambito_pratiche(u))
+    return sorted((x for x in estrai.correnti(q) if x.stato == "proposta"), key=lambda x: x.id)
+
+
+@login_required
+def estrazioni(request):
+    return render(request, "web/estrazioni.html", {"pagina": _pagina(request, _estrazioni_da_decidere(utente(request)), 30)})
+
+
+@login_required
+def estrazione(request, eid):
+    """Ogni campo con valore, citazione e confidenza: si conferma, si corregge il valore o si toglie il campo.
+    Senza modifiche è una conferma; con modifiche una correzione (riga nuova, la proposta resta, ANR-R25)."""
+    from aco.risposte import estrai
+
+    u = utente(request)
+    x = next((e for e in _estrazioni_da_decidere(u) if e.id == eid), None)
+    if x is None:
+        raise Http404
+    valori = x.dati.get("valori") or []
+    if request.method == "POST":
+        azione, nota = request.POST.get("azione"), request.POST.get("nota") or None
+        try:
+            if azione == "scarta":
+                estrai.decidi(x, u, "scarta", nota=nota)
+                messages.success(request, "Estrazione scartata.")
+                return redirect("web:estrazioni")
+            nuovi, cambiato = [], False
+            for i, v in enumerate(valori):
+                if request.POST.get(f"togli_{i}") == "si":
+                    cambiato = True
+                    continue
+                grezzo = request.POST.get(f"valore_{i}", "")
+                prima = "" if v.get("valore") is None else str(v.get("valore"))
+                if grezzo.strip() != prima.strip() or not v.get("valido"):
+                    cambiato = True
+                nuovi.append({"campo": v["campo"], "valore": grezzo.strip() if grezzo.strip() != prima.strip()
+                              else v.get("valore"), "riga": v.get("riga") or 0, "cig": v.get("cig"),
+                              "citazione": v.get("citazione") or ""})
+            if not cambiato:
+                estrai.decidi(x, u, "conferma", nota=nota)
+                messages.success(request, "Estrazione confermata.")
+            else:
+                if not nuovi:
+                    raise ValueError("hai tolto tutti i campi: usa «Scarta»")
+                estrai.decidi(x, u, "correggi", valori=nuovi, nota=nota)
+                messages.success(request, "Estrazione corretta.")
+            return redirect("web:estrazioni")
+        except ValueError as e:
+            messages.error(request, f"Non salvata: {e}")
+    return render(request, "web/estrazione.html", {"x": x, "valori": list(enumerate(valori))})
 
 
 @login_required

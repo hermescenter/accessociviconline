@@ -4,5 +4,7 @@
 <p>{{ p.ente.denominazione }} ({{ p.ente.codice_ipa }}) · campagna <a href="{% url 'web:pub_campagna' p.campagna %}">{{ p.campagna }}</a></p>
 <p>Stato {{ p.stato }}{% if p.esito %} · esito {{ p.esito }}{% endif %}</p>
 <h2 class="h4">Scadenze</h2><ul>{% for s in p.scadenze %}<li>{{ s.tipo }}: {{ s.scade_il }} ({{ s.stato }})</li>{% empty %}<li>Nessuna.</li>{% endfor %}</ul>
+<h2 class="h4">Documenti ricevuti</h2><p>Copie con i dati personali del richiedente oscurati, pubblicate dopo una revisione umana.</p>
+<ul>{% for d in documenti %}<li><a href="{% url 'web:pub_documento' p.codice d.id %}">{{ d.nome_file }}</a>{% if d.revisionato_il %} · pubblicato il {{ d.revisionato_il|date:"d/m/Y" }}{% endif %}</li>{% empty %}<li>Nessun documento pubblicato.</li>{% endfor %}</ul>
 <h2 class="h4">Cronologia pubblica</h2><ol>{% for e in eventi %}<li>{{ e.avvenuto_il }} · {{ e.tipo }}</li>{% empty %}<li>Nessun evento.</li>{% endfor %}</ol>
 {% endblock %}

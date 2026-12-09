@@ -1,0 +1,5 @@
+# 05 LLM-R37: massimo determinismo nella chiamata
+temperatura = 0
+top_p = 1
+seed = 7
+max_caratteri_input = 60000  # LLM-R63

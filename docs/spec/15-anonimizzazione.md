@@ -5,7 +5,7 @@ description: "Oscuramento dei dati del richiedente e di terzi prima di pubblicar
 
 # 15. Oscuramento dei dati personali per la pubblicazione
 
-**Versione 0.2 (1/12/2026), bozza.** La 0.2 imposta tutto sui **dati noti del mittente** (§ 1bis) ed estende l'oscuramento a PDF scansionati e fotografie (§ 4bis). Versione 0.1 come base. Attua la decisione di Fabio del 1/12/2026 (K, L): prima di pubblicare richieste e risposte di una campagna pubblica si oscurano i dati del richiedente e di terzi. Si valuta il riuso di froide (Open Knowledge Foundation Germania) e Alaveteli (mySociety). Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio]**.
+**Versione 0.3 (9/12/2026), bozza; prima attuazione minima nel § 12 (#21).** La 0.2 imposta tutto sui **dati noti del mittente** (§ 1bis) ed estende l'oscuramento a PDF scansionati e fotografie (§ 4bis). Versione 0.1 come base. Attua la decisione di Fabio del 1/12/2026 (K, L): prima di pubblicare richieste e risposte di una campagna pubblica si oscurano i dati del richiedente e di terzi. Si valuta il riuso di froide (Open Knowledge Foundation Germania) e Alaveteli (mySociety). Ciò che non è verificato è marcato **[da verificare]**; ciò che spetta a Fabio è marcato **[decisione di Fabio]**.
 
 Vale il principio «easy life» del 1/12/2026: nessuna cifratura di base dati o file (decisione J), nessuna 2FA (decisione G). L'oscuramento serve solo a ciò che si **pubblica**; gli originali restano privati, protetti dai permessi dei file.
 
@@ -321,9 +321,26 @@ Nel caso C Tesseract spezza `RSSMRA80A` | `01H501U` e `mario.rossi@pec.` | `exam
 - SHA dei commit di origine da fissare al momento della copia [da verificare].
 - Allineamenti in 01 (nuovi stati, tabelle `regola_oscuramento` e `oscuramento_applicato`), 08 (schermata di revisione), 11 (librerie), 13 (MCP solo testo oscurato).
 
-## 12. Registro delle revisioni
+## 12. Attuazione minima (9/12/2026, #21)
+
+La demo ha mostrato che nessun codice creava `documento_ricevuto` né applicava l'oscuramento: le pagine pubbliche mostravano pratiche ed eventi, non documenti. Il minimo attuato, in `src/aco/risposte/pubblica.py`, riusa ciò che c'era (registro dei file di 20 ANR-R01, forme fisse di `aco/risposte/oscura.py`, tabella `documento_ricevuto` di 01 § 5.9):
+
+- **quando**: dopo l'interpretazione di una risposta in una **campagna pubblica** (`interpreta.interpreta`), o con `aco pubblicazione prepara`; una riga `documento_ricevuto` per file della risposta (corpo compreso), idempotente;
+- **dizionario** dei valori noti (§ 1bis, ANO-R05 in parte, ANO-R23): denominazione del richiedente e delle persone collegate dalla rappresentanza (con ordine inverso e iniziale + cognome; maiuscole, accenti, spazi e apostrofi ignorati), codici fiscali, valori testuali del profilo (residenza, sede, luogo e data di nascita), caselle PEC; più le forme fisse (email, codice fiscale, IBAN, telefono) e le parole aggiunte da chi rivede (§ 6). Il `nome_pubblico`, se coincide con la denominazione, non si oscura;
+- **testo** (corpo, file di testo): sostituzione con etichette (`[richiedente]`, `[codice fiscale]`, `[email]`, `[telefono]`, `[oscurato]`);
+- **PDF con testo**: PyMuPDF, `search_for` dei frammenti trovati nel testo della pagina (parola per parola se il valore va a capo), `add_redact_annot` + `apply_redactions`, `scrub`, `tobytes(garbage=4, deflate=True, clean=True)` (ANO-R13);
+- **controllo finale** (ANO-R11, R14): il risultato si rilegge con PyMuPDF **e** pypdf e si cercano tutti i valori del dizionario senza spazi, accenti e maiuscole; uno solo trovato = `fallito`;
+- **non pubblicabili** (ANO-R15, R17): PDF senza testo (scansioni: serve l'oscuramento a mano o la pipeline del § 4bis), cifrati, non apribili, office, zip, email allegate, immagini;
+- **stati** di 15 § 5 nel database (`proposto`, `fallito` aggiunti al CHECK, migrazione `aco_pratiche 0013`), registro delle occorrenze per categoria senza il testo oscurato (`documento_ricevuto.oscuramenti`, ANO-R19), revisore e data (`revisionato_da`, `revisionato_il`);
+- **revisione umana obbligatoria** (ANO-R01, § 6): coda web `/io/pubblicazione/` con originale e copia affiancati e scaricamento della copia; «pubblica» (con conferma) porta a `fatto` e `pubblico = 1` (evento pubblico `documento.pubblicato`); «ripeti» con parole in più; «non pubblicare» porta a `non_pubblicabile`. Anche da CLI (`aco pubblicazione decidi`); via token API solo l'elenco. **Nessuna pubblicazione automatica**;
+- **pagina pubblica** della pratica: elenco dei documenti pubblicati e scaricamento della sola copia oscurata con nome rinominato (`documento-N.pdf`, ANO-R02, R28), senza esecuzione nell'origine dell'applicazione.
+
+Non ancora (resta in questa specifica): tabelle `regola_oscuramento` e `oscuramento_applicato`, pacchetto `regex` con tempo limite (ANO-R09), firma e saluti dell'ente (ANO-R12), PDF rigenerati della richiesta (ANO-R18), pipeline delle scansioni e foto (§ 4bis) e controllo con OCR diverso (§ 4ter), modalità paranoica, segnalazione dei nomi di terzi (ANO-R20: oggi lo ricorda il testo della schermata), riquadri disegnati a mano, ritiro di un documento pubblicato, RapidFuzz.
+
+## 13. Registro delle revisioni
 
 | Versione | Data | Modifica |
 |---|---|---|
 | 0.1 | 1/12/2026 | Prima stesura: strada ibrida, requisiti ANO-R01..R22, batteria di test, criteri di accettazione. |
+| 0.3 | 9/12/2026 | § 12 «Attuazione minima» (#21): dizionario dei valori noti, testo e PDF con PyMuPDF, controllo finale con due librerie, stati `proposto` e `fallito`, revisione umana obbligatoria dalla coda web, pagina pubblica con le sole copie oscurate. |
 | 0.2 | 1/12/2026 | Impianto sui dati noti del mittente (§ 1bis, dizionario di varianti § 3.2); PDF con testo con mappa carattere → riquadro, `bake`, `scrub`, modalità paranoica; nuova pipeline per scansioni e foto (§ 4bis); controllo finale indipendente (§ 4ter); modelli piccoli facoltativi (§ 4quater); tabella librerie; ANO-R23..R28, ANO-CA7; prova pratica (§ 9.5). |

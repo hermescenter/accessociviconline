@@ -5,7 +5,7 @@ description: "Processi (web, worker, scheduler, IMAP, bot), struttura del reposi
 
 # 09 — Architettura e operatività
 
-**Versione 0.12 (9/12/2026), bozza per revisione; CLI e processo unico attuati (M1-M6).** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
+**Versione 0.13 (9/12/2026), bozza per revisione; CLI e processo unico attuati (M1-M6).** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
 
 Decisioni fisse (`DECISIONI.md`, 1/12/2026): Python; SQLite autocontenuto, niente server di database; AGPL-3.0; solo PEC; al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (`giorni_fra_richieste_per_ente`, predefinito 7, D-01); LLM configurabili; segnalazioni ANAC mai automatiche; riuso massimo, poco codice nostro.
 
@@ -221,6 +221,10 @@ invio_abilitato = false                  # anche se true, serve l'approvazione u
 | `aco pratica mostra` | cronologia completa con sha256 | `aco pratica mostra 812` |
 | `aco pratica zip` | ZIP della pratica come prova (10 § 10) | `aco pratica zip ACO-2027-AB12CD` |
 | `aco pratica riprendi-termine` / `garante` | T14 e T22 (03 § 5) | `aco pratica garante ACO-2027-AB12CD --il 2027-04-10` |
+| `aco pratica correggi-destinatario` / `riformula` / `difensore` / `esito-difensore` | T08, T16 (con `--conferma`), T25, T26 (03 § 14) | `aco pratica correggi-destinatario ACO-2027-AB12CD --pec accesso.civico@pec.comune.x.it --fonte URL` |
+| `aco pratica segnala-anac` | T27: prepara la segnalazione ANAC per una o più pratiche, mai inviata (03 § 8) | `aco pratica segnala-anac ACO-2027-AB12CD --motivo silenzio_ente_e_rpct` |
+| `aco revisione elenco/decidi` | revisioni che non sono interpretazioni: posta da smistare, ricevute orfane, anomalie PEC, scadenze (02 § 15) | `aco revisione decidi 12 --azione collega --codice ACO-2027-AB12CD` |
+| `aco pubblicazione prepara/elenco/decidi` | oscuramento dei documenti delle campagne pubbliche e decisione umana (15 § 12) | `aco pubblicazione decidi 7 --azione pubblica --conferma` |
 | `aco risposte conferma` | classificazione manuale di una risposta (03 WF-R45) | `aco risposte conferma 41 --tipo diniego --motivo richiesta_massiva` |
 | `aco richiedente crea/elenco/documento` | profilo del richiedente e documento d'identità (10 § 1bis) | `aco richiedente documento 1 ci.pdf --scade-il 2031-05-01` |
 | `aco richiedente organizzazione` | persona giuridica rappresentata dalla persona fisica (10 RAP-R05) | `aco richiedente organizzazione --denominazione "Associazione X" --codice-fiscale 97000000000 --sede "Milano" --documento visura.pdf` |
@@ -418,6 +422,7 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 
 ### Registro delle revisioni (0.3)
 
+- **0.13 (9/12/2026).** CLI (#21): `aco pratica correggi-destinatario`, `riformula`, `difensore`, `esito-difensore`, `segnala-anac`; `aco revisione elenco/decidi`; `aco pubblicazione prepara/elenco/decidi`.
 - **0.12 (9/12/2026).** CLI: `aco demo crea/elimina` (16 § 14, #21); `--dati` vale anche dopo il sottocomando.
 - **0.11 (9/12/2026).** D-32: § 1.1 passo 4 e § 1.3 (ARC-R08, ARC-R09) senza verifica delle firme delle ricevute PEC; albero dei moduli allineato (#20).
 - **0.10 (3/12/2026).** D-29: giro dello scheduler tutti i giorni e a ritmo costante; esempio di configurazione con le opzioni `invio_escludi_*` (spente) di 04 LIM-08.

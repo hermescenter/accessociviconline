@@ -117,7 +117,7 @@ def test_ciclo_completo_fino_al_silenzio_del_rpct(pronto):
     assert s == {"risposta_ente": "2027-04-01", "sollecito": "2027-03-26"}  # 27/3 è sabato: anticipato
     # giorno 25: sollecito automatico, con firma, senza slot (WF-R30)
     assert termini.controlla(_ore(date(2027, 3, 25))) == {"solleciti": 0, "s1": 0, "s2": 0, "s_ps": 0,
-                                                         "errori": 0}
+                                                         "errori": 0, "difensore": 0, "ferme": 0}
     assert termini.controlla(_ore(date(2027, 3, 26)))["solleciti"] == 1
     assert termini.controlla(_ore(date(2027, 3, 26)))["solleciti"] == 0  # idempotente
     sol = MessaggioPec.objects.get(pratica=p, tipo="sollecito")

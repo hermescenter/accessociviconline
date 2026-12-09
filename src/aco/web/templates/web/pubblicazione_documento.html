@@ -1,0 +1,19 @@
+{% extends "web/base.html" %}{% block titolo %}{{ d.nome_file }}{% endblock %}
+{% block contenuto %}
+<h1>{{ d.nome_file }}</h1>
+<p>Pratica <a href="{% url 'web:pratica' d.pratica.codice %}">{{ d.pratica.codice }}</a> · {{ d.pratica.ente.denominazione }} · file originale «{{ d.documento.nome }}» · stato <strong>{{ d.oscuramento }}</strong></p>
+{% if d.oscuramenti %}<p>Oscuramenti ({{ d.oscuramenti.versione }}): {% for k, n in d.oscuramenti.occorrenze.items %}{{ k }} {{ n }}{% if not forloop.last %}, {% endif %}{% empty %}nessuno{% endfor %}{% if d.oscuramenti.motivo %} · <strong>{{ d.oscuramenti.motivo }}</strong>{% endif %}</p>{% endif %}
+{% if d.blob_oscurato_id %}<p><a href="{% url 'web:pubblicazione_file' d.id %}">Scarica la copia oscurata</a> (è il file che diventerà pubblico)</p>{% endif %}
+<div class="row"><div class="col-md-6"><h2 class="h5">Originale (privato)</h2><pre class="testo">{{ originale }}</pre></div>
+<div class="col-md-6"><h2 class="h5">Copia oscurata</h2><pre class="testo">{{ oscurato|default:"(nessuna copia)" }}</pre></div></div>
+<p>Cerca nella copia anche i <strong>nomi di terzi</strong> (funzionari, altri cittadini): l'oscuramento automatico conosce solo i dati del richiedente.</p>
+{% if d.oscuramento == "proposto" %}<form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="azione" value="pubblica">
+<div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="conferma" value="si" id="conf"><label for="conf" class="form-check-label">Ho controllato la copia oscurata: si può pubblicare</label></div>
+<button class="btn btn-primary">Pubblica la copia oscurata</button></form>{% endif %}
+<form method="post" class="mb-3" style="max-width:36rem">{% csrf_token %}<input type="hidden" name="azione" value="ripeti">
+<label for="parole" class="form-label">Altre parole da oscurare (una per riga)</label><textarea id="parole" name="parole" class="form-control mb-2" rows="3"></textarea>
+<button class="btn btn-outline-primary">Ripeti l'oscuramento</button></form>
+<form method="post" style="max-width:36rem">{% csrf_token %}<input type="hidden" name="azione" value="scarta">
+<label for="nota" class="form-label">Nota (facoltativa)</label><input id="nota" name="nota" class="form-control mb-2">
+<button class="btn btn-outline-secondary">Non pubblicare</button></form>
+{% endblock %}

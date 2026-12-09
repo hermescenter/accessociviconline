@@ -5,7 +5,7 @@ OpenAPI su /api/v1/openapi.json, documentazione su /api/v1/docs. Non esiste alcu
 invia solo lo scheduler (04). L'approvazione di una campagna si fa solo da sessione web o CLI locale:
 con un token risponde 403 (07 § 4.2, API-R22).
 """
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 import hashlib
@@ -269,6 +269,24 @@ class ClassificaIn(Schema):
 class DecisioneIn(Schema):
     tipo: str | None = None  # vuoto = conferma la proposta
     motivi_diniego: list[str] | None = None
+    # revisioni che non sono interpretazioni: collega, estraneo (posta), estranea (ricevuta orfana), chiudi
+    azione: str | None = None
+    codice: str | None = None
+    message_id: str | None = None
+    decisione: str | None = None
+    nota: str | None = None
+
+
+class DifensoreIn(Schema):
+    difensore: str | None = None
+    il: date | None = None
+    notificato: bool = False
+
+
+class EsitoDifensoreIn(Schema):
+    esito: str
+    il: date | None = None
+    nota: str | None = None
 
 
 def _corpo(request, schema):
@@ -670,22 +688,108 @@ def revisioni(request, tipo: str | None = None):
     return Mappata(L.revisioni(request.utente, tipo), L.revisione)
 
 
+def _decisione_altra(request, r, dati: DecisioneIn) -> dict:
+    """Smistamento della posta, ricevute orfane, anomalie e scadenze: stessi servizi della web e della CLI. La
+    segnalazione ANAC no: si decide solo da sessione web o CLI (API-R22)."""
+    from aco.pec import smistamento
+    from aco.pratiche import revisioni as R
+
+    if r.tipo == "segnalazione_anac":
+        raise HttpError(403, "segnalazione ANAC: decisione solo da sessione web o CLI locale (API-R22)")
+    attore = f"token:{request.auth.prefisso}"
+    try:
+        if r.tipo == "messaggio_non_collegato" and dati.azione == "collega":
+            p = smistamento.collega(r.messaggio, attore=attore, codice=dati.codice, nota=dati.nota)
+            return {"revisione_id": r.id, "pratica": L.pratica_privata(p)}
+        if r.tipo == "messaggio_non_collegato" and dati.azione == "estraneo":
+            smistamento.estraneo(r.messaggio, attore=attore, nota=dati.nota)
+        elif r.tipo == "ricevuta_orfana" and dati.azione in ("collega", "estranea"):
+            smistamento.ricevuta(r, dati.azione, attore=attore, message_id=dati.message_id, nota=dati.nota)
+        elif dati.azione == "chiudi" and r.tipo not in ("messaggio_non_collegato", "ricevuta_orfana"):
+            R.chiudi(r, dati.decisione or "presa_visione", attore=attore, nota=dati.nota)
+        else:
+            raise HttpError(422, f"azione {dati.azione!r} non prevista per una revisione {r.tipo}")
+    except (smistamento.NonCollegabile, R.NonDecidibile) as e:
+        raise HttpError(409, str(e)) from e
+    r.refresh_from_db()
+    return {"revisione_id": r.id, "stato": r.stato, "decisione": r.decisione}
+
+
 @priv.post("/revisioni/{rid}/decisione", response=dict)
 def decisione(request, rid: int, dati: DecisioneIn):
-    """Conferma o correzione di una interpretazione (05 LLM-R42). Gli altri tipi di revisione: dalla web."""
+    """Conferma o correzione di una interpretazione (05 LLM-R42); per gli altri tipi ``azione`` (#21)."""
     from aco.risposte import interpreta
 
     r = L.revisioni(request.utente).filter(id=rid).first()
     if r is None:
         raise L.NonTrovato(rid)
     if r.tipo != "interpretazione" or r.messaggio_id is None:
-        raise HttpError(403, f"revisione di tipo {r.tipo}: decisione solo da sessione web")
+        return _decisione_altra(request, r, dati)
     correzione = {k: v for k, v in {"tipo": dati.tipo, "motivi_diniego": dati.motivi_diniego}.items() if v is not None}
     try:
         i = interpreta.conferma(r.messaggio, request.utente, dati=correzione or None)
     except ValueError as e:
         raise HttpError(422, str(e)) from e
     return {"interpretazione_id": i.id, "tipo": i.tipo, "pratica": L.pratica_privata(r.messaggio.pratica)}
+
+
+# ---------------------------------------------------------------- azioni sulla pratica (03 § 5, #21)
+
+@priv.post("/pratiche/{codice}/difensore-civico", response=dict)
+def difensore_civico(request, codice: str, dati: DifensoreIn):
+    """T25: registra il ricorso (depositato fuori da ACO) al difensore civico; nessun invio."""
+    from aco.pratiche import manuali
+
+    p = L.pratica_privata_per_codice(request.utente, codice)
+    try:
+        manuali.difensore_civico(p, attore=f"token:{request.auth.prefisso}", difensore=dati.difensore, il=dati.il,
+                                 notificato=dati.notificato)
+    except manuali.NonAmmesso as e:
+        raise HttpError(409, str(e)) from e
+    p.refresh_from_db()
+    return L.pratica_privata(p)
+
+
+@priv.post("/pratiche/{codice}/esito-difensore", response=dict)
+def esito_difensore(request, codice: str, dati: EsitoDifensoreIn):
+    """T26: esito del difensore civico (se dà ragione, S_conf = +30 giorni)."""
+    from aco.pratiche import manuali
+
+    p = L.pratica_privata_per_codice(request.utente, codice)
+    try:
+        manuali.esito_difensore(p, dati.esito, attore=f"token:{request.auth.prefisso}", il=dati.il, nota=dati.nota)
+    except manuali.NonAmmesso as e:
+        raise HttpError(409, str(e)) from e
+    p.refresh_from_db()
+    return L.pratica_privata(p)
+
+
+@priv.post("/pratiche/{codice}/correzione-destinatario", response=dict)
+def correzione_destinatario(request, codice: str):
+    L.pratica_privata_per_codice(request.utente, codice)
+    raise HttpError(403, "T08 rimette in coda un invio verso l'ente: solo da sessione web o CLI locale (API-R22)")
+
+
+@priv.post("/pratiche/{codice}/riformulazione", response=dict)
+def riformulazione(request, codice: str):
+    L.pratica_privata_per_codice(request.utente, codice)
+    raise HttpError(403, "T16 invia la riformulazione all'ente: solo da sessione web o CLI locale (API-R22)")
+
+
+@priv.post("/pratiche/{codice}/segnalazione-anac", response=dict)
+def segnalazione_anac(request, codice: str):
+    L.pratica_privata_per_codice(request.utente, codice)
+    raise HttpError(403, "la segnalazione ANAC si prepara solo da sessione web o CLI locale (API-R22, PEC-R15b)")
+
+
+@priv.get("/pubblicazione", response=list[dict])
+def pubblicazione(request):
+    """Documenti delle campagne pubbliche con la copia oscurata da rivedere (15 § 6). Pubblicarli resta una decisione
+    di una persona da sessione web o CLI (ANO-R01)."""
+    from aco.risposte import pubblica
+
+    return [{"id": d.id, "pratica": d.pratica.codice, "file": d.nome_file, "oscuramento": d.oscuramento,
+             "registro": d.oscuramenti} for d in pubblica.da_rivedere(request.utente)]
 
 
 @priv.get("/classificazioni/coda", response=list[dict])

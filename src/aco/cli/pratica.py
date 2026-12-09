@@ -120,6 +120,30 @@ def aggiungi_parser(sub):
     z.add_argument("--utente", help="con --tutte: solo le pratiche di questo utente (email)")
     z.add_argument("--out", help="file di destinazione (predefinito <dati>/esportazioni/<codice>.zip)")
     ch.add_argument("--esito", required=True, choices=ESITI)
+    x = ps.add_parser("correggi-destinatario", help="dopo un errore di invio: nuova PEC e nuovo invio (T08)")
+    x.add_argument("codice")
+    x.add_argument("--pec", required=True, help="PEC corretta, verificata")
+    x.add_argument("--fonte", help="dove è stata verificata (es. URL della sezione Amministrazione trasparente)")
+    x = ps.add_parser("riformula", help="dopo la richiesta di chiarimenti: riformulazione approvata (T16)")
+    x.add_argument("codice")
+    x.add_argument("--testo", help="testo della riformulazione")
+    x.add_argument("--file", help="file di testo con la riformulazione (UTF-8)")
+    x.add_argument("--conferma", action="store_true", help="senza: mostra solo cosa farebbe")
+    x = ps.add_parser("difensore", help="registra il ricorso al difensore civico, solo regioni ed enti locali (T25)")
+    x.add_argument("codice")
+    x.add_argument("--difensore", help="difensore civico competente (predefinito: recapito dell'ente)")
+    x.add_argument("--il", help="AAAA-MM-GG del deposito (predefinito oggi)")
+    x.add_argument("--notificato", action="store_true", help="il ricorso è stato notificato all'amministrazione")
+    x = ps.add_parser("esito-difensore", help="esito del difensore civico (T26)")
+    x.add_argument("codice")
+    x.add_argument("--esito", required=True, choices=("fondato", "infondato", "inammissibile"))
+    x.add_argument("--il", help="AAAA-MM-GG dell'esito (predefinito oggi)")
+    x.add_argument("--nota")
+    x = ps.add_parser("segnala-anac", help="prepara la segnalazione ad ANAC (T27): mai inviata in automatico")
+    x.add_argument("codici", nargs="+", help="una o più pratiche (cumulativa)")
+    x.add_argument("--motivo", required=True,
+                   choices=("silenzio_ente_e_rpct", "diniego_non_motivato", "inadempienza_sistema"))
+    x.add_argument("--nota")
 
     f = sub.add_parser("firma", help="firma autografa in immagine (spec 14)")
     fs = f.add_subparsers(dest="azione", required=True)
@@ -192,6 +216,8 @@ def pratica(args) -> int:
             print(p.codice)
             return 0
         p = _pratica(args.codice) if getattr(args, "codice", None) else None
+        if args.azione in ("correggi-destinatario", "riformula", "difensore", "esito-difensore", "segnala-anac"):
+            return _lacune(args, p, attore)
         if args.azione == "anteprima":
             g = seguiti.anteprima(p)
             from aco.core import archivio
@@ -300,6 +326,46 @@ def pratica(args) -> int:
         print(f"Errore: {e}")
         return 1
     return 1
+
+
+def _lacune(args, p, attore) -> int:
+    """T08, T16, T25, T26, T27: stessi servizi della web (aco.pratiche.manuali, aco.pratiche.segnalazioni)."""
+    from aco.pratiche import manuali, segnalazioni, termini
+
+    try:
+        il = data_iso(args.il, "--il") if getattr(args, "il", None) else None
+    except ValueError as e:
+        print(f"Errore: {e}")
+        return 1
+    if args.azione == "correggi-destinatario":
+        m = manuali.correggi_destinatario(p, args.pec, attore=attore, fonte=args.fonte)
+        print(f"{p.codice}: in coda verso {m.a} (messaggio {m.id}, tentativo {m.tentativo})")
+    elif args.azione == "riformula":
+        testo = Path(args.file).read_text(encoding="utf-8") if args.file else (args.testo or "")
+        if not args.conferma:
+            print(f"{p.codice}: riformulazione verso {p.pec_destinatario} ({len(testo)} caratteri); "
+                  "ripeti con --conferma")
+            return 0
+        m = manuali.riformula(p, testo, attore=attore)
+        print(f"{p.codice}: riformulazione in coda (messaggio {m.id})")
+    elif args.azione == "difensore":
+        s = manuali.difensore_civico(p, attore=attore, difensore=args.difensore, il=il, notificato=args.notificato)
+        print(f"{p.codice}: difensore civico registrato, pronuncia attesa entro il {s.scade_il:%d/%m/%Y}")
+    elif args.azione == "esito-difensore":
+        manuali.esito_difensore(p, args.esito, attore=attore, il=il, nota=args.nota)
+        _stampa({"codice": p.codice, "stato": "escalation_da_decidere", "scadenze": termini.riepilogo(p)})
+    else:
+        from aco.pratiche.models import Pratica
+
+        pratiche = [_pratica(c) for c in args.codici]
+        try:
+            codice = segnalazioni.prepara(pratiche, args.motivo, attore=attore, nota=args.nota)
+        except segnalazioni.NonAmmessa as e:
+            print(f"Errore: {e}")
+            return 1
+        segnate = list(Pratica.objects.filter(segnalazione_riferimento=codice).values_list("codice", flat=True))
+        print(f"Segnalazione {codice} preparata per {', '.join(segnate)}: non parte da sola (03 § 8)")
+    return 0
 
 
 def firma(args) -> int:

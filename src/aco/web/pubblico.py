@@ -46,10 +46,27 @@ def campagna(request, codice):
 
 @solo_server
 def pratica(request, codice):
+    from aco.risposte import pubblica
+
     p = L.pratica_pubblica_per_codice(codice)
     return render(request, "web/pubblico/pratica.html", {
-        "p": L.pratica_pubblica(p),
+        "p": L.pratica_pubblica(p), "documenti": pubblica.pubblici(p),
         "eventi": [L.evento(e) for e in Evento.objects.filter(pratica_id=p.id, pubblico=True).order_by("id")]})
+
+
+@solo_server
+def documento(request, codice, did):
+    """Copia oscurata di un documento ricevuto, pubblicata dopo la revisione umana (15, ANO-R02, R28): mai
+    l'originale; nome rinominato; scaricamento senza esecuzione nell'origine dell'applicazione."""
+    from aco.pratiche.models import DocumentoRicevuto
+    from aco.web.viste import _file_oscurato
+
+    p = L.pratica_pubblica_per_codice(codice)
+    d = DocumentoRicevuto.objects.filter(id=did, pratica=p, pubblico=True,
+                                         oscuramento__in=("fatto", "non_serve")).first()
+    if d is None or not d.blob_oscurato_id:
+        raise Http404
+    return _file_oscurato(d)
 
 
 @solo_server

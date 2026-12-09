@@ -11,7 +11,7 @@ from aco.core.models import Evento
 HASH_ZERO = "0" * 64
 
 # Elenco chiuso dei tipi (01 § 7), versionato: aggiungere, mai rinominare
-VERSIONE_TIPI = 12  # 12: scheda dei metadati di ogni file ricevuto (20 § 2bis, D-32); 11: estrazione dei campi dalle risposte (20); 10: pool di caselle e taratura (D-27); 9: categorie di richiesta e valutazione del ripiego (17); 8: modifica della campagna e bozza da API/MCP (#12); 7: garante sentito ed esportazione ZIP (#14); 6: webhook e ancora dell'audit (07 § 6, SEC-R15); 5: impostazioni dall'interfaccia web (M5); 2: tipi pec.* di M2; 3: firma e minimizzazione di M3; 4: campagne, API, LLM di M4
+VERSIONE_TIPI = 13  # 13: T27, T25, collegamenti confermati, documenti oscurati e pubblicati (#21); 12: scheda dei metadati di ogni file ricevuto (20 § 2bis, D-32); 11: estrazione dei campi dalle risposte (20); 10: pool di caselle e taratura (D-27); 9: categorie di richiesta e valutazione del ripiego (17); 8: modifica della campagna e bozza da API/MCP (#12); 7: garante sentito ed esportazione ZIP (#14); 6: webhook e ancora dell'audit (07 § 6, SEC-R15); 5: impostazioni dall'interfaccia web (M5); 2: tipi pec.* di M2; 3: firma e minimizzazione di M3; 4: campagne, API, LLM di M4
 TIPI = frozenset({
     "pratica.creata", "pratica.stato_cambiato",
     "pec.inviata", "pec.accettata", "pec.consegnata", "pec.errore", "pec.anomalia",
@@ -45,6 +45,9 @@ TIPI = frozenset({
     "estrazione.completata",
     # D-32 (9/12/2026): scheda dei metadati di ogni file ricevuto, proposta dall'LLM o corretta da una persona
     "documento.descritto",
+    # #21 (9/12/2026), lacune della demo: T27, T25, collegamenti confermati, pubblicazione dei documenti oscurati (15)
+    "pratica.segnalazione_collegata", "pratica.notifica_ricorso_amministrazione", "pec.collegamento_confermato",
+    "documento.oscurato", "documento.pubblicato", "documento.non_pubblicabile",
 })
 
 

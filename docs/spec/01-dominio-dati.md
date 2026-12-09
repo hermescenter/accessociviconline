@@ -5,7 +5,7 @@ description: "Modello di dominio e schema SQLite completo di Accesso Civico Onli
 
 # 01. Modello di dominio e dati
 
-**Versione 0.12 (9/12/2026), bozza; schema attuato in M1-M4 (`src/aco/*/models.py` e migrazioni).** Questa sezione traduce in tabelle la [specifica funzionale](../specifica.md) (§ 3 oggetti, § 4 stati), la [politica di invio](../limiti-di-invio.md) e le decisioni in `DECISIONI.md`. Basta per implementare senza chiedere. Dove una regola dipende da una verifica legale o da una decisione aperta è scritto **[da verificare]** o **[decisione di Fabio]**.
+**Versione 0.13 (9/12/2026), bozza; schema attuato in M1-M4 (`src/aco/*/models.py` e migrazioni).** Questa sezione traduce in tabelle la [specifica funzionale](../specifica.md) (§ 3 oggetti, § 4 stati), la [politica di invio](../limiti-di-invio.md) e le decisioni in `DECISIONI.md`. Basta per implementare senza chiedere. Dove una regola dipende da una verifica legale o da una decisione aperta è scritto **[da verificare]** o **[decisione di Fabio]**.
 
 Decisioni fisse che questa sezione rispetta:
 
@@ -458,6 +458,8 @@ CREATE TABLE pratica (
   data_consegna TEXT,         -- da daticert.xml della ricevuta di consegna (UTC), giorno 0 dei termini
   creata_il     TEXT NOT NULL,
   chiusa_il     TEXT,
+  segnalata_anac INTEGER NOT NULL DEFAULT 0 CHECK (segnalata_anac IN (0,1)),  -- T27 (03 WF-R43)
+  segnalazione_riferimento TEXT,             -- codice della segnalazione preparata (03 § 8)
   CHECK ((stato = 'chiusa') = (esito IS NOT NULL AND chiusa_il IS NOT NULL)),
   CHECK (stato NOT IN ('consegnata','in_attesa_risposta','sospesa_controinteressati','sollecitata',
                        'riesame_da_decidere','riesame_inviato','potere_sostitutivo','difensore_civico',
@@ -627,9 +629,14 @@ CREATE TABLE documento_ricevuto (
   blob_sha256  TEXT REFERENCES blob(sha256),   -- allegato, o copia scaricata del link
   url          TEXT,
   nome_file    TEXT,
-  oscuramento  TEXT NOT NULL DEFAULT 'da_fare' CHECK (oscuramento IN ('da_fare','non_serve','fatto','non_pubblicabile')),
+  oscuramento  TEXT NOT NULL DEFAULT 'da_fare' CHECK (oscuramento IN ('da_fare','proposto','fatto','non_serve',
+                                                                     'fallito','non_pubblicabile')),  -- 15 § 5
   blob_oscurato TEXT REFERENCES blob(sha256),
   pubblico     INTEGER NOT NULL DEFAULT 0 CHECK (pubblico IN (0,1)),
+  documento_id INTEGER REFERENCES testo_documento(id),  -- il file della risposta (20 ANR-R01)
+  oscuramenti  TEXT CHECK (json_valid(oscuramenti)),   -- registro ANO-R19: regole e occorrenze, mai il testo
+  revisionato_da INTEGER REFERENCES utente(id),        -- revisione umana obbligatoria (15 § 6)
+  revisionato_il TEXT,
   CHECK (tipo = 'allegato' AND blob_sha256 IS NOT NULL OR tipo = 'link' AND url IS NOT NULL),
   CHECK (pubblico = 0 OR oscuramento IN ('non_serve','fatto'))
 );
@@ -663,8 +670,9 @@ CREATE TABLE interpretazione (
   messaggio_id  INTEGER NOT NULL REFERENCES messaggio_pec(id),
   chiamata_id   INTEGER REFERENCES chiamata_llm(id),    -- NULL se fatta da una persona
   autore_id     INTEGER REFERENCES utente(id),
-  tipo TEXT NOT NULL CHECK (tipo IN ('documenti','link','chiarimenti','diniego','differimento',
-                                     'controinteressati','incompetenza','ricevuta_protocollo','altro')),
+  tipo TEXT NOT NULL CHECK (tipo IN ('documenti','link','chiarimenti','diniego','diniego_parziale','differimento',
+                                     'controinteressati','incompetenza','ricevuta_protocollo','richiesta_pagamento',
+                                     'risposta_automatica','parere_garante','altro')),  -- 05 § 3
   dati          TEXT NOT NULL CHECK (json_valid(dati)),  -- JSON completo (specifica § 5)
   confidenza    REAL CHECK (confidenza BETWEEN 0 AND 1),
   applicata     INTEGER NOT NULL DEFAULT 0 CHECK (applicata IN (0,1)),
@@ -680,6 +688,7 @@ CREATE TABLE revisione (
   pratica_id  INTEGER REFERENCES pratica(id),
   messaggio_id INTEGER REFERENCES messaggio_pec(id),
   campagna_id INTEGER REFERENCES campagna(id),
+  ricevuta_id INTEGER REFERENCES ricevuta_pec(id),   -- ricevuta orfana (PEC-R04)
   motivo      TEXT NOT NULL,
   stato       TEXT NOT NULL DEFAULT 'aperta' CHECK (stato IN ('aperta','presa','chiusa')),
   assegnata_a INTEGER REFERENCES utente(id),
@@ -1000,9 +1009,13 @@ Tipi di evento minimi (elenco chiuso in `aco/eventi.py`, versionato; i consumato
 | `pec.inviata` / `pec.accettata` / `pec.consegnata` / `pec.errore` / `pec.anomalia` | `{"message_id":"<…>","identificativo_pec":"opec…","data_certificata":"…"}` |
 | `risposta.ricevuta` / `risposta.interpretata` | `{"tipo":"documenti","confidenza":0.93,"sintesi":"…"}` |
 | `scadenza.creata` / `scadenza.superata` | `{"tipo":"risposta_ente","scade_il":"2027-04-01"}` |
-| `invio.rinviato` | `{"motivo":"LIMITE_SETTIMANALE_ENTE","nuova_data":"2026-12-09"}` |
+| `invio.rinviato` | `{"motivo":"LIMITE_PER_ENTE","data_prevista":"2026-12-09","messaggio_id":812}`: una volta per pratica, motivo e data prevista (02 § 15) |
 | `campagna.*` | `prova_a_secco`, `approvata`, `sospesa`, `ripresa`, `completata` |
 | `segnalazione.*` | `proposta`, `approvata`, `inviata` |
+| `pratica.segnalazione_collegata` | `{"transizione":"T27","segnalazione":"SEG-2026-0001","motivo":"silenzio_ente_e_rpct"}` (versione dei tipi 13) |
+| `pratica.notifica_ricorso_amministrazione` | `{"difensore":"…","notificato_il":"2027-04-01","transizione":"T25"}` |
+| `pec.collegamento_confermato` | `{"messaggio_id":812,"a":"ACO-2026-7K3Q9M","livello":"debole_confermato"}` |
+| `documento.oscurato` / `documento.pubblicato` / `documento.non_pubblicabile` | `{"documento_id":7,"stato":"proposto","occorrenze":{"nome":2}}` (15 § 12) |
 | `archivio.verificato` | `{"blob":1203,"errori":0}` |
 
 Esempio di riga:
@@ -1153,6 +1166,7 @@ CREATE UNIQUE INDEX firma_attiva_unica ON firma_autografa(richiedente_id) WHERE 
 
 ### Registro delle revisioni
 
+- **0.13 (9/12/2026, #21).** Lacune emerse dalla demo (migrazione `aco_pratiche 0013`): `pratica.segnalata_anac` e `segnalazione_riferimento` (03 T27, aggiunte con ALTER TABLE per non ricreare `pratica`); `revisione.ricevuta_id` (PEC-R04); `interpretazione.tipo` con `parere_garante` e l'elenco completo di 05 § 3; `documento_ricevuto` con gli stati `proposto` e `fallito` di 15 § 5, `documento_id`, `oscuramenti`, `revisionato_da`, `revisionato_il` (i due trigger di DOC-R01 tolti e rimessi uguali); tipi di evento della versione 13; `invio.rinviato` con `data_prevista`.
 - **0.12 (9/12/2026, #20).** Decisione D-32 di Fabio: firme digitali come rumore tecnico. Tolte `messaggio_pec.firma_gestore` e `ricevuta_pec.firma_gestore` e il tipo di revisione `firma_non_valida` (migrazione `aco_pratiche 0012`: le revisioni aperte di quel tipo diventano `pec_anomalia` chiuse con decisione `firma_ignorata_d32`); PEC-R09 e CA-19 riscritti. Nuova tabella `metadati_documento` (§ 5.10bis, 20 § 2bis) e tipo di evento `documento.descritto` (versione dei tipi 12).
 - **0.11 (7/12/2026, #19).** Analisi delle risposte (spec 20, decisioni di Fabio del 7/12/2026): § 5.10bis con le tabelle `testo_documento`, `schema_estrazione_versione` (trigger `trg_schema_estrazione_versione_immutabile`) ed `estrazione`; `chiamata_llm.chiave_cache` (cache di 05 LLM-R37, indice `ix_chiamata_llm_cache`) e `chiamata_llm.costo_eur`. Migrazione `aco_pratiche 0011`.
 - **0.10 (3/12/2026, D-29).** LIM-R05: invii 7 giorni su 7; prefestivi e 5-25 agosto non sono più esclusi di default (opzioni di 04 LIM-08). Nessun cambio di schema.

@@ -5,7 +5,7 @@ description: "Macchina a stati della pratica di accesso civico e calcolo dei ter
 
 # 03. Workflow della pratica e calcolo dei termini
 
-**Versione 0.8 (2/12/2026), bozza; attuata in M3 (vedi § 14).** Dettaglia i §§ 4.2 e 10.2 della [specifica funzionale](../specifica.md) e il § 5 dell'[analisi legale](../legale/analisi.md). Le regole giuridiche marcate **[da verificare]** vanno confermate dalla revisione legale sul testo vigente (Normattiva) prima del rilascio; nel codice sono **parametri di configurazione**, non costanti.
+**Versione 0.9 (9/12/2026), bozza; attuata in M3 e, per T08, T16, T25, T26 e T27, dal 9/12/2026 (vedi § 14).** Dettaglia i §§ 4.2 e 10.2 della [specifica funzionale](../specifica.md) e il § 5 dell'[analisi legale](../legale/analisi.md). Le regole giuridiche marcate **[da verificare]** vanno confermate dalla revisione legale sul testo vigente (Normattiva) prima del rilascio; nel codice sono **parametri di configurazione**, non costanti.
 
 ## 1. Principi
 
@@ -317,6 +317,10 @@ Comandi e moduli per la classificazione manuale, la ripresa del termine (T14) e 
 
 WF-R24: la fine della sospensione non può precedere l'inizio. Il controllo (`termini.valida_sospensione`) sta nel calcolo e si ripete ai tre ingressi: il modulo web della classificazione, `aco risposte conferma` e T14 (`aco pratica riprendi-termine` e la web, contro l'inizio registrato con T13). Le date future non si rifiutano, perché l'ente può comunicare una fine già programmata. Dalla CLI una data non in formato AAAA-MM-GG dà un errore leggibile e non un traceback. In T22 il controllo dello stato `riesame_inviato` si fa dentro la transazione IMMEDIATE, così una decisione del riesame che arriva insieme non viene scavalcata.
 
+### 0.9 (9/12/2026) — lacune emerse dalla demo (#21)
+
+Servizi per T08, T16, T25, T26 e T27 (§ 14), revisione `scadenza` per WF-R53 e per S_conf, T26 alla scadenza di S_dc, tipo di interpretazione `parere_garante` con T11 + T22. Proposte marcate: S_dc e S_conf come scadenze `difensore_civico`; segno `segnalata_anac` alla preparazione della segnalazione.
+
 ### 0.8 (2/12/2026) — limite per ente, non per dominio
 
 WF-R30: il limite per dominio vale solo se acceso (04 LIM-05, disattivo di default; decisione di Fabio del 2/12/2026).
@@ -330,7 +334,15 @@ WF-R30: il limite per dominio vale solo se acceso (04 LIM-05, disattivo di defau
 - Sospensione per controinteressati (WF-R24) collegata alle transizioni: T13 (con `sospensione_inizio`, predefinito oggi, e `sospensione_fine` se nota) sposta S1, stimata se manca la fine; T14 la ricalcola con la fine vera (predefinito oggi). Il sollecito non ancora partito si sposta a 5 giorni prima della nuova S1 e, se cade mentre la pratica è sospesa o da classificare, resta aperto invece di essere annullato **[proposta, da confermare da Fabio]**. Garante (T22) e comandi: vedi la voce sotto (#14).
 - Job `scadenze`: un errore su una pratica (es. documento d'identità scaduto al momento del sollecito) non ferma le altre; si registra l'anomalia `SOLLECITO-NON-PREPARATO` una volta sola e la scadenza resta aperta finché la pratica non torna valida. Preparazione del sollecito e chiusura della scadenza in una sola transazione.
 - Classificazione manuale (2/12/2026, #14): dalla web (`/io/revisioni/<id>/`, con motivi di diniego e date della sospensione) e dalla CLI (`aco risposte conferma <messaggio> --tipo ... --motivo ... --nota ... --sospensione-inizio/--sospensione-fine`) passano tutte da `interpreta.conferma` e dalla corrispondenza fissa di WF-R45 (T11, T12, T13, T15, T17, T17c, T18, T23). T14 con `aco pratica riprendi-termine <codice> [--fine]` o dal riquadro della pratica; T22 con `aco pratica garante <codice> [--il]` o dal riquadro della pratica in `riesame_inviato`: S2 sostituita da S2 + 10 giorni (`GARANTE`, slittata al feriale), una volta sola, evento `pratica.garante_sentito` (stato invariato).
-- Non ancora: T17b come tipo dedicato (resta `chiarimenti`, WF-R45 [da verificare]), difensore civico, CA-02 (hypothesis), CA-09 (Graphviz), CA-10.
+- Lacune emerse dalla demo (9/12/2026, #21), ora con un servizio in `aco/pratiche/manuali.py` e `segnalazioni.py`, chiamato da web, CLI, API (dove ammessa) e demo:
+  - **T08** `correggi_destinatario`: solo da `errore_invio`, PEC sintatticamente valida con la fonte della verifica, almeno 7 giorni dal tentativo precedente (WF-R33); nuovo messaggio `richiesta` con lo stesso PDF approvato e `tentativo` + 1, che prende di nuovo lo slot per ente (02 PEC-R56, D-07). Web e CLI (`aco pratica correggi-destinatario`); via token API 403 (API-R22).
+  - **T16** `riformula`: solo da `chiarimento_richiesto`, testo approvato dalla persona (evento `pratica.approvazione`, WF-R05); messaggio `riformulazione` con il PDF della richiesta in allegato, nessuno slot (LIM-R04), finestra oraria come la richiesta; ha gli effetti della richiesta (T03 all'invio, T05 alla consegna con **nuova G0 e nuova S1**, WF-R25; T06, T33). Web e CLI; via token API 403.
+  - **T25** `difensore_civico`: da `riesame_da_decidere` o `escalation_da_decidere`, solo se `ente.ente_locale_o_regione` (WF-R35), con il difensore competente (indicato o dal recapito `difensore_civico` dell'ente) e la notifica del ricorso all'amministrazione dichiarata (evento `pratica.notifica_ricorso_amministrazione`); S_dc = deposito + 30 giorni, registrata come scadenza `difensore_civico` con regola «S_dc». Il ricorso si deposita fuori da ACO (WF-R06).
+  - **T26** `esito_difensore` (`fondato`, `infondato`, `inammissibile`) o, alla scadenza di S_dc senza pronuncia, il job `scadenze` (causa `scadenza_S_dc`). Con `fondato` si apre S_conf = esito + 30 giorni (scadenza `difensore_civico` con regola «S_conf»); se passa senza conferma del diniego si apre una revisione `scadenza` («accesso consentito», art. 5 c. 8) [da verificare con la revisione legale]. **[proposta]** S_dc e S_conf usano il tipo di scadenza già previsto `difensore_civico` invece di un tipo nuovo.
+  - **T27** `segnalazioni.prepara`: una o più pratiche (cumulativa, WF-R43) in `escalation_da_decidere` o `chiusa`, motivo fra quelli di 01 § 5.11; evento `segnalazione.proposta` con codice `SEG-AAAA-NNNN`, per ogni pratica `segnalata_anac = 1`, `segnalazione_riferimento` ed evento `pratica.segnalazione_collegata` (stato invariato, una pratica chiusa non si riapre), revisione `segnalazione_anac`. **Nessun messaggio PEC**: l'invio resta umano e fuori dal servizio (WF-R05, 02 PEC-R15b); solo web e CLI, mai token API o MCP. **[proposta]** il segno si mette alla preparazione, non all'invio.
+  - **WF-R53** pratiche ferme: il job `scadenze` apre una revisione `scadenza` per le pratiche in `riesame_da_decidere` o `escalation_da_decidere` da 60 giorni senza cambi di stato (una volta per sosta), nessuna chiusura automatica.
+  - **Parere del Garante** (T22 da interpretazione): il tipo `parere_garante` (05 § 3) confermato da una persona riporta la pratica allo stato precedente (T11) e, da `riesame_inviato`, applica T22 con la data di ricezione del messaggio; prima la comunicazione del RPCT finiva in T23.
+- Non ancora: T17b come tipo dedicato (resta `chiarimenti`, WF-R45 [da verificare]), CA-02 (hypothesis), CA-09 (Graphviz), CA-10.
 
 ## Allineamento alle decisioni del 1/12/2026
 

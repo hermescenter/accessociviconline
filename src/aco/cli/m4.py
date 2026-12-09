@@ -115,6 +115,32 @@ def aggiungi_parser(sub):
     x.add_argument("decisione", choices=("conferma", "scarta"))
     x.add_argument("--nota")
 
+    v = sub.add_parser("revisione", help="revisioni che non sono interpretazioni: posta, ricevute, anomalie, scadenze")
+    vs = v.add_subparsers(dest="azione", required=True)
+    x = vs.add_parser("elenco", help="revisioni aperte")
+    x.add_argument("--tipo", choices=("ricevuta_orfana", "messaggio_non_collegato", "pec_anomalia", "scadenza",
+                                      "campagna_sospesa", "segnalazione_anac"))
+    x = vs.add_parser("decidi", help="decisione su una revisione")
+    x.add_argument("id", type=int)
+    x.add_argument("--azione", required=True, choices=("collega", "estraneo", "estranea", "chiudi"),
+                   help="collega/estraneo: posta non collegata; collega/estranea: ricevuta orfana; chiudi: le altre")
+    x.add_argument("--codice", help="collega: pratica a cui collegare il messaggio (vuoto = conferma il debole)")
+    x.add_argument("--message-id", help="collega: Message-ID del messaggio inviato (ricevuta orfana)")
+    x.add_argument("--decisione", default="presa_visione", help="chiudi: decisione registrata")
+    x.add_argument("--nota")
+    b = sub.add_parser("pubblicazione", help="documenti ricevuti nelle campagne pubbliche: oscuramento e revisione (15)")
+    bs = b.add_subparsers(dest="azione", required=True)
+    x = bs.add_parser("prepara", help="oscura i documenti delle risposte già arrivate (campagne pubbliche)")
+    x.add_argument("--campagna")
+    bs.add_parser("elenco", help="proposte da rivedere")
+    x = bs.add_parser("decidi", help="pubblica la copia oscurata, ripeti con parole aggiunte o lascia privato")
+    x.add_argument("id", type=int)
+    x.add_argument("--azione", required=True, choices=("pubblica", "ripeti", "scarta"))
+    x.add_argument("--parola", action="append", default=[], help="ripeti: parola da oscurare (ripetibile)")
+    x.add_argument("--conferma", action="store_true", help="pubblica: hai controllato la copia oscurata")
+    x.add_argument("--nota")
+    for x in (v, b):
+        x.add_argument("--utente", help="email dell'utente (se più di uno)")
     m = sub.add_parser("mcp", help="server MCP su stdio per gli assistenti (spec 13)")
     m.add_argument("--utente")
     m.add_argument("--pubblico", action="store_true", help="solo profilo pubblico")
@@ -154,7 +180,91 @@ def esegui(args) -> int:
         return _categoria(args)
     if args.comando == "estrazione":
         return _estrazione(args)
+    if args.comando == "revisione":
+        return _revisione(args)
+    if args.comando == "pubblicazione":
+        return _pubblicazione(args)
     return _campagna(args)
+
+
+def _revisione(args) -> int:
+    from aco.api import letture as L
+    from aco.pec import smistamento
+    from aco.pratiche import revisioni as R
+
+    u = _utente(args.utente)
+    q = L.revisioni(u).exclude(tipo="interpretazione")
+    if args.azione == "elenco":
+        if args.tipo:
+            q = q.filter(tipo=args.tipo)
+        _stampa([{"id": r.id, "tipo": r.tipo, "motivo": r.motivo, "pratica": r.pratica.codice if r.pratica else None,
+                  "messaggio_id": r.messaggio_id, "ricevuta_id": r.ricevuta_id, "aperta_il": r.aperta_il}
+                 for r in q])
+        return 0
+    r = q.filter(id=args.id).first()
+    if r is None:
+        print(f"Errore: revisione {args.id} non trovata fra quelle aperte")
+        return 1
+    attore = f"utente:{u.id}"
+    try:
+        if r.tipo == "messaggio_non_collegato" and args.azione == "collega":
+            p = smistamento.collega(r.messaggio, attore=attore, codice=args.codice, nota=args.nota)
+            print(f"collegato a {p.codice}: {p.stato}")
+        elif r.tipo == "messaggio_non_collegato" and args.azione == "estraneo":
+            smistamento.estraneo(r.messaggio, attore=attore, nota=args.nota)
+            print("messaggio estraneo")
+        elif r.tipo == "ricevuta_orfana" and args.azione in ("collega", "estranea"):
+            smistamento.ricevuta(r, args.azione, attore=attore, message_id=args.message_id, nota=args.nota)
+            print("ricevuta decisa")
+        elif args.azione == "chiudi" and r.tipo not in ("messaggio_non_collegato", "ricevuta_orfana"):
+            R.chiudi(r, args.decisione, attore=attore, nota=args.nota)
+            print("revisione chiusa")
+        else:
+            print(f"Errore: azione {args.azione} non prevista per una revisione {r.tipo}")
+            return 1
+    except (smistamento.NonCollegabile, R.NonDecidibile) as e:
+        print(f"Errore: {e}")
+        return 1
+    return 0
+
+
+def _pubblicazione(args) -> int:
+    from aco.pratiche.models import MessaggioPec
+    from aco.risposte import pubblica
+
+    u = _utente(args.utente)
+    if args.azione == "prepara":
+        q = MessaggioPec.objects.filter(direzione="entrata", pratica__campagna__pubblica=True,
+                                        pratica__campagna__creata_da=u)
+        if args.campagna:
+            q = q.filter(pratica__campagna__codice=args.campagna)
+        n = sum(len(pubblica.prepara_messaggio(m)) for m in q.order_by("id"))
+        print(f"{n} documenti oscurati e proposti: rivedili con «aco pubblicazione elenco» o dalla web")
+        return 0
+    if args.azione == "elenco":
+        _stampa([{"id": d.id, "pratica": d.pratica.codice, "file": d.nome_file, "oscuramento": d.oscuramento,
+                  "registro": d.oscuramenti} for d in pubblica.da_rivedere(u)])
+        return 0
+    d = pubblica.da_rivedere(u).filter(id=args.id).first()
+    if d is None:
+        print(f"Errore: documento {args.id} non da rivedere")
+        return 1
+    try:
+        if args.azione == "pubblica":
+            if not args.conferma:
+                print("Controlla prima la copia oscurata (web: /io/pubblicazione/); poi ripeti con --conferma")
+                return 1
+            pubblica.approva(d, u)
+        elif args.azione == "ripeti":
+            pubblica.ripeti(d, u, args.parola)
+        else:
+            pubblica.scarta(d, u, nota=args.nota)
+    except pubblica.NonPubblicabile as e:
+        print(f"Errore: {e}")
+        return 1
+    d.refresh_from_db()
+    print(f"{d.nome_file}: {d.oscuramento}{' (pubblico)' if d.pubblico else ''}")
+    return 0
 
 
 def _estrazione(args) -> int:

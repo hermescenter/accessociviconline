@@ -5,7 +5,7 @@ description: "Specifica tecnica dell'interpretazione delle risposte degli enti c
 
 # 05 — Interpretazione delle risposte con LLM
 
-**Versione 0.12 (9/12/2026), bozza per revisione; prima attuazione in M4 con l'LLM spento di default (`llm_attivo = false`); dal 7/12/2026 interpretazione solo via LLM (LLM-R36b) e analisi delle risposte in [20](20-analisi-risposte.md).** Alternativa ai modelli linguistici interi: [analisi dei modelli decisionali](../analisi/modelli-decisionali-email.md) (Laya, Jev, Nev; #8).
+**Versione 0.13 (9/12/2026), bozza per revisione; prima attuazione in M4 con l'LLM spento di default (`llm_attivo = false`); dal 7/12/2026 interpretazione solo via LLM (LLM-R36b) e analisi delle risposte in [20](20-analisi-risposte.md).** Alternativa ai modelli linguistici interi: [analisi dei modelli decisionali](../analisi/modelli-decisionali-email.md) (Laya, Jev, Nev; #8).
 
 Questa sezione dettaglia i § 5 e § 10.1 della [specifica funzionale](../specifica.md). I requisiti hanno il prefisso **LLM-Rnn**. Ciò che non è verificato è marcato [da verificare].
 
@@ -117,7 +117,7 @@ File `schemi/interpretazione-1.json` (JSON Schema 2020-12), versionato con il co
 | campo | tipo | note |
 |---|---|---|
 | `schema` | const `"aco.interpretazione/1"` | |
-| `tipo` | enum | `documenti`, `link`, `chiarimenti`, `diniego`, `diniego_parziale`, `differimento`, `controinteressati`, `incompetenza`, `ricevuta_protocollo`, `richiesta_pagamento`, `risposta_automatica`, `altro` |
+| `tipo` | enum | `documenti`, `link`, `chiarimenti`, `diniego`, `diniego_parziale`, `differimento`, `controinteressati`, `incompetenza`, `ricevuta_protocollo`, `richiesta_pagamento`, `risposta_automatica`, `parere_garante` (dalla 0.13), `altro` |
 | `motivi_diniego` | array di enum | `5bis_c1_a` … `5bis_c1_g`, `5bis_c2_a` … `5bis_c2_c`, `5bis_c3`, `richiesta_massiva`, `richiesta_generica`, `rielaborazione_necessaria`, `dato_non_detenuto`, `altro`, `nessuno_indicato`. Le istruzioni citano la fonte di ogni motivo non di legge: `richiesta_massiva` e `richiesta_generica` (richiesta «esplorativa») dalle Linee guida ANAC 1309/2016 e dalla Circolare FOIA 2/2017 [da verificare: paragrafi esatti]; `rielaborazione_necessaria` (l'ente non è tenuto a elaborare o creare dati) dalle stesse fonti [da verificare] |
 | `documenti_citati` | array `{descrizione, allegato_sha256?, pagina?}` | |
 | `link` | array `{url, descrizione}` | solo URL presenti nel testo |
@@ -194,6 +194,7 @@ La **confidenza effettiva** è la confidenza del modello abbassata dai controlli
 
 - **LLM-R40** Effetti automatici **solo** se: confidenza effettiva ≥ soglia (default 0,80) **e** `tipo` ∈ {`ricevuta_protocollo`, `risposta_automatica`, `documenti`, `link`}. Gli effetti sono diversi per tipo, con stati ed eventi di [03](03-workflow-termini.md) (WF-R01: `stato` ed `esito` separati):
   - `ricevuta_protocollo` / `risposta_automatica`: transizione T11 applicata in automatico (la pratica torna allo `stato_precedente` e registra il protocollo);
+  - `parere_garante` (0.13, #21): comunicazione interlocutoria del RPCT che ha chiesto il parere del Garante per la protezione dei dati personali sul riesame (art. 5 c. 7). **Mai automatica**: confermata da una persona riporta la pratica allo `stato_precedente` (T11) e, se era `riesame_inviato`, applica T22 (S2 + 10 giorni, evento `pratica.garante_sentito`) con la data di ricezione del messaggio. Prima della 0.13 non c'era un tipo e la comunicazione, classificata nel merito, portava a T23 (pacchetto `interpreta` v003);
   - `documenti` / `link`: **nessun cambio automatico** di `stato` né di `esito`. Si registra solo un **esito proposto** (`accolta`/`accolta_link`/`parziale`) sulla classificazione; la pratica resta `da_classificare` finché l'utente non conferma, e solo allora scatta T12. Lo stato `in_attesa_conferma` non esiste: non si introduce.
 - **LLM-R41** Vanno **sempre** in coda di revisione: `diniego`, `diniego_parziale`, `differimento`, `controinteressati`, `chiarimenti`, `incompetenza`, `richiesta_pagamento`, `altro`, e ogni caso sotto soglia. Questi tipi spostano o fermano scadenze legali, quindi decide una persona.
 - **LLM-R42** La coda di revisione mostra: testo, allegati, proposta dell'LLM con citazioni evidenziate nel testo, pulsanti «conferma» / «correggi». La correzione salva la classificazione umana come riga separata (`fonte: umano`, `utente_id`), senza sovrascrivere quella dell'LLM: servono entrambe per misurare l'accuratezza.
@@ -329,6 +330,7 @@ Precisazioni rispetto alla revisione: il limite del recall è stato portato a 0,
 
 ## Registro delle revisioni
 
+- **0.13 (9/12/2026).** Lacune emerse dalla demo (#21): tipo `parere_garante` (§ 3, LLM-R40) per la comunicazione del RPCT sul parere del Garante, con effetto sulle scadenze (T11 + T22 di 03); pacchetto `interpreta` v003 (schema e istruzioni con il tipo nuovo, registro dei pacchetti); vincolo `interpretazione_tipo` nel database (migrazione `aco_pratiche 0013`).
 - **0.12 (9/12/2026).** Decisione D-32 di Fabio (#20): § 9 senza verifica della firma dei `.p7m` (sbustati in silenzio); pacchetto di compito `descrivi` v001 per la scheda di ogni file (stato del § 4bis).
 - **0.11 (7/12/2026).** Decisioni di Fabio del 7/12/2026 (#19): LLM-R36b (motore `llm` predefinito, regole solo come segnale; `regole+llm` e `regole` configurabili); pacchetti di compito completi (LLM-R35) `interpreta` v002 (classificazione di ogni documento ricevuto, schema `aco.interpretazione/2`) ed `estrai` v001; cache, nuovo tentativo, costo; stato di attuazione di § 4bis e § 9; analisi delle risposte in [20](20-analisi-risposte.md).
 - **0.10 (2/12/2026).** Versione in testa (mancava); stato di attuazione del § 4bis; rimando all'analisi dei modelli decisionali (#8); criteri 16 e incompetenza: «1 richiesta ogni N giorni per ente» al posto di «a settimana».

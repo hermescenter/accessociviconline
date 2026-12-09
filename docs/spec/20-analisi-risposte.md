@@ -5,7 +5,7 @@ description: "Framework configurabile per analizzare le risposte degli enti: est
 
 # 20 — Analisi delle risposte: schema di estrazione e KPI
 
-**Versione 0.2 (9/12/2026), attuata senza risposte reali (#19, #20).** Requisiti **ANR-Rnn**. Dipende da: 01 § 5.10bis (tabelle), 05 (LLM, pacchetti di compito, revisione umana), 07 (API, webhook), 17 (categorie di richiesta), 19 (campagna permanente: documenti restituiti al cliente). Primo consumatore: l'osservatorio [analisi-spesa-ict](https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/#analisi-delle-risposte) (mxmap-it/analisi-spesa-ict#91).
+**Versione 0.3 (9/12/2026), attuata senza risposte reali (#19, #20, #21).** Requisiti **ANR-Rnn**. Dipende da: 01 § 5.10bis (tabelle), 05 (LLM, pacchetti di compito, revisione umana), 07 (API, webhook), 17 (categorie di richiesta), 19 (campagna permanente: documenti restituiti al cliente). Primo consumatore: l'osservatorio [analisi-spesa-ict](https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/#analisi-delle-risposte) (mxmap-it/analisi-spesa-ict#91).
 
 ## 1. Perché (decisioni di Fabio del 7/12/2026)
 
@@ -122,12 +122,13 @@ Test: `tests/test_analisi_risposte.py` e `tests/test_scambi.py` (LLM finto deter
 
 - Misura sull'insieme di riferimento (05 § 6) per `interpreta` v002 ed `estrai` v001 con le prime risposte reali ([#9](https://github.com/hermescenter/accessociviconline/issues/9), [#10](https://github.com/hermescenter/accessociviconline/issues/10)); finché manca, tutto tranne ricevute e risposte automatiche va in revisione.
 - Scorporo in software dedicato (decisione (a)): confronto fra il segnale delle regole e la decisione dell'LLM, classificatori addestrati ([#8](https://github.com/hermescenter/accessociviconline/issues/8)).
-- Coda web di revisione delle estrazioni campo per campo (oggi: conferma, correzione e scarto via API e CLI, scarico dalla pagina della campagna).
+- ~~Coda web di revisione delle estrazioni campo per campo~~ fatta il 9/12/2026 (#21): `/io/estrazioni/` elenca le proposte correnti delle proprie pratiche (ultima riga per messaggio, documento e schema); `/io/estrazioni/<id>/` mostra ogni campo con valore, citazione, confidenza ed errori di validazione; la persona corregge un valore o toglie un campo (azione `correggi` di ANR-R25: riga nuova, la proposta resta, valori non validi rifiutati), conferma senza modifiche o scarta. Stesso servizio di API e CLI (`estrai.decidi`).
 - Formati `.rar`, `.7z`, `.msg`, `.doc`, `.ods` (oggi `non_supportato`, revisione).
 
 ## Registro delle revisioni
 
 | versione | data | cambiamento |
 |---|---|---|
+| 0.3 | 2026-12-09 | coda web delle estrazioni campo per campo (#21, lacuna emersa dalla demo): elenco e scheda per campo con correzione, rimozione, conferma e scarto |
 | 0.2 | 2026-12-09 | decisione D-32 di Fabio (#20): firme digitali come rumore tecnico in ANR-R02 (p7m sbustati in silenzio, `.p7s`, `.tsr` e file della busta mai documenti, anche nei contenitori; `estrai-testo-v2`); nuovo § 2bis: scheda dei metadati di ogni file con il pacchetto `descrivi` v001 (ANR-R08), job `risposte_descrivi` (ANR-R09), correzione umana da web e API (ANR-R09b); estrazione anche per i file dei messaggi non classificati; criteri 10-11 |
 | 0.1 | 2026-12-07 | prima stesura e attuazione (decisioni di Fabio del 7/12/2026, #19): estrazione completa del testo (ANR-R01..R06), interpretazione solo LLM con classificazione per documento (ANR-R07), schema di estrazione versionato (ANR-R10..R12, R20..R27), KPI dichiarativi (ANR-R30..R35), esportazione e webhook (ANR-R40, R41); schemi A-E dell'osservatorio come esempi |

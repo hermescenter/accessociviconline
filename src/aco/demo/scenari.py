@@ -102,11 +102,10 @@ def silenzio(x, *, dopo="blocco", rpct="silenzio", fine="chiudi"):
 def _dopo_riesame(x, rpct, fine):
     if rpct == "garante":
         yield Dopo(giorni=x.rng.uniform(5, 12))
-        # comunicazione interlocutoria del RPCT: nessun tipo di 05 la descrive; il LLM finto la propone come ricevuta
-        # di protocollo (effetto automatico T11, la pratica torna «riesame_inviato»), poi la persona registra T22
+        # comunicazione del RPCT che ha chiesto il parere del Garante (05 tipo «parere_garante»): la persona la
+        # conferma, la pratica torna «riesame_inviato» (T11) e il termine del riesame si proroga di 10 giorni (T22)
         x.risposta("garante", destinatario="riesame")
-        yield Dopo(giorni=1)
-        x.garante()
+        yield from x.conferma_appena("parere_garante")
         yield Quando({"escalation_da_decidere"}, entro_giorni=40)
     elif rpct in ("accolto", "negativo"):
         yield Dopo(giorni=x.rng.uniform(5, 18))
@@ -119,15 +118,16 @@ def _dopo_riesame(x, rpct, fine):
     if fine == "chiudi":
         x.chiudi({"accolto": "accolta", "negativo": "diniego_motivato"}.get(rpct, "silenzio"))
     elif fine == "segnalazione":
-        x.segnalazione_anac()
+        x.segnalazione_anac("silenzio_ente_e_rpct" if rpct != "negativo" else "diniego_non_motivato")
         yield Dopo(giorni=3)
         x.chiudi("silenzio" if rpct != "negativo" else "diniego_non_motivato")
     elif fine == "difensore":
-        x.difensore_civico()
-        yield Dopo(giorni=31)
-        x.esito_difensore()
-        yield Dopo(giorni=2)
-        x.chiudi("diniego_motivato")
+        x.difensore_civico()  # T25: S_dc = 30 giorni
+        yield Dopo(giorni=x.rng.uniform(12, 20))
+        x.esito_difensore("fondato")  # T26: il difensore dà ragione, S_conf = 30 giorni per confermare il diniego
+        yield Dopo(giorni=31)  # S_conf superata senza conferma: revisione «scadenza», accesso consentito
+        x.risposta("documenti", destinatario="richiesta")
+        yield from x.conferma_appena("documenti")
     # «attesa»: escalation da decidere, la pratica resta lì
 
 
@@ -279,10 +279,11 @@ def debole(x):
     yield Quando(CONSEGNATA)
     yield Dopo(giorni=x.rng.uniform(5, 15))
     x.risposta("documenti", senza_riferimenti=True)
-    # nessun servizio conferma un collegamento debole (PEC-R52): il messaggio resta in revisione; poi l'ente rimanda
-    # la risposta con i riferimenti
-    yield Dopo(giorni=x.rng.uniform(4, 8))
-    x.risposta("documenti")
+    # PEC-R52: il messaggio resta fermo in revisione «messaggio_non_collegato» finché la persona non conferma
+    for _ in range(10):
+        yield Dopo(giorni=1)
+        if x.conferma_collegamento():
+            break
     yield from x.conferma_appena("documenti")
 
 
@@ -316,6 +317,7 @@ SPECIALI = [
     ("silenzio-riesame-blocco", silenzio, {"dopo": "blocco"}, {}, {}),
     ("silenzio-riesame-blocco-rpct-accoglie", silenzio, {"dopo": "blocco", "rpct": "accolto"}, {}, {}),
     ("silenzio-difensore-civico", silenzio, {"dopo": "singolo", "fine": "difensore"}, {}, {"ente_locale": True}),
+    ("silenzio-da-decidere", silenzio, {"dopo": "attesa"}, {}, {}),  # WF-R53: ferma 60 giorni, revisione «scadenza»
     ("diniego-rpct-negativo", diniego, {"motivo": "5bis_c1_a"}, {}, {}),
     ("diniego-parziale-ripiego-soddisfatto", diniego_parziale, {"ripiego_ok": True}, {}, {"ripiego": True}),
     ("diniego-parziale-ripiego-non-soddisfatto", diniego_parziale, {"ripiego_ok": False}, {}, {"ripiego": True}),

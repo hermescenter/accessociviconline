@@ -813,8 +813,9 @@ def giro(*, ora: datetime | None = None, per_giro: int | None = None, forza_fine
                 seguiti.accoda(p, ora=ora)
             except (pdf_mod.ViaNonValida, seguiti.NonAmmesso) as e:
                 esito["errori"] += 1
-                eventi.scrivi("invio.rinviato", dati={"motivo": "campagna", "dettaglio": str(e)},
-                              pratica_id=p.id, ente_id=p.ente_id, campagna_id=c.id)
+                from aco.pec import invio
+
+                invio.rinviato(p, "campagna", ora=ora, dettaglio=str(e))
                 break  # la via non valida vale per tutta la campagna
             dominio_oggi[dom] += 1
             fatte += 1

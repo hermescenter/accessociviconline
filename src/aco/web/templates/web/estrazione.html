@@ -1,0 +1,16 @@
+{% extends "web/base.html" %}{% block titolo %}Estrazione {{ x.id }}{% endblock %}
+{% block contenuto %}
+<h1>{{ x.dati.documento_nome|default:x.dati.documento }}</h1>
+<p>Pratica <a href="{% url 'web:pratica' x.messaggio.pratica.codice %}">{{ x.messaggio.pratica.codice }}</a> · {{ x.messaggio.pratica.ente.denominazione }} · schema {{ x.schema.codice }} v{{ x.schema.versione }}{% if x.dati.che_documento %} · {{ x.dati.che_documento }}{% endif %}</p>
+{% if x.dati.errori %}<details class="mb-3"><summary>Errori di validazione ({{ x.dati.errori|length }})</summary><ul>{% for e in x.dati.errori %}<li>{{ e }}</li>{% endfor %}</ul></details>{% endif %}
+<form method="post">{% csrf_token %}
+<table class="table"><thead><tr><th scope="col">Campo</th><th scope="col">Valore</th><th scope="col">Citazione</th><th scope="col">Confidenza</th><th scope="col">Togli</th></tr></thead><tbody>
+{% for i, v in valori %}<tr{% if not v.valido %} class="table-warning"{% endif %}><th scope="row">{{ v.campo }}{% if v.riga %} (riga {{ v.riga }}){% endif %}{% if v.cig %}<br><small>{{ v.cig }}</small>{% endif %}</th>
+<td><label class="visually-hidden" for="valore_{{ i }}">Valore di {{ v.campo }}</label><input id="valore_{{ i }}" name="valore_{{ i }}" class="form-control" value="{% if v.valore is not None %}{{ v.valore }}{% else %}{{ v.valore_grezzo|default:"" }}{% endif %}">{% if v.errori %}<small>{{ v.errori|join:"; " }}</small>{% endif %}</td>
+<td><small>{{ v.citazione|default:"-" }}</small></td><td>{{ v.confidenza|floatformat:2 }}</td>
+<td><input class="form-check-input" type="checkbox" name="togli_{{ i }}" value="si" aria-label="Togli {{ v.campo }}"></td></tr>
+{% empty %}<tr><td colspan="5">Nessun campo estratto.</td></tr>{% endfor %}</tbody></table>
+<label for="nota" class="form-label">Nota (facoltativa)</label><input id="nota" name="nota" class="form-control mb-2" style="max-width:36rem">
+<button class="btn btn-primary" name="azione" value="salva">Conferma o salva le correzioni</button>
+<button class="btn btn-outline-secondary" name="azione" value="scarta">Scarta l'estrazione</button></form>
+{% endblock %}

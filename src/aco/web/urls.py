@@ -37,10 +37,17 @@ urlpatterns = [
     path("io/categorie/<slug:codice>/esporta.<str:formato>", viste.categoria_esporta, name="categoria_esporta"),
     path("io/revisioni/", viste.revisioni, name="revisioni"),
     path("io/revisioni/<int:messaggio_id>/", viste.revisione, name="revisione"),
+    path("io/revisioni/altre/<int:rid>/", viste.revisione_altra, name="revisione_altra"),
+    path("io/pubblicazione/", viste.pubblicazione, name="pubblicazione"),
+    path("io/pubblicazione/<int:did>/", viste.pubblicazione_documento, name="pubblicazione_documento"),
+    path("io/pubblicazione/<int:did>/file/", viste.pubblicazione_file, name="pubblicazione_file"),
+    path("io/estrazioni/", viste.estrazioni, name="estrazioni"),
+    path("io/estrazioni/<int:eid>/", viste.estrazione, name="estrazione"),
     path("io/impostazioni/", viste.impostazioni_vista, name="impostazioni"),
     # pubbliche, solo in modalità server (PUB-R60)
     path("campagne/", pubblico.campagne, name="pub_campagne"),
     path("campagne/<slug:codice>/", pubblico.campagna, name="pub_campagna"),
     path("pratiche/<str:codice>/", pubblico.pratica, name="pub_pratica"),
+    path("pratiche/<str:codice>/documenti/<int:did>/", pubblico.documento, name="pub_documento"),
     path("registro/", pubblico.registro, name="pub_registro"),
 ]

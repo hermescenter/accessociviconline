@@ -73,8 +73,7 @@ def accoda(pratica: Pratica, *, ora: datetime | None = None) -> MessaggioPec:
     try:
         pdf_mod.via(pratica)  # documento scaduto dopo l'approvazione = invio bloccato (RICH-R02)
     except pdf_mod.ViaNonValida as e:
-        eventi.scrivi("invio.rinviato", dati={"motivo": "via_non_valida", "dettaglio": str(e)},
-                      pratica_id=pratica.id, ente_id=pratica.ente_id, campagna_id=pratica.campagna_id)
+        invio.rinviato(pratica, "via_non_valida", ora=ora, dettaglio=str(e))
         raise
     with transaction.atomic():
         tr.transita(pratica, "in_coda", "accodamento", dettagli={"sha256_pdf": pratica.pdf_blob_id})
@@ -210,7 +209,7 @@ def alla_consegna(m: MessaggioPec, consegna: datetime):
     """Chiamata da ricezione alla ricevuta di avvenuta consegna di un messaggio in uscita."""
     p = m.pratica
     p.refresh_from_db()
-    if m.tipo == "richiesta":
+    if m.tipo in ("richiesta", "riformulazione"):  # T05, T32; T16: alla consegna nuova G0 e nuova S1 (WF-R25)
         termini.alla_consegna(p, consegna)
     elif m.tipo == "riesame" and p.stato == "riesame_da_decidere":
         tr.transita(p, "riesame_inviato", "riesame_consegnato", dettagli={"messaggio_id": m.id})  # T21

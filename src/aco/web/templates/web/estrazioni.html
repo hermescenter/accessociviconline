@@ -1,0 +1,7 @@
+{% extends "web/base.html" %}{% block titolo %}Estrazioni{% endblock %}
+{% block contenuto %}
+<h1>Estrazioni da rivedere</h1>
+<p>Campi estratti dai documenti ricevuti secondo lo schema della campagna (spec 20). Ogni campo ha il valore, la citazione dal documento e la confidenza: conferma, correggi o togli.</p>
+<ul>{% for x in pagina %}<li><a href="{% url 'web:estrazione' x.id %}">{{ x.dati.documento_nome|default:x.dati.documento }}</a> · {{ x.messaggio.pratica.codice }} · {{ x.messaggio.pratica.ente.denominazione }} · {{ x.schema.codice }} v{{ x.schema.versione }}{% if x.confidenza is not None %} · confidenza minima {{ x.confidenza|floatformat:2 }}{% endif %}</li>{% empty %}<li>Nessuna estrazione da rivedere.</li>{% endfor %}</ul>
+{% include "web/_pagine.html" %}
+{% endblock %}

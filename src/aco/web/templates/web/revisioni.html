@@ -4,5 +4,6 @@
 <p>Le proposte automatiche (regole, parole chiave o LLM se attivo) non cambiano nulla finché non le confermi o le correggi.</p>
 <ul>{% for m in pagina %}<li><a href="{% url 'web:revisione' m.id %}">{{ m.oggetto|default:"(senza oggetto)" }}</a> · {{ m.pratica.codice }} · {{ m.pratica.ente.denominazione }} · {{ m.ricevuto_il|date:"d/m/Y" }}</li>{% empty %}<li>Nessuna risposta da classificare.</li>{% endfor %}</ul>
 {% include "web/_pagine.html" %}
-{% if altre %}<h2 class="h4">Altre revisioni aperte</h2><ul>{% for r in altre %}<li>{{ r.tipo }}: {{ r.motivo }}{% if r.pratica %} · <a href="{% url 'web:pratica' r.pratica.codice %}">{{ r.pratica.codice }}</a>{% endif %}{% if r.campagna %} · <a href="{% url 'web:campagna' r.campagna.codice %}">{{ r.campagna.codice }}</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
+<p><a href="{% url 'web:estrazioni' %}">Estrazioni da rivedere campo per campo</a>: {{ estrazioni }} · <a href="{% url 'web:pubblicazione' %}">Documenti da pubblicare con oscuramento</a>: {{ da_pubblicare }}</p>
+{% if altre %}<h2 class="h4">Altre revisioni aperte</h2><ul>{% for r in altre %}<li><a href="{% url 'web:revisione_altra' r.id %}">{{ r.tipo }}</a>: {{ r.motivo }}{% if r.pratica %} · <a href="{% url 'web:pratica' r.pratica.codice %}">{{ r.pratica.codice }}</a>{% endif %}{% if r.campagna %} · <a href="{% url 'web:campagna' r.campagna.codice %}">{{ r.campagna.codice }}</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
 {% endblock %}

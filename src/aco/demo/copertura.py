@@ -4,7 +4,8 @@ interpretazione ed esito della specifica deve comparire almeno una volta. Si leg
 non dal motore della demo: lo stesso controllo vale su qualunque istanza.
 
 Le voci che la specifica prevede ma che il codice non produce ancora stanno in ``NON_PRODOTTI`` con il motivo:
-il rapporto le mostra come lacune, il test non le pretende.
+il rapporto le mostra, il test non le pretende. Dal 9/12/2026 (#21) restano solo scelte di progetto e proposte senza
+decisione: ogni altra voce la producono i servizi veri.
 """
 from __future__ import annotations
 
@@ -26,18 +27,13 @@ TRANSIZIONI = {
     "T25": ("T25", None), "T26": ("T26", None), "T29": ("T29", None), "T30": ("T30", None), "T31": ("T31", None),
     "T32": ("T32", None), "T33": ("T33", None), "PS1": ("PS1", None), "PS2": ("PS2", None), "ANN": ("ANN", None),
 }
-TIPI_MESSAGGIO_ATTESI = ("richiesta", "sollecito", "riesame", "istanza_potere_sostitutivo", "risposta_ente",
-                         "posta_ordinaria", "non_riconosciuto")
+TIPI_MESSAGGIO_ATTESI = ("richiesta", "sollecito", "riesame", "istanza_potere_sostitutivo", "riformulazione",
+                         "risposta_ente", "posta_ordinaria", "non_riconosciuto")
+# Voci che la demo non produce **per scelta** o perché la specifica non le ha ancora decise (non sono scorciatoie):
 NON_PRODOTTI = {
-    "messaggio:riformulazione": "T16 non ha un servizio: la riformulazione parte come messaggio di tipo richiesta",
-    "messaggio:segnalazione_anac": "la segnalazione ad ANAC si prepara ma non si invia mai dalla demo (PEC-R15b)",
-    "transizione:T27": "segnalazione collegata: nessun flag segnalata_anac nel modello (solo l'evento di proposta)",
-    "revisione:ricevuta_orfana": "il codice registra l'evento pec.non_collegato ma non apre la revisione",
-    "revisione:messaggio_non_collegato": "come sopra: evento senza riga di revisione",
-    "revisione:pec_anomalia": "le anomalie PEC segnano richiede_revisione, nessuna riga di revisione",
-    "revisione:scadenza": "nessun codice apre revisioni di tipo scadenza",
-    "revisione:firma_non_valida": "D-32: le firme dei gestori non si verificano più",
-    "documento_ricevuto": "nessun codice crea documento_ricevuto né applica l'oscuramento (15) ai documenti pubblici",
+    "messaggio:segnalazione_anac": "la segnalazione ad ANAC si prepara (T27) ma non si invia mai in automatico "
+                                   "(03 § 8, PEC-R15b): l'invio è un'azione umana fuori dalla demo",
+    "campagna:archiviata": "nessuna regola della specifica decide quando una campagna completata si archivia",
     "campagna:permanente": "spec 19 è una proposta senza codice",
 }
 
@@ -128,14 +124,27 @@ def copertura() -> dict:
     for e in tr.ESITI:
         v[f"esito:{e}"] = e in esiti
     for s in _CAMPAGNA_STATI:
-        if s != "archiviata":  # nessun codice archivia una campagna (lacuna)
-            v[f"campagna:{s}"] = s in set(Evento.objects.filter(tipo__startswith="campagna.").values_list(
-                "tipo", flat=True)) or Campagna.objects.filter(stato=s).exists() or _passata(s)
+        v[f"campagna:{s}"] = s in set(Evento.objects.filter(tipo__startswith="campagna.").values_list(
+            "tipo", flat=True)) or Campagna.objects.filter(stato=s).exists() or _passata(s)
+    from aco.pratiche.models import DocumentoRicevuto, Revisione
+
+    for t in Revisione.TIPI:  # ogni tipo di revisione aperto dal codice (01 § 5.10), e qualcuna decisa
+        v[f"revisione:{t}"] = Revisione.objects.filter(tipo=t).exists()
+    v["revisione:decise"] = Revisione.objects.filter(stato="chiusa").exclude(tipo="interpretazione").exists()
+    v["transizione:T27"] = Evento.objects.filter(tipo="pratica.segnalazione_collegata").exists()
+    v["transizione:T26-scadenza-S_conf"] = Evento.objects.filter(tipo="scadenza.superata",
+                                                                 dati__tipo="difensore_civico").exists()
+    for stato in ("proposto", "fatto", "non_pubblicabile"):  # 15 § 5: proposta, pubblicata dopo la revisione, privata
+        v[f"documento:{stato}"] = DocumentoRicevuto.objects.filter(oscuramento=stato).exists() or (
+            stato == "proposto" and Evento.objects.filter(tipo="documento.oscurato", dati__stato="proposto").exists())
+    v["documento:pubblico"] = DocumentoRicevuto.objects.filter(pubblico=True).exists()
     for a in ("A-DEST", "A-INDICEPA", "A-24H", "RICEVUTA-TARDIVA", "RPCT-NON-MAPPATO"):
         v[f"anomalia:{a}"] = Evento.objects.filter(tipo="pec.anomalia", dati__codice=a).exists()
     for t in ("pec.limite_fornitore", "pec.casella_stato", "pec.uidvalidity_cambiato", "pec.non_collegato",
               "pec.taratura", "campagna.casella_esclusa", "campagna.sospesa", "campagna.ripresa", "ripiego.valutato",
-              "estrazione.completata", "segnalazione.proposta", "invio.rinviato"):
+              "estrazione.completata", "segnalazione.proposta", "invio.rinviato", "pec.collegamento_confermato",
+              "pratica.notifica_ricorso_amministrazione", "pratica.garante_sentito", "documento.oscurato",
+              "documento.pubblicato", "revisione.chiusa"):
         v[f"evento:{t}"] = Evento.objects.filter(tipo=t).exists()
     v["casella:sospesa_credenziali"] = Evento.objects.filter(tipo="pec.casella_stato", dati__motivo="credenziali").exists()
     v["casella:sospesa_errori_smtp"] = Evento.objects.filter(tipo="pec.casella_stato", dati__motivo="errori_smtp").exists()

@@ -165,7 +165,8 @@ def main(argv: list[str] | None = None) -> int:
         from aco.cli import pratica
 
         return pratica.esegui(args)
-    if args.comando in ("campagna", "token", "risposte", "mcp", "categoria", "estrazione"):
+    if args.comando in ("campagna", "token", "risposte", "mcp", "categoria", "estrazione", "revisione",
+                        "pubblicazione"):
         from aco.cli import m4
 
         return m4.esegui(args)

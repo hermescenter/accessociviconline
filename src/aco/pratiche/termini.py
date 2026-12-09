@@ -16,7 +16,7 @@ from django.db import transaction
 
 from aco.core import eventi
 from aco.pratiche import transizioni as tr
-from aco.pratiche.models import Pratica, Scadenza
+from aco.pratiche.models import Pratica, Revisione, Scadenza
 
 log = logging.getLogger(__name__)
 ROMA = ZoneInfo("Europe/Rome")
@@ -28,7 +28,8 @@ GARANTE = 10                 # T22
 MAX_SOSPENSIONE = 10         # WF-R24, art. 5 c. 5
 MARGINE_CONSEGNA = 5         # WF-R24 [S] stima nostra senza base normativa
 CHI = {"risposta_ente": "ente", "sollecito": "sistema", "riesame_rpct": "rpct", "potere_sostitutivo": "ente",
-       "ricorso_tar": "utente"}
+       "ricorso_tar": "utente", "difensore_civico": "ente"}  # S_dc (il difensore) e S_conf (l'ente), T25/T26
+GIORNI_FERMA = 60            # WF-R53: pratica ferma in attesa di una decisione della persona
 
 
 @lru_cache(maxsize=32)
@@ -244,7 +245,54 @@ def controlla(ora: datetime | None = None) -> dict:
             conta["s_ps"] += 1
     for s in aperte.filter(tipo="ricorso_tar", scade_il__lt=oggi):
         _superata(s, None, "promemoria")
+    conta["difensore"] = _difensore(aperte, oggi)
+    conta["ferme"] = _ferme(ora)
     return conta
+
+
+def _difensore(aperte, oggi: date) -> int:
+    """S_dc superata senza pronuncia: T26 (``scadenza_S_dc``). S_conf superata: l'ente non ha confermato il diniego
+    dopo il difensore civico, accesso consentito (art. 5 c. 8): revisione ``scadenza`` per la persona."""
+    from aco.pratiche import revisioni
+
+    n = 0
+    for s in aperte.filter(tipo="difensore_civico", scade_il__lt=oggi):
+        p = s.pratica
+        if s.regola.startswith("S_dc"):
+            if p.stato == "difensore_civico":
+                _superata(s, "escalation_da_decidere", "scadenza_S_dc")  # T26
+                n += 1
+            else:
+                Scadenza.objects.filter(id=s.id).update(stato="rispettata")
+        else:
+            _superata(s, None, "scadenza_S_conf")
+            if p.stato not in ("chiusa", "annullata"):
+                revisioni.apri("scadenza", f"S_conf del {s.scade_il:%d/%m/%Y} superata: l'ente non ha confermato il "
+                               "diniego dopo il difensore civico, l'accesso è consentito (art. 5 c. 8): decidi",
+                               pratica=p)
+            n += 1
+    return n
+
+
+def _ferme(ora: datetime) -> int:
+    """WF-R53: una pratica in ``riesame_da_decidere`` o ``escalation_da_decidere`` da 60 giorni senza decisione apre
+    una revisione ``scadenza`` (nessuna chiusura automatica)."""
+    from aco.core.models import Evento
+    from aco.pratiche import revisioni
+
+    n = 0
+    limite = ora - timedelta(days=GIORNI_FERMA)
+    for p in Pratica.objects.filter(stato__in=("riesame_da_decidere", "escalation_da_decidere")):
+        ultimo = (Evento.objects.filter(pratica_id=p.id, tipo="pratica.stato_cambiato").order_by("-id")
+                  .values_list("avvenuto_il", flat=True).first())
+        if ultimo is None or ultimo > limite:
+            continue
+        motivo = f"{p.stato} da oltre {GIORNI_FERMA} giorni senza decisione (WF-R53)"
+        if Revisione.objects.filter(pratica=p, tipo="scadenza", motivo=motivo, aperta_il__gte=ultimo).exists():
+            continue  # già segnalata per questa sosta (anche se la persona l'ha chiusa)
+        revisioni.apri("scadenza", motivo, pratica=p, ora=ora)
+        n += 1
+    return n
 
 
 def riepilogo(pratica: Pratica) -> list[dict]:

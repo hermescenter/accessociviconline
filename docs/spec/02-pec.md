@@ -5,7 +5,7 @@ description: "Caselle PEC, invio SMTP, ricezione IMAP (IDLE e polling), sbustame
 
 # 02. Sottosistema PEC
 
-**Versione 0.14 (9/12/2026), bozza per revisione; attuata in M2 (§ 15), collaudo con caselle reali da fare (#9).** Dipende da: [specifica funzionale](../specifica.md) § 3, § 4.1; [politica di invio](../limiti-di-invio.md); [analisi legale](../legale/analisi.md) § 4.
+**Versione 0.15 (9/12/2026), bozza per revisione; attuata in M2 (§ 15, revisioni e riformulazione dal 9/12/2026), collaudo con caselle reali da fare (#9).** Dipende da: [specifica funzionale](../specifica.md) § 3, § 4.1; [politica di invio](../limiti-di-invio.md); [analisi legale](../legale/analisi.md) § 4.
 
 Questa sezione dice come la piattaforma invia, riceve e interpreta i messaggi PEC. Non decide *cosa* inviare né *quando* (lo fanno il workflow della pratica e lo scheduler): riceve un messaggio pronto, lo spedisce e restituisce eventi («accettato», «consegnato il 3/3/2027 alle 10:14:02», «mancata consegna»).
 
@@ -391,6 +391,7 @@ Scelta dell'indirizzo dell'ente (instradamento: specifica § 6); calcolo delle s
 
 | versione | data | modifica |
 |---|---|---|
+| 0.15 | 9/12/2026 | lacune emerse dalla demo (#21), § 15: revisioni `ricevuta_orfana`, `messaggio_non_collegato` (anche per il collegamento debole) e `pec_anomalia` aperte dal codice, decisioni di smistamento; riformulazione con gli effetti della richiesta senza slot; `invio.rinviato` una volta per motivo e data prevista |
 | 0.1 | 1/12/2026 | prima stesura |
 | 0.3 | 1/12/2026 | PEC-R08 allineata a 14 FIR-R17 e estesa a `segnalazione`; slot «1 ogni N giorni per ente» (decisione D) in PEC-R06, esempio, PEC-R56 |
 | 0.6 | 1/12/2026 | implementazione M2 (§ 15): scelte e scostamenti; § 7.3 riapertura delle pratiche chiuse (T31) |
@@ -445,6 +446,9 @@ Moduli: `sbusta.py` (funzione pura), `trasporto.py` (smtplib, imap-tools), `invi
 Scelte e scostamenti dalla spec, con il motivo:
 
 - **Tabelle**: vale 01 (fonte unica), non il § 11. Niente `messaggio_in` né `busta`: le buste ricevute sono `messaggio_pec` (`direzione='entrata'`, `chiave_entrata` = identificativo PEC o sha256) e `ricevuta_pec`; la deduplica sta nei loro `UNIQUE`. Aggiunte a 01: `messaggio_pec.smtp_iniziato_il`, `smtp_tentativi`, `smtp_esito`, `prossimo_tentativo_il`, `richiede_revisione`, stato `errore_invio`; `casella_pec.ultima_lettura_imap_il`, `pause_consecutive` (migrazione `aco_pratiche 0003`). Lo stato «in invio» di § 9.1 è `in_coda` con `smtp_iniziato_il` valorizzato e `smtp_esito` vuoto.
+- **Revisioni aperte dal codice** (0.15, #21; prima c'erano solo eventi e `richiede_revisione`): ricevuta orfana → revisione `ricevuta_orfana` con `revisione.ricevuta_id` (01 PEC-R04); messaggio senza pratica → `messaggio_non_collegato` con i candidati (PEC-R51, 01 PEC-R05), visibile al titolare della casella; collegamento `debole` (PEC-R52) → `messaggio_non_collegato` sulla pratica, che resta ferma finché una persona non conferma; anomalie che chiedono una decisione (`A-DEST`, `A-INDICEPA`, `DATICERT`, `A-NONPEC`, `INVIO-INCERTO`, `A-24H`) → `pec_anomalia` sul messaggio. Una revisione si apre una volta per oggetto e motivo (`aco/pratiche/revisioni.py`). Decisioni (`aco/pec/smistamento.py`, da web, CLI e API): `collega` (conferma il debole o collega a una pratica scelta: poi T10 o T31 come un collegamento forte; evento `pec.collegamento_confermato`), `estraneo`, ricevuta `estranea` o collegata al messaggio inviato con quel Message-ID (solo il riferimento, nessun effetto di stato ricalcolato), `chiudi` con decisione per anomalie e scadenze. Chiudere un'anomalia non rimette in coda nulla (PEC-R19: mai reinvio automatico).
+- **Riformulazione** (03 T16): il messaggio `riformulazione` ha gli effetti della richiesta (T03 all'invio, T05 e nuova G0 alla consegna, T06, T07, T33, recupero dalla ricevuta) e la sua finestra oraria, ma non prende lo slot per ente (LIM-R04).
+- **`invio.rinviato` una volta per motivo e data prevista** (0.15, #21): lo slot per ente occupato si ritenta a ogni giro, ma l'evento (con `data_prevista` = ultimo slot dell'ente o della PEC + N giorni) si scrive solo se per la pratica non c'è già lo stesso motivo con la stessa data; stesso trattamento per `via_non_valida` e per gli errori della campagna (`invio.rinviato(...)`). Prima: fino a 1440 eventi al giorno per pratica con il job ogni minuto.
 - **Elaborazione in linea**: il blob si salva prima, poi in una sola transazione righe, eventi e `ultimo_imap_uid` (PEC-R23); niente job `elabora` separato. Il criterio 11 resta vero: un crash dopo il blob rilegge il messaggio e i vincoli scartano i doppioni.
 - **Firma**: dalla 0.14 (D-32, 9/12/2026) nessuna verifica: `firma.py` tolto, `firma_gestore` tolta da `messaggio_pec` e `ricevuta_pec` (migrazione `aco_pratiche 0012`), niente `ca-pec.pem`, niente anomalia `A-FIRMA`, niente revisione `firma_non_valida`. Fino alla 0.13 la firma si verificava con `asn1crypto` + `cryptography` contro `<cartella dati>/ca-pec.pem`.
 - **XML**: `xml.etree` (11), DOCTYPE rifiutato; codifica sbagliata ritentata in latin-1 (`xml_recuperato`).
