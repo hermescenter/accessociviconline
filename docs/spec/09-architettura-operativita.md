@@ -5,7 +5,7 @@ description: "Processi (web, worker, scheduler, IMAP, bot), struttura del reposi
 
 # 09 — Architettura e operatività
 
-**Versione 0.11 (9/12/2026), bozza per revisione; CLI e processo unico attuati (M1-M6).** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
+**Versione 0.12 (9/12/2026), bozza per revisione; CLI e processo unico attuati (M1-M6).** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
 
 Decisioni fisse (`DECISIONI.md`, 1/12/2026): Python; SQLite autocontenuto, niente server di database; AGPL-3.0; solo PEC; al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (`giorni_fra_richieste_per_ente`, predefinito 7, D-01); LLM configurabili; segnalazioni ANAC mai automatiche; riuso massimo, poco codice nostro.
 
@@ -229,6 +229,7 @@ invio_abilitato = false                  # anche se true, serve l'approvazione u
 | `aco backup` / `aco ripristina` | snapshot e ripristino (§ 6) | |
 | `aco verifica-archivio` | ricalcola gli sha256 di un campione o di tutto | `aco verifica-archivio --campione 1000` |
 | `aco esporta` | esportazione open data delle campagne pubbliche (CSV/JSON) | |
+| `aco demo crea/elimina` | istanza dimostrativa in una cartella separata, nessuna PEC reale (16 § 14) | `aco demo crea --scala piccola` |
 
 **CLI-R02.** Non esiste un comando per inviare una segnalazione ANAC: si fa solo da web, con approvazione del proprietario da sessione web (01 ANAC-R01; niente 2FA, decisione G) (specifica § 10.2).
 
@@ -417,6 +418,7 @@ Decisioni di Fabio del 1/12/2026 (`DECISIONI.md`): costruzione da zero con desig
 
 ### Registro delle revisioni (0.3)
 
+- **0.12 (9/12/2026).** CLI: `aco demo crea/elimina` (16 § 14, #21); `--dati` vale anche dopo il sottocomando.
 - **0.11 (9/12/2026).** D-32: § 1.1 passo 4 e § 1.3 (ARC-R08, ARC-R09) senza verifica delle firme delle ricevute PEC; albero dei moduli allineato (#20).
 - **0.10 (3/12/2026).** D-29: giro dello scheduler tutti i giorni e a ritmo costante; esempio di configurazione con le opzioni `invio_escludi_*` (spente) di 04 LIM-08.
 - **0.9 (2/12/2026).** D-27: finestra di invio 0-24 di default nell'esempio di configurazione; job giornaliero `pec_taratura` (02 PEC-R05d) nella tabella dei job.

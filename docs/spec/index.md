@@ -235,7 +235,7 @@ Restano anche i punti [da verificare] della revisione legale (sospensione dei te
 
 ## 7. Registro delle revisioni
 
-**Revisione 0.33 (9/12/2026, richiesta di Fabio, #21).** Istanza demo: 16 0.8 con il § 14 (DEMO-R01..R12, attuato) e le lacune emerse (§ 14.1); stato in § 5.0; pagina [Demo](../demo.md); conteggio dei requisiti rifatto (852).
+**Revisione 0.33 (9/12/2026, richiesta di Fabio, #21).** Istanza demo: 16 0.8 con il § 14 (DEMO-R01..R12, attuato) e le lacune emerse (§ 14.1); 09 0.12 (comando `aco demo`, `--dati` anche dopo il sottocomando); stato in § 5.0; pagina [Demo](../demo.md); conteggio dei requisiti rifatto (852).
 
 **Revisione 0.32 (9/12/2026, decisione di Fabio D-32, #20).** Scambi della pratica e firme digitali come rumore tecnico: 02 0.14 (§ 8 riscritto, nessuna verifica S/MIME, `firma.py` e `A-FIRMA` tolti), 08 0.7 (§ 8.3, OPS-R20-R25), 20 0.2 (§ 2bis, ANR-R08, R09, R09b; `estrai-testo-v2`), 01 0.12 (`firma_gestore` tolta, `metadati_documento`, migrazione `0012`), 05 0.12 (pacchetto `descrivi` v001), 07 0.11 (API degli scambi), 09 0.11 (ARC-R08, R09), 11 0.4 (via `pyhanko-certvalidator`, base 37 pacchetti), 16 0.7; stato in § 5.0; conteggio dei requisiti rifatto (840).
 
