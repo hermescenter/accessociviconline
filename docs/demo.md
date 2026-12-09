@@ -48,20 +48,23 @@ aco serve --dati ~/.local/share/accessociviconline-demo
 
 ## I numeri della scala media (9/12/2026)
 
-Misurati da `DEMO.json` della demo creata il 9/12/2026 (seme 20261209, 819 s su un server condiviso), tempo simulato dal 6/7 al 2/12/2026:
+Misurati da `DEMO.json` della demo creata il 9/12/2026 dopo la chiusura delle lacune (seme 20261209, 832 s su un server condiviso), tempo simulato dal 6/7 al 2/12/2026:
 
 | voce | numero |
 |---|---|
 | enti reali nelle campagne / nell'anagrafe | 276 / 1.017 (campione di IndicePA) |
-| pratiche | 746: 701 chiuse, 25 riesame da decidere, 11 da classificare, 3 in attesa di risposta, 1 riesame inviato, 1 escalation da decidere, 3 annullate, 1 bozza |
-| esiti delle chiuse | 429 accolta, 33 accolta con link, 11 parziale, 10 differita, 69 diniego motivato, 1 non motivato, 2 per irragionevolezza, 1 non detenuto, 8 rinviata ad altro ente, 132 silenzio, 1 ritirata, 4 non consegnabile |
-| PEC e ricevute | 4.494: 1.230 inviate (762 richieste, 283 solleciti, 183 riesami, 2 istanze al potere sostitutivo), 808 in entrata (806 risposte, 1 posta ordinaria, 1 busta di anomalia), 2.456 ricevute dei gestori (accettazione, consegna e un caso per ogni ricevuta di errore) |
-| interpretazioni | 1.432 (639 confermate o corrette da una persona); 11 revisioni ancora aperte |
-| estrazioni dei campi | 1.068 (412 confermate, 77 scartate, 579 da decidere) |
-| eventi | 22.704, con catena di hash |
-| copertura della specifica | 144/144 voci |
+| pratiche | 746: 699 chiuse, 28 riesame da decidere, 10 da classificare, 3 in attesa di risposta, 1 riesame inviato, 1 escalation da decidere, 3 annullate, 1 bozza |
+| esiti delle chiuse | 429 accolta, 38 accolta con link, 16 parziale, 11 differita, 64 diniego motivato, 1 non motivato, 2 per irragionevolezza, 1 non detenuto, 8 rinviata ad altro ente, 124 silenzio, 1 ritirata, 4 non consegnabile |
+| PEC e ricevute | 4.462: 1.219 inviate (744 richieste, 18 riformulazioni, 282 solleciti, 173 riesami, 2 istanze al potere sostitutivo), 809 in entrata (807 risposte, 1 posta ordinaria, 1 busta di anomalia), 2.434 ricevute dei gestori |
+| interpretazioni | 1.436, fra cui 2 «parere del Garante» (641 confermate o corrette da una persona); 10 da classificare |
+| altre revisioni | 26 scadenze (pratiche ferme da 60 giorni, termine dopo il difensore civico) e 2 segnalazioni ANAC preparate, aperte; posta da smistare, ricevuta orfana e anomalie PEC decise, una busta di anomalia ancora da smistare |
+| documenti delle risposte della campagna pubblica | 32: 21 pubblicati nella copia oscurata dopo la revisione, 11 lasciati privati |
+| estrazioni dei campi | 1.086 (412 confermate, 77 scartate, 597 da decidere) |
+| `invio.rinviato` | 1 (seconda richiesta allo stesso ente nei 7 giorni): prima si ripeteva a ogni giro |
+| eventi | 22.702, con catena di hash |
+| copertura della specifica | 166/167 voci; l'unica esclusa per scelta è lo stato «archiviata» delle campagne (nessuna regola lo decide) |
 
-La scala piccola (35 enti, 100 pratiche, 551 PEC e ricevute) copre le stesse 144 voci in circa 2 minuti.
+La scala piccola (35 enti, 100 pratiche, 574 PEC e ricevute) copre le stesse 166 voci in circa 2 minuti.
 
 ## Visita guidata
 
