@@ -4,7 +4,9 @@ body{font-family:"Titillium Web",system-ui,sans-serif;background:#fff}
 .aco-brand{padding:1rem .75rem}.aco-brand img{flex:none}
 .aco-nome{display:block;font-weight:700;font-size:1.35rem;color:var(--aco);line-height:1.1}
 .aco-motto{display:block;font-size:.9rem;color:#5c6f82}
-.aco-nav{background:var(--aco)}.aco-nav ul{display:flex;gap:.25rem;margin:0;padding:.4rem 0;list-style:none;overflow-x:auto;scrollbar-width:none}
+.aco-nav{background:var(--aco)}.aco-nav ul{display:flex;gap:.25rem;margin:0;padding:.4rem 0;list-style:none;overflow-x:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.5) transparent}
+@media (min-width:992px){.aco-nav ul{flex-wrap:wrap;overflow:visible}}
+@media (max-width:991.98px){.aco-nav{position:relative}.aco-nav::after{content:"";position:absolute;top:0;right:0;bottom:0;width:2rem;background:linear-gradient(90deg,transparent,var(--aco));pointer-events:none}}
 .aco-nav a{display:block;white-space:nowrap;color:#fff;text-decoration:none;padding:.4rem .7rem;border-radius:4px;font-weight:600;font-size:.95rem}
 .aco-nav a:hover,.aco-nav a[aria-current]{background:rgba(255,255,255,.18)}
 .aco-hero{background:linear-gradient(135deg,var(--aco) 0%,var(--aco-scuro) 100%);color:#fff;padding:2.5rem 0 3rem}
