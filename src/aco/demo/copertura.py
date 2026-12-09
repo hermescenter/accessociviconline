@@ -37,6 +37,8 @@ NON_PRODOTTI = {
     "revisione:pec_anomalia": "le anomalie PEC segnano richiede_revisione, nessuna riga di revisione",
     "revisione:scadenza": "nessun codice apre revisioni di tipo scadenza",
     "revisione:firma_non_valida": "D-32: le firme dei gestori non si verificano più",
+    "documento_ricevuto": "nessun codice crea documento_ricevuto né applica l'oscuramento (15) ai documenti pubblici",
+    "campagna:permanente": "spec 19 è una proposta senza codice",
 }
 
 

@@ -169,7 +169,7 @@ Un'istanza dimostrativa con **tutto ciò che c'è nella specifica**, dati in for
 
 ### 14.1 Lacune emerse dalla demo
 
-Messaggi `riformulazione` e `segnalazione_anac` mai prodotti (T16 senza servizio; segnalazione mai inviata per scelta); T27 senza flag `segnalata_anac`; nessun servizio per T08, T16, T25, T26 né per confermare un collegamento debole (PEC-R52); la comunicazione interlocutoria del RPCT (Garante) non ha un tipo in 05 e, classificata, porta a T23 (la demo la fa passare come ricevuta di protocollo); revisioni di tipo `ricevuta_orfana`, `messaggio_non_collegato`, `pec_anomalia`, `scadenza` mai aperte dal codice (solo eventi); nessuno stato `archiviata` per le campagne; la campagna permanente (19) è una proposta senza codice.
+Messaggi `riformulazione` e `segnalazione_anac` mai prodotti (T16 senza servizio; segnalazione mai inviata per scelta); T27 senza flag `segnalata_anac`; nessun servizio per T08, T16, T25, T26 né per confermare un collegamento debole (PEC-R52); la comunicazione interlocutoria del RPCT (Garante) non ha un tipo in 05 e, classificata, porta a T23 (la demo la fa passare come ricevuta di protocollo); revisioni di tipo `ricevuta_orfana`, `messaggio_non_collegato`, `pec_anomalia`, `scadenza` mai aperte dal codice (solo eventi); nessuno stato `archiviata` per le campagne; nessun codice crea `documento_ricevuto` né applica l'oscuramento (15) ai documenti: le pagine pubbliche della demo mostrano pratiche oscurate ed eventi, non documenti; `invio.rinviato` si scrive a ogni giro finché lo slot per ente non si libera (con il job ogni minuto, fino a 1440 eventi al giorno per pratica); la campagna permanente (19) è una proposta senza codice.
 
 ## Fonti
 

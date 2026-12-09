@@ -42,7 +42,7 @@ aco serve --dati ~/.local/share/accessociviconline-demo
 | risposte degli enti | **inventate e marcate**: protocollo, risposta automatica, documenti (PDF, PDF scansionati, `.p7m`, DOCX, ODT, XLSX, ZIP annidati, email allegate), link, accoglimento parziale con ripiego soddisfatto e non, diniego per ogni motivo dell'art. 5-bis, irragionevolezza, differimento, controinteressati, chiarimenti e riformulazione, richiesta di identificazione, incompetenza con nuovo ente, richiesta di pagamento, esito del riesame, Garante |
 | analisi | interpretazioni ed estrazioni di un LLM finto deterministico (`demo-llm-finto`), revisioni umane aperte e chiuse, correzioni, KPI per campagna |
 | esiti | ogni stato della pratica e ogni esito di chiusura; difensore civico, segnalazione ANAC **preparata e mai inviata**, riapertura, annullamento, ritiro |
-| altro | campagna pubblica (A) con registro pubblico, webhook di esempio con consegne in attesa, token API e MCP |
+| altro | campagna pubblica (A) con pagine pubbliche oscurate e registro pubblico, webhook di esempio con consegne in attesa, token API e MCP; la campagna permanente (spec 19) non c'è perché è ancora una proposta senza codice |
 
 ## Visita guidata
 
@@ -72,7 +72,7 @@ La cartella si rigenera uguale con `aco demo crea` (stesso seme e stesso codice:
 
 ## Lacune emerse
 
-La demo ha mostrato funzioni previste dalla specifica ma ancora senza servizio: riformulazione dopo i chiarimenti (T16), correzione del destinatario (T08), difensore civico (T25, T26), conferma di un collegamento debole, flag della segnalazione ANAC (T27), tipo per la comunicazione interlocutoria del RPCT, revisioni per ricevute orfane, posta non collegata e anomalie. Elenco in [16 § 14.1](spec/16-test.md#141-lacune-emerse-dalla-demo).
+La demo ha mostrato funzioni previste dalla specifica ma ancora senza servizio: riformulazione dopo i chiarimenti (T16), correzione del destinatario (T08), difensore civico (T25, T26), conferma di un collegamento debole, flag della segnalazione ANAC (T27), tipo per la comunicazione interlocutoria del RPCT, revisioni per ricevute orfane, posta non collegata e anomalie, pubblicazione dei documenti ricevuti con l'oscuramento (le pagine pubbliche mostrano pratiche ed eventi, non documenti), campagna permanente (spec 19, ancora una proposta). Elenco in [16 § 14.1](spec/16-test.md#141-lacune-emerse-dalla-demo).
 
 ## Registro delle revisioni
 
