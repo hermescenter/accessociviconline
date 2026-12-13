@@ -1,0 +1,30 @@
+name: Lavoro da fare
+description: Una funzionalità, una correzione o un documento. Ogni lavoro ha la sua issue, aperta prima di iniziare.
+labels: []
+body:
+  - type: textarea
+    id: cosa
+    attributes:
+      label: Che cosa
+      description: Che cosa serve, in poche righe.
+    validations: {required: true}
+  - type: textarea
+    id: perche
+    attributes:
+      label: Perché
+      description: Il problema che risolve, per chi.
+    validations: {required: true}
+  - type: textarea
+    id: piano
+    attributes:
+      label: Piano
+      description: Passi a caselle (- [ ] ...), con le sezioni della specifica toccate.
+  - type: textarea
+    id: fatto
+    attributes:
+      label: Quando è fatto
+      description: Test, specifica e sito aggiornati, CI verde. Se c'è una decisione di Fabio da prendere, scrivila qui.
+  - type: input
+    id: agente
+    attributes:
+      label: Agente e modello (se lo fai con un agente AI)

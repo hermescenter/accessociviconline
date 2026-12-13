@@ -6,6 +6,8 @@ Piattaforma libera per gestire **richieste di accesso civico generalizzato** (FO
 
 Sito: <https://hermescenter.github.io/accessociviconline/> · Chat Telegram: <https://t.me/+AxGZs3Ul8OYxMWI0>
 
+**Con il tuo agente AI:** dagli uno dei prompt di [AGENT-QUICKSTART.md](AGENT-QUICKSTART.md), per provarla o per contribuire.
+
 **Provarla senza PEC reali:** `aco demo crea && aco serve --dati ~/.local/share/accessociviconline-demo`, poi <http://127.0.0.1:8766/> con `demo@demo.invalid` / `demo-accesso-civico`: qualche mese di campagne e pratiche con enti e CIG reali, risposte inventate e marcate DEMO ([pagina Demo](docs/demo.md)).
 
 ## Documenti
@@ -25,7 +27,8 @@ Sito: <https://hermescenter.github.io/accessociviconline/> · Chat Telegram: <ht
 | [Roadmap](docs/roadmap.md) | fasi, criteri di uscita, stato reale |
 | [Prototipo interfacce](docs/mockup/index.html) | schermate con dati fittizi |
 | [Decisioni](DECISIONI.md) | decisioni prese e aperte |
-| [AGENTS.md](AGENTS.md) | regole per chi lavora sul repository (persone e agenti AI): specifica e sito sempre allineati |
+| [AGENT-QUICKSTART.md](AGENT-QUICKSTART.md) · [CONTRIBUTING.md](CONTRIBUTING.md) | un prompt da dare al proprio agente AI per provare ACO da zero o contribuire ([pagina Contribuire](docs/contribuire.md)) |
+| [AGENTS.md](AGENTS.md) | regole per chi lavora sul repository (persone e agenti AI): specifica e sito sempre allineati, contributori esterni (§ 7) |
 | [Kit di identità](docs/brand/index.md) | logo, avatar Telegram, copertine social, colori, testi per canale e bot |
 
 ## Principi
