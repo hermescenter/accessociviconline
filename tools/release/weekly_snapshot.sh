@@ -14,7 +14,7 @@ exec 9>.lavoro/snapshot.lock
 flock -n 9 || { echo "$(date -u +%FT%TZ) snapshot già in corso"; exit 0; }
 ISTANZA=${ACO_ISTANZA:-$HOME/.local/share/accessociviconline}
 STORE=$(python3 -c 'import json;print(json.load(open("pipeline/snapshot.json"))["store"])')
-mkdir -p "$STORE"
+mkdir -p "$STORE" && [ -w "$STORE" ] || { echo "$(date -u +%FT%TZ) store $STORE non scrivibile"; exit 1; }
 MIN_FREE_GB=${MIN_FREE_GB:-25}
 free_gb=$(df -BG --output=avail "$STORE" | tail -1 | tr -dc 0-9)
 if [ "$free_gb" -lt "$MIN_FREE_GB" ]; then
