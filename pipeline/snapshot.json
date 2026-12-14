@@ -1,0 +1,13 @@
+{
+  "project": "accessociviconline",
+  "code_repo": "hermescenter/accessociviconline",
+  "store": "/home/mxmap.it/snapshots/accessociviconline",
+  "public_url": "https://visibilita.51-158-36-151.sslip.io/snapshots/accessociviconline",
+  "include": ["pubblicazione/dati", "pubblicazione/git"],
+  "append_only": [],
+  "exclude": ["*.lock", "*.pid", "*.part", "*.pyc", "*/__pycache__/*"],
+  "external": [],
+  "nota_pulizia": "Contiene solo la proiezione pubblica dell'istanza (decisione di Fabio, 14/12/2026, #24): le campagne pubbliche con pratiche senza dati del richiedente, eventi pubblici e copie oscurate dei documenti pubblicati, prodotte da `aco istantanea esporta` con un controllo bloccante, più il repository completo come bundle git. Mai la cartella dati: niente campagne private, documenti d'identità, firme, credenziali PEC, token o risposte non oscurate",
+  "nota_indice": "`pubblicazione/dati/` è l'istantanea pubblica (formato `aco.istantanea-pubblica/1`, spec 08 DL-R06..R09: `LEGGIMI.md` e `manifest.json` dentro), `pubblicazione/git/` il repository completo come bundle git.",
+  "replica_poi": "```\ngit clone ./{project}/pubblicazione/git/accessociviconline.bundle codice && cd codice\ngit checkout {commit}\npython3.12 -m venv .venv && .venv/bin/pip install -e .\n.venv/bin/aco --dati ../dati-replica init\n```\n\nI dati pubblici sono in `./{project}/pubblicazione/dati/` (CSV, JSONL, JSON e documenti con nome = sha256): si leggono senza installare nulla. Il bundle è il repository completo (`git clone` funziona anche senza GitHub); il codice è anche su https://github.com/{repo}."
+}

@@ -146,3 +146,99 @@ def test_orologio_simulato():
         with pytest.raises(ValueError):
             o.imposta(datetime(2026, 7, 1, tzinfo=timezone.utc))
     assert invio.datetime is datetime
+
+
+# ---------------------------------------------------------------- istantanea pubblica (08 DL-R06..R09, #24)
+
+def _istantanea(*argomenti, dati: Path):
+    env = {**os.environ, "PYTHONPATH": str(RADICE / "src")}
+    env.pop("ACO_DATI", None)
+    return subprocess.run([sys.executable, "-m", "aco.cli.principale", "--dati", str(dati), "istantanea", *argomenti],
+                          capture_output=True, text=True, env=env, timeout=600, cwd=RADICE)
+
+
+@pytest.fixture(scope="module")
+def istantanea(demo, tmp_path_factory):
+    d, _ = demo
+    out = tmp_path_factory.mktemp("istantanea") / "pubblica"
+    r = _istantanea("esporta", "--out", str(out), dati=d)
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
+    return d, out
+
+
+@pesante
+def test_istantanea_solo_campagne_pubbliche(istantanea):
+    """DL-R06/R07: solo le campagne pubbliche uscite dalla bozza, con pratiche, log, documenti oscurati e manifest."""
+    import csv
+    import hashlib
+    import sqlite3
+
+    d, out = istantanea
+    con = sqlite3.connect(d / "dati.db")
+    pubbliche = {c for (c,) in con.execute("select codice from campagna where pubblica=1 "
+                                           "and stato not in ('bozza','prova_a_secco')")}
+    assert pubbliche and {p.name for p in (out / "campagne").iterdir()} == pubbliche
+    for c in pubbliche:
+        righe = list(csv.DictReader((out / "campagne" / c / "pratiche.csv").open(encoding="utf-8")))
+        n = con.execute("select count(*) from pratica p join campagna c on c.id=p.campagna_id where c.codice=?",
+                        (c,)).fetchone()[0]
+        assert len(righe) == n and "richiedente" not in righe[0]
+    m = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert m["formato"] == "aco.istantanea-pubblica/1" and m["conteggi"]["documenti"] > 0
+    for f in m["file"]:
+        assert hashlib.sha256((out / f["percorso"]).read_bytes()).hexdigest() == f["sha256"]
+    # mai un blob riservato: documenti d'identità, firme, PDF delle richieste, PEC, originali non oscurati
+    riservati = {b for (b,) in con.execute(
+        "select blob_sha256 from documento_richiedente union select blob_sha256 from firma_autografa "
+        "union select pdf_blob from pratica union select eml_blob from messaggio_pec "
+        "union select blob_sha256 from documento_ricevuto where blob_oscurato is not blob_sha256") if b}
+    assert not {p.name for p in out.rglob("documenti/*")} & riservati
+
+
+@pesante
+@pytest.mark.parametrize("perdita", ["codice_fiscale", "pratica_privata", "campagna_privata", "documento", "file",
+                                     "chiave"])
+def test_istantanea_controllo_bloccante(istantanea, tmp_path, perdita):
+    """DL-R08: ogni tipo di perdita blocca la pubblicazione, senza riportare la stringa riservata."""
+    import shutil
+    import sqlite3
+
+    d, out = istantanea
+    copia = tmp_path / "copia"
+    shutil.copytree(out, copia)
+    con = sqlite3.connect(d / "dati.db")
+    c = next((copia / "campagne").iterdir())
+    if perdita == "codice_fiscale":
+        segreto = con.execute("select codice_fiscale from richiedente").fetchone()[0]
+        (c / "log.jsonl").open("a", encoding="utf-8").write(json.dumps({"nota": segreto.lower()}) + "\n")
+    elif perdita == "pratica_privata":
+        segreto = con.execute("select p.codice from pratica p join campagna c on c.id=p.campagna_id "
+                              "where c.pubblica=0").fetchone()[0]
+        (c / "pratiche.jsonl").open("a", encoding="utf-8").write(json.dumps({"codice": segreto}) + "\n")
+    elif perdita == "campagna_privata":
+        segreto = con.execute("select codice from campagna where pubblica=0").fetchone()[0]
+        (copia / "registro.jsonl").open("a", encoding="utf-8").write(json.dumps({"campagna": segreto}) + "\n")
+    elif perdita == "documento":
+        b = b"carta d'identita"
+        import hashlib
+
+        segreto = hashlib.sha256(b).hexdigest()
+        (c / "documenti" / segreto).write_bytes(b)
+    elif perdita == "file":
+        segreto = "dati.db"
+        shutil.copy(d / "dati.db", copia / "dati.db")
+    else:
+        segreto = "-----BEGIN PRIVATE KEY-----"
+        (copia / "LEGGIMI.md").open("a", encoding="utf-8").write(segreto + "\n")
+    r = _istantanea("controlla", str(copia), dati=d)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "NON pubblicabile" in r.stderr
+    if perdita in ("codice_fiscale", "pratica_privata"):
+        assert segreto not in r.stderr and segreto.lower() not in r.stderr
+
+
+@pesante
+def test_istantanea_cartella_non_vuota(istantanea):
+    d, out = istantanea
+    r = _istantanea("esporta", "--out", str(out), dati=d)
+    assert r.returncode == 1 and "non è vuota" in r.stderr

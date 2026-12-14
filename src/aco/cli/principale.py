@@ -10,7 +10,7 @@ import sys
 
 SOTTOCOMANDI = {"init", "serve", "enti", "archivio", "backup", "stato", "pec", "pratica", "firma", "scadenze", "eventi",
                "campagna", "token", "risposte", "mcp", "categoria", "estrazione", "ambito",
-               "verifica-audit", "conservazione", "webhook", "richiedente", "casella", "demo"}
+               "verifica-audit", "conservazione", "webhook", "richiedente", "casella", "demo", "istantanea"}
 
 
 def _django():
@@ -87,6 +87,12 @@ def _parser() -> argparse.ArgumentParser:
     from aco.cli import demo
 
     demo.aggiungi_parser(sub)
+    ist = sub.add_parser("istantanea", help="istantanea pubblica dei dati: solo campagne pubbliche (08 DL-R06, #24)")
+    isub = ist.add_subparsers(dest="azione", required=True)
+    ie = isub.add_parser("esporta", help="scrive la proiezione pubblica in una cartella vuota e la controlla")
+    ie.add_argument("--out", required=True, help="cartella di destinazione (vuota o da creare)")
+    ic = isub.add_parser("controlla", help="controllo bloccante di una cartella già esportata (DL-R08)")
+    ic.add_argument("cartella")
     return p
 
 
@@ -174,6 +180,22 @@ def main(argv: list[str] | None = None) -> int:
         from aco.cli import anagrafe
 
         return anagrafe.esegui(args)
+    if args.comando == "istantanea":
+        from pathlib import Path
+
+        from aco.api import istantanea
+
+        try:
+            if args.azione == "esporta":
+                n = istantanea.esporta(Path(args.out))
+                print(f"istantanea in {args.out}: " + ", ".join(f"{v} {k}" for k, v in n.items()))
+            else:
+                istantanea.controlla(Path(args.cartella))
+                print(f"{args.cartella}: controllo superato")
+        except istantanea.IstantaneaNonValida as e:
+            print(f"Istantanea NON pubblicabile:\n{e}", file=sys.stderr)
+            return 1
+        return 0
     if args.comando == "backup":
         comandi.backup(args.destinazione)
         return 0

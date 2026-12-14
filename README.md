@@ -27,6 +27,7 @@ Sito: <https://hermescenter.github.io/accessociviconline/> · Chat Telegram: <ht
 | [Roadmap](docs/roadmap.md) | fasi, criteri di uscita, stato reale |
 | [Prototipo interfacce](docs/mockup/index.html) | schermate con dati fittizi |
 | [Decisioni](DECISIONI.md) | decisioni prese e aperte |
+| [SNAPSHOTS.md](SNAPSHOTS.md) | istantanea pubblica settimanale dei dati (solo campagne pubbliche) con i comandi per replicarla |
 | [AGENT-QUICKSTART.md](AGENT-QUICKSTART.md) · [CONTRIBUTING.md](CONTRIBUTING.md) | un prompt da dare al proprio agente AI per provare ACO da zero o contribuire ([pagina Contribuire](docs/contribuire.md)) |
 | [AGENTS.md](AGENTS.md) | regole per chi lavora sul repository (persone e agenti AI): specifica e sito sempre allineati, contributori esterni (§ 7) |
 | [Kit di identità](docs/brand/index.md) | logo, avatar Telegram, copertine social, colori, testi per canale e bot |
