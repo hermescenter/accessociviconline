@@ -56,6 +56,12 @@ LOGIN_REDIRECT_URL = "web:cruscotto"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = CONF.modalita == "server"
 CSRF_COOKIE_SECURE = CONF.modalita == "server"
+# Dietro un proxy HTTPS (Caddy) in modalità server: il proxy imposta X-Forwarded-Proto e l'origine pubblica è fidata
+# per il CSRF (09 OPS-R40). Solo con proxy_fidati: senza proxy l'intestazione potrebbe venire dal client.
+if CONF.modalita == "server" and CONF.proxy_fidati.strip():
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+if CONF.url_pubblico.startswith("https://"):
+    CSRF_TRUSTED_ORIGINS = [CONF.url_pubblico.rstrip("/")]
 DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024  # foto della firma e documenti (14 FIR-R06: 10 MB)
 FILE_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 DATABASES = {

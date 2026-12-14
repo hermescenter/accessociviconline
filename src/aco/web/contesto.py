@@ -10,4 +10,4 @@ CSS_PREDEFINITO = "https://cdn.jsdelivr.net/npm/bootstrap-italia@2.8.8/dist/css/
 def comune(request):
     return {"modalita": settings.CONF.modalita, "sorgente": SORGENTE,
             "css_url": getattr(settings.CONF, "css_url", "") or CSS_PREDEFINITO,
-            "server": settings.CONF.modalita == "server"}
+            "server": settings.CONF.modalita == "server", "demo": getattr(settings.CONF, "demo", False)}

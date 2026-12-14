@@ -44,6 +44,14 @@ Per chiunque riprenda il lavoro, umano o Claude. Si aggiorna a ogni avanzamento 
 
   Elenco completo: `git grep -l accessociviconline.it`.
 
+## Piattaforma pubblica dimostrativa (14/12/2026, 09 DEP-R08)
+
+https://piattaforma.accessociviconline.it è l'istanza demo in modalità server, con le istruzioni in `deploy/piattaforma/LEGGIMI.md`.
+- **Accesso:** credenziali demo pubbliche; «Iscriviti» disattivato; password dell'amministratore in `~/.config/aco-piattaforma/admin.txt`.
+- **Cosa gira:** servizio `aco-piattaforma` su 127.0.0.1:8770, senza consumer huey; MCP spento; blocco Caddy con backup `Caddyfile.bak-20261214-accessociviconline`.
+- **Ripristino:** ogni notte alle 04:40 dalla copia pulita (cron di ubuntu).
+- **Apertura delle iscrizioni:** servirà un'istanza reale su questa URL, dopo #9 e #1, e la demo andrà su un altro sottodominio.
+
 ## Prossimi passi possibili (operations)
 - Istanza ACO sul server per le campagne (utente dedicato, Caddy, dominio: forse sotto hermescenter.org, da decidere) — prepararla senza esporla finché Fabio non decide.
 - Collaudo con le caselle reali appena arrivano: taratura, ricevute, lettura IMAP; raccogliere i testi degli errori (#6).

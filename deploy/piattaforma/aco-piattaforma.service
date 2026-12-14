@@ -1,0 +1,20 @@
+# Piattaforma pubblica dimostrativa di Accesso Civico Online (09 DEP-R08, decisione di Fabio del 14/12/2026):
+# https://piattaforma.accessociviconline.it -> Caddy -> 127.0.0.1:8770. Istanza demo, senza consumer huey
+# (niente scheduler, invii, IMAP, webhook). Installazione: deploy/piattaforma/LEGGIMI.md
+[Unit]
+Description=Accesso Civico Online - piattaforma dimostrativa (piattaforma.accessociviconline.it)
+After=network.target
+
+[Service]
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/accessociviconline
+Environment=ACO_DATI=/home/ubuntu/.local/share/aco-piattaforma/istanza
+ExecStart=/home/ubuntu/accessociviconline/.venv/bin/aco serve --host 127.0.0.1 --porta 8770 --senza-coda
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

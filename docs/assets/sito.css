@@ -27,3 +27,4 @@ body{font-family:"Titillium Web",system-ui,sans-serif;background:#fff}
 .aco-hero .btn-outline-light{border:2px solid #fff;color:#fff;box-shadow:none}
 .aco-hero .btn-outline-light:hover{background:#fff;color:var(--aco)}
 .aco-hero .btn{padding:.6rem 1.1rem}
+.aco-accesso-nota{font-size:.8rem;color:#5c6f82;max-width:13rem;line-height:1.2}.aco-accesso .btn[disabled]{opacity:.55}

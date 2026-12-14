@@ -55,6 +55,21 @@ def test_login_semplice(base):
     assert c.post("/uscita/").status_code == 302 and c.get("/").status_code == 302
 
 
+def test_pagina_di_accesso_della_piattaforma_pubblica(db, settings, monkeypatch):
+    """Piattaforma pubblica (09 OPS-R41): in modalità server niente «crea l'account» ma «Iscriviti» disattivato;
+    nell'istanza demo le credenziali dimostrative in evidenza."""
+    from django.contrib.auth import get_user_model
+    get_user_model().objects.create_user(username="x@esempio.it", password="passwordlunga1")
+    t = Client().get("/accesso/").content.decode()
+    assert "Crea l'account" in t and "Iscriviti" not in t and "demo@demo.invalid" not in t
+    monkeypatch.setattr(settings.CONF, "modalita", "server")
+    monkeypatch.setattr(settings.CONF, "demo", True)
+    t = Client().get("/accesso/").content.decode()
+    assert "Crea l'account" not in t
+    assert 'disabled aria-describedby="iscrizioni">Iscriviti</button>' in t
+    assert "demo@demo.invalid" in t and "demo-accesso-civico" in t
+
+
 # ---------------------------------------------------------------- procedura guidata
 
 def test_procedura_guidata_completa(db, settings):

@@ -5,6 +5,8 @@ baseurl: ""
 lang: it_IT
 telegram: https://t.me/+AxGZs3Ul8OYxMWI0
 repo: https://github.com/hermescenter/accessociviconline
+# 09 DEP-R08: piattaforma web pubblica (oggi istanza dimostrativa, iscrizioni disattivate)
+piattaforma: https://piattaforma.accessociviconline.it
 plugins:
   - jekyll-sitemap
 exclude: [mockup/README.md]

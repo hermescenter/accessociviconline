@@ -5,7 +5,7 @@ description: "Processi (web, worker, scheduler, IMAP, bot), struttura del reposi
 
 # 09 — Architettura e operatività
 
-**Versione 0.13 (9/12/2026), bozza per revisione; CLI e processo unico attuati (M1-M6).** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
+**Versione 0.14 (14/12/2026), bozza per revisione; piattaforma pubblica in fase dimostrativa (DEP-R07, DEP-R08); CLI e processo unico attuati (M1-M6).** Dettaglia i § 10 e § 11 della [specifica funzionale](../specifica.md). Requisiti con prefisso **ARC-Rnn** (architettura), **CFG-Rnn** (configurazione), **CLI-Rnn**, **DEP-Rnn** (deploy), **BAK-Rnn** (backup), **OBS-Rnn** (osservabilità), **INT-Rnn** (integrazione), **TST-Rnn** (test). Ciò che non è verificato è marcato [da verificare].
 
 Decisioni fisse (`DECISIONI.md`, 1/12/2026): Python; SQLite autocontenuto, niente server di database; AGPL-3.0; solo PEC; al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (`giorni_fra_richieste_per_ente`, predefinito 7, D-01); LLM configurabili; segnalazioni ANAC mai automatiche; riuso massimo, poco codice nostro.
 
@@ -255,6 +255,23 @@ invio_abilitato = false                  # anche se true, serve l'approvazione u
 
 **DEP-R05.** Aggiornamento: `aco backup` → installa nuova versione → `aco migra` → `systemctl restart aco-*`. Prima di fermare il worker: `aco campagna sospendi --tutte` non serve, perché lo stato è nel database e i task sono idempotenti (ARC-R05); basta che non ci sia un invio SMTP in corso. huey chiude subito con SIGTERM e chiude dopo aver finito i task in corso con SIGINT [da verificare sulla documentazione di huey]; systemd manda SIGTERM per default, quindi `aco-worker.service` usa `KillSignal=SIGINT` e `TimeoutStopSec=90`. Test: `systemctl stop` durante un invio finto, lo stato dell'invio risulta registrato. `aco-bot` scrive solo la tabella collegamenti e va fermato prima di `aco migra` (non scrive durante le migrazioni); poi `systemctl restart aco-*` li riavvia tutti.
 
+**DEP-R07.** Dietro un proxy HTTPS (Caddy), in modalità `server`:
+- con `proxy_fidati` impostato, Django legge lo schema da `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`): cookie sicuri e redirect corretti;
+- con `url_pubblico` in https, quell'origine è fidata per il CSRF (`CSRF_TRUSTED_ORIGINS`);
+- l'applicazione ascolta solo su 127.0.0.1, quindi l'intestazione può venire solo dal proxy.
+
+**DEP-R08.** Piattaforma pubblica in fase dimostrativa (decisione di Fabio del 14/12/2026): **https://piattaforma.accessociviconline.it** serve un'istanza demo (16 § 14) in modalità `server`, con `demo = true`.
+- La pagina di accesso mostra le credenziali dimostrative e il pulsante **«Iscriviti» disattivato** («Le iscrizioni apriranno con le prime campagne pubbliche»).
+- **Nessun account** si crea da web.
+- La password dell'amministratore demo è cambiata rispetto a quella pubblicata ed è conservata sul server.
+- Gira **senza consumer huey** (`--senza-coda`): niente scheduler, invii, letture IMAP o webhook.
+- La guardia di DEMO-R09 resta attiva: nessuna connessione PEC verso server non locali.
+- L'istanza si **ripristina ogni notte** dalla copia pulita, così le modifiche dei visitatori non restano.
+- Caddy limita il corpo delle richieste a 20 MB.
+- Unit systemd `aco-piattaforma.service` (utente `ubuntu`, porta 8770) e cron di ripristino: `deploy/piattaforma/`.
+
+Quando si apriranno le iscrizioni, la stessa URL passerà a un'istanza reale e la demo andrà su un sottodominio proprio.
+
 **DEP-R06.** Le migrazioni sono solo additive nelle versioni 0.x: nessuna colonna cancellata in una release senza una release intermedia che la depreca.
 
 ## 6. Backup
@@ -389,6 +406,7 @@ Accettazione: per ogni evento della tabella legale (E1–E12 della ricerca legal
 |---|---|---|
 | 0.1 | 1/12/2026 | prima stesura |
 | 0.2 | 1/12/2026 | correzioni della revisione (vedi nota «Revisione») |
+| 0.14 | 14/12/2026 | DEP-R07 (proxy HTTPS: `X-Forwarded-Proto`, origine fidata per il CSRF) e DEP-R08 (piattaforma pubblica dimostrativa su piattaforma.accessociviconline.it, iscrizioni disattivate) |
 
 ## Revisione (0.2, 1/12/2026)
 
