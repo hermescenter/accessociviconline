@@ -61,7 +61,7 @@ sotto_campagne:
     priorita: 3
 modello_richiesta:
   # blocco di categoria del modello di richiesta (indicazione di Fabio del 2/12/2026); modello generico:
-  # https://hermescenter.github.io/accessociviconline/legale/modello-richiesta.html
+  # https://accessociviconline.it/legale/modello-richiesta.html
   categoria: "A. Convenzioni e accordi quadro ICT: documenti mancanti"
   destinatari: "centrali di committenza (Consip, soggetti aggregatori regionali, Presidenza del Consiglio per il PSN) e stazioni appaltanti delle iniziative"
   riferimento: "iniziativa (nome, ID o CIG dei lotti) e pagina ufficiale controllata, per ogni documento"

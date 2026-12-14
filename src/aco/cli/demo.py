@@ -132,7 +132,7 @@ dell'osservatorio analisi-spesa-ict), le risposte degli enti e i documenti sono 
 - Token MCP: `{c['token_mcp']}`
 - Segreto del webhook di esempio: `{c['webhook_segreto']}`
 
-Visita guidata: https://hermescenter.github.io/accessociviconline/demo.html
+Visita guidata: https://accessociviconline.it/demo.html
 
 ## Pratiche di esempio per ogni caso
 

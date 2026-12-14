@@ -25,7 +25,7 @@ import re
 import sys
 from pathlib import Path
 
-URL_SITO = "https://hermescenter.github.io/accessociviconline/"
+URL_SITO = "https://accessociviconline.it/"
 
 # Pagine di docs/ che non vanno in llms.txt, con il motivo (percorso relativo a docs/).
 # Esempio: ESCLUSE = {"bozze/vecchia.md": "pagina storica, non più linkata"}

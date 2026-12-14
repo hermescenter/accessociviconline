@@ -6,7 +6,7 @@ Piattaforma libera per gestire **richieste di accesso civico generalizzato** (FO
 
 > **Stato (2/12/2026): prima release (MVP, passi M1-M6) implementata e provata senza invii reali; nessuna richiesta è stata inviata.** Il codice (`src/aco`, comando `aco`) copre pratiche singole, campagne private, API REST, MCP, interfaccia web, categorie di richiesta e ambito soggettivo; 413 test, CI su Linux, macOS e Windows. Prima della prima PEC mancano il collaudo con caselle PEC reali ([#9](https://github.com/hermescenter/accessociviconline/issues/9)), la revisione legale del modello di richiesta 0.3 ([#1](https://github.com/hermescenter/accessociviconline/issues/1)) e l'approvazione della prima campagna ([#10](https://github.com/hermescenter/accessociviconline/issues/10)). Stato di ogni passo nella [specifica tecnica § 5.0](docs/spec/index.md#50-stato-reale).
 
-Sito: <https://hermescenter.github.io/accessociviconline/> · Chat Telegram: <https://t.me/+AxGZs3Ul8OYxMWI0>
+Sito: <https://accessociviconline.it/> · Chat Telegram: <https://t.me/+AxGZs3Ul8OYxMWI0>
 
 **Con il tuo agente AI:** dagli uno dei prompt di [AGENT-QUICKSTART.md](AGENT-QUICKSTART.md), per provarla o per contribuire.
 

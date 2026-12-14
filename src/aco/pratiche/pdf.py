@@ -26,7 +26,7 @@ from aco.pratiche.models import DocumentoRichiedente, Rappresentanza, Template, 
 MODELLI = Path(__file__).parent / "modelli"
 # Indirizzo pubblico del sito del progetto, citato nelle richieste (v6: politica di invio). Unico punto da cambiare
 # quando arriva il dominio definitivo (STATE.md, «Indirizzo definitivo»).
-SITO = "https://hermescenter.github.io/accessociviconline"
+SITO = "https://accessociviconline.it"
 VERSIONI = {  # tipo di template -> versione corrente del file in modelli/ (TPL-R01: mai modificare, aggiungere)
     # v4: v3 + blocco facoltativo «Ambito di applicazione» quando l'ente ha un record di ambito soggettivo con titoli
     # (18 AMB-R10); v3: v2 + elenco dei contratti (CIG) per i quali si chiedono gli stessi tipi di documento (17 CAT-R23, 04

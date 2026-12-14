@@ -52,7 +52,7 @@ Carattere: **Titillium Web** (quello di Designers Italia); ripiego: DejaVu Sans 
 
 **Canale** (aggiornamenti pubblici)
 - Nome: `Accesso Civico Online`
-- Descrizione (≤ 255 caratteri): `Aggiornamenti di Accesso Civico Online: piattaforma libera per richieste di accesso civico (FOIA) via PEC. Ora: sviluppo. Poi: andamento delle campagne pubbliche. Sito: hermescenter.github.io/accessociviconline`
+- Descrizione (≤ 255 caratteri): `Aggiornamenti di Accesso Civico Online: piattaforma libera per richieste di accesso civico (FOIA) via PEC. Ora: sviluppo. Poi: andamento delle campagne pubbliche. Sito: accessociviconline.it`
 - Foto: `avatar-canale-640.png`
 
 **Bot** (impostazioni da BotFather)

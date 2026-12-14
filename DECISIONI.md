@@ -82,6 +82,7 @@
   - non ci sono richieste plurime ravvicinate, con l'intervallo minimo per ente.
 
   Per i contratti c'è anche il richiamo alla Plenaria. Perché: le tre pronunce legittimano il diniego delle richieste indeterminate, di quelle che chiedono elaborazioni e delle richieste plurime ravvicinate; la richiesta mostra all'ente, prima che decida, che non è nessuno dei tre casi. Spec 17 CAT-R24, analisi legale 0.6, modello di richiesta 0.5.
+- **2026-12-14 — Dominio accessociviconline.it** (Fabio Pietrosanti, 14/12/2026): registrato su Internet.bs a nome di Associazione Hermes; il sito passa da `hermescenter.github.io/accessociviconline` a `https://accessociviconline.it` (GitHub Pages con dominio personalizzato), e l'indirizzo è aggiornato in sito, richieste (modello v6), immagini, `llms.txt`, bot e impostazioni GitHub. Perché: `accessocivico.it` appartiene ad Actainfo s.r.l. (software Actacivic per la PA) e un nome simile avrebbe generato confusione; il .it costa meno del .eu al rinnovo (7,19 € contro 10,99 € l'anno) ed è il più naturale per gli enti.
 
 ## Aperte (proposte)
 

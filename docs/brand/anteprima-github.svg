@@ -3,5 +3,5 @@
 <text x="333" y="278" font-family="DejaVu Sans" font-weight="700" font-size="54" fill="#fff">Accesso Civico Online</text>
 <text x="333" y="334" font-family="DejaVu Sans" font-size="23" fill="#e6f0fa">Richieste FOIA via PEC · tracciate · trasparenti · rispettose degli enti</text>
 <text x="77" y="611" font-family="DejaVu Sans" font-size="22" fill="#e6f0fa">Software libero AGPL-3.0 · Hermes Center</text>
-<!-- indirizzo del sito: da aggiornare con il dominio definitivo (STATE.md, «Indirizzo definitivo») -->
-<text x="1203" y="611" text-anchor="end" font-family="DejaVu Sans" font-weight="700" font-size="22" fill="#fff">hermescenter.github.io/accessociviconline</text></svg>
+<!-- indirizzo del sito (STATE.md, «Indirizzo del sito») -->
+<text x="1203" y="611" text-anchor="end" font-family="DejaVu Sans" font-weight="700" font-size="22" fill="#fff">accessociviconline.it</text></svg>

@@ -63,7 +63,7 @@ def componi(testo, commits, issues):
     chiuse = [i for i in issues if i["state"] == "closed"]
     if chiuse:
         righe.append("Chiuse: " + ", ".join(f'<a href="{i["html_url"]}">#{i["number"]}</a>' for i in chiuse[:10]))
-    righe.append(f'<a href="{link}">{n} modifiche al codice</a> · <a href="https://hermescenter.github.io/accessociviconline/">sito</a>')
+    righe.append(f'<a href="{link}">{n} modifiche al codice</a> · <a href="https://accessociviconline.it/">sito</a>')
     return "\n".join(righe)
 
 

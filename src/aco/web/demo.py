@@ -10,7 +10,7 @@ import re
 FASCIA = ('<div role="alert" id="fascia-demo" style="background:#b00020;color:#fff;padding:.6rem 1rem;'
           'font-weight:700;text-align:center;font-size:1rem;position:sticky;top:0;z-index:10000">'
           'DEMO — dati inventati, nessuna PEC reale. Enti e CIG sono reali, le risposte degli enti sono inventate '
-          'e non descrivono il loro comportamento. <a href="https://hermescenter.github.io/accessociviconline/demo.html" '
+          'e non descrivono il loro comportamento. <a href="https://accessociviconline.it/demo.html" '
           'style="color:#fff;text-decoration:underline">Che cos\'è questa istanza</a></div>')
 META = '<meta name="robots" content="noindex, nofollow">'
 _BODY = re.compile(rb"<body[^>]*>", re.I)

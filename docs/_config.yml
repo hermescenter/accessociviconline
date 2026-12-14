@@ -1,7 +1,7 @@
 title: Accesso Civico Online
 description: "Piattaforma libera per le richieste di accesso civico generalizzato (FOIA) via PEC, singole e in campagne: termini di legge, solleciti, riesame, dashboard e open data, con limiti di invio che rispettano gli enti."
-url: https://hermescenter.github.io
-baseurl: /accessociviconline
+url: https://accessociviconline.it
+baseurl: ""
 lang: it_IT
 telegram: https://t.me/+AxGZs3Ul8OYxMWI0
 repo: https://github.com/hermescenter/accessociviconline

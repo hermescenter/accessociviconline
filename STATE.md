@@ -12,7 +12,7 @@ Per chiunque riprenda il lavoro, umano o Claude. Si aggiorna a ogni avanzamento 
 - Il bot Telegram di sviluppo pubblica sintesi AI alle 9:07, 13:07, 19:07 (`strumenti/sintesi_telegram.py`, cron di ubuntu, segreti in `~/.local/share/aco-bot/env`).
 
 ## Stato (11/12/2026)
-- MVP M1-M6 fatto e provato senza invii reali; 555 test; spec 01-20; sito https://hermescenter.github.io/accessociviconline/ (Bootstrap Italia in copia locale dal 10/12).
+- MVP M1-M6 fatto e provato senza invii reali; 555 test; spec 01-20; sito https://accessociviconline.it/ (Bootstrap Italia in copia locale dal 10/12).
 - Funzioni recenti: categorie di richiesta (spec 17), ambito soggettivo e blocco «Ambito di applicazione» (spec 18), richieste fino a 10 CIG, persona giuridica (Associazione Hermes), prima richiesta singola poi una al mese, pool di caselle con ruoli (1 ricezione + N invio), taratura dei limiti a ritmo costante 24h 7/7, analisi delle risposte solo LLM con schemi di estrazione e KPI (spec 20), interfaccia degli scambi con allegati e contenitori, firme digitali trattate come rumore (mai verificate né mostrate), demo completa (`aco demo crea`, docs/demo.md, issue #21), lacune della spec chiuse (T08, T16, T25-T27, parere del Garante, revisioni, pubblicazione con oscuramento, coda estrazioni).
 - Campagna «valutazione comparativa» (progetto hermescenter/valutazionecomparativa, D-29 dell'11/12/2026, issue #19 e #21 di quel repository): tutti gli enti che dal 2024 hanno acquistato software, anche in cloud o SaaS, con la valutazione comparativa (art. 68 CAD) chiesta per al massimo 10 CIG per ente: uno Microsoft, uno Google, uno per gestionale principale, il resto per importo; il SaaS è software, il cloud senza software no (D-30). Selezione dai dati dell'Osservatorio ICT (regola 0.2): 11.713 enti, 44.594 CIG. Imbuto del software chiesto all'Osservatorio (mxmap-it/analisi-spesa-ict#92). Categoria `valutazione-comparativa-art68` e schema di estrazione in `strumenti/campagna_aco/` di quel repository. Prova a secco completa riuscita l'11/12 in un'istanza locale con richiedente e caselle finte (`.lavoro/vc-prova`, non in git): calendario di circa 12 settimane con una casella. Partenza intorno a gennaio 2027, solo dopo il decreto di riordino del CAD in GU e con il via libera di Fabio.
 - Campagne dell'osservatorio (analisi-spesa-ict #86): 5 campagne A-E, 13.089 richieste a 8.068 enti; pagina https://analisi-spesa-ict.mxmap.it/progetto/campagne-accesso-civico-ict/ ; lo strumento dell'osservatorio crea le campagne via API fino alla prova a secco.
@@ -31,23 +31,18 @@ Per chiunque riprenda il lavoro, umano o Claude. Si aggiorna a ogni avanzamento 
 ## MCP come interfaccia AI alle campagne (#22, 11/12/2026)
 - Richiesta di Fabio: governare le campagne dalla chat (Claude, ChatGPT), con notifiche e verifiche degli avanzamenti, e LLM sul server o sul client. Oggi via MCP non esistono invio, approvazioni e attivazioni (MCP-R16): decisione di Fabio fra le strade A, B e C dell'issue (proposta A: approvazione con un link web di conferma).
 
-## Indirizzo definitivo: cosa aggiornare quando cambia (Fabio, 14/12/2026)
+## Indirizzo del sito: https://accessociviconline.it (dal 14/12/2026)
 
-Oggi il sito è `https://hermescenter.github.io/accessociviconline/`. Quando arriva il dominio definitivo, aggiornare:
-- **GitHub, impostazioni del repository:**
-  - homepage (`gh repo edit --homepage …`);
-  - descrizione;
-  - immagine di anteprima social (Settings → Social preview), da `docs/brand/png/anteprima-github.png`. Si carica con `/home/ubuntu/bin/gh-social-preview hermescenter/accessociviconline docs/brand/png/anteprima-github.png` (passa dal Chrome condiviso, dove Fabio è collegato a GitHub; caricata la prima volta il 14/12/2026). Prima va rigenerata: l'indirizzo è scritto nella banda in basso di `docs/brand/anteprima-github.svg` (`cd docs/brand/png && convert -density 96 ../anteprima-github.svg anteprima-github.png`).
-- **Altre immagini:** `docs/assets/og.svg`, `docs/brand/anteprima-social.svg` e le copertine del kit (`docs/brand/genera.sh`).
-- **Codice:**
-  - `SITO` in `src/aco/pratiche/pdf.py`: è l'indirizzo citato nelle richieste, alla voce sulla politica di invio del modello v6;
-  - `strumenti/sintesi_telegram.py`;
-  - `src/aco/web/demo.py`, `src/aco/cli/demo.py`, la categoria `web/categorie.html`, i dati della demo;
-  - `tools/controlla_docs.py`.
-- **Documenti:** `README.md`, `docs/llms.txt`, `docs/robots.txt`, `docs/brand/index.md` (descrizione del bot Telegram), `docs/mockup/index.html`, `pipeline/snapshot.json` solo se cambia anche il server degli snapshot.
-- **Bot Telegram:** descrizione e immagine della descrizione (BotFather).
+- **Dominio:** registrato il 14/12/2026 su Internet.bs (account di Fabio, `~/domains.py`), intestato ad Associazione Hermes (contatti copiati da valutazionecomparativa.it), per 1 anno a 5,99 €. **Scade il 14/12/2027**: va rinnovato (`python3 ~/domains.py renew accessociviconline.it 1 --yes`, dopo l'ok di Fabio).
+- **DNS (TopDNS):** quattro record A e quattro AAAA verso GitHub Pages, `www` in CNAME verso `hermescenter.github.io`.
+- **Sito:** GitHub Pages da `main:/docs`, con `docs/CNAME` e in `_config.yml` `url: https://accessociviconline.it` e `baseurl: ""`. Il vecchio indirizzo `hermescenter.github.io/accessociviconline` rimanda al nuovo.
+- **Il prossimo cambio d'indirizzo** (per esempio l'istanza di produzione su un sottodominio) va aggiornato in questi punti:
+  - impostazioni GitHub: homepage e descrizione (`gh repo edit`), anteprima social con `/home/ubuntu/bin/gh-social-preview hermescenter/accessociviconline docs/brand/png/anteprima-github.png`, da rigenerare prima con `docs/brand/genera.sh`;
+  - immagini: `docs/assets/og.svg` e le anteprime del kit;
+  - codice: `SITO` in `src/aco/pratiche/pdf.py` (citato nelle richieste v6), `URL_SITO` in `tools/controlla_docs.py`, `strumenti/sintesi_telegram.py`, demo;
+  - testi: `docs/llms.txt`, `docs/robots.txt`, la descrizione del bot Telegram.
 
-Elenco completo: `grep -rl 'hermescenter.github.io/accessociviconline' --exclude-dir=.git --exclude-dir=.venv .`
+  Elenco completo: `git grep -l accessociviconline.it`.
 
 ## Prossimi passi possibili (operations)
 - Istanza ACO sul server per le campagne (utente dedicato, Caddy, dominio: forse sotto hermescenter.org, da decidere) — prepararla senza esporla finché Fabio non decide.
