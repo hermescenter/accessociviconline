@@ -5,7 +5,7 @@ title: Analisi legale
 
 # Analisi legale: accesso civico generalizzato su larga scala
 
-**Versione 0.5 (14/12/2026), bozza per revisione legale.** Le pronunce marcate *[riferita]* sono note da fonti secondarie e vanno lette nel testo integrale (giustizia-amministrativa.it) prima di citarle in un atto.
+**Versione 0.6 (14/12/2026), bozza per revisione legale.** Le pronunce marcate *[riferita]* sono note da fonti secondarie e vanno lette nel testo integrale (giustizia-amministrativa.it) prima di citarle in un atto.
 
 ## 1. Il diritto
 
@@ -101,7 +101,15 @@ Il criterio delle fonti è il **carico sul singolo ente**, non il numero totale 
 7. **Identità chiara e unica**: un richiedente identificato, con il rapporto con l'eventuale persona giuridica; niente frammentazione su più richiedenti per aggirare i limiti (sarebbe l'abuso descritto dalla circolare). Dal 2/12/2026 una campagna può inviare da **più caselle PEC dello stesso richiedente** (decisione di Fabio, D-27): il richiedente resta uno, il limite per ente resta quello del punto 2 qualunque casella invii, e ogni richiesta indica lo stesso domicilio digitale per le risposte.
 8. **Distribuzione nel tempo** (regola dal 2/12/2026, decisione di Fabio D-27): dal 3/12/2026 (decisione di Fabio D-29) **tutti i giorni**, sabato, domenica, festivi e agosto compresi, gli invii si distribuiscono **in modo uniforme nelle 24 ore** a ritmo costante, a istanti irregolari, mai picchi sullo stesso protocollo; ogni ente riceve comunque al massimo una richiesta ogni N giorni (punto 2). Una campagna può restringere l'orario (per esempio 9-12, la regola precedente). L'invio notturno o festivo non cambia il carico sull'ente, che protocolla nei suoi giorni e orari d'ufficio; resta da verificare l'effetto sulla decorrenza dei termini (domanda 7 del § 7). Le esclusioni di calendario precedenti (fine settimana, festivi, prefestivi, 5-25 agosto) restano attivabili se la revisione legale lo consiglia.
 9. **Uffici giusti**: la richiesta va all'ufficio indicato dall'ente in Amministrazione trasparente (o al modulo dell'ente), non a caso. Nella prima release si usa la PEC di IndicePA con le correzioni manuali; l'ufficio da Amministrazione trasparente viene con la mappatura (roadmap, fase 6).
-10. **Documenti esistenti, non elaborazioni** (proposta del 14/12/2026, dopo Cons. Stato 7973/2025): le categorie di richiesta chiedono documenti o dati che l'ente già detiene nel formato in cui li tiene, mai conteggi, prospetti, aggregazioni o anonimizzazioni da fare apposta; la richiesta lo dice esplicitamente («non si chiede alcuna elaborazione»). [proposta: da decidere con Fabio e la revisione legale se diventa un controllo nella validazione delle categorie, spec 17]
+10. **La richiesta dice da sé perché non è massiva** (decisione di Fabio del 14/12/2026, [modello di richiesta](modello-richiesta.md) 0.5, modello v6). Ogni richiesta contiene il paragrafo «Richiesta determinata e non onerosa», che risponde punto per punto alle tre pronunce del § 2.1:
+    - **oggetto determinato** con il numero massimo di documenti (tipi × contratti), contro la 9470/2024;
+    - **nessuna elaborazione**: niente estrazioni, aggregazioni, conteggi o documenti nuovi, solo l'eventuale oscuramento, contro la 7973/2025;
+    - **reperimento semplice** dal fascicolo del contratto (CIG) e dal protocollo, quindi nessuna onerosità secondo la Circolare FOIA 2/2017 § 7;
+    - **documenti spesso già pubblici** (art. 37 d.lgs. 33/2013, BDNCP), per i quali basta il link;
+    - **nessuna richiesta plurima ravvicinata**: l'intervallo minimo per ente su tutta la piattaforma, con la politica di invio pubblica, contro le «richieste massive plurime» della Plenaria;
+    - per i contratti, il richiamo all'Ad. Plen. 10/2020.
+
+    Le categorie di richiesta chiedono solo documenti che l'ente già detiene, mai conteggi o prospetti. Se questo debba diventare anche un controllo automatico nella validazione delle categorie (spec 17) è ancora da decidere con Fabio.
 
 Rischio residuo: un ente può comunque ritenere la richiesta irragionevole. La piattaforma lo registra come esito («diniego per irragionevolezza»), propone la riformulazione e misura quanto spesso accade: se supera una soglia (es. 2 % in una campagna) la campagna si sospende per revisione.
 
@@ -144,6 +152,11 @@ L'esposto ad ANAC **non è automatico**: la piattaforma lo prepara, un umano lo 
 10. **Nuovo Codice dei contratti** (d.lgs. 36/2023, artt. 35-36): la conclusione della Plenaria 10/2020, formata sull'art. 53 del d.lgs. 50/2016, vale anche con il nuovo Codice per i documenti di gara e di esecuzione chiesti dalle campagne ICT e da quella sulla valutazione comparativa?
 11. **Centro di interessi** (Plenaria 10/2020, come richiamata da Cons. Stato 7973/2025): le campagne di progetti diversi presentate dallo stesso richiedente sono un unico centro di interessi, e la piattaforma le conta insieme per ente. Basta il limite di una richiesta ogni N giorni per ente, o serve un tetto mensile complessivo per ente fra tutte le campagne?
 
+12. **Paragrafo «Richiesta determinata e non onerosa»** (modello 0.5):
+    - L'affermazione «si ritiene che il reperimento non comporti un carico di lavoro irragionevole» va bene? Oppure è meglio presentarla come elemento di valutazione offerto all'ente, visto che la valutazione dell'onerosità spetta all'amministrazione?
+    - Il richiamo all'art. 37 d.lgs. 33/2013 è corretto per tutti i documenti di esecuzione chiesti dalle campagne? Va aggiunto il rinvio all'art. 28 del d.lgs. 36/2023?
+    - È opportuno citare nella richiesta anche le sentenze 9470/2024 e 7973/2025? Oggi non sono citate, perché lette solo da fonti secondarie.
+
 Dal 2/12/2026 le domande sul modello di richiesta sono raccolte in un documento separato per la revisione legale ([#1](https://github.com/hermescenter/accessociviconline/issues/1)); il richiedente previsto per le prime campagne è una persona giuridica, l'Associazione Hermes, nella persona del legale rappresentante (spec 10 RAP-R05).
 
 ## Fonti
@@ -159,6 +172,7 @@ Dal 2/12/2026 le domande sul modello di richiesta sono raccolte in un documento 
 
 ## Registro delle revisioni
 
+- **0.6 (14/12/2026).** Decisione di Fabio: il modello di richiesta 0.5 (modello v6) esplicita oggetto determinato, assenza di elaborazione e di onerosità, documenti spesso già pubblicati e assenza di richieste plurime ravvicinate. Il § 3 punto 10 passa da proposta ad attuato; nuova domanda 12.
 - **0.5 (14/12/2026).** Contributo dalla chat del progetto: nuovo § 2.1 con Ad. Plen. 10/2020, Cons. Stato sez. IV 9470/2024 e sez. III 7973/2025 (sezioni corrette rispetto alla segnalazione: IV e III, non III e V), più la sez. VI 9389/2024; conseguenze per le campagne; § 3 punto 10 (documenti esistenti, non elaborazioni, proposta); domande 9-11 (qualificazione dell'istanza, nuovo Codice dei contratti, centro di interessi). Fonti secondarie, testi integrali da leggere.
 - **0.4 (3/12/2026).** Decisione di Fabio D-29: § 3 punto 8 con invii 7 giorni su 7 a ritmo costante; domanda 7 estesa a sabato, domenica e festivi.
 - **0.3 (2/12/2026).** Decisione di Fabio D-27: § 3 punto 8 con la distribuzione nelle 24 ore e punto 7 con più caselle dello stesso richiedente; § 4 domicilio digitale per le risposte separato dalla casella di invio; domande 7 (invio notturno e decorrenza dei termini) e 8 (domicilio digitale diverso dalla PEC mittente).

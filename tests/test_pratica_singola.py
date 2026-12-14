@@ -93,8 +93,9 @@ def test_ciclo_completo_fino_al_silenzio_del_rpct(pronto):
     testo = _testo_pdf(dati)
     assert p.codice in testo and "CHIEDE" in testo and "Comune di Esempio" in testo
     assert "Contratti di servizi cloud 2025" in testo and "30 giorni" in testo and "riesame" in testo
-    assert "documento d'identità del richiedente (pagina 2)" in testo
-    assert ant.pagine == 2 and ant.firma_sha256 == g.firma.sha256_png
+    # v6 (14/12/2026): il paragrafo «Richiesta determinata e non onerosa» porta la richiesta a due pagine
+    assert "documento d'identità del richiedente (pagina 3)" in testo
+    assert ant.pagine == 3 and ant.firma_sha256 == g.firma.sha256_png
     assert ant.sha256_testo in testo.replace(" ", "")
     assert Blob.objects.get(sha256=ant.blob.sha256).privato
     ev = Evento.objects.get(tipo="firma.apposta", pratica_id=p.id)
@@ -166,7 +167,7 @@ def test_via_non_valida_senza_documento(pronto):
     p.refresh_from_db()
     ant = seguiti.anteprima(p, oggi=date(2027, 3, 1))
     testo = _testo_pdf(archivio.leggi(ant.blob.sha256))
-    assert "Firmato elettronicamente da Mario Rossi" in testo and ant.pagine == 1  # FIR-R15
+    assert "Firmato elettronicamente da Mario Rossi" in testo and ant.pagine == 2  # FIR-R15 (richiesta v6 su due pagine)
 
 
 def test_accesso_semplice_potere_sostitutivo(pronto):
@@ -291,7 +292,7 @@ def test_cli_crea_anteprima_approva_mostra(pronto, capsys):
     codice = capsys.readouterr().out.strip()
     assert main(["pratica", "anteprima", codice]) == 0
     ant = json.loads(capsys.readouterr().out)
-    assert ant["firma"] and ant["pagine"] == 2
+    assert ant["firma"] and ant["pagine"] == 3  # v6: richiesta su due pagine più il documento
     assert main(["pratica", "approva", codice, "--sha256", "f" * 64]) == 1
     capsys.readouterr()
     assert main(["pratica", "approva", codice, "--sha256", ant["sha256"], "--accoda"]) == 0

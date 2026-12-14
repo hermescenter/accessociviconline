@@ -30,7 +30,10 @@ VERSIONI = {  # tipo di template -> versione corrente del file in modelli/ (TPL-
     # CAM-R04b); v2: modello di richiesta 0.2 (CAT-R20); v1 e v2 restano per le pratiche già create
     # v5 (D-27, 2/12/2026): frase esplicita «Domicilio digitale per ogni comunicazione relativa alla presente istanza:
     # {pec_ricezione}», la casella di ricezione separata da quella di invio (04 CAM-R03c); v4 resta per le pratiche già create
-    "richiesta_generalizzato": 5,
+    # v6 (14/12/2026, decisione di Fabio, analisi legale 0.6 § 2.1): v5 + «Richiesta determinata e non onerosa» (numero
+    # massimo di documenti, nessuna elaborazione, reperimento dal protocollo, documenti spesso già pubblici, intervallo
+    # minimo fra le richieste all'ente) e Ad. Plen. 10/2020 per i contratti; v5 resta per le pratiche già create
+    "richiesta_generalizzato": 6,
     "richiesta_semplice": 2, "sollecito": 1, "riesame": 1,
     "istanza_potere_sostitutivo": 1,
 }
@@ -78,6 +81,8 @@ SCHEMA_VARIABILI = {
 }
 # v5 (D-27): le variabili della v4; il domicilio per le risposte {pec_ricezione} viene dalla casella di ricezione
 SCHEMA_VARIABILI[5] = {**SCHEMA_VARIABILI[4], "pec_ricezione": "dalla casella di ricezione (04 CAM-R03c), non dalla riga"}
+# v6: le variabili della v5; {giorni_fra_richieste} è il limite per ente dell'istanza (04 LIM-01), non della riga
+SCHEMA_VARIABILI[6] = {**SCHEMA_VARIABILI[5], "giorni_fra_richieste": "limite per ente dell'istanza (04 LIM-01), non dalla riga"}
 
 
 def template_versione(tipo: str, versione: int | None = None) -> TemplateVersione:
@@ -154,8 +159,13 @@ def contesto(pratica, v: Via, **extra) -> dict:
     var["ripiego_voci"] = categorie.ripiego_per_testo(categorie.ripiego_di(var))
     ricezione = casella_ricezione_di(pratica)
     # «casella» nei modelli è il domicilio digitale per le risposte (04 CAM-R03c): la casella di ricezione se c'è
+    from aco.campagne.servizi import limiti_istanza
+
+    # v6: intervallo minimo garantito fra due richieste allo stesso ente su tutta la piattaforma (04 LIM-01): quello
+    # dell'istanza, perché una campagna può solo stringerlo e le altre campagne usano almeno questo
+    giorni = limiti_istanza()["giorni_fra_richieste_per_ente"]
     return {"codice": pratica.codice, "ente": pratica.ente, "pec": extra.pop("pec", pratica.pec_destinatario),
-            "casella": ricezione, "pec_ricezione": ricezione.indirizzo, "r": r, "v": var, "g0": None, "s1": None,
+            "casella": ricezione, "pec_ricezione": ricezione.indirizzo, "giorni_fra_richieste": giorni, "r": r, "v": var, "g0": None, "s1": None,
             "motivo": None, **extra}
 
 

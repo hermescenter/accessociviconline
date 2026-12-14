@@ -5,7 +5,7 @@ description: "La categoria di richiesta come oggetto riusabile e versionato: for
 
 # 17 — Categorie di richiesta
 
-**Versione 0.2 (2/12/2026), attuata (#16).** Riferimenti: [modello di richiesta](../legale/modello-richiesta.md) 0.2 (testo base + blocco di categoria, clausola di ripiego per i motivi ostativi), [04](04-campagne-scheduler.md) (campagne), [05](05-llm.md) (classificazione delle risposte), [03](03-workflow-termini.md) (stati ed esiti), [01](01-dominio-dati.md) § 5.4bis (tabelle). Origine: indicazione di Fabio del 2/12/2026, «rendere il più possibile funzionalità riusabili in Accesso Civico Online»; il primo uso sono le quattro campagne ICT dell'osservatorio analisi-spesa-ict.
+**Versione 0.3 (14/12/2026), attuata (#16; 0.3: modello v6, CAT-R24).** Riferimenti: [modello di richiesta](../legale/modello-richiesta.md) 0.2 (testo base + blocco di categoria, clausola di ripiego per i motivi ostativi), [04](04-campagne-scheduler.md) (campagne), [05](05-llm.md) (classificazione delle risposte), [03](03-workflow-termini.md) (stati ed esiti), [01](01-dominio-dati.md) § 5.4bis (tabelle). Origine: indicazione di Fabio del 2/12/2026, «rendere il più possibile funzionalità riusabili in Accesso Civico Online»; il primo uso sono le quattro campagne ICT dell'osservatorio analisi-spesa-ict.
 
 Prefisso dei requisiti: **CAT-**.
 
@@ -83,6 +83,14 @@ ripiego:
 - **CAT-R20.** `richiesta_generalizzato-v2.j2` segue il modello di richiesta 0.2: oggetto con il riferimento, documenti numerati con riferimento e periodo, **«Non si chiedono»** con i documenti esclusi e i dati personali, modalità (link se già pubblicato, nessuna elaborazione), **accesso parziale** (art. 5-bis c. 4) con il ripiego per motivo (base, voci che servono, rinunce) e la richiesta di motivare limite per limite, **dialogo** (Circolare FOIA 2/2017), finalità facoltativa con l'avviso di pubblicazione, termini e riesame.
 - **CAT-R21.** La v2 è stata la versione corrente per le pratiche nuove (dalla 0.2 di questa spec lo è la v3, CAT-R23), con o senza categoria (senza ripiego il paragrafo dell'accesso parziale si chiude sull'oscuramento). La **v1 resta** per le pratiche e le campagne create prima: il PDF si rigenera sempre con la versione del modello legata alla pratica (`pratica.template_versione`), mai con quella corrente (TPL-R01). Un test controlla lo sha256 del file v1.
 - **CAT-R23.** `richiesta_generalizzato-v3.j2` è la v2 più l'**elenco dei contratti** (04 CAM-R04b): con la variabile `contratti` la frase del CHIEDE diventa «per il contratto indicato sotto» o «per ciascuno degli N contratti indicati sotto», segue il blocco «Contratti (CIG)» con una riga per CIG (`- CIG X (anno) — oggetto`) e, con più di un contratto, «Se per un contratto un documento non esiste o non è detenuto, è sufficiente indicarlo per quel contratto» [proposta per Fabio e per la revisione legale: frase nuova rispetto al modello 0.2]. Senza contratti il testo è identico alla v2. La v3 è la versione corrente per le pratiche nuove; la v2, come la v1, resta per le pratiche e le campagne create prima (TPL-R01, sha256 della v2 controllato da un test). Nell'oggetto resta il `riferimento` («CIG a, b, …»).
+- **CAT-R24.** `richiesta_generalizzato-v6.j2` (decisione di Fabio del 14/12/2026, [analisi legale](../legale/analisi.md) 0.6 § 2.1, Cons. Stato Ad. Plen. 10/2020, sez. IV 9470/2024, sez. III 7973/2025) è la v5 più il paragrafo **«Richiesta determinata e non onerosa»** dopo «Modalità»:
+  - **oggetto determinato**: il numero massimo di documenti, cioè i tipi di documento per i contratti, o per 1 senza contratti;
+  - **nessuna elaborazione**: non si chiede di estrarre, aggregare, contare o creare documenti, solo l'eventuale oscuramento;
+  - **reperimento semplice** dal fascicolo del contratto e dal protocollo;
+  - **documenti spesso già pubblici**: per i contratti con l'art. 37 d.lgs. 33/2013 e la BDNCP, e basta il link;
+  - **nessuna richiesta plurima ravvicinata**: almeno `giorni_fra_richieste` giorni fra due richieste all'ente tramite la piattaforma, cioè il limite dell'istanza (04 LIM-01), con il link alla politica di invio.
+
+  Con i contratti si aggiunge il richiamo all'Ad. Plen. 10/2020 (accesso generalizzato anche agli atti di affidamento ed esecuzione). La frase «nessuna elaborazione» lascia la «Modalità», che resta con il link. La v6 è la versione corrente; v1-v5 restano per le pratiche già create (TPL-R01).
 - **CAT-R22.** Scostamento dalla v1 [proposta per Fabio]: la v2, come il modello 0.2, non contiene più l'invito a pubblicare i documenti sul sito dell'ente (10 § 5 lo dava «dentro la richiesta»); resta il seguito INV-R01 dopo l'accoglimento.
 
 ## 6. Confronto con il ripiego
@@ -134,3 +142,4 @@ Test: `tests/test_categorie.py`, `tests/test_cig_per_richiesta.py`.
 |---|---|---|
 | 0.1 | 2026-12-02 | prima stesura e attuazione: oggetto versionato, formato YAML/JSON, campagne con override per riga, modello v2, confronto con il ripiego, interfacce web/API/CLI/MCP, quattro esempi ICT |
 | 0.2 | 2026-12-02 | decisione di Fabio: fino a 10 CIG dello stesso ente per richiesta, gli stessi tipi di documento per ciascuno (04 CAM-R04/R04b); `documenti_richiesti` sono **tipi**; nuovo campo `variabili_obbligatorie` (CAT-R14); modello v3 con l'elenco dei contratti (CAT-R23); esempi B, C, D senza `{cig}` nei documenti; criterio 7 |
+| 0.3 | 2026-12-14 | decisione di Fabio: modello v6 con il paragrafo «Richiesta determinata e non onerosa» (CAT-R24), dopo il contributo sulla giurisprudenza (analisi legale 0.6) |

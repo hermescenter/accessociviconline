@@ -108,7 +108,7 @@ def test_categoria_massimo_cinque_tipi_e_variabili_obbligatorie(base):
 def test_v2_resta_immutata_e_si_rigenera(base):
     v2_file = (pdf_mod.MODELLI / "richiesta_generalizzato-v2.j2").read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(v2_file).hexdigest() == V2_SHA256
-    assert pdf_mod.VERSIONI["richiesta_generalizzato"] == 5  # v5 (D-27): v4 con il domicilio di ricezione
+    assert pdf_mod.VERSIONI["richiesta_generalizzato"] == 6  # v6: v5 (domicilio di ricezione) con la richiesta determinata e non onerosa
     tv2 = pdf_mod.template_versione("richiesta_generalizzato", 2)
     _importa_esempi()
     c = _campagna(base, categoria="ict-d-contratti-ict-cloud")
@@ -119,6 +119,24 @@ def test_v2_resta_immutata_e_si_rigenera(base):
     assert prova["esito"] == "ok", prova["errori"]
     t = prova["pratiche"][0]["testo"]
     assert "e relativi a CIG Z000000000, Z000000001, Z000000002" in t and "Contratti (CIG)" not in t
+
+
+def test_v6_richiesta_determinata_e_non_onerosa(base):
+    """Modello v6 (decisione di Fabio del 14/12/2026, analisi legale § 2.1): numero massimo di documenti, nessuna
+    elaborazione, reperimento dal protocollo, documenti spesso già pubblici, intervallo minimo per ente, Ad. Plen."""
+    _importa_esempi()
+    c = _campagna(base, categoria="ict-d-contratti-ict-cloud")
+    S.carica_righe(c, _righe_d(3))
+    prova = S.prova_a_secco(c)
+    assert prova["esito"] == "ok", prova["errori"]
+    t = prova["pratiche"][0]["testo"]
+    n_tipi = len(categorie.trova("ict-d-contratti-ict-cloud").dati["documenti_richiesti"])
+    assert f"per i 3 contratti individuati dal CIG" in t and f"**al massimo {3 * n_tipi} documenti** in tutto" in t
+    assert "non si chiede di estrarre, aggregare, contare" in t
+    assert "al fascicolo di ciascun contratto, individuato dal CIG, e al protocollo" in t
+    assert "art. 37 del d.lgs. 33/2013" in t
+    assert "intercorrono almeno 7 giorni" in t and "limiti-di-invio.html" in t
+    assert "Adunanza plenaria, sentenza n. 10 del 2 aprile 2020" in t
 
 
 def test_bozza_singola_con_cig_via_api(base):
