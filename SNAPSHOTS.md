@@ -9,7 +9,7 @@ Lo snapshot si fa con `tools/release/snapshot.py`, la configurazione è `pipelin
 
 ```
 curl -fsSLO https://visibilita.51-158-36-151.sslip.io/snapshots/accessociviconline/replica.sh
-bash replica.sh https://visibilita.51-158-36-151.sslip.io/snapshots/accessociviconline latest ./accessociviconline
+bash replica.sh https://visibilita.51-158-36-151.sslip.io/snapshots/accessociviconline 2026-W51 ./accessociviconline
 ```
 
 Lo script scarica il manifest e i pacchetti, verifica lo sha256 di ognuno ed estrae i file al loro posto; si può
@@ -19,7 +19,7 @@ interrompere e riprendere. Servono curl, sha256sum, zstd, tar e python3.
 
 | settimana | creato | dimensione | pacchetti | commit del codice | file |
 |---|---|---:|---:|---|---|
-| — | | | | | |
+| 2026-W51 | 2026-12-14 | 0.01 GB | 2 | `a2d310ba56` | [manifest](https://visibilita.51-158-36-151.sslip.io/snapshots/accessociviconline/2026-W51/manifest.json) · [replica](https://visibilita.51-158-36-151.sslip.io/snapshots/accessociviconline/2026-W51/REPLICA.md) |
 
 Si tengono le ultime settimane; i pacchetti che non cambiano sono condivisi, quindi una settimana nuova occupa solo
 quello che è cambiato.
