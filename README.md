@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/png/logotipo.png" alt="Accesso Civico Online" width="420"></p>
+
 # Accesso Civico Online
 
 Piattaforma libera per gestire **richieste di accesso civico generalizzato** (FOIA italiano, art. 5 c. 2 d.lgs. 33/2013) via **PEC**, dalla singola richiesta alle **campagne** su migliaia di enti, con tracciamento dei termini di legge, solleciti, riesame dell'RPCT, segnalazione ad ANAC, dashboard e open data.

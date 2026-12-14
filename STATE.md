@@ -31,6 +31,24 @@ Per chiunque riprenda il lavoro, umano o Claude. Si aggiorna a ogni avanzamento 
 ## MCP come interfaccia AI alle campagne (#22, 11/12/2026)
 - Richiesta di Fabio: governare le campagne dalla chat (Claude, ChatGPT), con notifiche e verifiche degli avanzamenti, e LLM sul server o sul client. Oggi via MCP non esistono invio, approvazioni e attivazioni (MCP-R16): decisione di Fabio fra le strade A, B e C dell'issue (proposta A: approvazione con un link web di conferma).
 
+## Indirizzo definitivo: cosa aggiornare quando cambia (Fabio, 14/12/2026)
+
+Oggi il sito è `https://hermescenter.github.io/accessociviconline/`. Quando arriva il dominio definitivo, aggiornare:
+- **GitHub, impostazioni del repository:**
+  - homepage (`gh repo edit --homepage …`);
+  - descrizione;
+  - immagine di anteprima social (Settings → Social preview), da `docs/brand/png/anteprima-github.png`. Prima va rigenerata: l'indirizzo è scritto nella banda in basso di `docs/brand/anteprima-github.svg` (`cd docs/brand/png && convert -density 96 ../anteprima-github.svg anteprima-github.png`).
+- **Altre immagini:** `docs/assets/og.svg`, `docs/brand/anteprima-social.svg` e le copertine del kit (`docs/brand/genera.sh`).
+- **Codice:**
+  - `SITO` in `src/aco/pratiche/pdf.py`: è l'indirizzo citato nelle richieste, alla voce sulla politica di invio del modello v6;
+  - `strumenti/sintesi_telegram.py`;
+  - `src/aco/web/demo.py`, `src/aco/cli/demo.py`, la categoria `web/categorie.html`, i dati della demo;
+  - `tools/controlla_docs.py`.
+- **Documenti:** `README.md`, `docs/llms.txt`, `docs/robots.txt`, `docs/brand/index.md` (descrizione del bot Telegram), `docs/mockup/index.html`, `pipeline/snapshot.json` solo se cambia anche il server degli snapshot.
+- **Bot Telegram:** descrizione e immagine della descrizione (BotFather).
+
+Elenco completo: `grep -rl 'hermescenter.github.io/accessociviconline' --exclude-dir=.git --exclude-dir=.venv .`
+
 ## Prossimi passi possibili (operations)
 - Istanza ACO sul server per le campagne (utente dedicato, Caddy, dominio: forse sotto hermescenter.org, da decidere) — prepararla senza esporla finché Fabio non decide.
 - Collaudo con le caselle reali appena arrivano: taratura, ricevute, lettura IMAP; raccogliere i testi degli errori (#6).

@@ -24,6 +24,9 @@ from aco.core import archivio, eventi
 from aco.pratiche.models import DocumentoRichiedente, Rappresentanza, Template, TemplateVersione
 
 MODELLI = Path(__file__).parent / "modelli"
+# Indirizzo pubblico del sito del progetto, citato nelle richieste (v6: politica di invio). Unico punto da cambiare
+# quando arriva il dominio definitivo (STATE.md, «Indirizzo definitivo»).
+SITO = "https://hermescenter.github.io/accessociviconline"
 VERSIONI = {  # tipo di template -> versione corrente del file in modelli/ (TPL-R01: mai modificare, aggiungere)
     # v4: v3 + blocco facoltativo «Ambito di applicazione» quando l'ente ha un record di ambito soggettivo con titoli
     # (18 AMB-R10); v3: v2 + elenco dei contratti (CIG) per i quali si chiedono gli stessi tipi di documento (17 CAT-R23, 04
@@ -165,7 +168,7 @@ def contesto(pratica, v: Via, **extra) -> dict:
     # dell'istanza, perché una campagna può solo stringerlo e le altre campagne usano almeno questo
     giorni = limiti_istanza()["giorni_fra_richieste_per_ente"]
     return {"codice": pratica.codice, "ente": pratica.ente, "pec": extra.pop("pec", pratica.pec_destinatario),
-            "casella": ricezione, "pec_ricezione": ricezione.indirizzo, "giorni_fra_richieste": giorni, "r": r, "v": var, "g0": None, "s1": None,
+            "casella": ricezione, "pec_ricezione": ricezione.indirizzo, "giorni_fra_richieste": giorni, "sito": SITO, "r": r, "v": var, "g0": None, "s1": None,
             "motivo": None, **extra}
 
 
