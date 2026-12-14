@@ -5,7 +5,7 @@ title: Analisi legale
 
 # Analisi legale: accesso civico generalizzato su larga scala
 
-**Versione 0.4 (3/12/2026), bozza per revisione legale.** Le pronunce marcate *[riferita]* sono note da fonti secondarie e vanno lette nel testo integrale (giustizia-amministrativa.it) prima di citarle in un atto.
+**Versione 0.5 (14/12/2026), bozza per revisione legale.** Le pronunce marcate *[riferita]* sono note da fonti secondarie e vanno lette nel testo integrale (giustizia-amministrativa.it) prima di citarle in un atto.
 
 ## 1. Il diritto
 
@@ -35,12 +35,56 @@ Giurisprudenza (in evoluzione, non univoca):
 
 | pronuncia | principio | stato |
 |---|---|---|
-| Cons. Stato, Ad. Plen., n. 10/2020 | l'accesso generalizzato si applica anche agli atti dei contratti pubblici; limiti dell'art. 5-bis e richiamo alle richieste massive o emulative come abuso | *[riferita]* |
-| Cons. Stato, sez. IV, n. 9470/2024 | richieste massive, eterogenee e senza arco temporale in un unico atto: fine emulativo e abuso del diritto | *[riferita]* |
+| Cons. Stato, Ad. Plen., 2/4/2020, n. 10 | l'accesso generalizzato si applica anche agli atti dei contratti pubblici, fase esecutiva compresa; l'abuso è un limite invalicabile; richieste massive uniche e plurime (§ 2.1) | *[riferita]* |
+| Cons. Stato, sez. IV, 25/11/2024, n. 9470 | istanza riferita a un numero indefinito di atti eterogenei, per categorie e senza arco temporale: diniego legittimo, abuso del diritto (§ 2.1) | *[riferita]* |
+| Cons. Stato, sez. VI, 22/11/2024, n. 9389 | copia di tutte le oltre 15.000 domande di una procedura di agevolazioni con gli allegati: richiesta sproporzionata ed eccessivamente onerosa | *[riferita, solo massima]* |
+| Cons. Stato, sez. III, 10/10/2025, n. 7973 | dati detenuti ma da ritrovare, anonimizzare, suddividere e contare: richiesta manifestamente onerosa, diniego legittimo (§ 2.1) | *[riferita]* |
 | TAR Lazio n. 5801/2023 | divieto di abuso del diritto fondato sul principio solidaristico (art. 2 Cost.) | *[riferita]* |
 | TAR Lombardia, 2017 | istanze massive e strumentali respinte per contrasto con la buona fede | *[riferita]* |
 | TAR Campania, sez. VI, n. 2486/2019 | prima del diniego l'ente deve aprire il dialogo cooperativo | *[riferita]* |
 | TAR Lombardia n. 1939/2021 | spunto per la tendenza a valorizzare l'accesso come diritto individuale | *[riferita]* |
+
+### 2.1 Tre pronunce segnalate dalla comunità (14/12/2026)
+
+Un contributo nella chat del progetto ha segnalato «Consiglio di Stato, Sez. III, sent. n. 9470/2024; Sez. V, sent. n. 7973/2025; Adunanza Plenaria n. 10/2020». Le sezioni indicate non corrispondono alle fonti trovate:
+- la 9470/2024 è della **sezione IV** (banca dati del Ministero dell'Interno);
+- la 7973/2025 è della **sezione III**, presidente De Nictolis, estensore Pescatore, secondo la massima del portale della giustizia amministrativa e la maggior parte dei commenti; un solo commento scrive «sez. V» nel titolo e «Sezione Terza» nel testo.
+
+I testi integrali non sono stati letti: quello che segue viene da massime ed estratti (fonti in fondo) e va verificato prima di citarlo in un atto.
+
+**Ad. Plen. n. 10/2020: i documenti dei contratti pubblici si possono chiedere con l'accesso generalizzato.**
+- La Plenaria ammette l'accesso civico generalizzato agli atti delle procedure di appalto, **anche nella fase esecutiva** (contratto, varianti, collaudi, pagamenti).
+- L'art. 53 del vecchio Codice dei contratti, che rinviava alla sola legge 241/1990, non è un'esclusione in più: restano i limiti dell'art. 5-bis (in particolare gli interessi economici e commerciali, c. 2 lett. c) e quelli specifici del Codice.
+- Sull'abuso, la Plenaria (come riportata dalla sez. III nella 7973/2025) richiama la Circolare FOIA 2/2017, § 7 lett. d:
+  - si respingono le richieste **manifestamente onerose o sproporzionate**, che comportano un carico irragionevole di lavoro tale da interferire con il buon andamento;
+  - si respingono le **richieste massive uniche**, con un numero cospicuo di dati o documenti;
+  - si respingono le **richieste massive plurime**, arrivate in un arco temporale limitato dallo stesso richiedente o da più richiedenti riconducibili a uno stesso centro di interessi.
+- Sul **concorso fra i tipi di accesso**:
+  - se l'istanza è formulata senza riferimento a una disciplina, l'amministrazione la esamina sotto tutti i profili;
+  - se il richiedente l'ha qualificata in un modo, non la si converte in un'altra, né d'ufficio né in giudizio.
+- **Per le campagne:** è la base delle campagne ICT dell'osservatorio e di quella sulla valutazione comparativa, che chiedono documenti di contratti individuati dal CIG. Va verificato con la revisione legale che i rinvii del nuovo Codice (d.lgs. 36/2023, artt. 35-36) non cambino la conclusione (domanda 10 del § 7).
+
+**Sez. IV, n. 9470/2024: è abusiva la richiesta indeterminata, non quella numerosa.**
+- Il caso: una società aveva chiesto a una società in house «un numero elevatissimo e assolutamente indefinito» di atti eterogenei, indicati per categorie che possono contenere molti documenti e senza un periodo di tempo.
+- Il TAR aveva respinto per genericità; il Consiglio di Stato conferma e aggiunge l'abuso del diritto, richiamando la Plenaria.
+- I tratti decisivi sono tre: l'oggetto **indeterminato**, l'eterogeneità e la **mancanza di un arco temporale**. Le fonti lette non chiariscono se il richiedente fosse un concorrente.
+- **Per le campagne:** ogni richiesta della piattaforma indica documenti precisi per contratti precisi («contratto e capitolato del CIG X»), di un periodo noto dall'anno del CIG (§ 3 punto 1). È il contrario del caso deciso.
+
+**Sez. III, n. 7973/2025: dati detenuti ma da elaborare.**
+- Il caso:
+  - richiesta a un Istituto zooprofilattico del numero di test SARS-CoV-2 positivi inviati alle ASL, con ASL, date e numeri per invio;
+  - i dati esistevano ed erano conservati in una piattaforma regionale, ma nessun report li aggregava;
+  - per rispondere l'ente avrebbe dovuto ritrovarli, anonimizzarli, suddividerli per azienda sanitaria e contarli.
+- La sezione III conferma il diniego: anche se formalmente disponibili, quei dati richiedono un trattamento «comprensivo di operazioni di elaborazione, sintesi, anonimizzazione e sistematizzazione». La richiesta è quindi manifestamente onerosa.
+- La sentenza ricorda anche che i dati devono essere **effettivamente detenuti** dall'ente.
+- **Per le campagne:** non si chiedono conteggi, prospetti o dati da aggregare, ma documenti che esistono già nel formato in cui l'ente li tiene. Una categoria che chiedesse «il numero di…» o «l'elenco di tutti i…» rischierebbe di cadere in questo caso (proposta di regola nel § 3 punto 10).
+
+**Cosa cambia per la piattaforma:**
+1. Le tre pronunce confermano l'impostazione del § 3: il criterio è il **carico sul singolo ente**, non il numero di enti.
+2. Il concetto di **«centro di interessi»** riguarda chi chiede. Le campagne dell'osservatorio (A-E) e quella sulla valutazione comparativa partono dallo stesso richiedente, l'Associazione Hermes, e sono un unico centro di interessi.
+   - Le loro richieste allo stesso ente vanno contate insieme. La piattaforma lo fa già: il limite di una richiesta ogni N giorni per ente vale su tutte le campagne e tutti i richiedenti (§ 3 punto 2).
+   - Le stesse campagne inviate da istanze diverse della piattaforma, o da più associazioni coordinate, potrebbero essere lette come richieste plurime. È la domanda 4 del § 7, ora più concreta.
+3. Una risposta che invoca la 7973/2025 o la 9470/2024 va riconosciuta come diniego per irragionevolezza (§ 3, rischio residuo) e porta prima alla **riformulazione**, non al riesame. Se il diniego cita queste sentenze per documenti individuati e già esistenti, il riesame può rispondere con la distinzione qui sopra: oggetto determinato, documenti detenuti, nessuna elaborazione.
 
 Da fare (ticket «ricerca giurisprudenziale»): testi integrali, massime, eventuali pronunce su **campagne** (stessa richiesta a molti enti diversi, es. giornalismo d'inchiesta, associazioni), pareri del Garante e del Difensore civico.
 
@@ -57,6 +101,7 @@ Il criterio delle fonti è il **carico sul singolo ente**, non il numero totale 
 7. **Identità chiara e unica**: un richiedente identificato, con il rapporto con l'eventuale persona giuridica; niente frammentazione su più richiedenti per aggirare i limiti (sarebbe l'abuso descritto dalla circolare). Dal 2/12/2026 una campagna può inviare da **più caselle PEC dello stesso richiedente** (decisione di Fabio, D-27): il richiedente resta uno, il limite per ente resta quello del punto 2 qualunque casella invii, e ogni richiesta indica lo stesso domicilio digitale per le risposte.
 8. **Distribuzione nel tempo** (regola dal 2/12/2026, decisione di Fabio D-27): dal 3/12/2026 (decisione di Fabio D-29) **tutti i giorni**, sabato, domenica, festivi e agosto compresi, gli invii si distribuiscono **in modo uniforme nelle 24 ore** a ritmo costante, a istanti irregolari, mai picchi sullo stesso protocollo; ogni ente riceve comunque al massimo una richiesta ogni N giorni (punto 2). Una campagna può restringere l'orario (per esempio 9-12, la regola precedente). L'invio notturno o festivo non cambia il carico sull'ente, che protocolla nei suoi giorni e orari d'ufficio; resta da verificare l'effetto sulla decorrenza dei termini (domanda 7 del § 7). Le esclusioni di calendario precedenti (fine settimana, festivi, prefestivi, 5-25 agosto) restano attivabili se la revisione legale lo consiglia.
 9. **Uffici giusti**: la richiesta va all'ufficio indicato dall'ente in Amministrazione trasparente (o al modulo dell'ente), non a caso. Nella prima release si usa la PEC di IndicePA con le correzioni manuali; l'ufficio da Amministrazione trasparente viene con la mappatura (roadmap, fase 6).
+10. **Documenti esistenti, non elaborazioni** (proposta del 14/12/2026, dopo Cons. Stato 7973/2025): le categorie di richiesta chiedono documenti o dati che l'ente già detiene nel formato in cui li tiene, mai conteggi, prospetti, aggregazioni o anonimizzazioni da fare apposta; la richiesta lo dice esplicitamente («non si chiede alcuna elaborazione»). [proposta: da decidere con Fabio e la revisione legale se diventa un controllo nella validazione delle categorie, spec 17]
 
 Rischio residuo: un ente può comunque ritenere la richiesta irragionevole. La piattaforma lo registra come esito («diniego per irragionevolezza»), propone la riformulazione e misura quanto spesso accade: se supera una soglia (es. 2 % in una campagna) la campagna si sospende per revisione.
 
@@ -95,6 +140,9 @@ L'esposto ad ANAC **non è automatico**: la piattaforma lo prepara, un umano lo 
 6. Blocco «Ambito di applicazione» per le società con obbligazioni quotate ([modello di richiesta](modello-richiesta.md) 0.3, spec 18): la formulazione che chiede di motivare l'esclusione titolo per titolo è corretta?
 7. **Invio notturno e festivo** (D-27, 2/12/2026; D-29, 3/12/2026): una PEC consegnata di notte (o nel tardo pomeriggio), di sabato, di domenica o in un festivo fa decorrere i 30 giorni dell'art. 5 c. 6 dalla data della ricevuta di consegna (come si assume oggi, 02 PEC-R34) o dal primo giorno lavorativo dell'ufficio? L'orario di consegna può essere letto come «carico» sul protocollo o come elemento di irragionevolezza? Se sì, le campagne si restringono a un orario d'ufficio con il limite `finestra_oraria`.
 8. **Domicilio digitale diverso dalla PEC mittente** (D-27): la richiesta parte da una casella di invio e indica come «domicilio digitale per ogni comunicazione relativa alla presente istanza» un'altra casella PEC dello stesso richiedente. È valida e opponibile all'ente l'elezione di quel domicilio per il procedimento (art. 65 c. 1 lett. c-bis e art. 3-bis CAD; art. 47 c.c. sull'elezione di domicilio speciale)? L'ente è tenuto a rispondere lì, o può rispondere validamente alla PEC mittente (che la piattaforma legge comunque)? Cambia qualcosa se nessuna delle due caselle è il domicilio digitale iscritto in INAD o INI-PEC?
+9. **Qualificazione dell'istanza** (Ad. Plen. 10/2020): il modello qualifica la richiesta come accesso civico generalizzato (art. 5 c. 2). Conviene chiedere in via subordinata anche l'accesso documentale o, per i contratti, quello del Codice, oppure lasciare la sola qualificazione generalizzata, visto che la Plenaria esclude la conversione di un'istanza già qualificata?
+10. **Nuovo Codice dei contratti** (d.lgs. 36/2023, artt. 35-36): la conclusione della Plenaria 10/2020, formata sull'art. 53 del d.lgs. 50/2016, vale anche con il nuovo Codice per i documenti di gara e di esecuzione chiesti dalle campagne ICT e da quella sulla valutazione comparativa?
+11. **Centro di interessi** (Plenaria 10/2020, come richiamata da Cons. Stato 7973/2025): le campagne di progetti diversi presentate dallo stesso richiedente sono un unico centro di interessi, e la piattaforma le conta insieme per ente. Basta il limite di una richiesta ogni N giorni per ente, o serve un tetto mensile complessivo per ente fra tutte le campagne?
 
 Dal 2/12/2026 le domande sul modello di richiesta sono raccolte in un documento separato per la revisione legale ([#1](https://github.com/hermescenter/accessociviconline/issues/1)); il richiedente previsto per le prime campagne è una persona giuridica, l'Associazione Hermes, nella persona del legale rappresentante (spec 10 RAP-R05).
 
@@ -105,9 +153,13 @@ Dal 2/12/2026 le domande sul modello di richiesta sono raccolte in un documento 
 - ANAC, delibera n. 1309/2016, Linee guida sull'accesso civico generalizzato.
 - [Bonomo, Accesso generalizzato e richieste massive (AmbienteDiritto)](https://www.ambientediritto.it/wp-content/uploads/2019/09/ACCESSO-GENERALIZZATO-E-RICHIESTE-MASSIVE_Bonomo.pdf)
 - [Accesso civico e richieste massive: i limiti fissati dal Consiglio di Stato (Salvis Juribus)](https://www.salvisjuribus.it/accesso-civico-richieste-massive-consiglio-stato/)
+- Cons. Stato, sez. IV, n. 9470/2024: [estratto nella banca dati del Ministero dell'Interno](https://dait.interno.gov.it/giurisprudenza/103612); [commento (giannisanna.it)](https://www.giannisanna.it/2025/01/02/listanza-di-accesso-civico-a-un-numero-indefinito-di-documenti-e-abusiva-e-quindi-da-rigettare/).
+- Cons. Stato, sez. III, n. 7973/2025: [massima e scheda (Segretari comunali Vighenzi)](https://www.segretaricomunalivighenzi.it/sui-limiti-allaccesso-civico-generalizzato-2/28/11/2025/); [Anci Abruzzo](https://www.anciabruzzo.it/accesso-civico-generalizzato-legittimo-il-diniego-se-la-richiesta-e-eccessivamente-onerosa/); [commento (De Iustitia)](https://deiustitia.it/2026/01/il-consiglio-di-stato-si-pronuncia-sui-limiti-allaccesso-civico-generalizzato-cons-di-stato-sez-v-10-ottobre-2025-n-7973/).
+- Cons. Stato, Ad. Plen., n. 10/2020: [commento (diritto.it)](https://www.diritto.it/il-diritto-di-accesso-anche-in-relazione-alla-fase-esecutiva-dellappalto-alla-luce-delladunanza-plenaria/); [Brocardi](https://brocardi.it/notizie-giuridiche/rapporto-accesso-civico-generalizzato-mondo-contratti-pubblici/3055.html).
 
 ## Registro delle revisioni
 
+- **0.5 (14/12/2026).** Contributo dalla chat del progetto: nuovo § 2.1 con Ad. Plen. 10/2020, Cons. Stato sez. IV 9470/2024 e sez. III 7973/2025 (sezioni corrette rispetto alla segnalazione: IV e III, non III e V), più la sez. VI 9389/2024; conseguenze per le campagne; § 3 punto 10 (documenti esistenti, non elaborazioni, proposta); domande 9-11 (qualificazione dell'istanza, nuovo Codice dei contratti, centro di interessi). Fonti secondarie, testi integrali da leggere.
 - **0.4 (3/12/2026).** Decisione di Fabio D-29: § 3 punto 8 con invii 7 giorni su 7 a ritmo costante; domanda 7 estesa a sabato, domenica e festivi.
 - **0.3 (2/12/2026).** Decisione di Fabio D-27: § 3 punto 8 con la distribuzione nelle 24 ore e punto 7 con più caselle dello stesso richiedente; § 4 domicilio digitale per le risposte separato dalla casella di invio; domande 7 (invio notturno e decorrenza dei termini) e 8 (domicilio digitale diverso dalla PEC mittente).
 - **0.2 (2/12/2026).** Limite di 5 tipi di documento e fino a 10 CIG per richiesta; instradamento della prima release; domande 5 e 6 (10 CIG, blocco «Ambito di applicazione»); revisione legale in un documento separato; richiedente persona giuridica.
