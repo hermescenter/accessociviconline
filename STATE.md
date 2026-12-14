@@ -37,7 +37,7 @@ Oggi il sito è `https://hermescenter.github.io/accessociviconline/`. Quando arr
 - **GitHub, impostazioni del repository:**
   - homepage (`gh repo edit --homepage …`);
   - descrizione;
-  - immagine di anteprima social (Settings → Social preview), da `docs/brand/png/anteprima-github.png`. Prima va rigenerata: l'indirizzo è scritto nella banda in basso di `docs/brand/anteprima-github.svg` (`cd docs/brand/png && convert -density 96 ../anteprima-github.svg anteprima-github.png`).
+  - immagine di anteprima social (Settings → Social preview), da `docs/brand/png/anteprima-github.png`. Si carica con `/home/ubuntu/bin/gh-social-preview hermescenter/accessociviconline docs/brand/png/anteprima-github.png` (passa dal Chrome condiviso, dove Fabio è collegato a GitHub; caricata la prima volta il 14/12/2026). Prima va rigenerata: l'indirizzo è scritto nella banda in basso di `docs/brand/anteprima-github.svg` (`cd docs/brand/png && convert -density 96 ../anteprima-github.svg anteprima-github.png`).
 - **Altre immagini:** `docs/assets/og.svg`, `docs/brand/anteprima-social.svg` e le copertine del kit (`docs/brand/genera.sh`).
 - **Codice:**
   - `SITO` in `src/aco/pratiche/pdf.py`: è l'indirizzo citato nelle richieste, alla voce sulla politica di invio del modello v6;
