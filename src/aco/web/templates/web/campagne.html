@@ -1,6 +1,15 @@
-{% extends "web/base.html" %}{% block titolo %}Campagne{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Campagne{% endblock %}
 {% block contenuto %}
-<h1>Le tue campagne</h1>
-<p><a class="btn btn-primary" href="{% url 'web:campagna_nuova' %}">Nuova campagna</a></p>
-<ul>{% for c in campagne %}<li><a href="{% url 'web:campagna' c.codice %}">{{ c.titolo }}</a> · {{ c.stato }}{% if c.pubblica %} · pubblica{% endif %}</li>{% empty %}<li>Nessuna campagna.</li>{% endfor %}</ul>
+<div class="aco-pagina-testa">
+  <div><div class="aco-occhiello">Campagne</div><h1>Le tue campagne</h1>
+  <p class="sotto">{{ campagne|length }} campagne · ogni ente riceve al massimo una richiesta ogni pochi giorni, su tutte le campagne</p></div>
+  <div class="azioni"><a class="btn btn-primary" href="{% url 'web:campagna_nuova' %}">{% icona "it-plus-circle" %}Nuova campagna</a></div>
+</div>
+{% if campagne %}<div class="aco-campagne">{% for x in campagne %}<article class="aco-scheda aco-campagna">
+  <div class="meta">{% badge x.c.stato "campagna" True %}{% if x.c.pubblica %}<span class="aco-etichetta">{% icona "it-share" %}pubblica</span>{% endif %}{% if x.c.categoria_versione %}<span class="aco-etichetta">{% icona "it-list" %}{{ x.c.categoria_versione.categoria.codice }}</span>{% endif %}</div>
+  <h3><a href="{% url 'web:campagna' x.c.codice %}">{{ x.c.titolo }}</a></h3>
+  {% barra_stati x.per_stato|ordina_stati "stato" "pratica" "" True %}
+  <div class="cifre"><div><strong>{{ x.totale }}</strong>pratiche</div><div><strong>{{ x.chiuse|percento:x.totale }}%</strong>chiuse</div><div><strong>{{ x.positivi|percento:x.con_esito }}%</strong>esiti positivi</div></div>
+</article>{% endfor %}</div>
+{% else %}<div class="aco-scheda"><p class="aco-vuoto">Nessuna campagna. Una campagna invia la stessa richiesta a molti enti, rispettando i limiti per ente.</p><a class="btn btn-primary" href="{% url 'web:campagna_nuova' %}">Crea la prima campagna</a></div>{% endif %}
 {% endblock %}

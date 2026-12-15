@@ -1,18 +1,72 @@
-{% extends "web/base.html" %}{% block titolo %}Cruscotto{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Cruscotto{% endblock %}
 {% block contenuto %}
-<h1>Cruscotto</h1>
-{% if passo %}<p class="alert alert-info"><a href="{% url 'web:guidata' passo %}">Continua la procedura guidata</a></p>{% endif %}
-<p><a class="btn btn-primary" href="{% url 'web:pratica_nuova' %}">Nuova richiesta</a> <a class="btn btn-outline-primary" href="{% url 'web:campagna_nuova' %}">Nuova campagna</a></p>
-<div class="row">
-<section class="col-12 col-md-6"><h2 class="h4">Pratiche per stato</h2>
-<ul>{% for s in per_stato %}<li><a href="{% url 'web:pratiche' %}?stato={{ s.stato }}">{{ s.stato }}</a>: {{ s.n }}</li>{% empty %}<li>Nessuna pratica.</li>{% endfor %}</ul></section>
-<section class="col-12 col-md-6"><h2 class="h4">Da rivedere</h2>
-<ul>{% for r in revisioni %}<li>{{ r.tipo }}: {{ r.n }}</li>{% empty %}<li>Nulla da rivedere.</li>{% endfor %}</ul>
-<a href="{% url 'web:revisioni' %}">Apri la coda</a></section>
+<div class="aco-pagina-testa">
+  <div><div class="aco-occhiello">Cruscotto</div><h1>A che punto sono le tue richieste</h1>
+  <p class="sotto">{{ totale }} pratiche · limite per ente: 1 richiesta ogni {{ giorni }} giorni · {{ enti_recenti }} enti con una consegna negli ultimi {{ giorni }} giorni</p></div>
+  <div class="azioni"><a class="btn btn-primary" href="{% url 'web:pratica_nuova' %}">{% icona "it-plus-circle" %}Nuova richiesta</a><a class="btn btn-outline-primary" href="{% url 'web:campagna_nuova' %}">{% icona "it-mail" %}Nuova campagna</a></div>
 </div>
-<section><h2 class="h4">Le tue scadenze nei prossimi 7 giorni</h2>
-<ul>{% for s in scadenze %}<li>{{ s.scade_il|date:"d/m/Y" }}: {{ s.tipo }} · <a href="{% url 'web:pratica' s.pratica.codice %}">{{ s.pratica.codice }}</a></li>{% empty %}<li>Nessuna.</li>{% endfor %}</ul></section>
-<section><h2 class="h4">Caselle PEC</h2>
-<ul>{% for c in caselle %}<li>{{ c.indirizzo }}: {{ c.stato }}{% if c.verificata_il %}, provata il {{ c.verificata_il|date:"d/m/Y" }}{% endif %}</li>{% empty %}<li>Nessuna casella.</li>{% endfor %}</ul></section>
-<p>Limite per ente: 1 richiesta ogni {{ giorni }} giorni. Enti con una consegna negli ultimi {{ giorni }} giorni: {{ enti_recenti }}.</p>
+{% if passo %}<div class="callout callout-highlight note mb-4"><div class="callout-title">{% icona "it-info-circle" %}Profilo da completare</div><p>Per inviare richieste vere servono anagrafica, casella PEC, documento e firma. <a href="{% url 'web:guidata' passo %}">Continua la procedura guidata</a></p></div>{% endif %}
+
+<div class="aco-kpi">
+  <a href="{% url 'web:pratiche' %}?aperte=1"><div class="aco-numero"><span class="cerchio">{% icona "it-files" %}</span><div><div class="valore">{{ aperte }}</div><div class="nome">Pratiche aperte</div><div class="nota">su {{ totale }} in tutto</div></div></div></a>
+  <a href="{% url 'web:pratiche' %}?stato=in_attesa_risposta"><div class="aco-numero"><span class="cerchio">{% icona "it-clock" %}</span><div><div class="valore">{{ in_attesa }}</div><div class="nome">In attesa dell'ente</div><div class="nota">consegnate, sollecitate o al riesame</div></div></div></a>
+  <a href="{% url 'web:revisioni' %}"><div class="aco-numero {% if revisioni_n %}warn{% else %}ok{% endif %}"><span class="cerchio">{% icona "it-inbox" %}</span><div><div class="valore">{{ revisioni_n }}</div><div class="nome">Da rivedere</div><div class="nota">{{ da_decidere }} pratiche con una tua decisione</div></div></div></a>
+  <div class="aco-numero ok"><span class="cerchio">{% icona "it-check-circle" %}</span><div><div class="valore">{{ positivi|percento:con_esito }}%</div><div class="nome">Esiti positivi</div><div class="nota">{{ positivi }} su {{ con_esito }} pratiche con esito</div></div></div>
+</div>
+
+<div class="row g-3 aco-sezione">
+  <div class="col-12 col-xl-7"><section class="aco-scheda" aria-labelledby="t-stati">
+    <div class="aco-scheda-testa"><h2 id="t-stati">{% icona "it-chart-line" %}Pratiche per stato</h2><a href="{% url 'web:pratiche' %}">Tutte le pratiche</a></div>
+    {% barra_stati per_stato|ordina_stati "stato" "pratica" "/io/pratiche/?" %}
+  </section></div>
+  <div class="col-12 col-xl-5"><section class="aco-scheda" aria-labelledby="t-esiti">
+    <div class="aco-scheda-testa"><h2 id="t-esiti">{% icona "it-flag" %}Esiti</h2></div>
+    {% if per_esito %}<ul class="aco-barre">{% for x in per_esito %}<li><span>{% badge x.esito "esito" True %}</span><span class="traccia" aria-hidden="true"><span class="seg-{{ x.esito|tono:'esito' }}" style="width:{{ x.n|percento:con_esito|stringformat:'s' }}%"></span></span><span class="num">{{ x.n }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="aco-vuoto">Ancora nessun esito.</p>{% endif %}
+  </section></div>
+</div>
+
+<div class="row g-3 aco-sezione">
+  <div class="col-12 col-lg-6"><section class="aco-scheda" aria-labelledby="t-scad">
+    <div class="aco-scheda-testa"><h2 id="t-scad">{% icona "it-calendar" %}Prossime scadenze</h2><span class="aco-etichetta">{{ scadenze_n }} aperte · {{ scadenze_vicine }} entro 7 giorni</span></div>
+    {% if scadenze %}<ul class="aco-elenco">{% for s in scadenze %}<li>
+      <span class="data{% if s.scade_il <= oggi %} urgente{% endif %}"><span class="g">{{ s.scade_il|date:"d" }}</span><span class="m">{{ s.scade_il|date:"M" }}</span></span>
+      <span class="principale"><a class="titolo" href="{% url 'web:pratica' s.pratica.codice %}">{{ s.pratica.ente.denominazione }}</a><span class="dettaglio">{{ s.tipo|etichetta:"scadenza" }} · <span class="aco-mono">{{ s.pratica.codice }}</span> · {{ s.scade_il|date:"Y" }}</span></span>
+      {% if s.scade_il < oggi %}{% badge "superata" "stato_scadenza" True %}{% endif %}
+    </li>{% endfor %}</ul>
+    {% else %}<p class="aco-vuoto">{% icona "it-check-circle" %}Nessuna scadenza aperta.</p>{% endif %}
+  </section></div>
+  <div class="col-12 col-lg-6"><section class="aco-scheda" aria-labelledby="t-riv">
+    <div class="aco-scheda-testa"><h2 id="t-riv">{% icona "it-inbox" %}Da rivedere</h2><a href="{% url 'web:revisioni' %}">Apri la coda</a></div>
+    {% if revisioni %}<ul class="aco-elenco">{% for r in revisioni %}<li><span class="principale">{% badge r.tipo "revisione" %}</span><span class="conta">{{ r.n }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="aco-vuoto">{% icona "it-check-circle" %}Nulla da rivedere.</p>{% endif %}
+  </section></div>
+</div>
+
+{% if campagne %}<section class="aco-sezione" aria-labelledby="t-camp">
+  <div class="aco-scheda-testa"><h2 id="t-camp" class="h5 m-0">Campagne recenti</h2><a href="{% url 'web:campagne' %}">Tutte le campagne</a></div>
+  <div class="aco-campagne">{% for x in campagne %}<article class="aco-scheda aco-campagna">
+    <div class="meta">{% badge x.c.stato "campagna" True %}{% if x.c.pubblica %}<span class="aco-etichetta">{% icona "it-share" %}pubblica</span>{% endif %}</div>
+    <h3><a href="{% url 'web:campagna' x.c.codice %}">{{ x.c.titolo }}</a></h3>
+    <div class="aco-avanzamento"><div class="progress" role="progressbar" aria-label="Pratiche chiuse" aria-valuenow="{{ x.chiuse|percento:x.totale|stringformat:'.0f' }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:{{ x.chiuse|percento:x.totale|stringformat:'s' }}%"></div></div><span>{{ x.chiuse|percento:x.totale }}% chiuse</span></div>
+    <div class="cifre"><div><strong>{{ x.totale }}</strong>pratiche</div><div><strong>{{ x.chiuse }}</strong>chiuse</div><div><strong>{{ x.c.creata_il|date:"d/m/y" }}</strong>creata</div></div>
+  </article>{% endfor %}</div>
+</section>{% endif %}
+
+<div class="row g-3 aco-sezione">
+  <div class="col-12 col-lg-7"><section class="aco-scheda" aria-labelledby="t-att">
+    <div class="aco-scheda-testa"><h2 id="t-att">{% icona "it-refresh" %}Attività recente</h2></div>
+    {% if attivita %}<ol class="aco-cronologia">{% for x in attivita %}<li class="{{ x.e.tipo|tono:'evento' }}"><span class="punto" aria-hidden="true"></span>
+      <div class="quando">{{ x.e.avvenuto_il|date:"d/m/Y H:i" }}</div>
+      <div class="cosa">{{ x.e|nome_evento }}</div>
+      {% if x.p %}<div class="dettaglio small"><a href="{% url 'web:pratica' x.p.codice %}">{{ x.p.ente.denominazione }}</a> · <span class="aco-mono">{{ x.p.codice }}</span></div>{% endif %}
+    </li>{% endfor %}</ol>
+    {% else %}<p class="aco-vuoto">Nessuna attività.</p>{% endif %}
+  </section></div>
+  <div class="col-12 col-lg-5"><section class="aco-scheda" aria-labelledby="t-pec">
+    <div class="aco-scheda-testa"><h2 id="t-pec">{% icona "it-mail" %}Caselle PEC</h2><a href="{% url 'web:impostazioni' %}">Gestisci</a></div>
+    {% if caselle %}<ul class="aco-elenco">{% for c in caselle %}<li><span class="principale"><span class="titolo aco-mono">{{ c.indirizzo }}</span><span class="dettaglio">{% if c.ruolo == "ricezione" %}ricezione{% elif c.ruolo == "invio" %}invio{% else %}invio e ricezione{% endif %} · fino a {{ c.max_per_giorno }} al giorno{% if c.verificata_il %} · provata il {{ c.verificata_il|date:"d/m/Y" }}{% endif %}</span></span>{% badge c.stato "casella" True %}</li>{% endfor %}</ul>
+    {% else %}<p class="aco-vuoto">Nessuna casella: aggiungila nella procedura guidata.</p>{% endif %}
+  </section></div>
+</div>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% comment %}Scambi con l'ente (08 § 8.3, D-32): conversazione in ordine cronologico, allegati ad albero, scheda di ogni file.{% endcomment %}
-<section aria-labelledby="t-scambi" class="mb-4">
-<h2 id="t-scambi" class="h4">Scambi con l'ente</h2>
-{% if scambi %}<p class="small">{{ scambi|length }} messaggi{% if scambi|length == 1 %}o{% endif %}, dal più vecchio al più recente. Le citazioni dei messaggi precedenti, le firme email e le avvertenze in calce sono ripiegate: si aprono con «Mostra».</p>
+{% load aco_ui %}<section aria-labelledby="t-scambi" class="aco-scheda aco-sezione">
+<h2 id="t-scambi">{% icona "it-comment" %}Scambi con l'ente</h2>
+{% if scambi %}<p class="small text-muted">{{ scambi|length }} messaggi{% if scambi|length == 1 %}o{% endif %}, dal più vecchio al più recente. Le citazioni dei messaggi precedenti, le firme email e le avvertenze in calce sono ripiegate: si aprono con «Mostra».</p>
 <ol class="scambi">
 {% for s in scambi %}
 <li class="scambio scambio-{{ s.direzione }}">
@@ -26,5 +26,5 @@
 </li>
 {% endfor %}
 </ol>
-{% else %}<p>Nessun messaggio.</p>{% endif %}
+{% else %}<p class="aco-vuoto">Nessun messaggio.</p>{% endif %}
 </section>

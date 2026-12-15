@@ -1,5 +1,7 @@
-{% extends "web/base.html" %}{% block titolo %}Campagne pubbliche{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Campagne pubbliche{% endblock %}
 {% block contenuto %}
-<h1>Campagne pubbliche</h1>
-<ul>{% for c in campagne %}<li><a href="{% url 'web:pub_campagna' c.codice %}">{{ c.titolo }}</a> · {{ c.stato }}</li>{% empty %}<li>Nessuna campagna pubblica.</li>{% endfor %}</ul>
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Trasparenza</div><h1>Campagne pubbliche</h1><p class="sotto">Richieste, stati, esiti e documenti ottenuti sono consultabili da tutti. I dati del richiedente non sono mai pubblici.</p></div>
+<div class="azioni"><a class="btn btn-outline-primary" href="{% url 'web:pub_registro' %}">{% icona "it-list" %}Registro pubblico</a></div></div>
+{% if campagne %}<div class="aco-campagne">{% for c in campagne %}<article class="aco-scheda aco-campagna"><div class="meta">{% badge c.stato "campagna" True %}</div><h3><a href="{% url 'web:pub_campagna' c.codice %}">{{ c.titolo }}</a></h3>{% if c.descrizione %}<p class="small text-muted mb-0">{{ c.descrizione|truncatechars:160 }}</p>{% endif %}</article>{% endfor %}</div>
+{% else %}<div class="aco-scheda"><p class="aco-vuoto">Nessuna campagna pubblica.</p></div>{% endif %}
 {% endblock %}

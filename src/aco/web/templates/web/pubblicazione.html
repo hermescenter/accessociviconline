@@ -1,7 +1,9 @@
-{% extends "web/base.html" %}{% block titolo %}Pubblicazione{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Pubblicazione{% endblock %}
 {% block contenuto %}
-<h1>Documenti da pubblicare</h1>
-<p>Documenti ricevuti nelle campagne pubbliche, con la copia oscurata proposta in automatico (dati noti del richiedente). Niente diventa pubblico senza la tua decisione: confronta originale e copia, poi pubblica, ripeti con altre parole o lascia privato.</p>
-<ul>{% for d in pagina %}<li><a href="{% url 'web:pubblicazione_documento' d.id %}">{{ d.nome_file }}</a> · {{ d.pratica.codice }} · {{ d.pratica.ente.denominazione }} · <strong>{{ d.oscuramento }}</strong>{% if d.oscuramenti.motivo %} ({{ d.oscuramenti.motivo }}){% endif %}</li>{% empty %}<li>Nessun documento da rivedere.</li>{% endfor %}</ul>
-{% include "web/_pagine.html" %}
+<nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:revisioni' %}">Da rivedere</a><span class="separator">/</span></li><li class="breadcrumb-item active" aria-current="page">Pubblicazione</li></ol></nav>
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Da rivedere</div><h1>Documenti da pubblicare</h1><p class="sotto">Documenti ricevuti nelle campagne pubbliche, con la copia oscurata proposta in automatico. Niente diventa pubblico senza la tua decisione: confronta originale e copia, poi pubblica, ripeti con altre parole o lascia privato.</p></div></div>
+<div class="aco-tabella-box">{% if pagina %}<ul class="aco-elenco px-3">{% for d in pagina %}<li><span class="aco-avatar" style="background:var(--muted-bg);color:var(--muted-txt)" aria-hidden="true">{% icona "it-file" %}</span>
+<span class="principale"><a class="titolo" href="{% url 'web:pubblicazione_documento' d.id %}">{{ d.nome_file }}</a><span class="dettaglio">{{ d.pratica.ente.denominazione }} · <span class="aco-mono">{{ d.pratica.codice }}</span>{% if d.oscuramenti.motivo %} · {{ d.oscuramenti.motivo }}{% endif %}</span></span>
+<span class="aco-etichetta">{{ d.oscuramento|cut:"_"|capfirst }}</span><a class="btn btn-sm btn-primary" href="{% url 'web:pubblicazione_documento' d.id %}">Rivedi</a></li>{% endfor %}</ul>
+{% else %}<p class="aco-vuoto p-3">{% icona "it-check-circle" %}Nessun documento da rivedere.</p>{% endif %}{% include "web/_pagine.html" %}</div>
 {% endblock %}

@@ -1,17 +1,20 @@
-{% extends "web/base.html" %}{% block titolo %}Accesso{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Accesso{% endblock %}
 {% block contenuto %}
-<h1>Accesso</h1>
-{% if demo %}<div class="alert alert-info" role="note" style="max-width:28rem">
-<p class="mb-1"><strong>Istanza dimostrativa.</strong> Dati inventati, nessuna PEC reale.</p>
-<form method="post" action="{% url 'web:entra_demo' %}" class="mb-2">{% csrf_token %}
-<button class="btn btn-primary">Entra nella demo</button></form>
+<div class="aco-accesso"><div class="aco-scheda">
+<h1>Accedi</h1>
+<p class="text-muted">Le tue richieste di accesso civico, le campagne e le risposte degli enti.</p>
+{% if demo %}<div class="aco-demo-box" role="note">
+<p class="mb-2 fw-semibold">{% icona "it-info-circle" %} Istanza dimostrativa: dati inventati, nessuna PEC reale.</p>
+<form method="post" action="{% url 'web:entra_demo' %}" class="mb-2">{% csrf_token %}<button class="btn btn-primary">Entra nella demo</button></form>
 <p class="mb-0 small">oppure con utente <code>demo@demo.invalid</code> · password <code>demo-accesso-civico</code></p>
-</div>{% endif %}
-<form method="post" style="max-width:28rem">{% csrf_token %}
+</div>
+<div class="aco-separatore">oppure accedi con il tuo account</div>{% endif %}
+<form method="post" class="aco-modulo">{% csrf_token %}
 {% include "web/_form.html" %}
-<button class="btn btn-primary">Entra</button>
+<button class="btn btn-primary w-100">Entra</button>
 </form>
-{% if server %}<p class="mt-3"><button type="button" class="btn btn-outline-primary" disabled aria-describedby="iscrizioni">Iscriviti</button>
-<span id="iscrizioni" class="small text-muted ms-2">Le iscrizioni apriranno con le prime campagne pubbliche.</span></p>
-{% else %}<p class="mt-3"><a href="{% url 'web:benvenuto' %}">Primo avvio? Crea l'account</a></p>{% endif %}
+{% if server %}<p class="mt-3 mb-0 d-flex flex-wrap align-items-center gap-2"><button type="button" class="btn btn-outline-primary" disabled aria-describedby="iscrizioni">Iscriviti</button>
+<span id="iscrizioni" class="small text-muted">Le iscrizioni apriranno con le prime campagne pubbliche.</span></p>
+{% else %}<p class="mt-3 mb-0"><a href="{% url 'web:benvenuto' %}">Primo avvio? Crea l'account</a></p>{% endif %}
+</div></div>
 {% endblock %}

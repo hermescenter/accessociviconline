@@ -7,11 +7,12 @@ risposta (anche API, PDF, file) ha l'intestazione ``X-Robots-Tag: noindex, nofol
 """
 import re
 
-FASCIA = ('<div role="alert" id="fascia-demo" style="background:#b00020;color:#fff;padding:.6rem 1rem;'
-          'font-weight:700;text-align:center;font-size:1rem;position:sticky;top:0;z-index:10000">'
+FASCIA = ('<div role="note" id="fascia-demo" style="background:#fff1d9;color:#5c3500;border-bottom:1px solid #f0d19c;'
+          'padding:.45rem 1rem;font-weight:600;text-align:center;font-size:.92rem;font-family:Titillium Web,system-ui,'
+          'sans-serif">'
           'DEMO — dati inventati, nessuna PEC reale. Enti e CIG sono reali, le risposte degli enti sono inventate '
           'e non descrivono il loro comportamento. <a href="https://accessociviconline.it/demo.html" '
-          'style="color:#fff;text-decoration:underline">Che cos\'è questa istanza</a></div>')
+          'style="color:#5c3500;text-decoration:underline">Che cos\'è questa istanza</a></div>')
 META = '<meta name="robots" content="noindex, nofollow">'
 _BODY = re.compile(rb"<body[^>]*>", re.I)
 

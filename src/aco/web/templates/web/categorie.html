@@ -1,10 +1,14 @@
-{% extends "web/base.html" %}{% block titolo %}Categorie di richiesta{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Categorie di richiesta{% endblock %}
 {% block contenuto %}
-<h1>Categorie di richiesta</h1>
-<p>Una categoria è il blocco riusabile del <a href="https://accessociviconline.it/legale/modello-richiesta.html">modello di richiesta</a>: destinatari, documenti richiesti (al massimo 5), documenti esclusi, ripiego per i motivi ostativi, finalità. Ogni modifica crea una versione nuova; le campagne restano legate alla versione che hanno usato.</p>
-<div class="tabella-scorre" tabindex="0" role="region" aria-label="Categorie"><table class="table table-sm"><thead><tr><th scope="col">Codice</th><th scope="col">Nome</th><th scope="col">Versione</th><th scope="col">Accesso</th></tr></thead>
-<tbody>{% for c in categorie %}<tr><td><a href="{% url 'web:categoria' c.codice %}"><code>{{ c.codice }}</code></a></td><td>{{ c.nome }}</td><td>v{{ c.versione }}</td><td>{{ c.tipo_accesso }}</td></tr>{% empty %}<tr><td colspan="4">Nessuna categoria. Importane una, ad esempio dagli esempi del repository (<code>esempi/categorie/</code>).</td></tr>{% endfor %}</tbody></table></div>
-<h2 class="h4">Importa</h2>
-<p>Formato <code>aco.categoria-richiesta/1</code> in YAML o JSON; un file può contenere più categorie. Stesso contenuto dell'ultima versione: nessuna versione nuova.</p>
-<form method="post" enctype="multipart/form-data" style="max-width:48rem">{% csrf_token %}{% include "web/_form.html" %}<button class="btn btn-primary">Importa</button></form>
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Categorie</div><h1>Categorie di richiesta</h1>
+<p class="sotto">Il blocco riusabile del <a href="https://accessociviconline.it/legale/modello-richiesta.html">modello di richiesta</a>: destinatari, documenti richiesti (al massimo 5), esclusi, ripiego per i motivi ostativi, finalità. Ogni modifica crea una versione nuova.</p></div></div>
+{% if categorie %}<div class="aco-campagne aco-sezione">{% for c in categorie %}<article class="aco-scheda aco-campagna">
+  <div class="meta"><span class="aco-etichetta aco-mono">{{ c.codice }}</span><span class="aco-etichetta">v{{ c.versione }}</span><span class="aco-etichetta">accesso {{ c.tipo_accesso }}</span></div>
+  <h3><a href="{% url 'web:categoria' c.codice %}">{{ c.nome }}</a></h3>
+  <div class="cifre"><div><strong>{{ c.versioni }}</strong>versioni</div><div><strong class="aco-mono" style="font-size:.9rem">{{ c.sha256|slice:":8" }}</strong>impronta</div><div></div></div>
+</article>{% endfor %}</div>
+{% else %}<div class="aco-scheda aco-sezione"><p class="aco-vuoto">Nessuna categoria. Importane una, ad esempio dagli esempi del repository (<code>esempi/categorie/</code>).</p></div>{% endif %}
+<section class="aco-scheda" aria-labelledby="t-imp"><h2 id="t-imp">{% icona "it-upload" %}Importa una categoria</h2>
+<p class="small">Formato <code>aco.categoria-richiesta/1</code> in YAML o JSON; un file può contenere più categorie. Se il contenuto è uguale all'ultima versione non se ne crea una nuova.</p>
+<form method="post" enctype="multipart/form-data" class="aco-modulo">{% csrf_token %}{% include "web/_form.html" %}<button class="btn btn-primary">{% icona "it-upload" %}Importa</button></form></section>
 {% endblock %}

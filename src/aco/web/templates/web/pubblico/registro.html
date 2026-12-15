@@ -1,8 +1,8 @@
-{% extends "web/base.html" %}{% block titolo %}Registro pubblico{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Registro pubblico{% endblock %}
 {% block contenuto %}
-<h1>Registro pubblico</h1>
-<p>Eventi delle campagne pubbliche, in ordine, con l'hash della catena. Ogni giorno c'è anche un evento <code>audit.ancora</code> con l'ultimo hash del registro interno di audit: chi lo conserva può accorgersi se l'audit viene riscritto. Gli stessi dati sono in <a href="/api/v1/docs">API</a>.</p>
-<div class="tabella-scorre" tabindex="0" role="region" aria-label="Tabella scorrevole"><table class="table table-sm"><thead><tr><th scope="col">#</th><th scope="col">Quando</th><th scope="col">Tipo</th><th scope="col">Hash</th></tr></thead>
-<tbody>{% for e in eventi %}<tr><td>{{ e.id }}</td><td>{{ e.avvenuto_il }}</td><td>{{ e.tipo }}</td><td><code>{{ e.hash|slice:":16" }}</code></td></tr>{% empty %}<tr><td colspan="4">Nessun evento.</td></tr>{% endfor %}</tbody></table></div>
-{% include "web/_pagine.html" %}
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Trasparenza</div><h1>Registro pubblico</h1>
+<p class="sotto">Eventi delle campagne pubbliche, in ordine, con l'hash della catena. Ogni giorno c'è anche un evento <code>audit.ancora</code> con l'ultimo hash del registro interno di audit: chi lo conserva può accorgersi se l'audit viene riscritto. Gli stessi dati sono nell'<a href="/api/v1/docs">API</a>.</p></div></div>
+<div class="aco-tabella-box"><div class="aco-tabella-scorre" tabindex="0" role="region" aria-label="Eventi del registro"><table class="aco-tabella"><thead><tr><th scope="col" class="num">#</th><th scope="col">Quando</th><th scope="col">Evento</th><th scope="col">Hash</th></tr></thead>
+<tbody>{% for e in eventi %}<tr><td class="num">{{ e.id }}</td><td class="text-nowrap small">{{ e.avvenuto_il|slice:":10" }} {{ e.avvenuto_il|slice:"11:16" }}</td><td>{{ e.tipo|etichetta:"evento" }}<small class="d-block aco-mono text-muted">{{ e.tipo }}</small></td><td><code>{{ e.hash|slice:":16" }}</code></td></tr>{% empty %}<tr><td colspan="4" class="text-muted">Nessun evento.</td></tr>{% endfor %}</tbody></table></div>
+{% include "web/_pagine.html" %}</div>
 {% endblock %}

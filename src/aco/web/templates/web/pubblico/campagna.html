@@ -1,16 +1,17 @@
-{% extends "web/base.html" %}{% block titolo %}{{ c.titolo }}{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}{{ c.titolo }}{% endblock %}
 {% block contenuto %}
-<h1>{{ c.titolo }}</h1>
-{% if c.descrizione %}<p>{{ c.descrizione }}</p>{% endif %}
-<p>Stato {{ c.stato }} · {{ stat.pratiche }} pratiche · limite: 1 richiesta ogni {{ c.limiti.giorni_fra_richieste_per_ente }} giorni per ente.</p>
-<div class="row"><div class="col-12 col-md-6"><table class="table table-sm"><caption>Per stato</caption><tbody>{% for k, n in stat.per_stato.items %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>
-<div class="col-12 col-md-6"><table class="table table-sm"><caption>Per esito</caption><tbody>{% for k, n in stat.per_esito.items %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% empty %}<tr><td>Nessun esito.</td></tr>{% endfor %}</tbody></table></div></div>
-<h2 class="h4">Analisi delle risposte</h2>
-<div class="tabella-scorre" tabindex="0" role="region" aria-label="KPI pubblici"><table class="table table-sm"><caption>KPI pubblici (aggregati, calcolati dal software; spec 20)</caption>
-<thead><tr><th scope="col">KPI</th><th scope="col">gruppo</th><th scope="col">valore</th><th scope="col">su</th></tr></thead>
-<tbody>{% for k in kpi.kpi %}{% for v in k.valori %}<tr><th scope="row">{{ k.nome }}</th><td>{% for a, b in v.gruppo.items %}{{ a }}={{ b }} {% endfor %}</td><td>{% if v.valore is None %}—{% else %}{{ v.valore }} {{ k.unita|default:"" }}{% endif %}</td><td>{{ v.n }}</td></tr>{% endfor %}{% empty %}<tr><td colspan="4">Nessun KPI.</td></tr>{% endfor %}</tbody></table></div>
-<h2 class="h4">Pratiche</h2>
-<div class="tabella-scorre" tabindex="0" role="region" aria-label="Tabella scorrevole"><table class="table table-sm"><thead><tr><th scope="col">Pratica</th><th scope="col">Ente</th><th scope="col">Stato</th><th scope="col">Esito</th></tr></thead>
-<tbody>{% for p in pagina %}<tr><td><a href="{% url 'web:pub_pratica' p.codice %}">{{ p.codice }}</a></td><td>{{ p.ente.denominazione }}</td><td>{{ p.stato }}</td><td>{{ p.esito|default:"" }}</td></tr>{% endfor %}</tbody></table></div>
-{% include "web/_pagine.html" %}
+<nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:pub_campagne' %}">Campagne pubbliche</a><span class="separator">/</span></li><li class="breadcrumb-item active" aria-current="page">{{ c.codice }}</li></ol></nav>
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Campagna pubblica</div><h1>{{ c.titolo }}</h1>{% if c.descrizione %}<p class="sotto">{{ c.descrizione }}</p>{% endif %}
+<div class="d-flex flex-wrap gap-2 mt-2">{% badge c.stato "campagna" %}<span class="aco-etichetta">{{ stat.pratiche }} pratiche</span><span class="aco-etichetta">1 richiesta ogni {{ c.limiti.giorni_fra_richieste_per_ente }} giorni per ente</span></div></div></div>
+<div class="row g-3 aco-sezione">
+<div class="col-12 col-xl-7"><section class="aco-scheda"><h2>{% icona "it-chart-line" %}Per stato</h2><ul class="aco-barre">{% for k, n in stat.per_stato.items %}<li><span>{% badge k "pratica" True %}</span><span class="traccia" aria-hidden="true"><span class="seg-{{ k|tono }}" style="width:{{ n|percento:stat.pratiche|stringformat:'s' }}%"></span></span><span class="num">{{ n }}</span></li>{% endfor %}</ul></section></div>
+<div class="col-12 col-xl-5"><section class="aco-scheda"><h2>{% icona "it-flag" %}Per esito</h2>{% if stat.per_esito %}<ul class="aco-barre">{% for k, n in stat.per_esito.items %}<li><span>{% badge k "esito" True %}</span><span class="traccia" aria-hidden="true"><span class="seg-{{ k|tono:'esito' }}" style="width:{{ n|percento:stat.pratiche|stringformat:'s' }}%"></span></span><span class="num">{{ n }}</span></li>{% endfor %}</ul>{% else %}<p class="aco-vuoto">Nessun esito.</p>{% endif %}</section></div></div>
+<section class="aco-scheda aco-sezione"><h2>{% icona "it-file-sheet" %}Analisi delle risposte</h2>
+<div class="aco-tabella-scorre" tabindex="0" role="region" aria-label="KPI pubblici"><table class="aco-tabella"><caption>KPI pubblici: aggregati, calcolati dal software.</caption>
+<thead><tr><th scope="col">Indicatore</th><th scope="col">Gruppo</th><th scope="col" class="num">Valore</th><th scope="col" class="num">Su</th></tr></thead>
+<tbody>{% for k in kpi.kpi %}{% for v in k.valori %}<tr><th scope="row" class="fw-semibold">{{ k.nome }}</th><td class="small">{% for a, b in v.gruppo.items %}{% if a != "campagna" %}<span class="aco-etichetta me-1">{{ a|cut:"_"|capfirst }}: {{ b|default:"—" }}</span>{% endif %}{% endfor %}</td><td class="num">{% if v.valore is None %}—{% else %}{{ v.valore|floatformat:"-2" }} {{ k.unita|default:"" }}{% endif %}</td><td class="num">{{ v.n }}</td></tr>{% endfor %}{% empty %}<tr><td colspan="4" class="text-muted">Nessun KPI.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="aco-sezione" aria-labelledby="t-pr"><h2 id="t-pr" class="h5">Pratiche</h2>
+<div class="aco-tabella-box"><div class="aco-tabella-scorre" tabindex="0" role="region" aria-label="Pratiche della campagna"><table class="aco-tabella"><thead><tr><th scope="col">Pratica</th><th scope="col">Ente</th><th scope="col">Stato</th><th scope="col">Esito</th></tr></thead>
+<tbody>{% for p in pagina %}<tr><td class="codice"><a href="{% url 'web:pub_pratica' p.codice %}">{{ p.codice }}</a></td><td class="ente">{{ p.ente.denominazione }}</td><td>{% badge p.stato "pratica" True %}</td><td>{% if p.esito %}{% badge p.esito "esito" True %}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% include "web/_pagine.html" %}</div></section>
 {% endblock %}

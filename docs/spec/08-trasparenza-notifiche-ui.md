@@ -5,7 +5,7 @@ description: "Pagine pubbliche e dashboard di campagna, log pubblico append-only
 
 # 08 — Trasparenza, notifiche e interfaccia
 
-**Versione 0.9 (14/12/2026, istantanea pubblica settimanale dei dati, DL-R06..R09, #24; 0.8 9/12/2026, code web delle revisioni di ogni tipo, della pubblicazione con oscuramento e delle estrazioni, #21; 0.7 scambi della pratica e firme digitali come rumore tecnico, D-32; 0.6 canale di sviluppo su Telegram; 0.5 collaudo in browser; 0.4 correzioni di M5; 0.3 M5; 0.2 e 0.1 del 1/12/2026).** Dettaglia i § 7-8 della [specifica funzionale](../specifica.md). Riferimenti: [04 — Campagne e scheduler](04-campagne-scheduler.md), [05 — LLM](05-llm.md), [analisi legale](../legale/analisi.md) (dati personali), `DECISIONI.md`.
+**Versione 0.10 (15/12/2026, interfaccia rifatta con Bootstrap Italia 2.18: OPS-R30..R36, #29; 0.9 14/12/2026, istantanea pubblica settimanale dei dati, DL-R06..R09, #24; 0.8 9/12/2026, code web delle revisioni di ogni tipo, della pubblicazione con oscuramento e delle estrazioni, #21; 0.7 scambi della pratica e firme digitali come rumore tecnico, D-32; 0.6 canale di sviluppo su Telegram; 0.5 collaudo in browser; 0.4 correzioni di M5; 0.3 M5; 0.2 e 0.1 del 1/12/2026).** Dettaglia i § 7-8 della [specifica funzionale](../specifica.md). Riferimenti: [04 — Campagne e scheduler](04-campagne-scheduler.md), [05 — LLM](05-llm.md), [analisi legale](../legale/analisi.md) (dati personali), `DECISIONI.md`.
 
 Prefissi dei requisiti: **PUB-** (pagine pubbliche), **LOG-** (log pubblico), **DL-** (download), **TG-** (Telegram), **NOT-** (notifiche personali), **OPS-** (interfaccia operatori). Ciò che non è verificato è marcato [da verificare].
 
@@ -198,6 +198,30 @@ Prima delle campagne pubbliche il bot `@AccessoCivicoOnlineBot` scrive solo nel 
 
 Server-rendered con Django + template Bootstrap Italia; **htmx** per le azioni senza ricaricare la pagina [da verificare: se serve davvero o bastano form normali]. L'**admin di Django** copre le anagrafiche (enti, template, caselle, utenti); le schermate qui sotto sono le sole fatte su misura.
 
+### 8.0 Aspetto, usabilità e accessibilità (richiesta di Fabio del 15/12/2026, #29)
+
+L'interfaccia segue il design kit di **Bootstrap Italia** (Designers Italia) e le sue linee guida. È pensata per computer e telefono e per i requisiti di accessibilità WCAG 2.1 AA.
+
+- **OPS-R30** Bootstrap Italia 2.18.3 completo è **servito dalla piattaforma** (`aco/web/static/`, `aco.web.statici`, cache di una settimana, URL con la versione): CSS, icone SVG, font Titillium Web e Roboto Mono. Il foglio di stile di ACO (`aco.css`) ha nell'URL l'impronta del contenuto. Nessun CDN, come chiede PUB-R09: la decisione aperta D-20 si chiude così. `ACO_CSS_URL` resta per sostituire il foglio di Bootstrap Italia.
+- **OPS-R31** Impaginazione:
+  - su computer: testata con marchio e utente, menu laterale con icone e contatori (pratiche, campagne, da rivedere);
+  - su telefono: menu orizzontale scorrevole;
+  - sempre: percorso (breadcrumb), intestazione di pagina con azioni e piede.
+
+  Funziona senza JavaScript (PUB-R09).
+- **OPS-R32** Stati, esiti, tipi di revisione e di scadenza ed eventi **non compaiono mai come codice interno** (`riesame_da_decidere`): li mostrano badge con **etichetta leggibile, icona e colore**. Il colore non è mai l'unica informazione (WCAG 1.4.1). Tabella unica in `aco.web.templatetags.aco_ui`.
+- **OPS-R33** Dati in forma visiva:
+  - cruscotto con numeri chiave (pratiche aperte, in attesa dell'ente, da rivedere, quota di esiti positivi);
+  - barra impilata degli stati nell'ordine del ciclo di vita, con legenda, numeri e percentuali;
+  - barre degli esiti, prossime scadenze, revisioni per tipo, campagne recenti con avanzamento, attività recente, caselle PEC;
+  - per ogni campagna: numeri chiave, passi di preparazione, avanzamento, esiti, limiti, capacità residua delle caselle, KPI;
+  - pratica con stato, prossimo termine, dati, scadenze, conversazione e cronologia.
+
+  Ogni grafico ha l'equivalente testuale (`role="img"` con descrizione, legenda con numeri).
+- **OPS-R34** Filtri dell'elenco delle pratiche con **elenchi veri**: stato ed esito con le etichette leggibili, campagna per titolo, ricerca per ente, codice IPA o codice della pratica; filtri attivi mostrati come chip; paginazione numerata. Niente segnaposto inventati: i campi hanno etichette e testi di aiuto (`aria-describedby`).
+- **OPS-R35** Moduli: le classi di Bootstrap Italia sono applicate dal filtro `widget_bi`, con `aria-invalid` sugli errori. Le azioni della pratica (invio, riformulazione, difensore civico, ANAC, ripiego) sono riquadri con titolo e icona; le conferme restano caselle esplicite.
+- **OPS-R36** Accessibilità verificata da axe-core nei test nel browser, su computer e telefono, senza violazioni serie o critiche. Riguarda contrasto ≥ 4,5:1, regioni scorrevoli raggiungibili con la tastiera, valori ARIA validi, un solo `h1` per pagina e niente scorrimento orizzontale della pagina su telefono.
+
 ### 8.1 Code di revisione
 
 | coda | origine | chi | azioni |
@@ -276,6 +300,8 @@ Dalla ricezione il software collega alla pratica sia le email e le PEC in quanto
 - SCH-R03 (motivo generico «slot per ente non disponibile» nel log pubblico, per non rivelare richieste private): la correzione riguarda la sezione 04, non questo file; da applicare lì o da decidere con Fabio.
 - Nessuna correzione scartata come infondata. Restano [da verificare]: limiti della Bot API, computo esatto di decorrenza (CAD) e sospensione per controinteressati, regime di riuso dei documenti degli enti, tempi di conservazione, quota WCAG coperta dai test automatici.
 
+
+**0.10 (15/12/2026).** § 8.0 (OPS-R30..R36, #29): interfaccia rifatta con Bootstrap Italia 2.18.3 servito dalla piattaforma, badge leggibili per stati ed esiti, cruscotto e campagne con dati visivi, filtri con elenchi, accessibilità verificata con axe-core; D-20 chiusa.
 
 **0.9 (14/12/2026).** Istantanea pubblica settimanale (DL-R06..R09, #24): proiezione pubblica con le letture dell'API pubblica, controllo bloccante con le stringhe riservate dal database, pubblicazione con lo strumento comune degli altri progetti e `SNAPSHOTS.md`. Decisioni di Fabio del 13/12/2026 (istantanea settimanale in ogni progetto) e del 14/12/2026 (per ACO solo le campagne pubbliche; cron settimanale).
 

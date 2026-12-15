@@ -19,4 +19,6 @@ from aco.api.rest import api  # noqa: E402
 
 from django.urls import include  # noqa: E402
 
-urlpatterns = [path("salute", salute), path("api/v1/", api.urls), path("", include("aco.web.urls"))]
+from aco.web.statici import statico  # noqa: E402
+
+urlpatterns = [path("salute", salute), path("static/<path:percorso>", statico), path("api/v1/", api.urls), path("", include("aco.web.urls"))]

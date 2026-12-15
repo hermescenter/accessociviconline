@@ -1,66 +1,62 @@
-<!doctype html>
+{% load static aco_ui %}<!doctype html>
 <html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block titolo %}Accesso Civico Online{% endblock %} · Accesso Civico Online</title>
+<link rel="icon" type="image/svg+xml" href="{% static 'aco/logo.svg' %}">
 <link rel="stylesheet" href="{{ css_url }}">
-<style>
-  body{font-family:"Titillium Web",system-ui,sans-serif;background:#fff;color:#1a1a1a}
-  main{max-width:960px;margin:0 auto;padding:1rem}
-  .tabella-scorre{overflow-x:auto}
-  .firma-animata{background:#fff;border:1px solid #ccc;max-width:100%;animation:scrivi 1.8s ease-out both}
-  @keyframes scrivi{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
-  @media (prefers-reduced-motion: reduce){.firma-animata{animation:none}}
-  .passi{display:flex;flex-wrap:wrap;gap:.25rem;list-style:none;padding:0}
-  .passi li{padding:.2rem .6rem;border-radius:1rem;background:#eef;font-size:.9rem}
-  .passi li.attivo{background:#06c;color:#fff}.passi li.fatto{background:#cfe8d6}
-  pre.testo{white-space:pre-wrap;background:#f6f6f6;padding:.75rem;max-height:30rem;overflow:auto}
-  /* scambi della pratica (08 § 8.3): contrasto ≥ 4,5:1, la direzione si legge anche nel titolo, non solo nel colore */
-  .scambi{list-style:none;padding:0}
-  .scambio{border-left:4px solid #5c6f82;background:#f7f7f7;padding:.75rem 1rem;margin-bottom:1rem;border-radius:.25rem}
-  .scambio-uscita{border-left-color:#06c;background:#f0f6fc}
-  .scambio .etichetta{display:inline-block;font-size:.8rem;font-weight:600;background:#fff;border:1px solid #5c6f82;color:#1a1a1a;padding:0 .4rem;border-radius:.2rem;margin-right:.3rem}
-  .intestazione{display:grid;grid-template-columns:max-content 1fr;gap:.1rem .75rem;font-size:.95rem;margin-bottom:.5rem}
-  .intestazione dt{font-weight:600}.intestazione dd{margin:0;overflow-wrap:anywhere}
-  .corpo-mail{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #d9dadb;padding:.75rem;border-radius:.25rem}
-  .corpo-mail.citato{color:#33475b;background:#fafafa}
-  details.ripiegato,details.scheda{margin:.4rem 0}
-  details>summary{cursor:pointer;color:#0059b3;text-decoration:underline}
-  .albero,.albero ul{list-style:none;padding-left:1.1rem;border-left:1px dotted #8a9aab}
-  .albero{padding-left:.5rem}
-  .nodo{margin:.35rem 0}.nome-nodo{font-weight:600;overflow-wrap:anywhere}.dettagli{font-size:.9rem;color:#33475b}
-</style>
+<link rel="stylesheet" href="{% static 'aco/aco.css' %}?v={{ versione_css }}">
 </head>
 <body>
 <a class="visually-hidden-focusable" href="#contenuto">Vai al contenuto</a>
-<header class="it-header-wrapper">
-  <div class="it-header-center-wrapper" style="background:#06c;color:#fff;padding:.75rem 1rem">
-    <div class="d-flex flex-wrap align-items-center justify-content-between" style="max-width:960px;margin:0 auto">
-      <a href="{% if user.is_authenticated %}{% url 'web:cruscotto' %}{% else %}{% url 'web:accesso' %}{% endif %}" style="color:#fff;text-decoration:none;font-size:1.3rem;font-weight:600">Accesso Civico Online</a>
+<header>
+  <div class="aco-slim"><div class="container-xxl">
+    <span>Hermes Center · progetto libero AGPL-3.0</span>
+    <span class="d-none d-md-inline"><a href="https://accessociviconline.it/">accessociviconline.it</a>{% if server and not user.is_authenticated %} · <a href="{% url 'web:pub_campagne' %}">Campagne pubbliche</a> · <a href="{% url 'web:pub_registro' %}">Registro pubblico</a>{% endif %}</span>
+  </div></div>
+  <div class="aco-testata"><div class="container-xxl">
+    <a class="aco-marchio" href="{% if user.is_authenticated %}{% url 'web:cruscotto' %}{% else %}{% url 'web:accesso' %}{% endif %}">
+      <img src="{% static 'aco/logo.svg' %}" alt="" width="44" height="44">
+      <span><span class="nome">Accesso Civico Online</span><span class="motto d-none d-sm-block">Richieste FOIA via PEC, tracciate e trasparenti</span></span>
+    </a>
+    {% if user.is_authenticated %}
+    <div class="aco-utente">
+      <span class="aco-avatar" aria-hidden="true">{{ user.get_username|iniziali }}</span>
+      <span class="chi d-none d-md-block">{{ user.get_username }}{% if demo %}<br><span>utente dimostrativo</span>{% endif %}</span>
+      <form method="post" action="{% url 'web:uscita' %}">{% csrf_token %}<button class="btn btn-sm">{% icona "it-logout" %}Esci</button></form>
+    </div>
+    {% endif %}
+  </div></div>
+</header>
+<div class="aco-corpo">
+  <div class="container-xxl">
+    <div class="{% if user.is_authenticated %}aco-griglia{% endif %}">
       {% if user.is_authenticated %}
-      <nav aria-label="Menu principale">
-        <ul class="d-flex flex-wrap gap-3 list-unstyled m-0">
-          <li><a style="color:#fff" href="{% url 'web:pratiche' %}">Pratiche</a></li>
-          <li><a style="color:#fff" href="{% url 'web:campagne' %}">Campagne</a></li>
-          <li><a style="color:#fff" href="{% url 'web:categorie' %}">Categorie</a></li>
-          <li><a style="color:#fff" href="{% url 'web:revisioni' %}">Da rivedere</a></li>
-          <li><a style="color:#fff" href="{% url 'web:impostazioni' %}">Impostazioni</a></li>
-          <li><form method="post" action="{% url 'web:uscita' %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-light py-0">Esci</button></form></li>
-        </ul>
-      </nav>
-      {% elif server %}
-      <nav aria-label="Menu pubblico"><a style="color:#fff" href="{% url 'web:pub_campagne' %}">Campagne pubbliche</a> · <a style="color:#fff" href="{% url 'web:pub_registro' %}">Registro</a></nav>
+      <aside class="aco-menu">
+        <nav aria-label="Menu principale">
+          <div class="titolo-menu">Lavoro</div>
+          <ul>
+            <li><a href="{% url 'web:cruscotto' %}"{% if sezione == "cruscotto" %} aria-current="page"{% endif %}>{% icona "it-chart-line" %}Cruscotto</a></li>
+            <li><a href="{% url 'web:pratiche' %}"{% if sezione == "pratiche" %} aria-current="page"{% endif %}>{% icona "it-files" %}Pratiche<span class="conta">{{ contatori.pratiche }}</span></a></li>
+            <li><a href="{% url 'web:campagne' %}"{% if sezione == "campagne" %} aria-current="page"{% endif %}>{% icona "it-mail" %}Campagne<span class="conta">{{ contatori.campagne }}</span></a></li>
+            <li><a href="{% url 'web:revisioni' %}"{% if sezione == "revisioni" %} aria-current="page"{% endif %}>{% icona "it-inbox" %}Da rivedere{% if contatori.revisioni %}<span class="conta conta-avviso"><span class="visually-hidden">aperte: </span>{{ contatori.revisioni }}</span>{% endif %}</a></li>
+            <li><a href="{% url 'web:categorie' %}"{% if sezione == "categorie" %} aria-current="page"{% endif %}>{% icona "it-list" %}Categorie</a></li>
+            <li><a href="{% url 'web:impostazioni' %}"{% if sezione == "impostazioni" %} aria-current="page"{% endif %}>{% icona "it-settings" %}Impostazioni</a></li>
+          </ul>
+        </nav>
+      </aside>
       {% endif %}
+      <main id="contenuto" class="aco-contenuto">
+        {% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %}" role="alert">{{ m }}</div>{% endfor %}
+        {% block contenuto %}{% endblock %}
+      </main>
     </div>
   </div>
-</header>
-<main id="contenuto">
-  {% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %}" role="alert">{{ m }}</div>{% endfor %}
-  {% block contenuto %}{% endblock %}
-</main>
-<footer class="it-footer" style="border-top:1px solid #ddd;padding:1rem;text-align:center;font-size:.9rem">
-  Accesso Civico Online · AGPL-3.0 · <a href="{{ sorgente }}">Codice sorgente</a>{% if modalita == "locale" %} · modalità locale{% endif %}
-</footer>
+</div>
+<footer class="aco-piede"><div class="container-xxl">
+  <span>Accesso Civico Online · software libero AGPL-3.0 · Hermes Center</span>
+  <span><a href="https://accessociviconline.it/">Sito del progetto</a> · <a href="{{ sorgente }}">Codice sorgente</a>{% if modalita == "locale" %} · modalità locale{% endif %}</span>
+</div></footer>
 </body>
 </html>

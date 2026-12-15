@@ -83,6 +83,13 @@
 
   Per i contratti c'è anche il richiamo alla Plenaria. Perché: le tre pronunce legittimano il diniego delle richieste indeterminate, di quelle che chiedono elaborazioni e delle richieste plurime ravvicinate; la richiesta mostra all'ente, prima che decida, che non è nessuno dei tre casi. Spec 17 CAT-R24, analisi legale 0.6, modello di richiesta 0.5.
 - **2026-12-14 — Dominio accessociviconline.it** (Fabio Pietrosanti, 14/12/2026): registrato su Internet.bs a nome di Associazione Hermes; il sito passa da `hermescenter.github.io/accessociviconline` a `https://accessociviconline.it` (GitHub Pages con dominio personalizzato), e l'indirizzo è aggiornato in sito, richieste (modello v6), immagini, `llms.txt`, bot e impostazioni GitHub. Perché: `accessocivico.it` appartiene ad Actainfo s.r.l. (software Actacivic per la PA) e un nome simile avrebbe generato confusione; il .it costa meno del .eu al rinnovo (7,19 € contro 10,99 € l'anno) ed è il più naturale per gli enti.
+- **2026-12-15 — Interfaccia web rifatta sul design kit di Bootstrap Italia** (richiesta di Fabio Pietrosanti del 15/12/2026, #29). Fabio, entrato nella demo, l'ha giudicata brutta: selettori testuali, segnaposto inventati, elenchi puntati. L'interfaccia ora segue Bootstrap Italia 2.18.3 e le linee guida di Designers Italia, su computer e telefono, con WCAG 2.1 AA verificato da axe-core:
+  - testata e menu con icone e contatori;
+  - stati ed esiti come badge leggibili, mai codici interni;
+  - cruscotto, campagne e pratica con numeri chiave, grafici e cronologia;
+  - filtri con elenchi veri.
+
+  Bootstrap Italia è **servito dalla piattaforma** e non dal CDN, come chiede PUB-R09: questo chiude la proposta aperta D-20. Spec 08 § 8.0 (OPS-R30..R36).
 
 ## Aperte (proposte)
 

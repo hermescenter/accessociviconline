@@ -1,7 +1,10 @@
-{% extends "web/base.html" %}{% block titolo %}Esporta le mie pratiche{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Esporta le mie pratiche{% endblock %}
 {% block contenuto %}
-<h1>Esporta le mie pratiche</h1>
-<p>Uno ZIP con una cartella per ogni pratica: PDF della richiesta, messaggi PEC originali, ricevute con <code>daticert.xml</code>, documenti ricevuti, cronologia (<code>eventi.jsonl</code>) e <code>manifest.json</code> con lo sha256 di ogni file. Contiene dati personali, anche la copia del documento d'identità allegata alle richieste: conservalo con cura.</p>
+<nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:pratiche' %}">Pratiche</a><span class="separator">/</span></li><li class="breadcrumb-item active" aria-current="page">Esporta</li></ol></nav>
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Pratiche</div><h1>Esporta le mie pratiche</h1></div></div>
+<section class="aco-scheda" style="max-width:48rem"><h2>{% icona "it-file-compressed" %}Uno ZIP con tutto</h2>
+<p>Una cartella per ogni pratica: PDF della richiesta, messaggi PEC originali, ricevute con <code>daticert.xml</code>, documenti ricevuti, cronologia (<code>eventi.jsonl</code>) e <code>manifest.json</code> con lo sha256 di ogni file.</p>
+<div class="callout warning"><div class="callout-title">{% icona "it-locked" %}Contiene dati personali</div><p>Anche la copia del documento d'identità allegata alle richieste: conservalo con cura.</p></div>
 <p>Pratiche da esportare: <strong>{{ n }}</strong>.</p>
-{% if n %}<form method="post">{% csrf_token %}<button class="btn btn-primary">Scarica lo ZIP</button></form>{% endif %}
+{% if n %}<form method="post">{% csrf_token %}<button class="btn btn-primary">{% icona "it-download" %}Scarica lo ZIP</button></form>{% endif %}</section>
 {% endblock %}

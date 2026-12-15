@@ -1,24 +1,27 @@
-{% extends "web/base.html" %}{% block titolo %}{{ d.nome }}{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}{{ d.nome }}{% endblock %}
 {% block contenuto %}
-<h1>{{ d.nome }}</h1>
-<p>Codice <code>{{ cv.categoria.codice }}</code> · versione {{ cv.versione }} · accesso {{ d.tipo_accesso }} · sha256 <code>{{ cv.sha256|slice:":16" }}</code> · <a href="{% url 'web:categoria_esporta' cv.categoria.codice 'yaml' %}?versione={{ cv.versione }}">YAML</a> · <a href="{% url 'web:categoria_esporta' cv.categoria.codice 'json' %}?versione={{ cv.versione }}">JSON</a></p>
-{% if d.descrizione %}<p>{{ d.descrizione }}</p>{% endif %}
-<dl class="row">
-<dt class="col-sm-3">Base giuridica</dt><dd class="col-sm-9">{{ d.base_giuridica }}</dd>
-<dt class="col-sm-3">Destinatari</dt><dd class="col-sm-9">{{ d.destinatari }}{% if d.categorie_ipa %} (categorie IndicePA: {{ d.categorie_ipa|join:", " }}){% endif %}</dd>
-<dt class="col-sm-3">Riferimento</dt><dd class="col-sm-9">{{ d.riferimento }}</dd>
-{% if d.periodo %}<dt class="col-sm-3">Periodo</dt><dd class="col-sm-9">{{ d.periodo }}</dd>{% endif %}
-{% if d.finalita %}<dt class="col-sm-3">Finalità</dt><dd class="col-sm-9">{{ d.finalita }}</dd>{% endif %}
-</dl>
-<h2 class="h4">Documenti richiesti</h2>
-<ol>{% for x in d.documenti_richiesti %}<li>{{ x }}</li>{% endfor %}</ol>
-<h2 class="h4">Non si chiedono</h2>
-<ul>{% for x in d.documenti_esclusi %}<li>{{ x }}</li>{% empty %}<li>Nessuna esclusione oltre ai dati personali.</li>{% endfor %}</ul>
-<h2 class="h4">Ripiego per i motivi ostativi</h2>
-<div class="tabella-scorre" tabindex="0" role="region" aria-label="Ripiego"><table class="table table-sm"><thead><tr><th scope="col">Motivo</th><th scope="col">Base</th><th scope="col">Ci serve comunque</th><th scope="col">Rinunciamo a</th></tr></thead>
-<tbody>{% for r in ripiego %}<tr><td>{{ r.etichetta }}</td><td>{{ r.base }}</td><td>{{ r.serve|join:"; " }}</td><td>{{ r.rinuncia|join:", "|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4">Nessun ripiego.</td></tr>{% endfor %}</tbody></table></div>
-{% if d.fonte %}<p>Fonte: {% if d.fonte.url %}<a href="{{ d.fonte.url }}" rel="noopener">{{ d.fonte.url }}</a>{% endif %} {{ d.fonte.nota }}</p>{% endif %}
-<h2 class="h4">Versioni</h2>
-<ul>{% for v in versioni %}<li><a href="?versione={{ v.versione }}">v{{ v.versione }}</a> · {{ v.creata_il|date:"d/m/Y H:i" }} · <code>{{ v.sha256|slice:":12" }}</code></li>{% endfor %}</ul>
-{% if campagne %}<h2 class="h4">Le tue campagne con questa categoria</h2><ul>{% for c in campagne %}<li><a href="{% url 'web:campagna' c.codice %}">{{ c.titolo }}</a> (v{{ c.categoria_versione.versione }})</li>{% endfor %}</ul>{% endif %}
+<nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:categorie' %}">Categorie</a><span class="separator">/</span></li><li class="breadcrumb-item active" aria-current="page">{{ cv.categoria.codice }}</li></ol></nav>
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Categoria <span class="aco-mono">{{ cv.categoria.codice }}</span> · versione {{ cv.versione }}</div><h1>{{ d.nome }}</h1>
+{% if d.descrizione %}<p class="sotto">{{ d.descrizione }}</p>{% endif %}</div>
+<div class="azioni"><a class="btn btn-outline-primary" href="{% url 'web:categoria_esporta' cv.categoria.codice 'yaml' %}?versione={{ cv.versione }}">{% icona "it-download" %}YAML</a><a class="btn btn-outline-primary" href="{% url 'web:categoria_esporta' cv.categoria.codice 'json' %}?versione={{ cv.versione }}">{% icona "it-download" %}JSON</a></div></div>
+<div class="row g-3 aco-sezione">
+<div class="col-12 col-lg-7">
+<section class="aco-scheda aco-sezione"><h2>{% icona "it-files" %}Documenti richiesti</h2><ol class="mb-0">{% for x in d.documenti_richiesti %}<li class="mb-1">{{ x }}</li>{% endfor %}</ol></section>
+<section class="aco-scheda aco-sezione"><h2>{% icona "it-ban" %}Non si chiedono</h2>{% if d.documenti_esclusi %}<div class="d-flex flex-wrap gap-2">{% for x in d.documenti_esclusi %}<span class="aco-etichetta">{{ x }}</span>{% endfor %}</div>{% else %}<p class="aco-vuoto">Nessuna esclusione oltre ai dati personali.</p>{% endif %}</section>
+<section class="aco-scheda"><h2>{% icona "it-exchange-circle" %}Ripiego per i motivi ostativi</h2>
+<div class="aco-tabella-scorre" tabindex="0" role="region" aria-label="Ripiego"><table class="aco-tabella"><thead><tr><th scope="col">Motivo</th><th scope="col">Ci serve comunque</th><th scope="col">Rinunciamo a</th></tr></thead>
+<tbody>{% for r in ripiego %}<tr><td><strong>{{ r.etichetta }}</strong><small class="d-block text-muted">{{ r.base }}</small></td><td>{{ r.serve|join:"; " }}</td><td class="small">{{ r.rinuncia|join:", "|default:"—" }}</td></tr>{% empty %}<tr><td colspan="3" class="text-muted">Nessun ripiego.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+<div class="col-12 col-lg-5">
+<section class="aco-scheda aco-sezione"><h2>{% icona "it-pa" %}A chi si chiede</h2><dl class="aco-dati">
+<div class="largo"><dt>Base giuridica</dt><dd>{{ d.base_giuridica }}</dd></div>
+<div class="largo"><dt>Destinatari</dt><dd>{{ d.destinatari }}{% if d.categorie_ipa %}<div class="mt-1">{% for x in d.categorie_ipa %}<span class="aco-etichetta me-1">{{ x }}</span>{% endfor %}</div>{% endif %}</dd></div>
+<div class="largo"><dt>Riferimento</dt><dd>{{ d.riferimento }}</dd></div>
+{% if d.periodo %}<div><dt>Periodo</dt><dd>{{ d.periodo }}</dd></div>{% endif %}
+<div><dt>Accesso</dt><dd>{{ d.tipo_accesso|capfirst }}</dd></div>
+{% if d.finalita %}<div class="largo"><dt>Finalità</dt><dd class="fw-normal">{{ d.finalita }}</dd></div>{% endif %}
+</dl>{% if d.fonte %}<p class="small mt-3 mb-0">Fonte: {% if d.fonte.url %}<a href="{{ d.fonte.url }}" rel="noopener">{{ d.fonte.url|truncatechars:60 }}</a>{% endif %} {{ d.fonte.nota }}</p>{% endif %}</section>
+<section class="aco-scheda aco-sezione"><h2>{% icona "it-refresh" %}Versioni</h2><ul class="aco-elenco">{% for v in versioni %}<li><span class="principale"><a class="titolo" href="?versione={{ v.versione }}">Versione {{ v.versione }}</a><span class="dettaglio">{{ v.creata_il|date:"d/m/Y H:i" }} · <span class="aco-mono">{{ v.sha256|slice:":12" }}</span></span></span>{% if v.versione == cv.versione %}<span class="aco-badge aco-badge-info aco-badge-sm"><span>questa</span></span>{% endif %}</li>{% endfor %}</ul></section>
+{% if campagne %}<section class="aco-scheda"><h2>{% icona "it-mail" %}Le tue campagne con questa categoria</h2><ul class="aco-elenco">{% for c in campagne %}<li><span class="principale"><a class="titolo" href="{% url 'web:campagna' c.codice %}">{{ c.titolo }}</a><span class="dettaglio">versione {{ c.categoria_versione.versione }}</span></span>{% badge c.stato "campagna" True %}</li>{% endfor %}</ul></section>{% endif %}
+</div></div>
 {% endblock %}

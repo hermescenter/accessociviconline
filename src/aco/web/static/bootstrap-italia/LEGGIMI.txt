@@ -1,0 +1,1 @@
+Bootstrap Italia 2.18.3 (BSD-3-Clause), copia locale da npm (registry.npmjs.org/bootstrap-italia/-/bootstrap-italia-2.18.3.tgz, sha256 e2d3a87bdb4601137128425305b6985219449ee7a6e2ce23bbb6444477eb218b): CSS, JS, icone e i soli font usati (Titillium Web OFL, Roboto Mono Apache-2.0, in woff2). Servita dalla piattaforma: nessun CDN (08 PUB-R09).

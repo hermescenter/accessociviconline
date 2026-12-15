@@ -1,7 +1,7 @@
-{% extends "web/base.html" %}{% block titolo %}Primo account{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Primo account{% endblock %}
 {% block contenuto %}
-<h1>Primo account</h1>
+<div class="aco-accesso"><div class="aco-scheda"><h1>Primo account</h1>
 <p>Il primo account (amministratore) si crea da terminale, sul computer che ospita l'istanza:</p>
-<pre>aco createsuperuser</pre>
-<p>Poi entra da <a href="{% url 'web:accesso' %}">Accesso</a>.</p>
+<pre class="testo" tabindex="0">aco createsuperuser</pre>
+<p class="mb-0">Poi entra da <a href="{% url 'web:accesso' %}">Accesso</a>.</p></div></div>
 {% endblock %}

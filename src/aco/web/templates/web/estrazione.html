@@ -1,16 +1,17 @@
-{% extends "web/base.html" %}{% block titolo %}Estrazione {{ x.id }}{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Estrazione {{ x.id }}{% endblock %}
 {% block contenuto %}
-<h1>{{ x.dati.documento_nome|default:x.dati.documento }}</h1>
-<p>Pratica <a href="{% url 'web:pratica' x.messaggio.pratica.codice %}">{{ x.messaggio.pratica.codice }}</a> · {{ x.messaggio.pratica.ente.denominazione }} · schema {{ x.schema.codice }} v{{ x.schema.versione }}{% if x.dati.che_documento %} · {{ x.dati.che_documento }}{% endif %}</p>
-{% if x.dati.errori %}<details class="mb-3"><summary>Errori di validazione ({{ x.dati.errori|length }})</summary><ul>{% for e in x.dati.errori %}<li>{{ e }}</li>{% endfor %}</ul></details>{% endif %}
+<nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:estrazioni' %}">Estrazioni</a><span class="separator">/</span></li><li class="breadcrumb-item active" aria-current="page">{{ x.id }}</li></ol></nav>
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Estrazione · schema {{ x.schema.codice }} v{{ x.schema.versione }}</div><h1>{{ x.dati.documento_nome|default:x.dati.documento }}</h1>
+<p class="sotto">Pratica <a href="{% url 'web:pratica' x.messaggio.pratica.codice %}" class="aco-mono">{{ x.messaggio.pratica.codice }}</a> · {{ x.messaggio.pratica.ente.denominazione }}{% if x.dati.che_documento %} · {{ x.dati.che_documento }}{% endif %}</p></div></div>
+{% if x.dati.errori %}<div class="callout warning"><div class="callout-title">{% icona "it-warning-circle" %}Errori di validazione ({{ x.dati.errori|length }})</div><ul class="mb-0">{% for e in x.dati.errori %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 <form method="post">{% csrf_token %}
-<table class="table"><thead><tr><th scope="col">Campo</th><th scope="col">Valore</th><th scope="col">Citazione</th><th scope="col">Confidenza</th><th scope="col">Togli</th></tr></thead><tbody>
-{% for i, v in valori %}<tr{% if not v.valido %} class="table-warning"{% endif %}><th scope="row">{{ v.campo }}{% if v.riga %} (riga {{ v.riga }}){% endif %}{% if v.cig %}<br><small>{{ v.cig }}</small>{% endif %}</th>
-<td><label class="visually-hidden" for="valore_{{ i }}">Valore di {{ v.campo }}</label><input id="valore_{{ i }}" name="valore_{{ i }}" class="form-control" value="{% if v.valore is not None %}{{ v.valore }}{% else %}{{ v.valore_grezzo|default:"" }}{% endif %}">{% if v.errori %}<small>{{ v.errori|join:"; " }}</small>{% endif %}</td>
-<td><small>{{ v.citazione|default:"-" }}</small></td><td>{{ v.confidenza|floatformat:2 }}</td>
+<div class="aco-tabella-box aco-sezione"><div class="aco-tabella-scorre" tabindex="0" role="region" aria-label="Campi estratti"><table class="aco-tabella"><thead><tr><th scope="col">Campo</th><th scope="col">Valore</th><th scope="col">Citazione dal documento</th><th scope="col" class="num">Confidenza</th><th scope="col">Togli</th></tr></thead><tbody>
+{% for i, v in valori %}<tr><th scope="row" class="fw-semibold">{{ v.campo }}{% if v.riga %} <span class="aco-etichetta">riga {{ v.riga }}</span>{% endif %}{% if v.cig %}<small class="d-block aco-mono">{{ v.cig }}</small>{% endif %}{% if not v.valido %}<span class="aco-badge aco-badge-warn aco-badge-sm mt-1">{% icona "it-warning-circle" "icon-xs" %}<span>da controllare</span></span>{% endif %}</th>
+<td style="min-width:14rem"><label class="visually-hidden" for="valore_{{ i }}">Valore di {{ v.campo }}</label><input id="valore_{{ i }}" name="valore_{{ i }}" class="form-control" value="{% if v.valore is not None %}{{ v.valore }}{% else %}{{ v.valore_grezzo|default:"" }}{% endif %}">{% if v.errori %}<small class="text-danger">{{ v.errori|join:"; " }}</small>{% endif %}</td>
+<td class="small">{% if v.citazione %}«{{ v.citazione }}»{% else %}—{% endif %}</td><td class="num">{{ v.confidenza|floatformat:2 }}</td>
 <td><input class="form-check-input" type="checkbox" name="togli_{{ i }}" value="si" aria-label="Togli {{ v.campo }}"></td></tr>
-{% empty %}<tr><td colspan="5">Nessun campo estratto.</td></tr>{% endfor %}</tbody></table>
-<label for="nota" class="form-label">Nota (facoltativa)</label><input id="nota" name="nota" class="form-control mb-2" style="max-width:36rem">
-<button class="btn btn-primary" name="azione" value="salva">Conferma o salva le correzioni</button>
-<button class="btn btn-outline-secondary" name="azione" value="scarta">Scarta l'estrazione</button></form>
+{% empty %}<tr><td colspan="5" class="text-muted">Nessun campo estratto.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="aco-scheda aco-modulo"><div class="campo"><label for="nota" class="form-label">Nota (facoltativa)</label><input id="nota" name="nota" class="form-control"></div>
+<div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" name="azione" value="salva">Conferma o salva le correzioni</button>
+<button class="btn btn-outline-primary" name="azione" value="scarta">Scarta l'estrazione</button></div></div></form>
 {% endblock %}

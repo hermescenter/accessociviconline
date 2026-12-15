@@ -10,7 +10,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count
+from django.db.models import Q, Count
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -23,7 +23,7 @@ from aco.core.models import Evento
 from aco.enti.models import Ente
 from aco.pec import caselle as caselle_mod
 from aco.pratiche import pdf as pdf_mod
-from aco.pratiche import seguiti, termini
+from aco.pratiche import seguiti
 from aco.pratiche import transizioni as tr
 from aco.pratiche.models import CasellaPec, Interpretazione, MessaggioPec, Pratica, Revisione, Scadenza
 from aco.pratiche.servizi import crea_pratica
@@ -75,34 +75,82 @@ def cruscotto(request):
         return redirect_to_login(request.get_full_path())
     u = utente(request)
     passo = prossimo(u)
-    if passo:
-        messages.info(request, "Completa la procedura guidata per poter inviare richieste.")
-    pratiche = _ambito(request)
+    pratiche = _ambito(request)  # profilo incompleto: lo dice il riquadro «Profilo da completare» del cruscotto
     oggi = date.today()
     n = impostazioni.valore("giorni_fra_richieste_per_ente", 7)
+    totale = pratiche.count()
+    per_esito = list(pratiche.exclude(esito=None).values("esito").annotate(n=Count("id")).order_by("-n"))
+    con_esito = sum(x["n"] for x in per_esito)
+    if len(per_esito) > 7:  # i più frequenti, poi «altri esiti» con il totale
+        per_esito = per_esito[:6] + [{"esito": "altri", "n": sum(x["n"] for x in per_esito[6:]),
+                                       "altri": [x["esito"] for x in per_esito[6:]]}]
+    positivi = sum(x["n"] for x in per_esito if x["esito"] in ("accolta", "accolta_link", "parziale"))
+    scadenze = (Scadenza.objects.filter(pratica__in=pratiche, stato="aperta").select_related("pratica", "pratica__ente")
+                .order_by("scade_il"))
+    campagne = []
+    for c in L.campagne_private(u).order_by("-creata_il")[:4]:
+        tot = c.pratiche.count()
+        chiuse = c.pratiche.filter(stato__in=("chiusa", "annullata")).count()
+        campagne.append({"c": c, "totale": tot, "chiuse": chiuse})
     return render(request, "web/cruscotto.html", {
-        "passo": passo,
-        "per_stato": pratiche.values("stato").annotate(n=Count("id")).order_by("stato"),
-        "scadenze": Scadenza.objects.filter(pratica__in=pratiche, stato="aperta", chi_agisce="richiedente",
-                                            scade_il__lte=oggi + timedelta(days=7)).select_related("pratica")
-                    .order_by("scade_il")[:20],
-        "revisioni": L.revisioni(u).values("tipo").annotate(n=Count("id")),
-        "caselle": CasellaPec.objects.filter(richiedente__utente=u),
+        "passo": passo, "oggi": oggi,
+        "totale": totale,
+        "aperte": pratiche.exclude(stato__in=("chiusa", "annullata", "bozza")).count(),
+        "in_attesa": pratiche.filter(stato__in=("consegnata", "in_attesa_risposta", "sollecitata",
+                                                "sospesa_controinteressati", "riesame_inviato")).count(),
+        "da_decidere": pratiche.filter(stato__in=("riesame_da_decidere", "escalation_da_decidere",
+                                                  "da_classificare", "chiarimento_richiesto")).count(),
+        "per_stato": pratiche.values("stato").annotate(n=Count("id")).order_by(),
+        "per_esito": per_esito, "con_esito": con_esito, "positivi": positivi,
+        "scadenze": scadenze[:8], "scadenze_n": scadenze.count(),
+        "scadenze_vicine": scadenze.filter(scade_il__lte=oggi + timedelta(days=7)).count(),
+        # order_by() vuoto: senza, l'ordinamento predefinito della revisione spezza il raggruppamento per tipo
+        "revisioni": L.revisioni(u).values("tipo").annotate(n=Count("id")).order_by("-n"),
+        "revisioni_n": L.revisioni(u).count(),
+        "caselle": CasellaPec.objects.filter(richiedente__utente=u).order_by("ruolo", "indirizzo"),
+        "campagne": campagne,
+        "attivita": _attivita(pratiche),
         "giorni": n,
         "enti_recenti": pratiche.filter(data_consegna__date__gte=oggi - timedelta(days=n)).values("ente").distinct().count(),
     })
+
+
+def _attivita(pratiche, n=8) -> list:
+    """Ultimi eventi delle pratiche dell'utente, con la pratica collegata (l'evento ha solo l'id, 01 EVT-R03)."""
+    ev = list(Evento.objects.filter(pratica_id__in=pratiche.values("id")).exclude(
+        tipo__in=("scadenza.creata", "documento.descritto", "firma.apposta", "pdf.generato")).order_by("-id")[:n])
+    per_id = {p.id: p for p in Pratica.objects.filter(id__in={e.pratica_id for e in ev}).select_related("ente")}
+    return [{"e": e, "p": per_id.get(e.pratica_id)} for e in ev]
 
 
 # ---------------------------------------------------------------- pratiche
 
 @login_required
 def pratiche(request):
-    q = _ambito(request).select_related("ente", "campagna").order_by("-id")
-    if request.GET.get("stato"):
-        q = q.filter(stato=request.GET["stato"])
-    if request.GET.get("campagna"):
-        q = q.filter(campagna__codice=request.GET["campagna"])
-    return render(request, "web/pratiche.html", {"pagina": _pagina(request, q), "filtro": request.GET})
+    """Elenco con filtri veri (08 OPS-R31, #29): stato, esito e campagna da elenchi, ricerca per ente o codice."""
+    from urllib.parse import urlencode
+
+    from aco.pratiche.transizioni import ESITI, STATI
+
+    base = _ambito(request)
+    q = base.select_related("ente", "campagna").order_by("-id")
+    f = {k: request.GET.get(k, "").strip() for k in ("stato", "esito", "campagna", "testo", "aperte")}
+    if f["stato"]:
+        q = q.filter(stato=f["stato"])
+    if f["esito"]:
+        q = q.filter(esito=f["esito"])
+    if f["campagna"]:
+        q = q.filter(campagna__codice=f["campagna"])
+    if f["aperte"]:
+        q = q.exclude(stato__in=("chiusa", "annullata", "bozza"))
+    if f["testo"]:
+        q = q.filter(Q(ente__denominazione__icontains=f["testo"]) | Q(codice__icontains=f["testo"])
+                     | Q(ente__codice_ipa__iexact=f["testo"]))
+    attivi = {k: v for k, v in f.items() if v}
+    return render(request, "web/pratiche.html", {
+        "pagina": _pagina(request, q, 25), "filtro": f, "attivi": attivi, "query": urlencode(attivi),
+        "stati": STATI, "esiti": ESITI, "totale": base.count(),
+        "campagne": L.campagne_private(utente(request)).order_by("titolo").values("codice", "titolo")})
 
 
 @login_required
@@ -143,7 +191,9 @@ def pratica(request, codice):
         "esiti_difensore": manuali.ESITI_DIFENSORE, "motivi_anac": segnalazioni.MOTIVI,
         "p": p, "titolare": titolare, "eventi": Evento.objects.filter(pratica_id=p.id).order_by("id"),
         "scambi": scambi.conversazione(p, titolare=titolare), "soddisfa": list(scambi.SODDISFA.items()),
-        "scadenze": termini.riepilogo(p), "revisioni": p.revisioni.exclude(stato="chiusa"), **_contesto_ripiego(p)})
+        "scadenze": p.scadenze.order_by("scade_il", "id"), "prossima": p.scadenze.filter(stato="aperta")
+        .order_by("scade_il").first(), "oggi": date.today(),
+        "revisioni": p.revisioni.exclude(stato="chiusa"), **_contesto_ripiego(p)})
 
 
 def _titolare(request, p) -> bool:
@@ -373,7 +423,17 @@ def esporta(request):
 
 @login_required
 def campagne(request):
-    return render(request, "web/campagne.html", {"campagne": L.campagne_private(utente(request))})
+    """Schede delle campagne con avanzamento, esiti e barra per stato (08 OPS-R32, #29)."""
+    voci = []
+    for c in L.campagne_private(utente(request)).order_by("-creata_il"):
+        per_stato = list(c.pratiche.values("stato").annotate(n=Count("id")).order_by())
+        tot = sum(x["n"] for x in per_stato)
+        chiuse = sum(x["n"] for x in per_stato if x["stato"] in ("chiusa", "annullata"))
+        esiti = dict(c.pratiche.exclude(esito=None).values_list("esito").annotate(n=Count("id")).order_by())
+        voci.append({"c": c, "totale": tot, "chiuse": chiuse, "per_stato": per_stato,
+                     "positivi": sum(esiti.get(k, 0) for k in ("accolta", "accolta_link", "parziale")),
+                     "con_esito": sum(esiti.values()), "righe": c.righe.count()})
+    return render(request, "web/campagne.html", {"campagne": voci})
 
 
 @login_required
@@ -413,7 +473,12 @@ def campagna(request, codice):
         "ricezione": pool.casella_ricezione_istanza(c.richiedente_id) if not c.casella_ricezione_id else c.casella_ricezione, "righe": _pagina(request, c.righe.select_related("ente", "pratica").order_by("numero_riga")),
         "form_righe": moduli.Righe(), "prova": prova.dati if prova else None,
         "per_stato": c.pratiche.values("stato").annotate(n=Count("id")).order_by("stato"),
-        "per_esito": c.pratiche.exclude(esito=None).values("esito").annotate(n=Count("id")).order_by("esito"),
+        "per_esito": c.pratiche.exclude(esito=None).values("esito").annotate(n=Count("id")).order_by("-n"),
+        "totale": c.pratiche.count(), "chiuse": c.pratiche.filter(stato__in=("chiusa", "annullata")).count(),
+        "con_esito": c.pratiche.exclude(esito=None).count(),
+        "positivi": c.pratiche.filter(esito__in=("accolta", "accolta_link", "parziale")).count(),
+        "righe_ok": c.righe.filter(esito_validazione="ok").count(), "righe_n": c.righe.count(),
+        "link_pratiche": f"/io/pratiche/?campagna={c.codice}&",
         "silenzi": c.pratiche.filter(stato="riesame_da_decidere", esito_parziale="silenzio",
                                      tipo_accesso="generalizzato").select_related("ente"),
         "analisi": _analisi(c),

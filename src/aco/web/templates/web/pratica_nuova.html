@@ -1,6 +1,10 @@
-{% extends "web/base.html" %}{% block titolo %}Nuova richiesta{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Nuova richiesta{% endblock %}
 {% block contenuto %}
-<h1>Nuova richiesta</h1>
-<p>Si crea in bozza: dopo vedi l'anteprima del PDF e confermi l'invio.</p>
-<form method="post" style="max-width:36rem">{% csrf_token %}{% include "web/_form.html" %}<button class="btn btn-primary">Crea la bozza</button></form>
+<nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:pratiche' %}">Pratiche</a><span class="separator">/</span></li><li class="breadcrumb-item active" aria-current="page">Nuova richiesta</li></ol></nav>
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Nuova richiesta</div><h1>Richiesta a un ente</h1><p class="sotto">Si crea in bozza: dopo vedi l'anteprima del PDF e confermi l'invio. Niente parte senza la tua conferma.</p></div></div>
+<div class="row g-3"><div class="col-12 col-xl-8"><section class="aco-scheda">
+<form method="post" class="aco-modulo">{% csrf_token %}{% include "web/_form.html" %}<button class="btn btn-primary">{% icona "it-pencil" %}Crea la bozza</button></form>
+</section></div>
+<div class="col-12 col-xl-4"><section class="aco-scheda"><h2>{% icona "it-help-circle" %}Come scrivere una buona richiesta</h2>
+<ul class="aco-elenco small"><li>Indica documenti precisi, già esistenti: niente «tutti gli atti».</li><li>Limita il periodo e, se c'è, il contratto (CIG).</li><li>Se un documento è già pubblicato, all'ente basta indicare il link.</li><li>La finalità è facoltativa, ma aiuta l'ente a valutare.</li></ul></section></div></div>
 {% endblock %}

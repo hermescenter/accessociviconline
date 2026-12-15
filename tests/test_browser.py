@@ -44,7 +44,11 @@ def _lancia(p):
 def _axe(pagina, nome):
     ris = axe_mod.Axe().run(pagina)
     gravi = [v for v in ris.response["violations"] if v.get("impact") in GRAVI]
-    assert not gravi, f"{nome}: " + "; ".join(f"{v['id']} ({v['impact']}): {v['help']}" for v in gravi)
+    # nel messaggio anche gli elementi in violazione e il motivo, per correggere senza rifare l'analisi a mano
+    assert not gravi, f"{nome}: " + "; ".join(
+        f"{v['id']} ({v['impact']}): {v['help']} " + ", ".join(
+            f"{n['target']} {((n.get('any') or [{}])[0].get('message') or '')[:120]}" for n in v["nodes"][:4])
+        for v in gravi)
     assert pagina.evaluate("document.documentElement.lang") == "it"
     # niente scorrimento orizzontale della pagina (telefono)
     assert pagina.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), f"{nome}: esce dallo schermo"

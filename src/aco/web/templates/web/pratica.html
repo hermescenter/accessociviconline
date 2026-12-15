@@ -1,64 +1,98 @@
-{% extends "web/base.html" %}{% block titolo %}{{ p.codice }}{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}{{ p.codice }} · {{ p.ente.denominazione }}{% endblock %}
 {% block contenuto %}
-<h1>{{ p.codice }}</h1>
-<dl class="row">
-<dt class="col-sm-3">Ente</dt><dd class="col-sm-9">{{ p.ente.denominazione }} ({{ p.ente.codice_ipa }})</dd>
-<dt class="col-sm-3">PEC destinatario</dt><dd class="col-sm-9">{{ p.pec_destinatario }}</dd>
-<dt class="col-sm-3">Stato</dt><dd class="col-sm-9">{{ p.stato }}{% if p.esito %} · esito {{ p.esito }}{% if esito_dettaglio == "parziale_utile" %}, utile (ripiego soddisfatto){% endif %}{% endif %}{% if p.esito_parziale %} ({{ p.esito_parziale }}){% endif %}</dd>
-<dt class="col-sm-3">Documenti</dt><dd class="col-sm-9">{{ p.variabili.documenti|join:"; " }}</dd>
-{% if p.campagna %}<dt class="col-sm-3">Campagna</dt><dd class="col-sm-9"><a href="{% url 'web:campagna' p.campagna.codice %}">{{ p.campagna.titolo }}</a></dd>{% endif %}
-{% if p.data_consegna %}<dt class="col-sm-3">Consegnata</dt><dd class="col-sm-9">{{ p.data_consegna|date:"d/m/Y H:i" }}</dd>{% endif %}
-</dl>
+<nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:pratiche' %}">Pratiche</a><span class="separator">/</span></li>{% if p.campagna %}<li class="breadcrumb-item"><a href="{% url 'web:campagna' p.campagna.codice %}">{{ p.campagna.titolo|truncatechars:40 }}</a><span class="separator">/</span></li>{% endif %}<li class="breadcrumb-item active" aria-current="page">{{ p.codice }}</li></ol></nav>
+<div class="aco-pagina-testa">
+  <div><div class="aco-occhiello">Pratica <span class="aco-mono">{{ p.codice }}</span></div>
+  <h1>{{ p.ente.denominazione }}</h1>
+  <div class="d-flex flex-wrap gap-2 mt-2">{% badge p.stato "pratica" %}{% if p.esito %}{% badge p.esito "esito" %}{% if esito_dettaglio == "parziale_utile" %}<span class="aco-badge aco-badge-ok">{% icona "it-check" "icon-xs" %}<span>utile (ripiego soddisfatto)</span></span>{% endif %}{% endif %}{% if p.esito_parziale %}<span class="aco-etichetta">{{ p.esito_parziale|etichetta:"esito" }}</span>{% endif %}{% if p.segnalata_anac %}<span class="aco-badge aco-badge-info">{% icona "it-flag" "icon-xs" %}<span>Segnalazione ANAC preparata</span></span>{% endif %}</div></div>
+  {% if titolare %}<div class="azioni">{% if p.pdf_blob_id %}<a class="btn btn-outline-primary" href="{% url 'web:pratica_pdf' p.codice %}" target="_blank" rel="noopener">{% icona "it-file-pdf" %}PDF della richiesta</a>{% endif %}<form method="post" action="{% url 'web:pratica_zip' p.codice %}">{% csrf_token %}<button class="btn btn-outline-primary">{% icona "it-download" %}Scarica lo ZIP della pratica</button></form></div>{% endif %}
+</div>
+
+<div class="row g-3">
+<div class="col-12 col-xl-8 order-2 order-xl-1">
+
 {% if titolare and p.stato == "bozza" or titolare and p.stato == "approvata" %}
-<section class="mb-4 p-3" style="border:1px solid #ccc"><h2 class="h4">Anteprima e invio</h2>
-{% if p.stato == "bozza" %}<form method="post" action="{% url 'web:pratica_anteprima' p.codice %}" class="mb-2">{% csrf_token %}<button class="btn btn-outline-primary">{% if p.pdf_blob_id %}Rigenera{% else %}Genera{% endif %} l'anteprima PDF</button></form>{% endif %}
+<section class="aco-azione"><h2>{% icona "it-mail" %}Anteprima e invio</h2>
+{% if p.stato == "bozza" %}<form method="post" action="{% url 'web:pratica_anteprima' p.codice %}" class="mb-3">{% csrf_token %}<button class="btn btn-outline-primary">{% icona "it-file-pdf" %}{% if p.pdf_blob_id %}Rigenera{% else %}Genera{% endif %} l'anteprima PDF</button></form>{% endif %}
 {% if p.pdf_blob_id %}
-<p><a href="{% url 'web:pratica_pdf' p.codice %}" target="_blank" rel="noopener">Apri il PDF</a> · sha256 <code>{{ p.pdf_blob_id }}</code></p>
+<p><a href="{% url 'web:pratica_pdf' p.codice %}" target="_blank" rel="noopener">Apri il PDF</a> · impronta <code>{{ p.pdf_blob_id|slice:":16" }}…</code></p>
 <form method="post" action="{% url 'web:pratica_invia' p.codice %}">{% csrf_token %}
 <input type="hidden" name="sha256" value="{{ p.pdf_blob_id }}">
-<div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="conferma" value="si" id="conf"><label for="conf" class="form-check-label">Ho letto il PDF: approvo questo file e lo invio a {{ p.pec_destinatario }}</label></div>
-<button class="btn btn-primary">Approva e invia</button></form>
+<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="conferma" value="si" id="conf"><label for="conf" class="form-check-label">Ho letto il PDF: approvo questo file e lo invio a {{ p.pec_destinatario }}</label></div>
+<button class="btn btn-primary">{% icona "it-mail" %}Approva e invia</button></form>
 {% endif %}</section>
 {% endif %}
+
 {% if titolare and p.stato == "sospesa_controinteressati" or titolare and p.stato == "riesame_inviato" %}
-<section class="mb-4 p-3" style="border:1px solid #ccc">{% if p.stato == "sospesa_controinteressati" %}<h2 class="h4">Fine della sospensione</h2>
-<p>Quando l'ente comunica che i controinteressati hanno risposto (o sono passati 10 giorni), registra la data: il termine si ricalcola (T14).</p>
-<form method="post" action="{% url 'web:pratica_azione' p.codice 'riprendi-termine' %}">{% csrf_token %}<label for="fine" class="form-label">Fine della sospensione (vuota = oggi)</label> <input type="date" name="data" id="fine" class="form-control mb-2" style="max-width:14rem"><button class="btn btn-primary">Riprendi il termine</button></form>
-{% else %}<h2 class="h4">Parere del Garante</h2>
-<p>Se il RPCT comunica di aver chiesto il parere del Garante privacy, il termine del riesame si allunga di 10 giorni (T22).</p>
-<form method="post" action="{% url 'web:pratica_azione' p.codice 'garante' %}">{% csrf_token %}<label for="garante" class="form-label">Data della comunicazione (vuota = oggi)</label> <input type="date" name="data" id="garante" class="form-control mb-2" style="max-width:14rem"><button class="btn btn-primary">Registra il parere chiesto</button></form>{% endif %}</section>
+<section class="aco-azione">{% if p.stato == "sospesa_controinteressati" %}<h2>{% icona "it-hearing" %}Fine della sospensione</h2>
+<p>Quando l'ente comunica che i controinteressati hanno risposto (o sono passati 10 giorni), registra la data: il termine si ricalcola.</p>
+<form method="post" action="{% url 'web:pratica_azione' p.codice 'riprendi-termine' %}" class="aco-modulo">{% csrf_token %}<div class="campo"><label for="fine" class="form-label">Fine della sospensione</label><input type="date" name="data" id="fine" class="form-control" style="max-width:14rem" aria-describedby="fine-aiuto"><div class="form-text" id="fine-aiuto">Vuota: oggi.</div></div><button class="btn btn-primary">Riprendi il termine</button></form>
+{% else %}<h2>{% icona "it-exchange-circle" %}Parere del Garante</h2>
+<p>Se il RPCT comunica di aver chiesto il parere del Garante privacy, il termine del riesame si allunga di 10 giorni.</p>
+<form method="post" action="{% url 'web:pratica_azione' p.codice 'garante' %}" class="aco-modulo">{% csrf_token %}<div class="campo"><label for="garante" class="form-label">Data della comunicazione</label><input type="date" name="data" id="garante" class="form-control" style="max-width:14rem" aria-describedby="garante-aiuto"><div class="form-text" id="garante-aiuto">Vuota: oggi.</div></div><button class="btn btn-primary">Registra il parere chiesto</button></form>{% endif %}</section>
 {% endif %}
-{% if titolare and p.stato == "errore_invio" %}<section class="mb-4 p-3" style="border:1px solid #ccc"><h2 class="h4">Correggi il destinatario</h2>
-<p>La PEC non è arrivata a {{ p.pec_destinatario }}. Indica l'indirizzo corretto (per esempio dalla sezione Amministrazione trasparente): la richiesta riparte con lo stesso PDF, non prima di 7 giorni dal tentativo precedente.</p>
-<form method="post" action="{% url 'web:pratica_azione' p.codice 'correggi-destinatario' %}" style="max-width:36rem">{% csrf_token %}<label for="pec" class="form-label">PEC corretta</label><input id="pec" name="pec" type="email" class="form-control mb-2" required><label for="fonte" class="form-label">Dove l'hai trovata</label><input id="fonte" name="fonte" class="form-control mb-2"><button class="btn btn-primary">Rimetti in coda (T08)</button></form></section>{% endif %}
-{% if titolare and p.stato == "chiarimento_richiesto" %}<section class="mb-4 p-3" style="border:1px solid #ccc"><h2 class="h4">Riformula la richiesta</h2>
-<p>L'ente ha chiesto chiarimenti. Scrivi la riformulazione: parte come nuovo messaggio con la richiesta originale in allegato e, alla consegna, ripartono i 30 giorni.</p>
-<form method="post" action="{% url 'web:pratica_azione' p.codice 'riformula' %}" style="max-width:48rem">{% csrf_token %}<label for="testo" class="form-label">Testo della riformulazione</label><textarea id="testo" name="testo" rows="6" class="form-control mb-2" required></textarea>
-<div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="conferma" value="si" id="conf-rif"><label for="conf-rif" class="form-check-label">Approvo questo testo e lo invio a {{ p.pec_destinatario }}</label></div><button class="btn btn-primary">Invia la riformulazione (T16)</button></form></section>{% endif %}
-{% if titolare and p.stato == "riesame_da_decidere" and p.ente.ente_locale_o_regione or titolare and p.stato == "escalation_da_decidere" and p.ente.ente_locale_o_regione %}<section class="mb-4 p-3" style="border:1px solid #ccc"><h2 class="h4">Difensore civico</h2>
-<p>Per regioni ed enti locali si può ricorrere al difensore civico (art. 5 c. 8). Il ricorso si deposita fuori da ACO e va notificato anche all'amministrazione; qui si registra.</p>
-<form method="post" action="{% url 'web:pratica_azione' p.codice 'difensore' %}" style="max-width:36rem">{% csrf_token %}<label for="dif" class="form-label">Difensore civico competente</label><input id="dif" name="difensore" class="form-control mb-2"><label for="dif-data" class="form-label">Data del deposito (vuota = oggi)</label><input type="date" id="dif-data" name="data" class="form-control mb-2" style="max-width:14rem">
-<div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="notificato" value="si" id="notif"><label for="notif" class="form-check-label">Ho notificato il ricorso anche all'amministrazione</label></div><button class="btn btn-primary">Registra il ricorso (T25)</button></form></section>{% endif %}
-{% if titolare and p.stato == "difensore_civico" %}<section class="mb-4 p-3" style="border:1px solid #ccc"><h2 class="h4">Esito del difensore civico</h2>
-<form method="post" action="{% url 'web:pratica_azione' p.codice 'esito-difensore' %}" style="max-width:36rem">{% csrf_token %}<label for="esito-dc" class="form-label">Esito</label><select id="esito-dc" name="esito" class="form-select mb-2">{% for e in esiti_difensore %}<option value="{{ e }}">{{ e }}</option>{% endfor %}</select><label for="esito-data" class="form-label">Data (vuota = oggi)</label><input type="date" id="esito-data" name="data" class="form-control mb-2" style="max-width:14rem"><label for="esito-nota" class="form-label">Nota</label><input id="esito-nota" name="nota" class="form-control mb-2"><button class="btn btn-primary">Registra l'esito (T26)</button></form>
-<p>Se il difensore dà ragione, l'ente ha 30 giorni per confermare il diniego; senza conferma l'accesso è consentito.</p></section>{% endif %}
-{% if titolare and p.stato == "escalation_da_decidere" and not p.segnalata_anac or titolare and p.stato == "chiusa" and not p.segnalata_anac %}<section class="mb-4 p-3" style="border:1px solid #ccc"><h2 class="h4">Segnalazione ad ANAC</h2>
+
+{% if titolare and p.stato == "errore_invio" %}<section class="aco-azione ko"><h2>{% icona "it-error" %}Correggi il destinatario</h2>
+<p>La PEC non è arrivata a <strong>{{ p.pec_destinatario }}</strong>. Indica l'indirizzo corretto, per esempio dalla sezione Amministrazione trasparente: la richiesta riparte con lo stesso PDF, non prima di 7 giorni dal tentativo precedente.</p>
+<form method="post" action="{% url 'web:pratica_azione' p.codice 'correggi-destinatario' %}" class="aco-modulo">{% csrf_token %}<div class="campo"><label for="pec" class="form-label">PEC corretta</label><input id="pec" name="pec" type="email" class="form-control" required></div><div class="campo"><label for="fonte" class="form-label">Dove l'hai trovata</label><input id="fonte" name="fonte" class="form-control" aria-describedby="fonte-aiuto"><div class="form-text" id="fonte-aiuto">Indirizzo della pagina o nome del documento.</div></div><button class="btn btn-primary">Rimetti in coda</button></form></section>{% endif %}
+
+{% if titolare and p.stato == "chiarimento_richiesto" %}<section class="aco-azione warn"><h2>{% icona "it-help-circle" %}Riformula la richiesta</h2>
+<p>L'ente ha chiesto chiarimenti. La riformulazione parte come nuovo messaggio con la richiesta originale in allegato e, alla consegna, ripartono i 30 giorni.</p>
+<form method="post" action="{% url 'web:pratica_azione' p.codice 'riformula' %}" class="aco-modulo">{% csrf_token %}<div class="campo"><label for="testo" class="form-label">Testo della riformulazione</label><textarea id="testo" name="testo" rows="6" class="form-control" required></textarea></div>
+<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="conferma" value="si" id="conf-rif"><label for="conf-rif" class="form-check-label">Approvo questo testo e lo invio a {{ p.pec_destinatario }}</label></div><button class="btn btn-primary">{% icona "it-mail" %}Invia la riformulazione</button></form></section>{% endif %}
+
+{% if titolare and p.stato == "riesame_da_decidere" and p.ente.ente_locale_o_regione or titolare and p.stato == "escalation_da_decidere" and p.ente.ente_locale_o_regione %}<section class="aco-azione"><h2>{% icona "it-pa" %}Difensore civico</h2>
+<p>Per regioni ed enti locali si può ricorrere al difensore civico (art. 5 c. 8). Il ricorso si deposita fuori dalla piattaforma e va notificato anche all'amministrazione; qui si registra.</p>
+<form method="post" action="{% url 'web:pratica_azione' p.codice 'difensore' %}" class="aco-modulo">{% csrf_token %}<div class="campo"><label for="dif" class="form-label">Difensore civico competente</label><input id="dif" name="difensore" class="form-control"></div><div class="campo"><label for="dif-data" class="form-label">Data del deposito</label><input type="date" id="dif-data" name="data" class="form-control" style="max-width:14rem" aria-describedby="dif-aiuto"><div class="form-text" id="dif-aiuto">Vuota: oggi.</div></div>
+<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="notificato" value="si" id="notif"><label for="notif" class="form-check-label">Ho notificato il ricorso anche all'amministrazione</label></div><button class="btn btn-primary">Registra il ricorso</button></form></section>{% endif %}
+
+{% if titolare and p.stato == "difensore_civico" %}<section class="aco-azione"><h2>{% icona "it-pa" %}Esito del difensore civico</h2>
+<form method="post" action="{% url 'web:pratica_azione' p.codice 'esito-difensore' %}" class="aco-modulo">{% csrf_token %}<div class="campo"><label for="esito-dc" class="form-label">Esito</label><select id="esito-dc" name="esito" class="form-select">{% for e in esiti_difensore %}<option value="{{ e }}">{{ e|etichetta:"esito" }}</option>{% endfor %}</select></div><div class="campo"><label for="esito-data" class="form-label">Data</label><input type="date" id="esito-data" name="data" class="form-control" style="max-width:14rem" aria-describedby="esito-aiuto"><div class="form-text" id="esito-aiuto">Vuota: oggi.</div></div><div class="campo"><label for="esito-nota" class="form-label">Nota</label><input id="esito-nota" name="nota" class="form-control"></div><button class="btn btn-primary">Registra l'esito</button></form>
+<p class="small text-muted mt-2">Se il difensore dà ragione, l'ente ha 30 giorni per confermare il diniego; senza conferma l'accesso è consentito.</p></section>{% endif %}
+
+{% if titolare and p.stato == "escalation_da_decidere" and not p.segnalata_anac or titolare and p.stato == "chiusa" and not p.segnalata_anac %}<section class="aco-azione"><h2>{% icona "it-flag" %}Segnalazione ad ANAC</h2>
 <p>Prepara la segnalazione: la pratica riceve il segno e una revisione ti ricorda di rileggerla e inviarla a mano. Non parte mai da sola.</p>
-<form method="post" action="{% url 'web:pratica_azione' p.codice 'segnala-anac' %}" style="max-width:36rem">{% csrf_token %}<label for="motivo-anac" class="form-label">Motivo</label><select id="motivo-anac" name="motivo" class="form-select mb-2">{% for m in motivi_anac %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select><label for="nota-anac" class="form-label">Nota</label><input id="nota-anac" name="nota" class="form-control mb-2"><button class="btn btn-outline-primary">Prepara la segnalazione (T27)</button></form></section>{% endif %}
-{% if p.segnalata_anac %}<p>Segnalazione ANAC preparata: <strong>{{ p.segnalazione_riferimento }}</strong>.</p>{% endif %}
+<form method="post" action="{% url 'web:pratica_azione' p.codice 'segnala-anac' %}" class="aco-modulo">{% csrf_token %}<div class="campo"><label for="motivo-anac" class="form-label">Motivo</label><select id="motivo-anac" name="motivo" class="form-select">{% for m in motivi_anac %}<option value="{{ m }}">{{ m|etichetta:"motivo" }}</option>{% endfor %}</select></div><div class="campo"><label for="nota-anac" class="form-label">Nota</label><input id="nota-anac" name="nota" class="form-control"></div><button class="btn btn-outline-primary">Prepara la segnalazione</button></form></section>{% endif %}
+{% if p.segnalata_anac %}<div class="callout note"><div class="callout-title">{% icona "it-flag" %}Segnalazione ANAC preparata</div><p>{{ p.segnalazione_riferimento }}</p></div>{% endif %}
+
 {% if titolare and form_ripiego %}
-<section class="mb-4 p-3" style="border:1px solid #ccc"><h2 class="h4">Confronto con il ripiego</h2>
-<p>La richiesta indicava che cosa basta anche in presenza dei limiti dell'art. 5-bis. Motivi del diniego: {{ proposta_ripiego.motivi_diniego|join:", "|default:"non indicati" }}. Segna le voci arrivate: se ci sono tutte la proposta è chiudere come «parziale, utile», altrimenti preparare il riesame (decidi tu).</p>
-<form method="post" action="{% url 'web:pratica_azione' p.codice 'ripiego' %}" style="max-width:48rem">{% csrf_token %}{% with form=form_ripiego %}{% include "web/_form.html" %}{% endwith %}<button class="btn btn-primary">Registra il confronto</button></form></section>
+<section class="aco-azione warn"><h2>{% icona "it-exchange-circle" %}Confronto con il ripiego</h2>
+<p>La richiesta indicava che cosa basta anche in presenza dei limiti dell'art. 5-bis. Motivi del diniego: <strong>{{ proposta_ripiego.motivi_diniego|join:", "|default:"non indicati" }}</strong>. Segna le voci arrivate: se ci sono tutte la proposta è chiudere come «parziale, utile», altrimenti preparare il riesame. Decidi tu.</p>
+<form method="post" action="{% url 'web:pratica_azione' p.codice 'ripiego' %}" class="aco-modulo">{% csrf_token %}{% with form=form_ripiego %}{% include "web/_form.html" %}{% endwith %}<button class="btn btn-primary">Registra il confronto</button></form></section>
 {% endif %}
-{% if valutazione %}<section class="mb-4"><h2 class="h4">Ripiego</h2><p>Ultimo confronto del {{ valutazione.creata_il|date:"d/m/Y H:i" }}: proposta {{ valutazione.proposta }}, decisione <strong>{{ valutazione.decisione }}</strong>{% if valutazione.nota %} · {{ valutazione.nota }}{% endif %}.</p>
-<ul>{% for x in valutazione.voci %}<li>{% if x.ricevuta %}arrivata{% else %}mancante{% endif %}: {{ x.voce }}</li>{% endfor %}</ul>
-{% if valutazione.argomenti %}<p>Argomenti per il riesame (entrano nel PDF del riesame):</p><pre class="testo">{{ valutazione.argomenti }}</pre>{% endif %}</section>{% endif %}
-{% if titolare %}<form method="post" action="{% url 'web:pratica_zip' p.codice %}" class="mb-3">{% csrf_token %}<button class="btn btn-outline-primary">Scarica lo ZIP della pratica</button> <span>(PDF, messaggi originali, ricevute, cronologia e sha256: serve come prova)</span></form>{% endif %}
-<h2 class="h4">Scadenze</h2>
-<ul>{% for s in scadenze %}<li>{{ s.tipo }}: {{ s.scade_il }} ({{ s.stato }}{% if s.stima %}, stima{% endif %}) · {{ s.regola }}</li>{% empty %}<li>Nessuna.</li>{% endfor %}</ul>
-{% if revisioni %}<h2 class="h4">Da rivedere</h2><ul>{% for r in revisioni %}<li>{{ r.tipo }}: {{ r.motivo }}{% if r.tipo == "interpretazione" and r.messaggio_id %} · <a href="{% url 'web:revisione' r.messaggio_id %}">apri</a>{% else %} · <a href="{% url 'web:revisione_altra' r.id %}">apri</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% if valutazione %}<section class="aco-scheda aco-sezione"><h2>{% icona "it-exchange-circle" %}Ripiego</h2><p>Ultimo confronto del {{ valutazione.creata_il|date:"d/m/Y H:i" }}: proposta {{ valutazione.proposta }}, decisione <strong>{{ valutazione.decisione }}</strong>{% if valutazione.nota %} · {{ valutazione.nota }}{% endif %}.</p>
+<ul class="aco-elenco">{% for x in valutazione.voci %}<li>{% if x.ricevuta %}<span class="aco-badge aco-badge-ok aco-badge-sm">{% icona "it-check" "icon-xs" %}<span>arrivata</span></span>{% else %}<span class="aco-badge aco-badge-ko aco-badge-sm">{% icona "it-close" "icon-xs" %}<span>mancante</span></span>{% endif %}<span class="principale">{{ x.voce }}</span></li>{% endfor %}</ul>
+{% if valutazione.argomenti %}<p class="mt-3 mb-1 fw-semibold">Argomenti per il riesame (entrano nel PDF del riesame)</p><pre class="testo" tabindex="0">{{ valutazione.argomenti }}</pre>{% endif %}</section>{% endif %}
+
 {% include "web/_scambi.html" %}
-<h2 class="h4">Cronologia</h2>
-<ol>{% for e in eventi %}<li>{{ e.avvenuto_il|date:"d/m/Y H:i" }} · {{ e.tipo }}{% if e.dati.a %} → {{ e.dati.a }}{% endif %}</li>{% empty %}<li>Nessun evento.</li>{% endfor %}</ol>
+
+<section class="aco-scheda aco-sezione" aria-labelledby="t-cron"><h2 id="t-cron">{% icona "it-clock" %}Cronologia</h2>
+{% if eventi %}<ol class="aco-cronologia">{% for e in eventi %}<li class="{{ e.tipo|tono:'evento' }}" data-tipo="{{ e.tipo }}"><span class="punto" aria-hidden="true"></span><div class="quando"><time datetime="{{ e.avvenuto_il|date:'c' }}">{{ e.avvenuto_il|date:"d/m/Y H:i" }}</time></div><div class="cosa">{{ e|nome_evento }}</div></li>{% endfor %}</ol>
+{% else %}<p class="aco-vuoto">Nessun evento.</p>{% endif %}</section>
+</div>
+
+<div class="col-12 col-xl-4 order-1 order-xl-2">
+{% if prossima %}<section class="aco-scheda aco-sezione aco-termine" aria-labelledby="t-term"><h2 id="t-term">{% icona "it-calendar" %}Prossimo termine</h2>
+  <div>{% if prossima.scade_il < oggi %}<span class="giorni" style="color:var(--ko-txt)">{{ oggi|timeuntil:prossima.scade_il }}</span> <small>di ritardo</small>{% else %}<span class="giorni">{{ prossima.scade_il|timeuntil:oggi }}</span> <small>mancano</small>{% endif %}</div>
+  <div>{% badge prossima.tipo "scadenza" %} <span class="small text-muted">il {{ prossima.scade_il|date:"d/m/Y" }}{% if prossima.stima %} (stima){% endif %}</span></div>
+</section>{% endif %}
+<section class="aco-scheda aco-sezione" aria-labelledby="t-dati"><h2 id="t-dati">{% icona "it-pa" %}Dati della richiesta</h2>
+<dl class="aco-dati">
+  <div class="largo"><dt>Ente</dt><dd>{{ p.ente.denominazione }}<br><span class="small text-muted fw-normal">IPA {{ p.ente.codice_ipa }}{% if p.ente.regione %} · {{ p.ente.regione }}{% endif %}</span></dd></div>
+  <div class="largo"><dt>PEC del destinatario</dt><dd class="aco-mono">{{ p.pec_destinatario }}</dd></div>
+  <div><dt>Tipo di accesso</dt><dd>{{ p.tipo_accesso|capfirst }}</dd></div>
+  <div><dt>Creata</dt><dd>{{ p.creata_il|date:"d/m/Y" }}</dd></div>
+  {% if p.data_consegna %}<div><dt>Consegnata</dt><dd>{{ p.data_consegna|date:"d/m/Y H:i" }}</dd></div>{% endif %}
+  {% if p.chiusa_il %}<div><dt>Chiusa</dt><dd>{{ p.chiusa_il|date:"d/m/Y" }}</dd></div>{% endif %}
+  {% if p.campagna %}<div class="largo"><dt>Campagna</dt><dd><a href="{% url 'web:campagna' p.campagna.codice %}">{{ p.campagna.titolo }}</a></dd></div>{% endif %}
+  <div class="largo"><dt>Documenti richiesti</dt><dd><ol class="mb-0 ps-3 fw-normal">{% for d in p.variabili.documenti %}<li>{{ d }}</li>{% endfor %}</ol></dd></div>
+  {% if p.variabili.contratti %}<div class="largo"><dt>Contratti (CIG)</dt><dd class="fw-normal">{% for k in p.variabili.contratti %}<span class="aco-etichetta me-1 mb-1 aco-mono">{{ k.cig }}</span>{% endfor %}</dd></div>{% endif %}
+</dl></section>
+<section class="aco-scheda aco-sezione" aria-labelledby="t-scad"><h2 id="t-scad">{% icona "it-calendar" %}Scadenze</h2>
+{% if scadenze %}<ul class="aco-elenco">{% for s in scadenze %}<li><span class="principale"><span class="titolo">{{ s.tipo|etichetta:"scadenza" }}</span><span class="dettaglio">{{ s.scade_il|date:"d/m/Y" }}{% if s.stima %} · stima{% endif %}{% if s.regola %} · {{ s.regola }}{% endif %}</span></span>{% badge s.stato "stato_scadenza" True %}</li>{% endfor %}</ul>
+{% else %}<p class="aco-vuoto">Nessuna scadenza.</p>{% endif %}</section>
+{% if revisioni %}<section class="aco-scheda aco-sezione" aria-labelledby="t-riv"><h2 id="t-riv">{% icona "it-inbox" %}Da rivedere</h2>
+<ul class="aco-elenco">{% for r in revisioni %}<li><span class="principale">{% badge r.tipo "revisione" True %}<span class="dettaglio d-block mt-1">{{ r.motivo }}</span></span>{% if r.tipo == "interpretazione" and r.messaggio_id %}<a class="btn btn-sm btn-primary" href="{% url 'web:revisione' r.messaggio_id %}">Apri</a>{% else %}<a class="btn btn-sm btn-primary" href="{% url 'web:revisione_altra' r.id %}">Apri</a>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+</div>
+</div>
 {% endblock %}

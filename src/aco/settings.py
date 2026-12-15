@@ -82,6 +82,7 @@ HUEY = {
     "utc": False,  # le crontab dei job sono in ora locale (TIME_ZONE)
 }
 ROOT_URLCONF = "aco.urls"
+STATIC_URL = "/static/"  # aco.web.statici: Bootstrap Italia e file dell'interfaccia serviti dalla piattaforma (PUB-R09)
 USE_TZ = True
 TIME_ZONE = "Europe/Rome"
 LANGUAGE_CODE = "it"

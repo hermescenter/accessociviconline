@@ -1,10 +1,12 @@
-{% extends "web/base.html" %}{% block titolo %}{{ p.codice }}{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}{{ p.codice }}{% endblock %}
 {% block contenuto %}
-<h1>{{ p.codice }}</h1>
-<p>{{ p.ente.denominazione }} ({{ p.ente.codice_ipa }}) · campagna <a href="{% url 'web:pub_campagna' p.campagna %}">{{ p.campagna }}</a></p>
-<p>Stato {{ p.stato }}{% if p.esito %} · esito {{ p.esito }}{% endif %}</p>
-<h2 class="h4">Scadenze</h2><ul>{% for s in p.scadenze %}<li>{{ s.tipo }}: {{ s.scade_il }} ({{ s.stato }})</li>{% empty %}<li>Nessuna.</li>{% endfor %}</ul>
-<h2 class="h4">Documenti ricevuti</h2><p>Copie con i dati personali del richiedente oscurati, pubblicate dopo una revisione umana.</p>
-<ul>{% for d in documenti %}<li><a href="{% url 'web:pub_documento' p.codice d.id %}">{{ d.nome_file }}</a>{% if d.revisionato_il %} · pubblicato il {{ d.revisionato_il|date:"d/m/Y" }}{% endif %}</li>{% empty %}<li>Nessun documento pubblicato.</li>{% endfor %}</ul>
-<h2 class="h4">Cronologia pubblica</h2><ol>{% for e in eventi %}<li>{{ e.avvenuto_il }} · {{ e.tipo }}</li>{% empty %}<li>Nessun evento.</li>{% endfor %}</ol>
+<nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:pub_campagna' p.campagna %}">Campagna</a><span class="separator">/</span></li><li class="breadcrumb-item active" aria-current="page">{{ p.codice }}</li></ol></nav>
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Pratica pubblica <span class="aco-mono">{{ p.codice }}</span></div><h1>{{ p.ente.denominazione }}</h1>
+<div class="d-flex flex-wrap gap-2 mt-2">{% badge p.stato "pratica" %}{% if p.esito %}{% badge p.esito "esito" %}{% endif %}<span class="aco-etichetta">IPA {{ p.ente.codice_ipa }}</span></div></div></div>
+<div class="row g-3"><div class="col-12 col-xl-7">
+<section class="aco-scheda aco-sezione"><h2>{% icona "it-files" %}Documenti ricevuti</h2><p class="small text-muted">Copie con i dati personali oscurati, pubblicate dopo una revisione umana.</p>
+{% if documenti %}<ul class="aco-elenco">{% for d in documenti %}<li>{% icona "it-file" %}<span class="principale"><a class="titolo" href="{% url 'web:pub_documento' p.codice d.id %}">{{ d.nome_file }}</a>{% if d.revisionato_il %}<span class="dettaglio">pubblicato il {{ d.revisionato_il|date:"d/m/Y" }}</span>{% endif %}</span></li>{% endfor %}</ul>{% else %}<p class="aco-vuoto">Nessun documento pubblicato.</p>{% endif %}</section>
+<section class="aco-scheda"><h2>{% icona "it-clock" %}Cronologia pubblica</h2>{% if eventi %}<ol class="aco-cronologia">{% for e in eventi %}<li class="{{ e.tipo|tono:'evento' }}" data-tipo="{{ e.tipo }}"><span class="punto" aria-hidden="true"></span><div class="quando">{{ e.avvenuto_il|date:"d/m/Y H:i" }}</div><div class="cosa">{{ e.tipo|etichetta:"evento" }}</div></li>{% endfor %}</ol>{% else %}<p class="aco-vuoto">Nessun evento.</p>{% endif %}</section>
+</div><div class="col-12 col-xl-5"><section class="aco-scheda"><h2>{% icona "it-calendar" %}Scadenze</h2>
+{% if p.scadenze %}<ul class="aco-elenco">{% for s in p.scadenze %}<li><span class="principale"><span class="titolo">{{ s.tipo|etichetta:"scadenza" }}</span><span class="dettaglio">{{ s.scade_il|slice:":10" }}</span></span>{% badge s.stato "stato_scadenza" True %}</li>{% endfor %}</ul>{% else %}<p class="aco-vuoto">Nessuna scadenza.</p>{% endif %}</section></div></div>
 {% endblock %}

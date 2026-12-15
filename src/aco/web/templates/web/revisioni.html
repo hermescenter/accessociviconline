@@ -1,9 +1,25 @@
-{% extends "web/base.html" %}{% block titolo %}Da rivedere{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Da rivedere{% endblock %}
 {% block contenuto %}
-<h1>Risposte da classificare</h1>
-<p>Le proposte automatiche (regole, parole chiave o LLM se attivo) non cambiano nulla finché non le confermi o le correggi.</p>
-<ul>{% for m in pagina %}<li><a href="{% url 'web:revisione' m.id %}">{{ m.oggetto|default:"(senza oggetto)" }}</a> · {{ m.pratica.codice }} · {{ m.pratica.ente.denominazione }} · {{ m.ricevuto_il|date:"d/m/Y" }}</li>{% empty %}<li>Nessuna risposta da classificare.</li>{% endfor %}</ul>
-{% include "web/_pagine.html" %}
-<p><a href="{% url 'web:estrazioni' %}">Estrazioni da rivedere campo per campo</a>: {{ estrazioni }} · <a href="{% url 'web:pubblicazione' %}">Documenti da pubblicare con oscuramento</a>: {{ da_pubblicare }}</p>
-{% if altre %}<h2 class="h4">Altre revisioni aperte</h2><ul>{% for r in altre %}<li><a href="{% url 'web:revisione_altra' r.id %}">{{ r.tipo }}</a>: {{ r.motivo }}{% if r.pratica %} · <a href="{% url 'web:pratica' r.pratica.codice %}">{{ r.pratica.codice }}</a>{% endif %}{% if r.campagna %} · <a href="{% url 'web:campagna' r.campagna.codice %}">{{ r.campagna.codice }}</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
+<div class="aco-pagina-testa">
+  <div><div class="aco-occhiello">Da rivedere</div><h1>Risposte da classificare</h1>
+  <p class="sotto">Le proposte automatiche non cambiano nulla finché una persona non le conferma o le corregge.</p></div>
+</div>
+<div class="aco-kpi">
+  <div class="aco-numero{% if pagina.paginator.count %} warn{% else %} ok{% endif %}"><span class="cerchio">{% icona "it-inbox" %}</span><div><div class="valore">{{ pagina.paginator.count }}</div><div class="nome">Risposte da classificare</div></div></div>
+  <a href="{% url 'web:estrazioni' %}"><div class="aco-numero"><span class="cerchio">{% icona "it-file-sheet" %}</span><div><div class="valore">{{ estrazioni }}</div><div class="nome">Estrazioni da rivedere</div><div class="nota">campo per campo</div></div></div></a>
+  <a href="{% url 'web:pubblicazione' %}"><div class="aco-numero"><span class="cerchio">{% icona "it-password-invisible" %}</span><div><div class="valore">{{ da_pubblicare }}</div><div class="nome">Documenti da pubblicare</div><div class="nota">con oscuramento</div></div></div></a>
+  <div class="aco-numero{% if altre %} warn{% endif %}"><span class="cerchio">{% icona "it-warning-circle" %}</span><div><div class="valore">{{ altre|length }}</div><div class="nome">Altre revisioni</div><div class="nota">posta, anomalie, scadenze</div></div></div>
+</div>
+<section class="aco-sezione" aria-labelledby="t-risp"><h2 id="t-risp" class="h5">Risposte degli enti</h2>
+<div class="aco-tabella-box">{% if pagina %}<ul class="aco-elenco px-3">{% for m in pagina %}<li>
+  <span class="aco-avatar" style="background:var(--warn-bg);color:var(--warn-txt)" aria-hidden="true">{{ m.pratica.ente.denominazione|iniziali }}</span>
+  <span class="principale"><a class="titolo" href="{% url 'web:revisione' m.id %}">{{ m.oggetto|default:"(senza oggetto)" }}</a><span class="dettaglio">{{ m.pratica.ente.denominazione }} · <span class="aco-mono">{{ m.pratica.codice }}</span> · ricevuta il {{ m.ricevuto_il|date:"d/m/Y" }}</span></span>
+  <a class="btn btn-sm btn-primary" href="{% url 'web:revisione' m.id %}">Classifica</a>
+</li>{% endfor %}</ul>{% else %}<p class="aco-vuoto p-3">{% icona "it-check-circle" %}Nessuna risposta da classificare.</p>{% endif %}
+{% include "web/_pagine.html" %}</div></section>
+{% if altre %}<section class="aco-sezione" aria-labelledby="t-altre"><h2 id="t-altre" class="h5">Altre revisioni aperte</h2>
+<div class="aco-tabella-box"><ul class="aco-elenco px-3">{% for r in altre %}<li>
+  <span class="principale">{% badge r.tipo "revisione" True %}<span class="dettaglio d-block mt-1">{{ r.motivo }}{% if r.pratica %} · <a href="{% url 'web:pratica' r.pratica.codice %}">{{ r.pratica.codice }}</a>{% endif %}{% if r.campagna %} · <a href="{% url 'web:campagna' r.campagna.codice %}">{{ r.campagna.titolo|default:r.campagna.codice|truncatechars:50 }}</a>{% endif %}</span></span>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'web:revisione_altra' r.id %}">Apri</a>
+</li>{% endfor %}</ul></div></section>{% endif %}
 {% endblock %}

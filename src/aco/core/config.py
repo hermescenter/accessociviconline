@@ -119,7 +119,7 @@ class Configurazione(BaseSettings):
     # Indirizzo pubblico dell'istanza, es. «https://aco.esempio.it»: link nelle risposte (url_approvazione di
     # MCP-R18) e identità del server MCP HTTP (MCP-R12); vuoto = http://<host>:<porta>
     url_pubblico: str = ""
-    css_url: str = ""  # foglio di stile di Bootstrap Italia; vuoto = CDN (M5); un URL locale per PUB-R09
+    css_url: str = ""  # foglio di stile di Bootstrap Italia; vuoto = la copia servita dalla piattaforma (PUB-R09, #29)
     luogo_firma: str = ""  # luogo predefinito del riquadro firma (14 FIR-R13)
     # 07 API-R29: IP dei proxy fidati (separati da virgola); solo da questi si legge X-Forwarded-For
     proxy_fidati: str = ""

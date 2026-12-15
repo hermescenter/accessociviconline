@@ -1,7 +1,9 @@
-{% extends "web/base.html" %}{% block titolo %}Estrazioni{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Estrazioni{% endblock %}
 {% block contenuto %}
-<h1>Estrazioni da rivedere</h1>
-<p>Campi estratti dai documenti ricevuti secondo lo schema della campagna (spec 20). Ogni campo ha il valore, la citazione dal documento e la confidenza: conferma, correggi o togli.</p>
-<ul>{% for x in pagina %}<li><a href="{% url 'web:estrazione' x.id %}">{{ x.dati.documento_nome|default:x.dati.documento }}</a> · {{ x.messaggio.pratica.codice }} · {{ x.messaggio.pratica.ente.denominazione }} · {{ x.schema.codice }} v{{ x.schema.versione }}{% if x.confidenza is not None %} · confidenza minima {{ x.confidenza|floatformat:2 }}{% endif %}</li>{% empty %}<li>Nessuna estrazione da rivedere.</li>{% endfor %}</ul>
-{% include "web/_pagine.html" %}
+<nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:revisioni' %}">Da rivedere</a><span class="separator">/</span></li><li class="breadcrumb-item active" aria-current="page">Estrazioni</li></ol></nav>
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Da rivedere</div><h1>Estrazioni da rivedere</h1><p class="sotto">Campi estratti dai documenti ricevuti secondo lo schema della campagna. Ogni campo ha il valore, la citazione dal documento e la confidenza: conferma, correggi o togli.</p></div></div>
+<div class="aco-tabella-box">{% if pagina %}<ul class="aco-elenco px-3">{% for x in pagina %}<li><span class="aco-avatar" style="background:var(--info-bg);color:var(--info-txt)" aria-hidden="true">{% icona "it-file-sheet" %}</span>
+<span class="principale"><a class="titolo" href="{% url 'web:estrazione' x.id %}">{{ x.dati.documento_nome|default:x.dati.documento }}</a><span class="dettaglio">{{ x.messaggio.pratica.ente.denominazione }} · <span class="aco-mono">{{ x.messaggio.pratica.codice }}</span> · schema {{ x.schema.codice }} v{{ x.schema.versione }}</span></span>
+{% if x.confidenza is not None %}<span class="aco-etichetta">confidenza {{ x.confidenza|floatformat:2 }}</span>{% endif %}<a class="btn btn-sm btn-primary" href="{% url 'web:estrazione' x.id %}">Rivedi</a></li>{% endfor %}</ul>
+{% else %}<p class="aco-vuoto p-3">{% icona "it-check-circle" %}Nessuna estrazione da rivedere.</p>{% endif %}{% include "web/_pagine.html" %}</div>
 {% endblock %}

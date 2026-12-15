@@ -1,3 +1,7 @@
-{% if pagina.has_other_pages %}<nav aria-label="Pagine"><p>Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}
-{% if pagina.has_previous %}<a href="?pagina={{ pagina.previous_page_number }}">precedente</a>{% endif %}
-{% if pagina.has_next %}<a href="?pagina={{ pagina.next_page_number }}">successiva</a>{% endif %}</p></nav>{% endif %}
+{% load aco_ui %}{% if pagina.has_other_pages %}<nav class="aco-pagine" aria-label="Pagine dei risultati">
+<span>Pagina <strong>{{ pagina.number }}</strong> di {{ pagina.paginator.num_pages }} · {{ pagina.paginator.count }} risultati</span>
+<ul class="pagination">
+{% if pagina.has_previous %}<li class="page-item"><a class="page-link" href="?{% if query %}{{ query }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}">{% icona "it-chevron-left" %}<span class="visually-hidden">Pagina precedente</span></a></li>{% endif %}
+{% for n in pagina.paginator.page_range %}{% if n == pagina.number %}<li class="page-item"><a class="page-link" aria-current="page" href="?{% if query %}{{ query }}&amp;{% endif %}pagina={{ n }}">{{ n }}</a></li>{% elif n == 1 or n == pagina.paginator.num_pages or n >= pagina.number|add:"-2" and n <= pagina.number|add:"2" %}<li class="page-item"><a class="page-link" href="?{% if query %}{{ query }}&amp;{% endif %}pagina={{ n }}">{{ n }}</a></li>{% elif n == pagina.number|add:"-3" or n == pagina.number|add:"3" %}<li class="page-item"><span class="page-link">…</span></li>{% endif %}{% endfor %}
+{% if pagina.has_next %}<li class="page-item"><a class="page-link" href="?{% if query %}{{ query }}&amp;{% endif %}pagina={{ pagina.next_page_number }}">{% icona "it-chevron-right" %}<span class="visually-hidden">Pagina successiva</span></a></li>{% endif %}
+</ul></nav>{% endif %}

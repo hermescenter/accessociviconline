@@ -1,6 +1,7 @@
-{% extends "web/base.html" %}{% block titolo %}Pronto{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Pronto{% endblock %}
 {% block contenuto %}
 {% include "web/guidata/_testa.html" %}
-<h2>Tutto pronto</h2>
-<p>Puoi tornare a ogni passo dall'elenco qui sopra. Ora puoi <a href="{% url 'web:pratica_nuova' %}">preparare una richiesta</a> o <a href="{% url 'web:campagna_nuova' %}">una campagna</a>. Nulla parte senza la tua conferma sull'anteprima.</p>
+<section class="aco-scheda" style="max-width:44rem"><h2>{% icona "it-check-circle" %}Tutto pronto</h2>
+<p>Puoi tornare a ogni passo dall'elenco qui sopra. Nulla parte senza la tua conferma sull'anteprima.</p>
+<div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="{% url 'web:pratica_nuova' %}">{% icona "it-plus-circle" %}Prepara una richiesta</a><a class="btn btn-outline-primary" href="{% url 'web:campagna_nuova' %}">{% icona "it-mail" %}Prepara una campagna</a></div></section>
 {% endblock %}

@@ -1,52 +1,102 @@
-{% extends "web/base.html" %}{% block titolo %}{{ c.titolo }}{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}{{ c.titolo }}{% endblock %}
 {% block contenuto %}
-<h1>{{ c.titolo }}</h1>
-<p>Codice <code>{{ c.codice }}</code> · stato <strong>{{ c.stato }}</strong>{% if c.pubblica %} · pubblica{% endif %}{% if c.motivo_sospensione %} · sospesa: {{ c.motivo_sospensione }}{% endif %}</p>
-{% if c.categoria_versione %}<p>Categoria di richiesta: <a href="{% url 'web:categoria' c.categoria_versione.categoria.codice %}?versione={{ c.categoria_versione.versione }}">{{ c.categoria_versione.dati.nome }}</a> (v{{ c.categoria_versione.versione }}). Le righe senza documenti propri usano quelli della categoria.</p>{% endif %}
-<p>Limiti: 1 richiesta ogni {{ c.limiti.giorni_fra_richieste_per_ente }} giorni per ente, al massimo {{ c.limiti.invii_giorno_campagna }} invii al giorno{% if c.limiti.invii_giorno_dominio %}, {{ c.limiti.invii_giorno_dominio }} per dominio PEC destinatario{% endif %}; per richiesta al massimo {{ c.limiti.tipi_documento_per_richiesta|default:5 }} tipi di documento e {{ c.limiti.cig_per_richiesta|default:10 }} CIG dello stesso ente.{% if c.limiti.richiesta_singola %} Richiesta singola: un solo tipo di documento per al massimo un contratto.{% endif %}{% if c.limiti.prima_richiesta_singola %} Parte verso un ente solo dopo la sua richiesta singola.{% endif %}</p>
-<section class="mb-4"><h2 class="h5">Caselle PEC</h2>
-<p>Ricezione (domicilio digitale per le risposte): <strong>{% if ricezione %}{{ ricezione.indirizzo }}{% else %}la casella da cui parte ogni richiesta{% endif %}</strong>. Orario di invio: {% if c.limiti.finestra_oraria %}{{ c.limiti.finestra_oraria.0 }}-{{ c.limiti.finestra_oraria.1 }}{% else %}0-24{% endif %}, nei giorni utili.</p>
-<table class="table table-sm"><caption>Pool di invio: ogni nuova richiesta va alla casella con più capacità residua (04 CAM-R03b)</caption>
-<thead><tr><th scope="col">casella</th><th scope="col">stato</th><th scope="col">capacità al giorno</th><th scope="col">residuo oggi</th></tr></thead>
-<tbody>{% for x in pool %}<tr><td>{{ x.casella }}</td><td>{{ x.stato }}{% if x.in_pausa_fino_a %}, in pausa{% endif %}</td><td>{{ x.capacita_giorno }}</td><td>{{ x.residuo_oggi }}</td></tr>{% endfor %}</tbody></table></section>
+<nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:campagne' %}">Campagne</a><span class="separator">/</span></li><li class="breadcrumb-item active" aria-current="page">{{ c.codice }}</li></ol></nav>
+<div class="aco-pagina-testa">
+  <div><div class="aco-occhiello">Campagna <span class="aco-mono">{{ c.codice }}</span></div><h1>{{ c.titolo }}</h1>
+  <div class="d-flex flex-wrap gap-2 mt-2">{% badge c.stato "campagna" %}{% if c.pubblica %}<span class="aco-etichetta">{% icona "it-share" %}pubblica</span>{% endif %}{% if c.categoria_versione %}<a class="aco-chip" href="{% url 'web:categoria' c.categoria_versione.categoria.codice %}?versione={{ c.categoria_versione.versione }}" title="Categoria di richiesta">{% icona "it-list" %}<span class="visually-hidden">Categoria di richiesta: </span>{{ c.categoria_versione.dati.nome|truncatechars:50 }} · v{{ c.categoria_versione.versione }}</a>{% endif %}</div>
+  {% if c.motivo_sospensione %}<p class="sotto mt-2">Sospesa: {{ c.motivo_sospensione }}</p>{% endif %}</div>
+  <div class="azioni"><a class="btn btn-outline-primary" href="{% url 'web:pratiche' %}?campagna={{ c.codice }}">{% icona "it-files" %}Pratiche della campagna</a></div>
+</div>
+
+<div class="aco-kpi">
+  <div class="aco-numero"><span class="cerchio">{% icona "it-files" %}</span><div><div class="valore">{{ totale }}</div><div class="nome">Pratiche</div><div class="nota">{{ righe_ok }} righe valide su {{ righe_n }}</div></div></div>
+  <div class="aco-numero"><span class="cerchio">{% icona "it-check" %}</span><div><div class="valore">{{ chiuse|percento:totale }}%</div><div class="nome">Chiuse</div><div class="nota">{{ chiuse }} pratiche</div></div></div>
+  <div class="aco-numero ok"><span class="cerchio">{% icona "it-check-circle" %}</span><div><div class="valore">{{ positivi|percento:con_esito }}%</div><div class="nome">Esiti positivi</div><div class="nota">{{ positivi }} su {{ con_esito }} con esito</div></div></div>
+  <div class="aco-numero{% if silenzi %} warn{% endif %}"><span class="cerchio">{% icona "it-flag" %}</span><div><div class="valore">{{ silenzi|length }}</div><div class="nome">Silenzi da portare al riesame</div><div class="nota">mancata risposta entro 30 giorni</div></div></div>
+</div>
+
+{% if c.stato == "bozza" or c.stato == "prova_a_secco" or c.stato == "approvata" %}
+<section class="aco-scheda aco-sezione" aria-labelledby="t-passi"><h2 id="t-passi">{% icona "it-tool" %}Preparazione</h2>
+<ol class="passi" aria-label="Passi della campagna">
+  <li class="{% if c.stato == 'bozza' %}attivo{% else %}fatto{% endif %}">1. Enti</li>
+  <li class="{% if c.stato == 'prova_a_secco' %}attivo{% elif c.stato == 'approvata' %}fatto{% endif %}">2. Prova a secco</li>
+  <li class="{% if c.stato == 'approvata' %}fatto{% endif %}">3. Approvazione</li>
+  <li class="{% if c.stato == 'approvata' %}attivo{% endif %}">4. Invio</li>
+</ol>
 {% if c.stato == "bozza" or c.stato == "prova_a_secco" %}
-<section class="mb-4"><h2 class="h4">1. Enti</h2>
-<form method="post" enctype="multipart/form-data" action="{% url 'web:campagna_azione' c.codice 'righe' %}">{% csrf_token %}{% with form=form_righe %}{% include "web/_form.html" %}{% endwith %}<button class="btn btn-outline-primary">Carica (sostituisce le righe)</button></form></section>
-<section class="mb-4"><h2 class="h4">2. Prova a secco</h2>
-<form method="post" action="{% url 'web:campagna_azione' c.codice 'prova' %}">{% csrf_token %}<button class="btn btn-outline-primary">Esegui la prova a secco</button></form>
-{% if prova %}<p>Ultima prova: <strong>{{ prova.esito }}</strong>, righe valide {{ prova.righe_ok }}{% if prova.errori %}; errori: {{ prova.errori|join:"; " }}{% endif %}.</p>{% endif %}</section>
-{% endif %}
-{% if c.stato == "prova_a_secco" %}
-<section class="mb-4"><h2 class="h4">3. Approvazione</h2>
+<div class="row g-4">
+<div class="col-12 col-lg-6"><h3 class="h6">1. Enti</h3>
+<form method="post" enctype="multipart/form-data" action="{% url 'web:campagna_azione' c.codice 'righe' %}" class="aco-modulo">{% csrf_token %}{% with form=form_righe %}{% include "web/_form.html" %}{% endwith %}<button class="btn btn-outline-primary">{% icona "it-upload" %}Carica (sostituisce le righe)</button></form></div>
+<div class="col-12 col-lg-6"><h3 class="h6">2. Prova a secco</h3><p class="small">Non invia nulla: genera le richieste e controlla limiti, enti e documenti.</p>
+<form method="post" action="{% url 'web:campagna_azione' c.codice 'prova' %}">{% csrf_token %}<button class="btn btn-outline-primary">{% icona "it-tool" %}Esegui la prova a secco</button></form>
+{% if prova %}<div class="callout {% if prova.esito == 'ok' %}success{% else %}danger{% endif %} mt-3"><div class="callout-title">{% if prova.esito == "ok" %}{% icona "it-check-circle" %}Prova riuscita{% else %}{% icona "it-error" %}Prova con errori{% endif %}</div><p>{{ prova.righe_ok }} righe valide{% if prova.errori %}; errori: {{ prova.errori|join:"; " }}{% endif %}.</p></div>{% endif %}
+{% if c.stato == "prova_a_secco" %}<h3 class="h6 mt-4">3. Approvazione</h3>
 <form method="post" action="{% url 'web:campagna_azione' c.codice 'approva' %}">{% csrf_token %}
-<div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="conferma" value="si" id="ap"><label class="form-check-label" for="ap">Ho controllato la prova a secco e approvo la campagna</label></div>
-<button class="btn btn-primary">Approva</button></form></section>
+<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="conferma" value="si" id="ap"><label class="form-check-label" for="ap">Ho controllato la prova a secco e approvo la campagna</label></div>
+<button class="btn btn-primary">{% icona "it-check" %}Approva</button></form>{% endif %}
+</div></div>
 {% endif %}
+</section>
+{% endif %}
+
 {% if c.stato == "approvata" or c.stato == "sospesa" %}
-<form method="post" action="{% url 'web:campagna_azione' c.codice 'avvia' %}" class="mb-3">{% csrf_token %}
-{% if c.stato == "sospesa" %}<label for="nota">Nota per la ripresa (obbligatoria)</label> <input id="nota" name="nota" required>{% endif %}
-<button class="btn btn-primary">{% if c.stato == "sospesa" %}Riprendi{% else %}Avvia gli invii{% endif %}</button></form>
+<section class="aco-azione{% if c.stato == 'sospesa' %} warn{% endif %}"><h2>{% icona "it-mail" %}{% if c.stato == "sospesa" %}Campagna sospesa{% else %}Pronta per l'invio{% endif %}</h2>
+<form method="post" action="{% url 'web:campagna_azione' c.codice 'avvia' %}" class="aco-modulo">{% csrf_token %}
+{% if c.stato == "sospesa" %}<div class="campo"><label for="nota" class="form-label">Nota per la ripresa (obbligatoria)</label><input id="nota" name="nota" class="form-control" required></div>{% endif %}
+<button class="btn btn-primary">{% if c.stato == "sospesa" %}{% icona "it-refresh" %}Riprendi{% else %}{% icona "it-mail" %}Avvia gli invii{% endif %}</button></form></section>
 {% endif %}
 {% if c.stato == "in_invio" %}
-<form method="post" action="{% url 'web:campagna_azione' c.codice 'sospendi' %}" class="mb-3">{% csrf_token %}<label for="mot">Motivo</label> <input id="mot" name="motivo"> <button class="btn btn-outline-danger">Sospendi</button></form>
+<section class="aco-azione"><h2>{% icona "it-mail" %}Invii in corso</h2><p class="small">Gli invii rispettano i limiti per ente e per casella. Puoi sospendere in qualsiasi momento.</p>
+<form method="post" action="{% url 'web:campagna_azione' c.codice 'sospendi' %}" class="aco-modulo d-flex flex-wrap gap-2 align-items-end">{% csrf_token %}<div class="campo mb-0" style="flex:1;min-width:14rem"><label for="mot" class="form-label">Motivo della sospensione</label><input id="mot" name="motivo" class="form-control"></div><button class="btn btn-outline-danger">{% icona "it-warning-circle" %}Sospendi</button></form></section>
 {% endif %}
-<section class="mb-4"><h2 class="h4">Avanzamento</h2>
-<div class="row"><div class="col-12 col-md-6"><table class="table table-sm"><caption>Pratiche per stato</caption><tbody>{% for s in per_stato %}<tr><th scope="row"><a href="{% url 'web:pratiche' %}?campagna={{ c.codice }}&amp;stato={{ s.stato }}">{{ s.stato }}</a></th><td>{{ s.n }}</td></tr>{% empty %}<tr><td>Nessuna pratica ancora.</td></tr>{% endfor %}</tbody></table></div>
-<div class="col-12 col-md-6"><table class="table table-sm"><caption>Esiti</caption><tbody>{% for s in per_esito %}<tr><th scope="row">{{ s.esito }}</th><td>{{ s.n }}</td></tr>{% empty %}<tr><td>Nessun esito.</td></tr>{% endfor %}</tbody></table></div></div></section>
-<section class="mb-4" id="analisi"><h2 class="h4">Analisi delle risposte</h2>
-<p>{% if analisi.schema %}Schema di estrazione <code>{{ analisi.schema }}</code> v{{ analisi.schema_versione }}: le risposte si leggono con l'LLM e i campi estratti diventano metadati per chi ha chiesto (spec 20).{% else %}Nessuno schema di estrazione per questa campagna: valgono i KPI predefiniti.{% endif %} Estrazioni registrate: {{ analisi.estrazioni }}. Scarica: <a href="{% url 'web:campagna_analisi' c.codice 'kpi' 'csv' %}">KPI (CSV)</a>, <a href="{% url 'web:campagna_analisi' c.codice 'kpi' 'json' %}">KPI (JSON)</a>, <a href="{% url 'web:campagna_analisi' c.codice 'estrazioni' 'csv' %}">estrazioni (CSV)</a>, <a href="{% url 'web:campagna_analisi' c.codice 'estrazioni' 'json' %}">estrazioni (JSON)</a>.</p>
-<div class="tabella-scorre" tabindex="0" role="region" aria-label="KPI della campagna"><table class="table table-sm"><caption>KPI (calcolati dal software; quelli del consumatore li calcola chi riceve i dati)</caption>
-<thead><tr><th scope="col">KPI</th><th scope="col">gruppo</th><th scope="col">valore</th><th scope="col">su</th></tr></thead>
-<tbody>{% for k in analisi.kpi %}{% for v in k.valori %}<tr><th scope="row">{{ k.nome }}</th><td>{% for a, b in v.gruppo.items %}{{ a }}={{ b }} {% endfor %}</td><td>{% if v.valore is None %}—{% else %}{{ v.valore }} {{ k.unita|default:"" }}{% endif %}</td><td>{{ v.n }}</td></tr>{% empty %}<tr><th scope="row">{{ k.nome }}</th><td colspan="3">{% if k.calcolato_da == "consumatore" %}calcolato dal consumatore{% else %}nessun dato{% endif %}</td></tr>{% endfor %}{% endfor %}</tbody></table></div></section>
+
+<div class="row g-3 aco-sezione">
+  <div class="col-12 col-xl-7"><section class="aco-scheda" aria-labelledby="t-av"><h2 id="t-av">{% icona "it-chart-line" %}Avanzamento</h2>
+    {% barra_stati per_stato|ordina_stati "stato" "pratica" link_pratiche %}
+  </section></div>
+  <div class="col-12 col-xl-5"><section class="aco-scheda" aria-labelledby="t-es"><h2 id="t-es">{% icona "it-flag" %}Esiti</h2>
+    {% if per_esito %}<ul class="aco-barre">{% for x in per_esito %}<li><span>{% badge x.esito "esito" True %}</span><span class="traccia" aria-hidden="true"><span class="seg-{{ x.esito|tono:'esito' }}" style="width:{{ x.n|percento:con_esito|stringformat:'s' }}%"></span></span><span class="num">{{ x.n }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="aco-vuoto">Nessun esito ancora.</p>{% endif %}
+  </section></div>
+</div>
+
+<div class="row g-3 aco-sezione">
+  <div class="col-12 col-xl-5"><section class="aco-scheda" aria-labelledby="t-lim"><h2 id="t-lim">{% icona "it-settings" %}Limiti di invio</h2>
+    <dl class="aco-dati">
+      <div><dt>Per ente</dt><dd>1 richiesta ogni {{ c.limiti.giorni_fra_richieste_per_ente }} giorni</dd></div>
+      <div><dt>Al giorno</dt><dd>al massimo {{ c.limiti.invii_giorno_campagna }} invii</dd></div>
+      <div><dt>Per richiesta</dt><dd>{{ c.limiti.tipi_documento_per_richiesta|default:5 }} tipi di documento · {{ c.limiti.cig_per_richiesta|default:10 }} CIG</dd></div>
+      <div><dt>Orario</dt><dd>{% if c.limiti.finestra_oraria %}{{ c.limiti.finestra_oraria.0 }}–{{ c.limiti.finestra_oraria.1 }}{% else %}0–24{% endif %}, nei giorni utili</dd></div>
+      {% if c.limiti.invii_giorno_dominio %}<div><dt>Per dominio PEC</dt><dd>{{ c.limiti.invii_giorno_dominio }} al giorno</dd></div>{% endif %}
+      {% if c.limiti.richiesta_singola or c.limiti.prima_richiesta_singola %}<div class="largo"><dt>Regole</dt><dd class="fw-normal">{% if c.limiti.richiesta_singola %}Richiesta singola: un solo tipo di documento per al massimo un contratto. {% endif %}{% if c.limiti.prima_richiesta_singola %}Parte verso un ente solo dopo la sua richiesta singola.{% endif %}</dd></div>{% endif %}
+      <div class="largo"><dt>Risposte a</dt><dd class="aco-mono">{% if ricezione %}{{ ricezione.indirizzo }}{% else %}la casella da cui parte ogni richiesta{% endif %}</dd></div>
+    </dl>
+  </section></div>
+  <div class="col-12 col-xl-7"><section class="aco-scheda" aria-labelledby="t-pool"><h2 id="t-pool">{% icona "it-mail" %}Caselle di invio</h2>
+    <p class="small text-muted">Ogni nuova richiesta va alla casella con più capacità residua.</p>
+    <ul class="aco-elenco">{% for x in pool %}<li><span class="principale"><span class="titolo aco-mono">{{ x.casella }}</span>
+      <span class="aco-avanzamento mt-1"><span class="progress" role="progressbar" aria-label="Capacità residua oggi" aria-valuenow="{{ x.residuo_oggi|percento:x.capacita_giorno|stringformat:'.0f' }}" aria-valuemin="0" aria-valuemax="100"><span class="progress-bar d-block h-100" style="width:{{ x.residuo_oggi|percento:x.capacita_giorno|stringformat:'s' }}%"></span></span><span>{{ x.residuo_oggi }} di {{ x.capacita_giorno }} oggi</span></span></span>
+      {% if x.in_pausa_fino_a %}<span class="aco-badge aco-badge-warn aco-badge-sm">{% icona "it-clock" "icon-xs" %}<span>in pausa</span></span>{% else %}{% badge x.stato "casella" True %}{% endif %}</li>{% empty %}<li class="aco-vuoto">Nessuna casella nel pool.</li>{% endfor %}</ul>
+  </section></div>
+</div>
+
+<section class="aco-scheda aco-sezione" id="analisi" aria-labelledby="t-an"><div class="aco-scheda-testa"><h2 id="t-an">{% icona "it-file-sheet" %}Analisi delle risposte</h2>
+  <div class="d-flex flex-wrap gap-2 small"><a href="{% url 'web:campagna_analisi' c.codice 'kpi' 'csv' %}">KPI CSV</a><a href="{% url 'web:campagna_analisi' c.codice 'kpi' 'json' %}">KPI JSON</a><a href="{% url 'web:campagna_analisi' c.codice 'estrazioni' 'csv' %}">Estrazioni CSV</a><a href="{% url 'web:campagna_analisi' c.codice 'estrazioni' 'json' %}">Estrazioni JSON</a></div></div>
+<p class="small">{% if analisi.schema %}Schema di estrazione <code>{{ analisi.schema }}</code> v{{ analisi.schema_versione }}: le risposte si leggono con l'LLM e i campi estratti diventano dati per chi ha chiesto.{% else %}Nessuno schema di estrazione per questa campagna: valgono i KPI predefiniti.{% endif %} Estrazioni registrate: <strong>{{ analisi.estrazioni }}</strong>.</p>
+<div class="aco-tabella-scorre" tabindex="0" role="region" aria-label="KPI della campagna"><table class="aco-tabella"><caption>KPI calcolati dal software; quelli del consumatore li calcola chi riceve i dati.</caption>
+<thead><tr><th scope="col">Indicatore</th><th scope="col">Gruppo</th><th scope="col" class="num">Valore</th><th scope="col" class="num">Su</th></tr></thead>
+<tbody>{% for k in analisi.kpi %}{% for v in k.valori %}<tr><th scope="row" class="fw-semibold">{{ k.nome }}</th><td class="small">{% for a, b in v.gruppo.items %}{% if a != "campagna" %}<span class="aco-etichetta me-1">{{ a|cut:"_"|capfirst }}: {{ b|default:"—" }}</span>{% endif %}{% endfor %}</td><td class="num">{% if v.valore is None %}—{% else %}{{ v.valore|floatformat:"-2" }} {{ k.unita|default:"" }}{% endif %}</td><td class="num">{{ v.n }}</td></tr>{% empty %}<tr><th scope="row" class="fw-semibold">{{ k.nome }}</th><td colspan="3" class="text-muted small">{% if k.calcolato_da == "consumatore" %}calcolato dal consumatore{% else %}nessun dato{% endif %}</td></tr>{% endfor %}{% endfor %}</tbody></table></div></section>
+
 {% if silenzi %}
-<section class="mb-4"><h2 class="h4">Riesame in blocco per mancata risposta</h2>
+<section class="aco-azione warn"><h2>{% icona "it-flag" %}Riesame in blocco per mancata risposta</h2>
 <form method="post" action="{% url 'web:campagna_azione' c.codice 'riesame' %}">{% csrf_token %}
-<ul class="list-unstyled">{% for p in silenzi %}<li><label><input type="checkbox" name="pratica" value="{{ p.codice }}" checked> {{ p.codice }} · {{ p.ente.denominazione }}</label></li>{% endfor %}</ul>
-<div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="conferma" value="si" id="ri"><label class="form-check-label" for="ri">Invia la richiesta di riesame al RPCT per le {{ silenzi|length }} pratiche selezionate</label></div>
-<button class="btn btn-primary">Riesame in blocco</button></form></section>
+<div class="aco-tabella-scorre mb-3" style="max-height:20rem" tabindex="0" role="region" aria-label="Pratiche in silenzio"><ul class="aco-elenco">{% for p in silenzi %}<li><div class="form-check m-0"><input class="form-check-input" type="checkbox" name="pratica" value="{{ p.codice }}" id="s-{{ p.codice }}" checked><label class="form-check-label" for="s-{{ p.codice }}"><span class="aco-mono">{{ p.codice }}</span> · {{ p.ente.denominazione }}</label></div></li>{% endfor %}</ul></div>
+<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="conferma" value="si" id="ri"><label class="form-check-label" for="ri">Invia la richiesta di riesame al RPCT per le {{ silenzi|length }} pratiche selezionate</label></div>
+<button class="btn btn-primary">{% icona "it-exchange-circle" %}Riesame in blocco</button></form></section>
 {% endif %}
-<section><h2 class="h4">Righe</h2>
-<div class="tabella-scorre" tabindex="0" role="region" aria-label="Tabella scorrevole"><table class="table table-sm"><thead><tr><th scope="col">#</th><th scope="col">Ente</th><th scope="col">Validazione</th><th scope="col">Pratica</th></tr></thead>
-<tbody>{% for r in righe %}<tr><td>{{ r.numero_riga }}</td><td>{{ r.codice_ipa_origine }}{% if r.ente %} · {{ r.ente.denominazione }}{% endif %}</td><td>{{ r.esito_validazione }}</td><td>{% if r.pratica %}<a href="{% url 'web:pratica' r.pratica.codice %}">{{ r.pratica.codice }}</a> ({{ r.pratica.stato }}){% endif %}</td></tr>{% empty %}<tr><td colspan="4">Nessuna riga.</td></tr>{% endfor %}</tbody></table></div>
-{% with pagina=righe %}{% include "web/_pagine.html" %}{% endwith %}</section>
+
+<section class="aco-sezione" aria-labelledby="t-righe"><div class="aco-scheda-testa"><h2 id="t-righe" class="h5 m-0">Enti della campagna</h2><span class="aco-etichetta">{{ righe_n }} righe</span></div>
+<div class="aco-tabella-box"><div class="aco-tabella-scorre" tabindex="0" role="region" aria-label="Righe della campagna"><table class="aco-tabella"><thead><tr><th scope="col">#</th><th scope="col">Ente</th><th scope="col">Validazione</th><th scope="col">Pratica</th></tr></thead>
+<tbody>{% for r in righe %}<tr><td class="num">{{ r.numero_riga }}</td><td class="ente">{% if r.ente %}{{ r.ente.denominazione }}{% endif %}<small class="aco-mono">{{ r.codice_ipa_origine }}</small></td><td><span data-esito="{{ r.esito_validazione }}">{% badge r.esito_validazione "riga" True %}</span></td><td>{% if r.pratica %}<a class="aco-mono fw-bold" href="{% url 'web:pratica' r.pratica.codice %}">{{ r.pratica.codice }}</a> {% badge r.pratica.stato "pratica" True %}{% else %}<span class="text-muted">—</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="4"><p class="aco-vuoto">Nessuna riga.</p></td></tr>{% endfor %}</tbody></table></div>
+{% with pagina=righe %}{% include "web/_pagine.html" %}{% endwith %}</div></section>
 {% endblock %}

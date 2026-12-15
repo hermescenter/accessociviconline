@@ -1,6 +1,7 @@
-{% extends "web/base.html" %}{% block titolo %}Firma{% endblock %}
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Firma{% endblock %}
 {% block contenuto %}
 {% include "web/guidata/_testa.html" %}
+<section class="aco-scheda" style="max-width:52rem">
 <h2>Firma</h2>
 <p>La firma va nel riquadro in fondo a ogni PDF. Due vie: una foto della tua firma su carta bianca, oppure una firma generata dal computer.</p>
 {% if attiva %}<p class="alert alert-success">Hai già una firma confermata ({{ attiva.origine }}). Confermandone una nuova, la precedente si cancella.</p>{% endif %}
@@ -36,4 +37,5 @@
     </form>
   </div>
 </div>
+</section>
 {% endblock %}
