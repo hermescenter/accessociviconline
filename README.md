@@ -65,4 +65,6 @@ La cartella dati è `$ACO_DATI` oppure `~/.local/share/accessociviconline`. I fi
 
 Prima di ogni push: `python tools/controlla_docs.py` (link del sito, versioni e registri delle spec, llms.txt, indice della specifica; lo esegue anche la CI). Le regole sono in [AGENTS.md](AGENTS.md).
 
+Gli avanzamenti del progetto entrano anche nel [registro attività dell'Osservatorio](https://osservatorio.mxmap.it/registro/) e nel canale [@osservatoriops](https://t.me/osservatoriops) (contesto «Accesso Civico Online», [#28](https://github.com/hermescenter/accessociviconline/issues/28)).
+
 Aggiornamenti nel gruppo Telegram: il bot pubblica una sintesi AI dello sviluppo (commit e issue) tre volte al giorno, con `strumenti/sintesi_telegram.py`.
