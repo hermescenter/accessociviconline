@@ -88,7 +88,7 @@ def home_ips(roots: list[Path], exclude: list[str], probe: bool = True) -> set[s
     ips: set[str] = set()
     for base in roots:
         for p in sorted(base.rglob("*")) if base.is_dir() else []:
-            rel = str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p)
+            rel = p.relative_to(ROOT).as_posix() if p.is_relative_to(ROOT) else p.as_posix()
             if not p.is_file() or excluded(rel, exclude) or p.suffix in (".sqlite-wal", ".sqlite-shm") or not is_sqlite(p):
                 continue
             try:
@@ -238,7 +238,7 @@ def units(cfg: dict) -> list[tuple[str, list[Path]]]:
         if loose:
             out.append((f"{inc}/_files", loose))
         for sub in sorted(p for p in base.iterdir() if p.is_dir() and not p.is_symlink()):
-            out.append((str(sub.relative_to(ROOT)), sorted(q for q in sub.rglob("*") if q.is_file() and not q.is_symlink())))
+            out.append((sub.relative_to(ROOT).as_posix(), sorted(q for q in sub.rglob("*") if q.is_file() and not q.is_symlink())))
     return out
 
 
@@ -301,7 +301,7 @@ def cmd_build(a, cfg: dict) -> int:
             entries = []
             seen_before = read_index(store, prev_append.get(unit, {}).get("index", "")) if app else set()
             for p in files:
-                rel = unit[len("external/"):] if ext else str(p.relative_to(ROOT))
+                rel = unit[len("external/"):] if ext else p.relative_to(ROOT).as_posix()
                 name = f"external/{rel}" if ext else rel
                 if not ext and excluded(rel, cfg["exclude"]):
                     continue

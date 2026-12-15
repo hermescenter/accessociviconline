@@ -10,12 +10,7 @@ from pathlib import Path
 import pytest
 import shutil
 
-import sys
-
-# Lo strumento comune degli snapshot gira solo sul server Linux (cron settimanale) e scrive percorsi con «/»:
-# su Windows i test non hanno senso (e la copia condivisa con gli altri progetti non si cambia da sola qui).
-pytestmark = pytest.mark.skipif(shutil.which("zstd") is None or sys.platform == "win32",
-                                reason="serve zstd; strumento solo per il server Linux")
+pytestmark = pytest.mark.skipif(shutil.which("zstd") is None, reason="serve zstd")
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("snapshot", ROOT / "tools" / "release" / "snapshot.py")
