@@ -188,12 +188,12 @@ def test_v1_resta_per_le_pratiche_esistenti_e_la_corrente_per_le_nuove(base):
     nuova = _pratica(base, {"documenti": ["Contratto"], "documenti_esclusi": ["offerta tecnica"],
                             "riferimento": "CIG Z1", "ripiego": MINIMA["ripiego"],
                             "finalita": "ricerca sulla spesa ICT"}, ente=base.enti[1])
-    assert nuova.template_versione.versione == 6 and nuova.template_versione.schema_variabili["ripiego"]
+    assert nuova.template_versione.versione == 7 and nuova.template_versione.schema_variabili["ripiego"]
     t1 = _testo_pdf(pdf_mod.archivio.leggi(seguiti.anteprima(vecchia).blob.sha256))
     t2 = _testo_pdf(pdf_mod.archivio.leggi(seguiti.anteprima(nuova).blob.sha256))
     t1, t2 = " ".join(t1.split()), " ".join(t2.split())
     assert "Carico stimato" in t1 and "Accesso parziale" not in t1
-    for frase in ("Accesso parziale", "offerta tecnica", "Dialogo", "fornitore e paese dei dati",
+    for frase in ("Accesso parziale", "offerta tecnica", "ridefinirne l'oggetto", "fornitore e paese dei dati",
                   "si rinuncia a chiedere: indirizzi IP", "ricerca sulla spesa ICT", "CIG Z1"):
         assert frase in t2, frase
     ev = Evento.objects.filter(tipo="pdf.generato", pratica_id=vecchia.id).last()

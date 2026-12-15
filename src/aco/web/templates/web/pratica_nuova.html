@@ -5,6 +5,12 @@
 <div class="row g-3"><div class="col-12 col-xl-8"><section class="aco-scheda">
 <form method="post" class="aco-modulo">{% csrf_token %}{% include "web/_form.html" %}<button class="btn btn-primary">{% icona "it-pencil" %}Crea la bozza</button></form>
 </section></div>
-<div class="col-12 col-xl-4"><section class="aco-scheda"><h2>{% icona "it-help-circle" %}Come scrivere una buona richiesta</h2>
-<ul class="aco-elenco small"><li>Indica documenti precisi, già esistenti: niente «tutti gli atti».</li><li>Limita il periodo e, se c'è, il contratto (CIG).</li><li>Se un documento è già pubblicato, all'ente basta indicare il link.</li><li>La finalità è facoltativa, ma aiuta l'ente a valutare.</li></ul></section></div></div>
+<div class="col-12 col-xl-4"><section class="aco-scheda"><h2>{% icona "it-help-circle" %}Perché l'ente non possa dire di no</h2>
+<p class="small">Gli enti rigettano soprattutto con tre causali. La richiesta risponde a ciascuna; tu scrivila in modo che la risposta regga. Dopo la bozza vedi le tre verifiche, con gli avvisi.</p>
+<ul class="aco-elenco small">
+<li><strong>Non massiva</strong>: al massimo 5 documenti, uno per riga, ciascuno preciso. Niente «tutti gli atti», «ogni documento», «ecc.». Limita il periodo.</li>
+<li><strong>Non onerosa</strong>: un periodo o un contratto (CIG) che l'ufficio ritrova nel protocollo o nel fascicolo. Se un documento è già pubblicato, all'ente basta il link.</li>
+<li><strong>Senza elaborazione</strong>: chiedi documenti che esistono già, non elenchi, prospetti, totali o dati da estrarre. Se ti serve un elenco, chiedi il documento che lo contiene.</li>
+</ul>
+<p class="small mb-0">La finalità è facoltativa, ma aiuta l'ente a valutare.</p></section></div></div>
 {% endblock %}

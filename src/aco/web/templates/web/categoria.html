@@ -4,6 +4,9 @@
 <div class="aco-pagina-testa"><div><div class="aco-occhiello">Categoria <span class="aco-mono">{{ cv.categoria.codice }}</span> · versione {{ cv.versione }}</div><h1>{{ d.nome }}</h1>
 {% if d.descrizione %}<p class="sotto">{{ d.descrizione }}</p>{% endif %}</div>
 <div class="azioni"><a class="btn btn-outline-primary" href="{% url 'web:categoria_esporta' cv.categoria.codice 'yaml' %}?versione={{ cv.versione }}">{% icona "it-download" %}YAML</a><a class="btn btn-outline-primary" href="{% url 'web:categoria_esporta' cv.categoria.codice 'json' %}?versione={{ cv.versione }}">{% icona "it-download" %}JSON</a></div></div>
+<section class="aco-scheda aco-sezione" aria-labelledby="t-verifiche"><h2 id="t-verifiche">{% icona "it-check-circle" %}Non massiva, non onerosa, senza elaborazione</h2>
+<p class="small">Come leggerà l'ente i documenti di questa categoria. Il numero di documenti dipende dai contratti (CIG) di ciascuna riga.</p>
+{% include "web/_verifiche.html" with largo=True %}</section>
 <div class="row g-3 aco-sezione">
 <div class="col-12 col-lg-7">
 <section class="aco-scheda aco-sezione"><h2>{% icona "it-files" %}Documenti richiesti</h2><ol class="mb-0">{% for x in d.documenti_richiesti %}<li class="mb-1">{{ x }}</li>{% endfor %}</ol></section>

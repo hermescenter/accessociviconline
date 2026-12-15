@@ -39,7 +39,7 @@ Per chiunque riprenda il lavoro, umano o Claude. Si aggiorna a ogni avanzamento 
 - **Il prossimo cambio d'indirizzo** (per esempio l'istanza di produzione su un sottodominio) va aggiornato in questi punti:
   - impostazioni GitHub: homepage e descrizione (`gh repo edit`), anteprima social con `/home/ubuntu/bin/gh-social-preview hermescenter/accessociviconline docs/brand/png/anteprima-github.png`, da rigenerare prima con `docs/brand/genera.sh`;
   - immagini: `docs/assets/og.svg` e le anteprime del kit;
-  - codice: `SITO` in `src/aco/pratiche/pdf.py` (citato nelle richieste v6), `URL_SITO` in `tools/controlla_docs.py`, `strumenti/sintesi_telegram.py`, demo;
+  - codice: `SITO` in `src/aco/pratiche/pdf.py` (citato nelle richieste v6 e v7), `URL_SITO` in `tools/controlla_docs.py`, `strumenti/sintesi_telegram.py`, demo;
   - testi: `docs/llms.txt`, `docs/robots.txt`, la descrizione del bot Telegram.
 
   Elenco completo: `git grep -l accessociviconline.it`.

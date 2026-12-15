@@ -3,5 +3,6 @@
 <nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:campagne' %}">Campagne</a><span class="separator">/</span></li><li class="breadcrumb-item active" aria-current="page">Nuova campagna</li></ol></nav>
 <div class="aco-pagina-testa"><div><div class="aco-occhiello">Nuova campagna</div><h1>La stessa richiesta a molti enti</h1><p class="sotto">Si crea in bozza. Poi carichi gli enti, fai la prova a secco (obbligatoria, non invia nulla) e approvi.</p></div></div>
 <ol class="passi" aria-label="Passi della campagna"><li class="attivo">1. Dati della campagna</li><li>2. Enti</li><li>3. Prova a secco</li><li>4. Approvazione</li><li>5. Invio</li></ol>
+<div class="callout note"><div class="callout-title">{% icona "it-info-circle" %}Richieste che reggono</div><p>Ogni richiesta dice all'ente perché non è massiva, non è onerosa e non richiede elaborazione. La prova a secco mostra le tre verifiche per tutte le righe, con gli avvisi sui documenti scritti in modo generico o che chiedono dati da costruire.</p></div>
 <section class="aco-scheda"><form method="post" class="aco-modulo">{% csrf_token %}{% include "web/_form.html" %}<button class="btn btn-primary">{% icona "it-plus-circle" %}Crea</button></form></section>
 {% endblock %}

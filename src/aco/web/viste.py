@@ -23,7 +23,7 @@ from aco.core.models import Evento
 from aco.enti.models import Ente
 from aco.pec import caselle as caselle_mod
 from aco.pratiche import pdf as pdf_mod
-from aco.pratiche import seguiti
+from aco.pratiche import ragionevolezza, seguiti
 from aco.pratiche import transizioni as tr
 from aco.pratiche.models import CasellaPec, Interpretazione, MessaggioPec, Pratica, Revisione, Scadenza
 from aco.pratiche.servizi import crea_pratica
@@ -193,7 +193,10 @@ def pratica(request, codice):
         "scambi": scambi.conversazione(p, titolare=titolare), "soddisfa": list(scambi.SODDISFA.items()),
         "scadenze": p.scadenze.order_by("scade_il", "id"), "prossima": p.scadenze.filter(stato="aperta")
         .order_by("scade_il").first(), "oggi": date.today(),
-        "revisioni": p.revisioni.exclude(stato="chiusa"), **_contesto_ripiego(p)})
+        "revisioni": p.revisioni.exclude(stato="chiusa"), **_contesto_ripiego(p),
+        # 17 CAT-R25: le tre causali di rigetto prima dell'approvazione (solo accesso generalizzato)
+        "verifiche": ragionevolezza.dell_istanza(p.variabili) if titolare and p.tipo_accesso == "generalizzato"
+        and p.stato in ("bozza", "approvata") else None})
 
 
 def _titolare(request, p) -> bool:
@@ -605,6 +608,8 @@ def categoria(request, codice):
         raise Http404
     return render(request, "web/categoria.html", {
         "cv": cv, "d": cv.dati, "ripiego": cat_mod.ripiego_per_testo(cv.dati.get("ripiego", [])),
+        "verifiche": ragionevolezza.dell_istanza({"documenti": cv.dati.get("documenti_richiesti") or [],
+                                                  "periodo": cv.dati.get("periodo"), "riferimento": "categoria"}),  # CIG e periodo nelle righe
         "versioni": cv.categoria.versioni.order_by("-versione"),
         "campagne": L.campagne_private(utente(request)).filter(categoria_versione__categoria=cv.categoria)})
 

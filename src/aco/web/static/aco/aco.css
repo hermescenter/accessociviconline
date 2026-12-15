@@ -306,3 +306,16 @@ pre.testo{white-space:pre-wrap;background:#f7f9fb;border:1px solid var(--aco-bor
 .aco-dati dt{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--aco-grigio);font-weight:600;margin-top:.75rem}
 .aco-dati dd{margin:0;overflow-wrap:anywhere}
 @media(min-width:576px){.aco-dati{grid-template-columns:minmax(0,12rem) minmax(0,1fr)}.aco-dati dt{margin-top:.6rem}.aco-dati dd{margin-top:.6rem}}
+
+/* le tre causali di rigetto (17 CAT-R25, #33) */
+.aco-verifiche-elenco{list-style:none;padding:0;margin:0 0 .75rem;display:grid;gap:.75rem}
+@media (min-width:992px){.aco-verifiche-largo .aco-verifiche-elenco{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.aco-verifiche-elenco>li{border:1px solid var(--aco-bordo);border-left:4px solid #008758;border-radius:var(--raggio);padding:.75rem 1rem;background:#fff}
+.aco-verifiche-elenco>li.avviso{border-left-color:#a66300;background:#fff8ec}
+.aco-verifiche-testa{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;margin-bottom:.35rem}
+.aco-verifiche-testa .icon{width:1.25rem;height:1.25rem;fill:#008758}
+.avviso .aco-verifiche-testa .icon{fill:#a66300}
+.aco-verifiche-testa .badge{background:#a66300;color:#fff;font-weight:600}
+.aco-verifiche-motivi,.aco-verifiche-avvisi{margin:0;padding-left:1.1rem;font-size:.9rem}
+.aco-verifiche-avvisi{margin-top:.4rem;color:#6b3f00}
+.aco-verifiche-avvisi li{margin-top:.2rem}

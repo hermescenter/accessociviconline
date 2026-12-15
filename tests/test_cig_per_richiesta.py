@@ -108,7 +108,7 @@ def test_categoria_massimo_cinque_tipi_e_variabili_obbligatorie(base):
 def test_v2_resta_immutata_e_si_rigenera(base):
     v2_file = (pdf_mod.MODELLI / "richiesta_generalizzato-v2.j2").read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(v2_file).hexdigest() == V2_SHA256
-    assert pdf_mod.VERSIONI["richiesta_generalizzato"] == 6  # v6: v5 (domicilio di ricezione) con la richiesta determinata e non onerosa
+    assert pdf_mod.VERSIONI["richiesta_generalizzato"] == 7  # v7: le tre causali di rigetto, voce per voce (#33)
     tv2 = pdf_mod.template_versione("richiesta_generalizzato", 2)
     _importa_esempi()
     c = _campagna(base, categoria="ict-d-contratti-ict-cloud")
@@ -121,9 +121,9 @@ def test_v2_resta_immutata_e_si_rigenera(base):
     assert "e relativi a CIG Z000000000, Z000000001, Z000000002" in t and "Contratti (CIG)" not in t
 
 
-def test_v6_richiesta_determinata_e_non_onerosa(base):
-    """Modello v6 (decisione di Fabio del 14/12/2026, analisi legale § 2.1): numero massimo di documenti, nessuna
-    elaborazione, reperimento dal protocollo, documenti spesso già pubblici, intervallo minimo per ente, Ad. Plen."""
+def test_v7_tre_causali_di_rigetto(base):
+    """Modello v7 (richiesta di Fabio del 15/12/2026, #33, CAT-R25): «Non è massiva», «Non è onerosa», «Non richiede
+    elaborazione», ciascuna con i numeri della richiesta; il dialogo entra in «Non è onerosa»; Ad. Plen. con i CIG."""
     _importa_esempi()
     c = _campagna(base, categoria="ict-d-contratti-ict-cloud")
     S.carica_righe(c, _righe_d(3))
@@ -131,12 +131,32 @@ def test_v6_richiesta_determinata_e_non_onerosa(base):
     assert prova["esito"] == "ok", prova["errori"]
     t = prova["pratiche"][0]["testo"]
     n_tipi = len(categorie.trova("ict-d-contratti-ict-cloud").dati["documenti_richiesti"])
-    assert f"per i 3 contratti individuati dal CIG" in t and f"**al massimo {3 * n_tipi} documenti** in tutto" in t
-    assert "non si chiede di estrarre, aggregare, contare" in t
-    assert "al fascicolo di ciascun contratto, individuato dal CIG, e al protocollo" in t
-    assert "art. 37 del d.lgs. 33/2013" in t
-    assert "intercorrono almeno 7 giorni" in t and "limiti-di-invio.html" in t
+    assert "**Perché la richiesta non è massiva, non è onerosa e non richiede elaborazione**" in t
+    assert t.index("1. **Non è massiva.**") < t.index("2. **Non è onerosa.**") < t.index("3. **Non richiede elaborazione.**")
+    assert "per i 3 contratti individuati dal CIG" in t and f"**al massimo {3 * n_tipi} documenti** in tutto" in t
+    assert "Non si tratta di richieste plurime ravvicinate" in t and "intercorrono almeno 7 giorni" in t
+    assert "limiti-di-invio.html" in t
+    assert "al fascicolo di ciascun contratto, individuato dal CIG, e al protocollo" in t and "art. 37 del d.lgs. 33/2013" in t
+    assert "si chiede di contattare il/la sottoscritto/a prima di ogni decisione" in t and "**Dialogo**" not in t
+    assert "non si chiede di estrarre, aggregare, contare".lower() in t.lower()
+    assert "si intende il documento già esistente" not in t  # ict-d non nomina elenchi
     assert "Adunanza plenaria, sentenza n. 10 del 2 aprile 2020" in t
+    # il rapporto della prova a secco porta le tre verifiche, senza avvisi per ict-d
+    v = prova["verifiche"]
+    assert [x["codice"] for x in v["causali"]] == ["massiva", "onerosa", "elaborazione"] and v["avvisi"] == 0
+    assert v["righe"] == 1  # i 3 CIG dello stesso ente sono una riga
+
+
+def test_v7_elenco_si_intende_il_documento_esistente(base):
+    """Un documento che nomina un elenco: la richiesta dice che si intende il documento già esistente, la prova avvisa."""
+    _importa_esempi()
+    c = _campagna(base, categoria="ict-b-convenzioni-acquisti")
+    S.carica_righe(c, _righe_d(2) + _righe_d(1, codice_ipa="c_001"))
+    prova = S.prova_a_secco(c)
+    assert prova["esito"] == "ok", prova["errori"]
+    assert "si intende il documento già esistente che lo contiene" in prova["pratiche"][0]["testo"]
+    elab = next(x for x in prova["verifiche"]["causali"] if x["codice"] == "elaborazione")
+    assert elab["avvisi"] and "(2 righe)" in elab["avvisi"][0]
 
 
 def test_bozza_singola_con_cig_via_api(base):

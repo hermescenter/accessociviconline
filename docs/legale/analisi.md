@@ -5,7 +5,7 @@ title: Analisi legale
 
 # Analisi legale: accesso civico generalizzato su larga scala
 
-**Versione 0.6 (14/12/2026), bozza per revisione legale.** Le pronunce marcate *[riferita]* sono note da fonti secondarie e vanno lette nel testo integrale (giustizia-amministrativa.it) prima di citarle in un atto.
+**Versione 0.7 (15/12/2026), bozza per revisione legale.** Le pronunce marcate *[riferita]* sono note da fonti secondarie e vanno lette nel testo integrale (giustizia-amministrativa.it) prima di citarle in un atto.
 
 ## 1. Il diritto
 
@@ -109,7 +109,12 @@ Il criterio delle fonti è il **carico sul singolo ente**, non il numero totale 
     - **nessuna richiesta plurima ravvicinata**: l'intervallo minimo per ente su tutta la piattaforma, con la politica di invio pubblica, contro le «richieste massive plurime» della Plenaria;
     - per i contratti, il richiamo all'Ad. Plen. 10/2020.
 
-    Le categorie di richiesta chiedono solo documenti che l'ente già detiene, mai conteggi o prospetti. Se questo debba diventare anche un controllo automatico nella validazione delle categorie (spec 17) è ancora da decidere con Fabio.
+    **Dal 15/12/2026 (richiesta di Fabio, #33, [modello di richiesta](modello-richiesta.md) 0.6, modello v7)** il paragrafo risponde in modo esplicito alle tre causali, con una voce ciascuna:
+    1. «Non è massiva»;
+    2. «Non è onerosa», con la richiesta di essere contattati prima di ogni decisione;
+    3. «Non richiede elaborazione».
+
+    Se un documento nomina un elenco o un prospetto, la richiesta dice che si intende il documento già esistente e che, se non esiste, basta dichiararlo. Le stesse tre verifiche compaiono a chi compila e a chi approva (spec 17 CAT-R25), con avvisi non bloccanti sulle formulazioni a rischio: «tutti gli atti», «ecc.», «numero di», «elenco», nessun periodo né contratto. Le categorie ICT A, B e C hanno voci con «elenco» e ricevono l'avviso; la loro riformulazione resta una scelta di Fabio.
 
 Rischio residuo: un ente può comunque ritenere la richiesta irragionevole. La piattaforma lo registra come esito («diniego per irragionevolezza»), propone la riformulazione e misura quanto spesso accade: se supera una soglia (es. 2 % in una campagna) la campagna si sospende per revisione.
 
@@ -152,8 +157,10 @@ L'esposto ad ANAC **non è automatico**: la piattaforma lo prepara, un umano lo 
 10. **Nuovo Codice dei contratti** (d.lgs. 36/2023, artt. 35-36): la conclusione della Plenaria 10/2020, formata sull'art. 53 del d.lgs. 50/2016, vale anche con il nuovo Codice per i documenti di gara e di esecuzione chiesti dalle campagne ICT e da quella sulla valutazione comparativa?
 11. **Centro di interessi** (Plenaria 10/2020, come richiamata da Cons. Stato 7973/2025): le campagne di progetti diversi presentate dallo stesso richiedente sono un unico centro di interessi, e la piattaforma le conta insieme per ente. Basta il limite di una richiesta ogni N giorni per ente, o serve un tetto mensile complessivo per ente fra tutte le campagne?
 
-12. **Paragrafo «Richiesta determinata e non onerosa»** (modello 0.5):
-    - L'affermazione «si ritiene che il reperimento non comporti un carico di lavoro irragionevole» va bene? Oppure è meglio presentarla come elemento di valutazione offerto all'ente, visto che la valutazione dell'onerosità spetta all'amministrazione?
+12. **Paragrafo sulle tre causali** (modello 0.5, riscritto nella 0.6 come «Perché la richiesta non è massiva, non è onerosa e non richiede elaborazione»):
+    - La 0.6 presenta le tre voci come «elementi per valutarla» offerti all'amministrazione, a cui spetta la valutazione dell'onerosità, e scrive «il loro reperimento non richiede ricerche estese» al posto di «si ritiene che il reperimento non comporti un carico di lavoro irragionevole». La formulazione va bene?
+    - «Non è onerosa» chiede all'ente di contattare il richiedente prima di ogni decisione, in linea con il dialogo cooperativo della Circolare FOIA 2/2017 § 7. Va bene come richiesta, o è meglio presentarla solo come disponibilità?
+    - La frase sugli elenchi («si intende il documento già esistente che lo contiene e, se non esiste, è sufficiente dichiararlo») protegge dalla causale della rielaborazione senza indebolire la richiesta?
     - Il richiamo all'art. 37 d.lgs. 33/2013 è corretto per tutti i documenti di esecuzione chiesti dalle campagne? Va aggiunto il rinvio all'art. 28 del d.lgs. 36/2023?
     - È opportuno citare nella richiesta anche le sentenze 9470/2024 e 7973/2025? Oggi non sono citate, perché lette solo da fonti secondarie.
 
@@ -172,6 +179,7 @@ Dal 2/12/2026 le domande sul modello di richiesta sono raccolte in un documento 
 
 ## Registro delle revisioni
 
+- **0.7 (15/12/2026).** Richiesta di Fabio (#33): il paragrafo del modello (0.6, v7) risponde voce per voce alle tre causali di rigetto, con le tre verifiche e gli avvisi nella compilazione e nella revisione (spec 17 CAT-R25); § 3 punto 10 e domanda 12 aggiornati.
 - **0.6 (14/12/2026).** Decisione di Fabio: il modello di richiesta 0.5 (modello v6) esplicita oggetto determinato, assenza di elaborazione e di onerosità, documenti spesso già pubblicati e assenza di richieste plurime ravvicinate. Il § 3 punto 10 passa da proposta ad attuato; nuova domanda 12.
 - **0.5 (14/12/2026).** Contributo dalla chat del progetto: nuovo § 2.1 con Ad. Plen. 10/2020, Cons. Stato sez. IV 9470/2024 e sez. III 7973/2025 (sezioni corrette rispetto alla segnalazione: IV e III, non III e V), più la sez. VI 9389/2024; conseguenze per le campagne; § 3 punto 10 (documenti esistenti, non elaborazioni, proposta); domande 9-11 (qualificazione dell'istanza, nuovo Codice dei contratti, centro di interessi). Fonti secondarie, testi integrali da leggere.
 - **0.4 (3/12/2026).** Decisione di Fabio D-29: § 3 punto 8 con invii 7 giorni su 7 a ritmo costante; domanda 7 estesa a sabato, domenica e festivi.

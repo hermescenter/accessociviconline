@@ -24,7 +24,7 @@ from aco.enti.models import Ente
 from aco.pec import pool
 from aco.pec.finestra import FINESTRA_ISTANZA, giorno_roma, giorno_utile, in_finestra, normalizza, quota_giro
 from aco.pratiche import pdf as pdf_mod
-from aco.pratiche import seguiti
+from aco.pratiche import ragionevolezza, seguiti
 from aco.pratiche.models import (Campagna, CampagnaCasella, CampagnaRiga, Interpretazione, MessaggioPec, Pratica,
                                  Revisione, SlotInvio)
 from aco.pratiche.servizi import crea_pratica
@@ -568,6 +568,7 @@ def prova_a_secco(c: Campagna, *, attore: str = "sistema", oggi: date | None = N
             except Exception as e:  # una riga che non si compone blocca la prova, con il motivo
                 errori.append(f"{r.ente.codice_ipa}: {e}")
     cal = calendario(c, oggi)
+    giorni = limiti_istanza()["giorni_fra_richieste_per_ente"]
     rapporto = {
         "campagna": c.codice, "eseguita_il": datetime.now(timezone.utc).isoformat(), "impronta": impronta(c),
         "esito": "errore" if errori else "ok", "errori": errori,
@@ -578,6 +579,9 @@ def prova_a_secco(c: Campagna, *, attore: str = "sistema", oggi: date | None = N
                         "slittato": cal["slittati"].get(r.ente.codice_ipa)} for r in ok],
         "prima_data": cal["prima"], "ultima_data": cal["ultima"], "collo_dominio": cal["collo_dominio"],
         "pratiche": testi,
+        # 17 CAT-R25: le tre causali di rigetto (massiva, onerosa, elaborazione), riga per riga, con gli avvisi
+        "verifiche": ragionevolezza.riassumi([ragionevolezza.valuta(r.variabili or {}, giorni_fra_richieste=giorni)
+                                             for r in ok]) if tipo == "richiesta_generalizzato" else None,
     }
     blob = archivio.salva(json.dumps(rapporto, ensure_ascii=False, indent=1).encode(), tipo_mime="application/json",
                           nome_origine=f"prova-{c.codice}.json", privato=True, contiene_dati_personali=True)
@@ -585,7 +589,7 @@ def prova_a_secco(c: Campagna, *, attore: str = "sistema", oggi: date | None = N
         _ev("campagna.prova_a_secco", c, attore=attore, blob=blob,
             dati={"esito": rapporto["esito"], "impronta": rapporto["impronta"], "righe_ok": len(ok),
                   "scartate": len(rapporto["scartate"]), "prima_data": cal["prima"], "ultima_data": cal["ultima"],
-                  "errori": errori[:20]})
+                  "errori": errori[:20], "verifiche": rapporto["verifiche"]})
         nuovo = "prova_a_secco" if not errori else "bozza"
         Campagna.objects.filter(id=c.id).update(stato=nuovo)
         c.stato = nuovo

@@ -5,7 +5,7 @@ description: "La categoria di richiesta come oggetto riusabile e versionato: for
 
 # 17 — Categorie di richiesta
 
-**Versione 0.3 (14/12/2026), attuata (#16; 0.3: modello v6, CAT-R24).** Riferimenti: [modello di richiesta](../legale/modello-richiesta.md) 0.2 (testo base + blocco di categoria, clausola di ripiego per i motivi ostativi), [04](04-campagne-scheduler.md) (campagne), [05](05-llm.md) (classificazione delle risposte), [03](03-workflow-termini.md) (stati ed esiti), [01](01-dominio-dati.md) § 5.4bis (tabelle). Origine: indicazione di Fabio del 2/12/2026, «rendere il più possibile funzionalità riusabili in Accesso Civico Online»; il primo uso sono le quattro campagne ICT dell'osservatorio analisi-spesa-ict.
+**Versione 0.4 (15/12/2026), attuata (#16; 0.3: modello v6, CAT-R24; 0.4: modello v7 e le tre verifiche, CAT-R25, #33).** Riferimenti: [modello di richiesta](../legale/modello-richiesta.md) 0.2 (testo base + blocco di categoria, clausola di ripiego per i motivi ostativi), [04](04-campagne-scheduler.md) (campagne), [05](05-llm.md) (classificazione delle risposte), [03](03-workflow-termini.md) (stati ed esiti), [01](01-dominio-dati.md) § 5.4bis (tabelle). Origine: indicazione di Fabio del 2/12/2026, «rendere il più possibile funzionalità riusabili in Accesso Civico Online»; il primo uso sono le quattro campagne ICT dell'osservatorio analisi-spesa-ict.
 
 Prefisso dei requisiti: **CAT-**.
 
@@ -90,7 +90,28 @@ ripiego:
   - **documenti spesso già pubblici**: per i contratti con l'art. 37 d.lgs. 33/2013 e la BDNCP, e basta il link;
   - **nessuna richiesta plurima ravvicinata**: almeno `giorni_fra_richieste` giorni fra due richieste all'ente tramite la piattaforma, cioè il limite dell'istanza (04 LIM-01), con il link alla politica di invio.
 
-  Con i contratti si aggiunge il richiamo all'Ad. Plen. 10/2020 (accesso generalizzato anche agli atti di affidamento ed esecuzione). La frase «nessuna elaborazione» lascia la «Modalità», che resta con il link. La v6 è la versione corrente; v1-v5 restano per le pratiche già create (TPL-R01).
+  Con i contratti si aggiunge il richiamo all'Ad. Plen. 10/2020 (accesso generalizzato anche agli atti di affidamento ed esecuzione). La frase «nessuna elaborazione» lascia la «Modalità», che resta con il link. La v6 resta per le pratiche già create (TPL-R01); la versione corrente è la v7 (CAT-R25).
+- **CAT-R25.** Le tre causali di rigetto (richiesta di Fabio del 15/12/2026, #33: «evidenziare in via esplicita perché non è massiva, perché non è onerosa, perché non richiede elaborazione»).
+  - **Nella richiesta.** `richiesta_generalizzato-v7.j2` è la v6 con il paragrafo riscritto come «Perché la richiesta non è massiva, non è onerosa e non richiede elaborazione»: tre voci numerate, una per causale, con i numeri della richiesta.
+    1. **Non è massiva**: tipi di documento elencati uno per uno, contratti, periodo, numero massimo di documenti; nessuna richiesta plurima ravvicinata, con l'intervallo per ente.
+    2. **Non è onerosa**: reperimento dal fascicolo del contratto o dal protocollo; art. 37 e BDNCP con i contratti; basta il link; prima di ogni decisione si chiede di contattare il richiedente per ridefinire l'oggetto, anche in più invii. Il paragrafo «Dialogo» della v6 entra qui.
+    3. **Non richiede elaborazione**: documenti già formati, nel formato in cui sono detenuti, solo l'eventuale oscuramento. Se un documento nomina un elenco, un prospetto o un riepilogo (variabile `elenchi`), si aggiunge che si intende il documento già esistente e che, se non esiste, basta dichiararlo.
+  - **Nella compilazione e nella revisione.** Il modulo `aco.pratiche.ragionevolezza` valuta le stesse tre causali sulle variabili, con regole deterministiche e senza LLM. Per ogni causale dà i **motivi**, cioè quello che la richiesta scrive all'ente, e gli **avvisi** sulle formulazioni che un ente può usare per rigettare:
+    - espressioni generiche come «tutti gli atti», «ogni documento», «ecc.»;
+    - dati da costruire: elenco, prospetto, numero di, totale, estrazione, formato Excel o CSV;
+    - né periodo né contratto né riferimento;
+    - un periodo di oltre 5 anni senza contratti;
+    - più di 25 documenti.
+
+    Gli avvisi non bloccano. Più di 5 tipi di documento resta un errore (CAM-R04), anche nel modulo web della nuova richiesta.
+  - **Dove si vedono:**
+    - consigli nel modulo della nuova richiesta e della nuova campagna;
+    - le tre verifiche nella pratica in bozza, prima dell'anteprima e dell'approvazione;
+    - nella pagina della categoria;
+    - nel rapporto della prova a secco (`verifiche`, avvisi uguali riassunti con il numero di righe), mostrato prima dell'approvazione della campagna;
+    - nella risposta di `POST /api/v1/pratiche` e dello strumento MCP `crea_bozza_pratica`.
+
+  Il testo della v7 è da rivedere con la revisione legale (§ 7, domanda 12). Test: `tests/test_ragionevolezza.py`, `tests/test_cig_per_richiesta.py`.
 - **CAT-R22.** Scostamento dalla v1 [proposta per Fabio]: la v2, come il modello 0.2, non contiene più l'invito a pubblicare i documenti sul sito dell'ente (10 § 5 lo dava «dentro la richiesta»); resta il seguito INV-R01 dopo l'accoglimento.
 
 ## 6. Confronto con il ripiego
@@ -134,7 +155,7 @@ Regole deterministiche, nessun LLM. Modulo `aco.risposte.ripiego`.
 
 7. Campagna con la categoria D e 10 righe dello stesso ente: una pratica con 3 tipi di documento e 10 CIG, testo v3 con «per ciascuno dei 10 contratti» e una riga per CIG (anche nel PDF); 11 CIG → riga scartata; una riga senza CIG è scartata per `variabili_obbligatorie` (CAT-R14).
 
-Test: `tests/test_categorie.py`, `tests/test_cig_per_richiesta.py`.
+Test: `tests/test_categorie.py`, `tests/test_cig_per_richiesta.py`, `tests/test_ragionevolezza.py`.
 
 ## Registro delle revisioni
 
@@ -143,3 +164,4 @@ Test: `tests/test_categorie.py`, `tests/test_cig_per_richiesta.py`.
 | 0.1 | 2026-12-02 | prima stesura e attuazione: oggetto versionato, formato YAML/JSON, campagne con override per riga, modello v2, confronto con il ripiego, interfacce web/API/CLI/MCP, quattro esempi ICT |
 | 0.2 | 2026-12-02 | decisione di Fabio: fino a 10 CIG dello stesso ente per richiesta, gli stessi tipi di documento per ciascuno (04 CAM-R04/R04b); `documenti_richiesti` sono **tipi**; nuovo campo `variabili_obbligatorie` (CAT-R14); modello v3 con l'elenco dei contratti (CAT-R23); esempi B, C, D senza `{cig}` nei documenti; criterio 7 |
 | 0.3 | 2026-12-14 | decisione di Fabio: modello v6 con il paragrafo «Richiesta determinata e non onerosa» (CAT-R24), dopo il contributo sulla giurisprudenza (analisi legale 0.6) |
+| 0.4 | 2026-12-15 | richiesta di Fabio (#33): modello v7 con una voce esplicita per ciascuna causale di rigetto (non massiva, non onerosa, non richiede elaborazione) e le tre verifiche con gli avvisi nella compilazione e nella revisione: pratica in bozza, prova a secco, categoria, API e MCP (CAT-R25) |

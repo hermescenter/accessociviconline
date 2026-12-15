@@ -21,6 +21,7 @@ from pypdf import PdfReader, PdfWriter
 from aco import firme
 from aco.campagne import categorie
 from aco.core import archivio, eventi
+from aco.pratiche import ragionevolezza
 from aco.pratiche.models import DocumentoRichiedente, Rappresentanza, Template, TemplateVersione
 
 MODELLI = Path(__file__).parent / "modelli"
@@ -36,7 +37,9 @@ VERSIONI = {  # tipo di template -> versione corrente del file in modelli/ (TPL-
     # v6 (14/12/2026, decisione di Fabio, analisi legale 0.6 § 2.1): v5 + «Richiesta determinata e non onerosa» (numero
     # massimo di documenti, nessuna elaborazione, reperimento dal protocollo, documenti spesso già pubblici, intervallo
     # minimo fra le richieste all'ente) e Ad. Plen. 10/2020 per i contratti; v5 resta per le pratiche già create
-    "richiesta_generalizzato": 6,
+    # v7 (15/12/2026, richiesta di Fabio, #33, 17 CAT-R25): il paragrafo risponde voce per voce alle tre causali di
+    # rigetto («Non è massiva», «Non è onerosa», «Non richiede elaborazione»); v6 resta per le pratiche già create
+    "richiesta_generalizzato": 7,
     "richiesta_semplice": 2, "sollecito": 1, "riesame": 1,
     "istanza_potere_sostitutivo": 1,
 }
@@ -86,6 +89,8 @@ SCHEMA_VARIABILI = {
 SCHEMA_VARIABILI[5] = {**SCHEMA_VARIABILI[4], "pec_ricezione": "dalla casella di ricezione (04 CAM-R03c), non dalla riga"}
 # v6: le variabili della v5; {giorni_fra_richieste} è il limite per ente dell'istanza (04 LIM-01), non della riga
 SCHEMA_VARIABILI[6] = {**SCHEMA_VARIABILI[5], "giorni_fra_richieste": "limite per ente dell'istanza (04 LIM-01), non dalla riga"}
+# v7: le variabili della v6; {elenchi} viene dai documenti (17 CAT-R25), non dalla riga
+SCHEMA_VARIABILI[7] = {**SCHEMA_VARIABILI[6], "elenchi": "vero se un documento nomina un elenco o un prospetto (17 CAT-R25)"}
 
 
 def template_versione(tipo: str, versione: int | None = None) -> TemplateVersione:
@@ -168,7 +173,8 @@ def contesto(pratica, v: Via, **extra) -> dict:
     # dell'istanza, perché una campagna può solo stringerlo e le altre campagne usano almeno questo
     giorni = limiti_istanza()["giorni_fra_richieste_per_ente"]
     return {"codice": pratica.codice, "ente": pratica.ente, "pec": extra.pop("pec", pratica.pec_destinatario),
-            "casella": ricezione, "pec_ricezione": ricezione.indirizzo, "giorni_fra_richieste": giorni, "sito": SITO, "r": r, "v": var, "g0": None, "s1": None,
+            "casella": ricezione, "pec_ricezione": ricezione.indirizzo, "giorni_fra_richieste": giorni,
+            "elenchi": ragionevolezza.nomina_elenchi(var), "sito": SITO, "r": r, "v": var, "g0": None, "s1": None,
             "motivo": None, **extra}
 
 

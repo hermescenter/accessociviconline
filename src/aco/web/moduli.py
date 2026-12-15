@@ -145,8 +145,16 @@ class Pratica(forms.Form):
     tipo = forms.ChoiceField(label="Tipo di accesso", choices=[("generalizzato", "generalizzato"),
                                                               ("semplice", "semplice")])
     documenti = forms.CharField(label="Documenti richiesti (uno per riga)", widget=forms.Textarea(attrs={"rows": 4}))
-    periodo = forms.CharField(label="Periodo", required=False)
+    periodo = forms.CharField(label="Periodo", required=False, help_text="es. 2024-2025: limita i documenti")
     finalita = forms.CharField(label="Finalità (facoltativa)", required=False)
+
+    def clean_documenti(self):
+        from aco.pratiche.ragionevolezza import MAX_DOCUMENTI
+
+        righe = [x.strip() for x in self.cleaned_data["documenti"].splitlines() if x.strip()]
+        if len(righe) > MAX_DOCUMENTI:  # CAM-R04, come l'API: oltre, la richiesta diventa «massiva»
+            raise forms.ValidationError(f"{len(righe)} documenti: al massimo {MAX_DOCUMENTI} per richiesta (CAM-R04)")
+        return self.cleaned_data["documenti"]
 
 
 class Campagna(forms.Form):

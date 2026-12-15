@@ -13,6 +13,8 @@
 
 {% if titolare and p.stato == "bozza" or titolare and p.stato == "approvata" %}
 <section class="aco-azione"><h2>{% icona "it-mail" %}Anteprima e invio</h2>
+{% if verifiche %}<h3 class="h6">Prima di approvare: perché la richiesta regge</h3>
+{% include "web/_verifiche.html" %}<hr>{% endif %}
 {% if p.stato == "bozza" %}<form method="post" action="{% url 'web:pratica_anteprima' p.codice %}" class="mb-3">{% csrf_token %}<button class="btn btn-outline-primary">{% icona "it-file-pdf" %}{% if p.pdf_blob_id %}Rigenera{% else %}Genera{% endif %} l'anteprima PDF</button></form>{% endif %}
 {% if p.pdf_blob_id %}
 <p><a href="{% url 'web:pratica_pdf' p.codice %}" target="_blank" rel="noopener">Apri il PDF</a> · impronta <code>{{ p.pdf_blob_id|slice:":16" }}…</code></p>

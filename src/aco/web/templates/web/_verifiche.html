@@ -1,0 +1,12 @@
+{% load aco_ui %}{# 17 CAT-R25 (#33): le tre causali di rigetto più comuni, con le ragioni che la richiesta scrive all'ente e gli avvisi #}
+<div class="aco-verifiche{% if largo %} aco-verifiche-largo{% endif %}" role="group" aria-label="Perché la richiesta non è massiva, non è onerosa e non richiede elaborazione">
+{% if verifiche.errori %}<div class="callout danger"><div class="callout-title">{% icona "it-error" %}Da correggere</div><ul class="mb-0">{% for e in verifiche.errori %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+<ul class="aco-verifiche-elenco">
+{% for c in verifiche.causali %}<li class="{% if c.avvisi %}avviso{% else %}ok{% endif %}">
+<div class="aco-verifiche-testa">{% if c.avvisi %}{% icona "it-warning-circle" %}{% else %}{% icona "it-check-circle" %}{% endif %}<strong>{{ c.titolo }}</strong>{% if c.avvisi %}<span class="badge">{{ c.avvisi|length }} da rivedere</span>{% endif %}</div>
+{% if c.motivi %}<ul class="aco-verifiche-motivi">{% for m in c.motivi %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+{% if c.avvisi %}<ul class="aco-verifiche-avvisi">{% for a in c.avvisi %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}
+</li>{% endfor %}
+</ul>
+<p class="small text-muted mb-0">Sono le tre causali con cui un ente rigetta più spesso un accesso generalizzato (Circolare FOIA n. 2/2017, § 7; Linee guida ANAC n. 1309/2016, § 4.2). La richiesta risponde a ciascuna con questi numeri{% if verifiche.avvisi %}; gli avvisi non bloccano l'invio, ma un ente può usarli per rigettare{% endif %}.</p>
+</div>

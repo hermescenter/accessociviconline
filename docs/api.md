@@ -126,7 +126,7 @@ Quando il destinatario di una richiesta ha titoli e una conclusione, il modello 
 
 ## Pratica singola in bozza
 
-`POST /api/v1/pratiche` con `{"codice_ipa": "c_h501", "documenti": ["contratti cloud 2025"]}` (facoltativi `tipo`, `richiedente`, `casella`, `periodo`, `finalita`, `chiave_idempotenza`) crea una pratica in `bozza` e risponde `{codice, stato: "bozza", data_prevista, url_approvazione}`. Non parte nulla: la persona apre `url_approvazione`, controlla l'anteprima con firma e documento e approva. `data_prevista` è indicativa, non riservata. È la stessa funzione dello strumento MCP `crea_bozza_pratica`.
+`POST /api/v1/pratiche` con `{"codice_ipa": "c_h501", "documenti": ["contratti cloud 2025"]}` (facoltativi `tipo`, `richiedente`, `casella`, `periodo`, `finalita`, `chiave_idempotenza`) crea una pratica in `bozza` e risponde `{codice, stato: "bozza", data_prevista, url_approvazione, verifiche}`. Per l'accesso generalizzato `verifiche` contiene le tre causali di rigetto (`massiva`, `onerosa`, `elaborazione`), ciascuna con i `motivi` che la richiesta scrive all'ente e gli `avvisi` sulle formulazioni da rivedere, come «tutti gli atti» o «numero di» (17 CAT-R25). Lo stesso blocco, riassunto per tutte le righe, è nel rapporto della prova a secco della campagna. Non parte nulla: la persona apre `url_approvazione`, controlla l'anteprima con firma e documento e approva. `data_prevista` è indicativa, non riservata. È la stessa funzione dello strumento MCP `crea_bozza_pratica`.
 
 ## API pubblica (senza token)
 

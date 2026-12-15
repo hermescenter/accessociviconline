@@ -37,7 +37,12 @@ def url_pratica(codice: str) -> str:
 
 
 def _risposta(p, data: str) -> dict:
-    return {"codice": p.codice, "stato": p.stato, "data_prevista": data, "url_approvazione": url_pratica(p.codice)}
+    r = {"codice": p.codice, "stato": p.stato, "data_prevista": data, "url_approvazione": url_pratica(p.codice)}
+    if p.tipo_accesso == "generalizzato":  # 17 CAT-R25: le tre causali di rigetto, con gli avvisi da rivedere
+        from aco.pratiche import ragionevolezza
+
+        r["verifiche"] = ragionevolezza.dell_istanza(p.variabili)
+    return r
 
 
 def crea_bozza(utente, *, codice_ipa: str, documenti: list[str], tipo: str = "generalizzato",
