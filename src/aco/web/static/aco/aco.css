@@ -86,7 +86,7 @@ a{text-underline-offset:.15em}
 .row>[class*=col-]>.aco-scheda:only-child{height:100%}
 .aco-scheda>h2,.aco-scheda-testa h2{font-size:1.15rem;font-weight:700;margin:0 0 .9rem;color:var(--aco-blu-notte);display:flex;align-items:center;gap:.5rem}
 .aco-scheda>h2 .icon,.aco-scheda-testa h2 .icon{fill:var(--aco-blu);width:1.4rem;height:1.4rem}
-.aco-scheda-testa{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.9rem}
+.aco-scheda-testa{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1rem;margin-bottom:.9rem}
 .aco-scheda-testa h2{margin:0}
 .aco-scheda-testa a{font-size:.9rem;font-weight:600}
 .aco-sezione{margin-bottom:1.5rem}
