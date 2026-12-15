@@ -22,6 +22,9 @@ SEZIONI = {
     "estrazione": "revisioni", "pubblicazione": "revisioni", "pubblicazione_documento": "revisioni",
     "impostazioni": "impostazioni", "guidata": "impostazioni",
 }
+# nomi di meta tag di verifica accettati da config.toml (08 PUB-R70): niente altro finisce nella <head>
+VERIFICHE = ("google-site-verification", "msvalidate.01", "yandex-verification", "p:domain_verify",
+             "facebook-domain-verification", "baidu-site-verification", "seznam-wmt", "naver-site-verification")
 
 
 def _contatori(request):
@@ -45,10 +48,15 @@ def versione_css() -> str:
 
 
 def comune(request):
+    from aco.web import indicizzazione
+
     nome = getattr(getattr(request, "resolver_match", None), "url_name", None) or ""
     autenticato = getattr(getattr(request, "user", None), "is_authenticated", False)
     return {"modalita": settings.CONF.modalita, "sorgente": SORGENTE,
             "css_url": getattr(settings.CONF, "css_url", "") or CSS_LOCALE, "versione_bi": VERSIONE_BI, "versione_css": versione_css(),
             "server": settings.CONF.modalita == "server", "demo": getattr(settings.CONF, "demo", False),
             "sezione": SEZIONI.get(nome, ""),
+            "meta": indicizzazione.meta_predefiniti(request, nome),
+            "verifiche_motori": {k: v for k, v in (getattr(settings.CONF, "verifiche_motori", None) or {}).items()
+                                 if k in VERIFICHE and v} if settings.CONF.modalita == "server" else {},
             "contatori": SimpleLazyObject(lambda: _contatori(request)) if autenticato else {}}

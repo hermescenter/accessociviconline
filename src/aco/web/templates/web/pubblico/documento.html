@@ -1,0 +1,20 @@
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}{{ nome }}{% endblock %}
+{% block contenuto %}
+<nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:pub_campagna' p.campagna.codice %}">{{ p.campagna.titolo }}</a><span class="separator">/</span></li><li class="breadcrumb-item"><a href="{% url 'web:pub_pratica' p.codice %}">{{ p.codice }}</a><span class="separator">/</span></li><li class="breadcrumb-item active" aria-current="page">Documento</li></ol></nav>
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Documento ottenuto con l'accesso civico</div><h1 class="text-break">{{ nome }}</h1>
+<p class="sotto">Da <a href="{% url 'web:pub_ente' p.ente.codice_ipa %}">{{ p.ente.denominazione }}</a>, richiesta <a class="aco-mono" href="{% url 'web:pub_pratica' p.codice %}">{{ p.codice }}</a>.</p></div>
+<div class="azioni"><a class="btn btn-primary" href="{{ file }}">{% icona "it-download" %}Scarica il documento</a></div></div>
+<div class="row g-3">
+<div class="col-12 col-xl-7"><section class="aco-scheda" aria-labelledby="t-doc"><h2 id="t-doc">{% icona "it-file" %}Scheda</h2>
+<dl class="aco-dati">
+  <dt>File</dt><dd>{{ nome }}</dd>
+  <dt>Formato</dt><dd>{% if formato == "application/pdf" %}PDF{% else %}testo{% endif %} · {{ d.blob_oscurato.byte|filesizeformat }}</dd>
+  {% if d.revisionato_il %}<dt>Pubblicato il</dt><dd>{{ d.revisionato_il|date:"j F Y" }}</dd>{% endif %}
+  <dt>Ente</dt><dd><a href="{% url 'web:pub_ente' p.ente.codice_ipa %}">{{ p.ente.denominazione }}</a></dd>
+  <dt>Campagna</dt><dd><a href="{% url 'web:pub_campagna' p.campagna.codice %}">{{ p.campagna.titolo }}</a></dd>
+  <dt>Impronta SHA-256</dt><dd><code class="text-break">{{ d.blob_oscurato_id }}</code></dd>
+</dl></section></div>
+<div class="col-12 col-xl-5"><section class="aco-scheda" aria-labelledby="t-osc"><h2 id="t-osc">{% icona "it-locked" %}Dati personali</h2>
+<p class="mb-0">È una copia: {% if d.oscuramento == "fatto" %}i dati personali sono stati oscurati e{% else %}il documento non conteneva dati personali da oscurare ed{% endif %} è stata pubblicata dopo una revisione umana. L'originale ricevuto dall'ente non è pubblico. Se trovi un dato personale sfuggito, <a href="https://github.com/hermescenter/accessociviconline/issues">segnalalo al progetto</a>.</p></section></div>
+</div>
+{% endblock %}

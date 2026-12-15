@@ -265,7 +265,19 @@ pre.testo{white-space:pre-wrap;background:#f7f9fb;border:1px solid var(--aco-bor
 /* accesso */
 .aco-accesso{max-width:30rem;margin:2rem auto}
 .aco-accesso .aco-scheda{padding:2rem}
-.aco-accesso h1{font-size:1.6rem;font-weight:700}
+.aco-accesso h1,.aco-accesso-titolo{font-size:1.6rem;font-weight:700}
+.aco-porta{display:grid;grid-template-columns:minmax(0,1fr);gap:2rem;align-items:start;margin:1rem 0 2rem}
+.aco-porta .aco-accesso{margin:0;max-width:none}
+.aco-porta-intro h1{font-size:clamp(1.7rem,1.2rem + 2vw,2.5rem);font-weight:700;line-height:1.15;margin:.25rem 0 1rem}
+.aco-porta-intro .lead{font-size:1.15rem;color:var(--muted-txt);max-width:40rem}
+.aco-porta-punti{list-style:none;padding:0;margin:1.5rem 0;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+.aco-porta-punti li{display:flex;gap:.85rem;align-items:flex-start;background:#fff;border:1px solid var(--aco-bordo);border-radius:var(--raggio);padding:1rem}
+.aco-porta-punti .icon{flex:0 0 auto;width:2.25rem;height:2.25rem;padding:.4rem;border-radius:50%;background:var(--aco-blu-chiaro);fill:var(--aco-blu)}
+.aco-porta-punti strong{display:block;font-size:1rem}
+.aco-porta-punti span{display:block;color:var(--muted-txt);font-size:.92rem}
+@media (min-width:768px){.aco-porta-punti{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1199.98px){.aco-porta .aco-accesso{order:-1}}
+@media (min-width:1200px){.aco-porta{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:3rem}}
 .aco-demo-box{background:var(--aco-blu-chiaro);border-radius:var(--raggio);padding:1.1rem 1.2rem;margin-bottom:1.5rem}
 .aco-demo-box .btn{width:100%;font-size:1.05rem;padding:.75rem}
 .aco-separatore{display:flex;align-items:center;gap:.75rem;color:var(--aco-grigio);font-size:.85rem;margin:1.25rem 0}
@@ -286,3 +298,11 @@ pre.testo{white-space:pre-wrap;background:#f7f9fb;border:1px solid var(--aco-bor
 .callout .callout-title .icon{fill:currentColor;width:1.25rem;height:1.25rem}
 @media(max-width:575.98px){.aco-pagina-testa h1{font-size:1.5rem}.aco-pagina-testa .azioni{width:100%}.aco-pagina-testa .azioni .btn{flex:1}}
 .aco-legenda.compatta{grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));font-size:.88rem}
+
+/* pagine pubbliche: ente e documento (#30) */
+.aco-titolo-link{color:inherit;text-decoration:none}
+.aco-titolo-link:hover{text-decoration:underline}
+.aco-dati{display:grid;grid-template-columns:minmax(0,1fr);gap:.1rem 1.5rem;margin:0}
+.aco-dati dt{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--aco-grigio);font-weight:600;margin-top:.75rem}
+.aco-dati dd{margin:0;overflow-wrap:anywhere}
+@media(min-width:576px){.aco-dati{grid-template-columns:minmax(0,12rem) minmax(0,1fr)}.aco-dati dt{margin-top:.6rem}.aco-dati dd{margin-top:.6rem}}

@@ -50,6 +50,7 @@ https://piattaforma.accessociviconline.it è l'istanza demo in modalità server,
 - **Accesso:** credenziali demo pubbliche; «Iscriviti» disattivato; password dell'amministratore in `~/.config/aco-piattaforma/admin.txt`.
 - **Cosa gira:** servizio `aco-piattaforma` su 127.0.0.1:8770, senza consumer huey; MCP spento; blocco Caddy con backup `Caddyfile.bak-20261214-accessociviconline`.
 - **Ripristino:** ogni notte alle 04:40 dalla copia pulita (cron di ubuntu).
+- **Indicizzazione (#30):** anteprime social con immagini generate, JSON-LD, `robots.txt`, `sitemap.xml`, `llms.txt`; essendo una demo, i motori vedono solo la pagina d'accesso (DEMO-R14). Codici di verifica dei motori: `[verifiche_motori]` nel `config.toml`, ancora vuoti.
 - **Apertura delle iscrizioni:** servirà un'istanza reale su questa URL, dopo #9 e #1, e la demo andrà su un altro sottodominio.
 
 ## Prossimi passi possibili (operations)

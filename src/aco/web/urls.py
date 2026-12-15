@@ -4,6 +4,7 @@ from django.contrib.auth import views as auth
 from django.urls import path
 
 from aco.web import demo, guidata, pubblico, viste
+from aco.web import indicizzazione as I
 
 app_name = "web"
 urlpatterns = [
@@ -50,5 +51,18 @@ urlpatterns = [
     path("campagne/<slug:codice>/", pubblico.campagna, name="pub_campagna"),
     path("pratiche/<str:codice>/", pubblico.pratica, name="pub_pratica"),
     path("pratiche/<str:codice>/documenti/<int:did>/", pubblico.documento, name="pub_documento"),
+    path("pratiche/<str:codice>/documenti/<int:did>/scheda/", pubblico.documento_scheda, name="pub_documento_scheda"),
+    path("enti/<str:codice_ipa>/", pubblico.ente, name="pub_ente"),
     path("registro/", pubblico.registro, name="pub_registro"),
+    # indicizzazione e anteprime (08 PUB-R63..R72, #30)
+    path("robots.txt", I.robots_txt, name="robots"),
+    path("sitemap.xml", I.sitemap_indice, name="sitemap"),
+    path("sitemap-pagine.xml", I.sitemap_pagine, name="sitemap_pagine"),
+    path("sitemap-<slug:sezione>-<int:n>.xml", I.sitemap_sezione, name="sitemap_sezione"),
+    path("llms.txt", I.llms_txt, name="llms"),
+    path("manifest.webmanifest", I.manifest, name="manifest"),
+    path("og/sito.png", I.og_immagine, name="og_sito"),
+    path("og/campagne.png", I.og_immagine, {"tipo": "campagne"}, name="og_campagne"),
+    path("og/<slug:tipo>/<str:codice>.png", I.og_immagine, name="og"),
+    path("og/documento/<str:codice>/<int:did>.png", I.og_immagine, {"tipo": "documento"}, name="og_documento"),
 ]

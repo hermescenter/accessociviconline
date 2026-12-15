@@ -21,7 +21,14 @@ allowed_hosts = "piattaforma.accessociviconline.it"
 url_pubblico = "https://piattaforma.accessociviconline.it"
 proxy_fidati = "127.0.0.1"
 mcp_abilitato = false
+
+# 08 PUB-R70: codici di verifica dei motori, quando Fabio registra il dominio (#30)
+# [verifiche_motori]
+# google-site-verification = "…"
+# "msvalidate.01" = "…"
 ```
+
+Indicizzazione (#30): `robots.txt`, `sitemap.xml` e `llms.txt` li serve ACO; nella demo i motori vedono solo la pagina d'accesso (16 DEMO-R14).
 
 Per ricreare la demo, per esempio dopo un aggiornamento del codice che cambia i dati:
 

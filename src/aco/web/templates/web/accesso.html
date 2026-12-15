@@ -1,7 +1,21 @@
 {% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}Accesso{% endblock %}
 {% block contenuto %}
+{% if server %}<div class="aco-porta">
+<section class="aco-porta-intro" aria-labelledby="t-intro">
+  <div class="aco-occhiello">Software libero per la trasparenza</div>
+  <h1 id="t-intro">Richieste di accesso civico via PEC, tracciate e trasparenti</h1>
+  <p class="lead">Accesso Civico Online prepara, firma e invia via PEC le richieste di accesso civico (FOIA) agli enti pubblici italiani, segue i termini di legge e pubblica i documenti ottenuti con i dati personali oscurati.</p>
+  <ul class="aco-porta-punti">
+    <li>{% icona "it-mail" %}<div><strong>Una richiesta o una campagna</strong><span>Verso un ente o verso centinaia, con un limite di invio per ente che rispetta gli uffici.</span></div></li>
+    <li>{% icona "it-calendar" %}<div><strong>Termini e solleciti</strong><span>30 giorni, sollecito, riesame all'RPCT e potere sostitutivo: calcolati e ricordati.</span></div></li>
+    <li>{% icona "it-files" %}<div><strong>Documenti pubblicati</strong><span>Le risposte degli enti diventano pubbliche solo in copia oscurata, dopo una revisione umana.</span></div></li>
+    <li>{% icona "it-code-circle" %}<div><strong>Libero e verificabile</strong><span>Codice AGPL-3.0, API aperta e registro pubblico con catena di hash.</span></div></li>
+  </ul>
+  <p class="d-flex flex-wrap gap-2 mb-0"><a class="btn btn-outline-primary" href="{% url 'web:pub_campagne' %}">{% icona "it-chart-line" %}Campagne pubbliche</a><a class="btn btn-outline-primary" href="{% url 'web:pub_registro' %}">{% icona "it-list" %}Registro pubblico</a><a class="btn btn-link" href="https://accessociviconline.it/">Il progetto{% icona "it-external-link" %}</a></p>
+</section>
+{% endif %}
 <div class="aco-accesso"><div class="aco-scheda">
-<h1>Accedi</h1>
+{% if server %}<h2 class="aco-accesso-titolo">Accedi</h2>{% else %}<h1>Accedi</h1>{% endif %}
 <p class="text-muted">Le tue richieste di accesso civico, le campagne e le risposte degli enti.</p>
 {% if demo %}<div class="aco-demo-box" role="note">
 <p class="mb-2 fw-semibold">{% icona "it-info-circle" %} Istanza dimostrativa: dati inventati, nessuna PEC reale.</p>
@@ -17,4 +31,5 @@
 <span id="iscrizioni" class="small text-muted">Le iscrizioni apriranno con le prime campagne pubbliche.</span></p>
 {% else %}<p class="mt-3 mb-0"><a href="{% url 'web:benvenuto' %}">Primo avvio? Crea l'account</a></p>{% endif %}
 </div></div>
+{% if server %}</div>{% endif %}
 {% endblock %}

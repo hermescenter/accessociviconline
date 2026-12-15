@@ -108,9 +108,11 @@ def test_fascia_demo_e_noindex(client, settings):
     settings.MIDDLEWARE = [*settings.MIDDLEWARE[:1], "aco.web.demo.FasciaDemo", *settings.MIDDLEWARE[1:]]
     r = client.get("/accesso/")
     html = r.content.decode()
-    assert r["X-Robots-Tag"] == "noindex, nofollow"
     assert 'id="fascia-demo"' in html and "DEMO — dati inventati, nessuna PEC reale" in html
+    assert "X-Robots-Tag" not in r  # la porta della piattaforma (DEMO-R14); in locale la pagina resta noindex
     assert '<meta name="robots" content="noindex, nofollow">' in html
+    r = client.get("/io/pratiche/")
+    assert r["X-Robots-Tag"] == "noindex, nofollow"
 
 
 def test_trasporto_solo_locale_in_demo(settings, monkeypatch):

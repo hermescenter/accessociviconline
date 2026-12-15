@@ -4,9 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block titolo %}Accesso Civico Online{% endblock %} · Accesso Civico Online</title>
+<meta name="description" content="{{ meta.descrizione }}">
+<meta name="robots" content="{{ meta.robots }}">
+<link rel="canonical" href="{{ meta.canonico }}">
+<meta property="og:type" content="{{ meta.tipo }}"><meta property="og:locale" content="it_IT">
+<meta property="og:site_name" content="Accesso Civico Online"><meta property="og:title" content="{{ meta.titolo }}">
+<meta property="og:description" content="{{ meta.descrizione }}"><meta property="og:url" content="{{ meta.canonico }}">
+<meta property="og:image" content="{{ meta.immagine }}"><meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ meta.alt }}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{{ meta.titolo }}">
+<meta name="twitter:description" content="{{ meta.descrizione }}"><meta name="twitter:image" content="{{ meta.immagine }}">
+<meta name="twitter:image:alt" content="{{ meta.alt }}">
+{% for nome, valore in verifiche_motori.items %}<meta name="{{ nome }}" content="{{ valore }}">
+{% endfor %}<meta name="theme-color" content="#0066cc">
+<meta name="application-name" content="Accesso Civico Online">
 <link rel="icon" type="image/svg+xml" href="{% static 'aco/logo.svg' %}">
+<link rel="icon" type="image/png" sizes="32x32" href="{% static 'aco/favicon-32.png' %}">
+<link rel="apple-touch-icon" href="{% static 'aco/apple-touch-icon.png' %}">
+<link rel="manifest" href="/manifest.webmanifest">
+{% if server %}<link rel="sitemap" type="application/xml" href="/sitemap.xml">{% endif %}
 <link rel="stylesheet" href="{{ css_url }}">
 <link rel="stylesheet" href="{% static 'aco/aco.css' %}?v={{ versione_css }}">
+{{ meta.jsonld }}
 </head>
 <body>
 <a class="visually-hidden-focusable" href="#contenuto">Vai al contenuto</a>

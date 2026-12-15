@@ -119,6 +119,9 @@ class Configurazione(BaseSettings):
     # Indirizzo pubblico dell'istanza, es. «https://aco.esempio.it»: link nelle risposte (url_approvazione di
     # MCP-R18) e identità del server MCP HTTP (MCP-R12); vuoto = http://<host>:<porta>
     url_pubblico: str = ""
+    # 08 PUB-R70: meta tag di verifica dei motori di ricerca, es. {"google-site-verification" = "…",
+    # "msvalidate.01" = "…"} nella tabella [verifiche_motori] del config.toml; solo i nomi noti, solo in modalità server
+    verifiche_motori: dict[str, str] = {}
     css_url: str = ""  # foglio di stile di Bootstrap Italia; vuoto = la copia servita dalla piattaforma (PUB-R09, #29)
     luogo_firma: str = ""  # luogo predefinito del riquadro firma (14 FIR-R13)
     # 07 API-R29: IP dei proxy fidati (separati da virgola); solo da questi si legge X-Forwarded-For

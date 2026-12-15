@@ -5,7 +5,7 @@ description: "Pagine pubbliche e dashboard di campagna, log pubblico append-only
 
 # 08 — Trasparenza, notifiche e interfaccia
 
-**Versione 0.10 (15/12/2026, interfaccia rifatta con Bootstrap Italia 2.18: OPS-R30..R36, #29; 0.9 14/12/2026, istantanea pubblica settimanale dei dati, DL-R06..R09, #24; 0.8 9/12/2026, code web delle revisioni di ogni tipo, della pubblicazione con oscuramento e delle estrazioni, #21; 0.7 scambi della pratica e firme digitali come rumore tecnico, D-32; 0.6 canale di sviluppo su Telegram; 0.5 collaudo in browser; 0.4 correzioni di M5; 0.3 M5; 0.2 e 0.1 del 1/12/2026).** Dettaglia i § 7-8 della [specifica funzionale](../specifica.md). Riferimenti: [04 — Campagne e scheduler](04-campagne-scheduler.md), [05 — LLM](05-llm.md), [analisi legale](../legale/analisi.md) (dati personali), `DECISIONI.md`.
+**Versione 0.11 (15/12/2026, indicizzazione, anteprime social e dati strutturati della piattaforma: § 3.1, PUB-R63..R72, #30; 0.10 15/12/2026, interfaccia rifatta con Bootstrap Italia 2.18: OPS-R30..R36, #29; 0.9 14/12/2026, istantanea pubblica settimanale dei dati, DL-R06..R09, #24; 0.8 9/12/2026, code web delle revisioni di ogni tipo, della pubblicazione con oscuramento e delle estrazioni, #21; 0.7 scambi della pratica e firme digitali come rumore tecnico, D-32; 0.6 canale di sviluppo su Telegram; 0.5 collaudo in browser; 0.4 correzioni di M5; 0.3 M5; 0.2 e 0.1 del 1/12/2026).** Dettaglia i § 7-8 della [specifica funzionale](../specifica.md). Riferimenti: [04 — Campagne e scheduler](04-campagne-scheduler.md), [05 — LLM](05-llm.md), [analisi legale](../legale/analisi.md) (dati personali), `DECISIONI.md`.
 
 Prefissi dei requisiti: **PUB-** (pagine pubbliche), **LOG-** (log pubblico), **DL-** (download), **TG-** (Telegram), **NOT-** (notifiche personali), **OPS-** (interfaccia operatori). Ciò che non è verificato è marcato [da verificare].
 
@@ -87,6 +87,8 @@ CREATE TABLE elemento_revisione (      -- stato mutabile delle code (§ 8)
 | `/pratiche/<id_pubblico>/` | pagina della pratica |
 | `/enti/<codice_ipa>/` | storico pubblico verso l'ente (tutte le campagne pubbliche) |
 | `/limiti/` | limiti di invio applicati (politica di invio) |
+| `/pratiche/<codice>/documenti/<id>/scheda/` | scheda di un documento pubblicato (dalla 0.11) |
+| `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/og/…png` | indicizzazione e anteprime (§ 3.1) |
 
 - **PUB-R01** Gli URL sopra non cambiano mai. Se `slug` cambia resta un redirect 301 dal vecchio. `id_pubblico` è un identificativo **casuale** (`secrets.token_urlsafe(12)`), per non rivelare né il volume né la data e il ritmo di creazione delle pratiche (un ULID li rivelerebbe: i primi 48 bit sono il timestamp).
 - **PUB-R02** Una campagna privata o una pratica privata risponde **404** (non 403), per non rivelarne l'esistenza.
@@ -106,6 +108,23 @@ CREATE TABLE elemento_revisione (      -- stato mutabile delle code (§ 8)
 - Documento con dati personali già finito in un export notturno: si registra l'evento di ritiro, si cancellano contenuto e sale (LOG-R05), si rigenerano i file datati successivi senza quel documento e il `manifest.json` riporta una nota («ritirato il <data>, id evento, motivo generico»). Le copie già scaricate da terzi non si possono recuperare: per questo i dati personali non devono mai entrare in `pubblico_json` (LOG-R03).
 - Campagna con 50.000 pratiche: la tabella pratiche è paginata lato server (django-tables2), mai caricata intera.
 - Ente soppresso in IndicePA durante la campagna: la pagina ente resta, con nota «cessato il <data> secondo IndicePA».
+
+### 3.1 Indicizzazione, anteprime e dati strutturati (richiesta di Fabio del 15/12/2026, #30)
+
+Un link alla piattaforma condiviso su Telegram, Mastodon o LinkedIn deve dire subito di che cosa si tratta; le campagne pubbliche devono farsi trovare dai motori di ricerca e dagli assistenti AI. Codice in `src/aco/web/indicizzazione.py`, test in `tests/test_indicizzazione.py`.
+
+- **PUB-R63.** `/robots.txt`: in un'istanza `server` permette tutto tranne l'area personale (`/io/`, `/benvenuto/`, `/uscita/`, `/accesso/demo/`, `/api/v1/io/`, `/mcp`) e indica la sitemap; in modalità locale `Disallow: /`.
+- **PUB-R64.** `/sitemap.xml` è un indice dinamico: `sitemap-pagine.xml` (pagina d'accesso, campagne, registro) e, per ogni sezione (`campagne`, `enti`, `pratiche`, `documenti`), sotto-sitemap da 10 000 URL (`sitemap-<sezione>-<n>.xml`) con `lastmod`. Entrano solo campagne pubbliche non in bozza e ciò che ne fa parte; nulla di privato (PUB-R02).
+- **PUB-R65.** Ogni pagina ha `description`, `robots`, URL canonico (da `url_pubblico`), Open Graph (`og:title`, `og:description`, `og:url`, `og:image` 1200×630 con `alt`), Twitter card `summary_large_image`, `theme-color`, icone e `manifest.webmanifest`. L'area personale è sempre `noindex, nofollow`.
+- **PUB-R66.** Immagini di anteprima disegnate al volo con Pillow e il Titillium Web già servito (`/og/sito.png`, `/og/campagne.png`, `/og/campagna/<codice>.png`, `/og/pratica/<codice>.png`, `/og/ente/<ipa>.png`, `/og/documento/<codice>/<id>.png`): marchio, titolo, cifre principali (richieste, esiti, accolte, documenti), indirizzo dell'istanza; nell'istanza demo la scritta «DEMO · dati inventati». Stesse regole di visibilità delle pagine: privato = 404.
+- **PUB-R67.** Pagine pubbliche nuove: **ente** (`/enti/<codice_ipa>/`: dati IndicePA, esiti, richieste delle campagne pubbliche; 404 se l'ente non ha pratiche pubbliche) e **scheda del documento** pubblicato (formato, dimensione, data, ente, campagna, impronta SHA-256, scaricamento della sola copia oscurata).
+- **PUB-R68.** JSON-LD (schema.org) in ogni pagina pubblica: `Organization`, `WebSite` e `WebApplication` nella pagina d'accesso; `CollectionPage` con `ItemList` per le campagne; `Dataset` per la campagna e per il registro, con le distribuzioni JSON dell'API pubblica; `CreativeWork` per la pratica, con l'ente come `GovernmentOrganization` (identificativo IPA); `ProfilePage` e `GovernmentOrganization` per l'ente; `DigitalDocument` per il documento; `BreadcrumbList` ovunque. Il JSON è scritto con `<`, `>` e `&` codificati, così un titolo non può chiudere lo `<script>`. La licenza dei dati non si dichiara finché DL-R03 resta una proposta.
+- **PUB-R69.** `/llms.txt`: che cos'è la piattaforma, dove sono OpenAPI e API pubblica, elenco delle campagne pubbliche, avvertenze (nessun invio da API o assistenti); nell'istanza demo dice che i dati sono inventati e non vanno citati come fatti.
+- **PUB-R70.** Meta tag di verifica dei motori (Google Search Console, Bing Webmaster, Yandex, Pinterest, Facebook, Baidu, Seznam, Naver) dalla tabella `[verifiche_motori]` del `config.toml`; solo questi nomi e solo in modalità server, così il file di configurazione non può iniettare altro nella `<head>`.
+- **PUB-R71.** Pagina d'accesso di un'istanza server come porta della piattaforma: titolo, presentazione in quattro punti, link a campagne pubbliche, registro e sito del progetto; il modulo di accesso accanto.
+- **PUB-R72.** Varianti filtrate o paginate non duplicano le pagine: il canonico ignora i filtri (`?stato=`, `?dopo=`) e tiene solo `?pagina=` oltre la prima; le viste filtrate sono `noindex`.
+
+**Esempio.** Su un'istanza vera, `https://aco.esempio.it/campagne/foia-contratti-cloud-2027/` ha anteprima con «128 richieste · 97 con esito · 61 accolte · 214 documenti» e JSON-LD `Dataset`; su `piattaforma.accessociviconline.it`, che è la demo, la stessa pagina ha l'anteprima con «DEMO» ma è `noindex` e non è nella sitemap (16 DEMO-R14). [cifre di esempio, non reali]
 
 ## 4. Log pubblico
 
@@ -300,6 +319,8 @@ Dalla ricezione il software collega alla pratica sia le email e le PEC in quanto
 - SCH-R03 (motivo generico «slot per ente non disponibile» nel log pubblico, per non rivelare richieste private): la correzione riguarda la sezione 04, non questo file; da applicare lì o da decidere con Fabio.
 - Nessuna correzione scartata come infondata. Restano [da verificare]: limiti della Bot API, computo esatto di decorrenza (CAD) e sospensione per controinteressati, regime di riuso dei documenti degli enti, tempi di conservazione, quota WCAG coperta dai test automatici.
 
+
+**0.11 (15/12/2026).** Nuovo § 3.1 (PUB-R63..R72, #30), richiesta di Fabio: robots, sitemap dinamiche, llms.txt, meta tag e Open Graph, immagini di anteprima generate, JSON-LD, tag di verifica dei motori, pagine pubbliche dell'ente e del documento, pagina d'accesso come porta della piattaforma; i dati della demo non si indicizzano (16 DEMO-R14).
 
 **0.10 (15/12/2026).** § 8.0 (OPS-R30..R36, #29): interfaccia rifatta con Bootstrap Italia 2.18.3 servito dalla piattaforma, badge leggibili per stati ed esiti, cruscotto e campagne con dati visivi, filtri con elenchi, accessibilità verificata con axe-core; D-20 chiusa.
 

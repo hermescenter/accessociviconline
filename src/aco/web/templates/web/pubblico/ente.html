@@ -1,0 +1,33 @@
+{% extends "web/base.html" %}{% load aco_ui %}{% block titolo %}{{ e.denominazione }}{% endblock %}
+{% block contenuto %}
+<nav class="breadcrumb-container" aria-label="Percorso"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'web:pub_campagne' %}">Campagne pubbliche</a><span class="separator">/</span></li><li class="breadcrumb-item active" aria-current="page">{{ e.denominazione }}</li></ol></nav>
+<div class="aco-pagina-testa"><div><div class="aco-occhiello">Ente pubblico · IPA <span class="aco-mono">{{ e.codice_ipa }}</span></div><h1>{{ e.denominazione }}</h1>
+{% if luogo %}<p class="sotto">{% icona "it-map-marker" %}{{ luogo }}</p>{% endif %}</div></div>
+
+<div class="aco-kpi">
+  <div class="aco-numero"><span class="cerchio">{% icona "it-files" %}</span><div><div class="valore">{{ n }}</div><div class="nome">Richieste pubbliche</div><div class="nota">nelle campagne pubbliche</div></div></div>
+  <div class="aco-numero"><span class="cerchio">{% icona "it-flag" %}</span><div><div class="valore">{{ con_esito }}</div><div class="nome">Con esito</div><div class="nota">risposta o silenzio accertato</div></div></div>
+</div>
+
+<div class="row g-3 aco-sezione">
+<div class="col-12 col-xl-5"><section class="aco-scheda" aria-labelledby="t-ente"><h2 id="t-ente">{% icona "it-pa" %}Dati dell'ente</h2>
+<dl class="aco-dati">
+  <dt>Codice IPA</dt><dd class="aco-mono">{{ e.codice_ipa }}</dd>
+  {% if e.codice_fiscale %}<dt>Codice fiscale</dt><dd class="aco-mono">{{ e.codice_fiscale }}</dd>{% endif %}
+  {% if e.categoria_ipa %}<dt>Categoria IPA</dt><dd>{{ e.categoria_ipa }}</dd>{% endif %}
+  {% if luogo %}<dt>Territorio</dt><dd>{{ luogo }}</dd>{% endif %}
+  {% if e.pec_istituzionale %}<dt>PEC istituzionale</dt><dd class="aco-mono">{{ e.pec_istituzionale }}</dd>{% endif %}
+  {% if e.url_amministrazione_trasparente %}<dt>Trasparenza</dt><dd><a href="{{ e.url_amministrazione_trasparente }}" rel="nofollow noopener">Amministrazione trasparente{% icona "it-external-link" %}</a></dd>{% endif %}
+  {% if e.sito_url %}<dt>Sito</dt><dd><a href="{% if '://' not in e.sito_url %}https://{% endif %}{{ e.sito_url }}" rel="nofollow noopener">{{ e.sito_url }}</a></dd>{% endif %}
+</dl>
+<p class="small text-muted mt-3 mb-0">Dati dall'Indice dei domicili digitali della PA (IndicePA).</p></section></div>
+<div class="col-12 col-xl-7"><section class="aco-scheda" aria-labelledby="t-esiti"><h2 id="t-esiti">{% icona "it-flag" %}Esiti</h2>
+{% if per_esito %}<ul class="aco-barre">{% for k, v in per_esito.items %}<li><span>{% badge k "esito" True %}</span><span class="traccia" aria-hidden="true"><span class="seg-{{ k|tono:'esito' }}" style="width:{{ v|percento:con_esito|stringformat:'s' }}%"></span></span><span class="num">{{ v }}</span></li>{% endfor %}</ul>
+{% else %}<p class="aco-vuoto">Ancora nessun esito.</p>{% endif %}</section></div>
+</div>
+
+<section class="aco-sezione" aria-labelledby="t-pr"><h2 id="t-pr" class="h5">Richieste</h2>
+<div class="aco-tabella-box"><div class="aco-tabella-scorre" tabindex="0" role="region" aria-label="Richieste all'ente"><table class="aco-tabella"><thead><tr><th scope="col">Richiesta</th><th scope="col">Campagna</th><th scope="col">Stato</th><th scope="col">Esito</th></tr></thead>
+<tbody>{% for p in pagina %}<tr><td class="codice"><a href="{% url 'web:pub_pratica' p.codice %}">{{ p.codice }}</a></td><td><a href="{% url 'web:pub_campagna' p.campagna.codice %}">{{ p.campagna.titolo }}</a></td><td>{% badge p.stato "pratica" True %}</td><td>{% if p.esito %}{% badge p.esito "esito" True %}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% include "web/_pagine.html" %}</div></section>
+{% endblock %}

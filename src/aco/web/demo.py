@@ -2,8 +2,12 @@
 """Fascia «DEMO» e noindex per l'istanza dimostrativa (16 DEMO-R08), senza toccare i template.
 
 Attivo solo con ``demo = true`` nel config.toml (lo scrive ``aco demo crea``): ogni pagina HTML riceve, subito dopo
-``<body…>``, una fascia evidente e, nella ``<head>``, ``<meta name="robots" content="noindex, nofollow">``; ogni
-risposta (anche API, PDF, file) ha l'intestazione ``X-Robots-Tag: noindex, nofollow``.
+``<body…>``, una fascia evidente; ogni risposta (anche API, PDF, file) ha l'intestazione
+``X-Robots-Tag: noindex, nofollow`` e, se la pagina non ne ha già uno, il ``<meta name="robots">`` noindex.
+
+Eccezioni (DEMO-R14, #30): la pagina d'accesso, che presenta la piattaforma, e i file che servono a motori e
+anteprime (robots.txt, sitemap, llms.txt, immagini /og/, statici, manifest). I dati inventati restano noindex: lo
+decidono anche i template (``meta.robots``), che in demo non chiedono mai l'indicizzazione dei dati.
 """
 import re
 
@@ -15,6 +19,14 @@ FASCIA = ('<div role="note" id="fascia-demo" style="background:#fff1d9;color:#5c
           'style="color:#5c3500;text-decoration:underline">Che cos\'è questa istanza</a></div>')
 META = '<meta name="robots" content="noindex, nofollow">'
 _BODY = re.compile(rb"<body[^>]*>", re.I)
+_ROBOTS = re.compile(rb'<meta name="robots"', re.I)
+INDICIZZABILI = ("/accesso/", "/robots.txt", "/sitemap.xml", "/sitemap-pagine.xml", "/llms.txt",
+                 "/manifest.webmanifest")
+PREFISSI_LIBERI = ("/og/", "/static/")
+
+
+def indicizzabile(percorso: str) -> bool:
+    return percorso in INDICIZZABILI or percorso.startswith(PREFISSI_LIBERI)
 
 
 class FasciaDemo:
@@ -23,14 +35,17 @@ class FasciaDemo:
 
     def __call__(self, request):
         r = self.get_response(request)
-        r["X-Robots-Tag"] = "noindex, nofollow"
+        libero = indicizzabile(request.path)
+        if not libero:
+            r["X-Robots-Tag"] = "noindex, nofollow"
         if "text/html" not in r.get("Content-Type", "") or getattr(r, "streaming", False):
             return r
         corpo = r.content
         m = _BODY.search(corpo)
         if m:
             corpo = corpo[:m.end()] + FASCIA.encode() + corpo[m.end():]
-        corpo = re.sub(rb"</head>", META.encode() + b"</head>", corpo, count=1, flags=re.I)
+        if not libero and not _ROBOTS.search(corpo):
+            corpo = re.sub(rb"</head>", META.encode() + b"</head>", corpo, count=1, flags=re.I)
         r.content = corpo
         if r.has_header("Content-Length"):
             r["Content-Length"] = str(len(corpo))
