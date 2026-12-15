@@ -34,3 +34,26 @@ class FasciaDemo:
         if r.has_header("Content-Length"):
             r["Content-Length"] = str(len(corpo))
         return r
+
+
+UTENTE_DEMO = "demo@demo.invalid"
+
+
+def entra_demo(request):
+    """16 DEMO-R13 (#27): «Entra nella demo» senza scrivere le credenziali. Solo nell'istanza demo, solo POST con
+    CSRF, sempre e solo come utente demo (mai l'amministratore); altrimenti 404."""
+    from django.conf import settings
+    from django.contrib.auth import get_user_model, login
+    from django.http import Http404, HttpResponseNotAllowed
+    from django.shortcuts import redirect
+
+    if not getattr(settings.CONF, "demo", False):
+        raise Http404
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    u = get_user_model().objects.filter(username=UTENTE_DEMO, is_active=True, is_staff=False,
+                                        is_superuser=False).first()
+    if u is None:
+        raise Http404
+    login(request, u, backend="django.contrib.auth.backends.ModelBackend")
+    return redirect("web:cruscotto")

@@ -5,7 +5,7 @@ description: "Strategia di test di tutta la piattaforma con pytest: livelli (uni
 
 # 16. Batteria di test
 
-**Versione 0.9 (9/12/2026), bozza; batteria attuata in `tests/` (413 test raccolti al 2/12/2026), CI su Linux, macOS e Windows; istanza demo (§ 14) attuata.** Attua la decisione L di Fabio (1/12/2026): una batteria di test per tutta la piattaforma, in particolare oscuramento, PEC, termini e limiti. Sostituisce e numera di nuovo il § 9 della [09](09-architettura-operativita.md): la tabella del § 12 dice dove è finito ogni vecchio TST. Ciò che non è verificato è marcato **[da verificare]**.
+**Versione 0.10 (15/12/2026, DEMO-R13: «Entra nella demo»), bozza; batteria attuata in `tests/` (413 test raccolti al 2/12/2026), CI su Linux, macOS e Windows; istanza demo (§ 14) attuata.** Attua la decisione L di Fabio (1/12/2026): una batteria di test per tutta la piattaforma, in particolare oscuramento, PEC, termini e limiti. Sostituisce e numera di nuovo il § 9 della [09](09-architettura-operativita.md): la tabella del § 12 dice dove è finito ogni vecchio TST. Ciò che non è verificato è marcato **[da verificare]**.
 
 Vale il principio «easy life» (decisioni G, H, I, J del 1/12/2026): niente test che verifichino 2FA o cifratura, ma un test di assenza (TST-R94). I disallineamenti elencati nella versione 0.2 (2FA in 10 ACC-R02 e 07; cifratura in 14, 12, 11, 05, 10; quota esaurita fra 09/01 LIM-R03 e 02 PEC-R18c; approvazione ANAC fra 07 API-R15, 12 LOC-R43 e 02 PEC-R15b; password PEC fra 01/02 e 07 SEC-R01) sono **corretti** nelle rispettive spec alla revisione G+J del 1/12/2026. Nessun disallineamento noto aperto.
 
@@ -166,6 +166,12 @@ Un'istanza dimostrativa con **tutto ciò che c'è nella specifica**, dati in for
 - **DEMO-R10.** Le campagne della demo non sono pubbliche verso l'esterno: l'istanza ascolta su 127.0.0.1 (avviso se si sceglie un altro host); una sola campagna (A) è marcata pubblica per mostrare pagine pubbliche, registro pubblico e documenti oscurati, che nell'istanza demo si vedono anche in modalità locale.
 - **DEMO-R11.** Codice reale: tutto passa dai servizi di ACO (campagne, giro dello scheduler, `seguiti`, `transita`, invio SMTP, lettura IMAP, scadenze, anomalie, taratura, interpretazione, estrazione, ripiego, eventi con catena di hash, archivio sha256) con un orologio simulato (`aco.demo.ambiente.Orologio`) su qualche mese dal 6/7/2026; il comportamento degli enti e le decisioni della persona sono scenari (`aco.demo.scenari`). Interpretazioni ed estrazioni vengono da un LLM finto deterministico (modello `demo-llm-finto`), a volte sbagliato di proposito per avere correzioni umane. Dalla 0.9 nessuna scorciatoia: anche T08, T16, T25, T26 e T27, la conferma del collegamento debole, lo smistamento della posta estranea, le decisioni sulle anomalie e la pubblicazione con oscuramento passano dai servizi (`pratiche.manuali`, `pratiche.segnalazioni`, `pec.smistamento`, `pratiche.revisioni`, `risposte.pubblica`), come dalla web e dalla CLI.
 - **DEMO-R12.** Rapporto e credenziali: `DEMO.json` (conteggi per stato e tipo, copertura, pratiche di esempio per ogni caso, fonti, connessioni bloccate) e `LEGGIMI-DEMO.md` (utente `demo@demo.invalid`, amministratore, token API e MCP, segreto del webhook di esempio). La scala «piccola» gira nella CI (`tests/test_demo.py`).
+- **DEMO-R13.** «Entra nella demo» (richiesta di Fabio del 15/12/2026, #27): nell'istanza demo la pagina di accesso ha il pulsante «Entra nella demo». Il pulsante fa un POST con CSRF a `accesso/demo/`, che fa entrare come `demo@demo.invalid` senza scrivere utente e password. La vista:
+  - esiste solo con `demo = true` (altrimenti 404);
+  - accetta solo POST;
+  - entra solo come utente demo attivo e non amministratore (altrimenti 404).
+
+  Test `test_entra_nella_demo_senza_credenziali`.
 
 ### 14.1 Lacune emerse dalla demo
 
@@ -206,6 +212,7 @@ Testo della 0.8, per memoria: messaggi `riformulazione` e `segnalazione_anac` ma
 
 - **0.1 (1/12/2026).** Prima stesura (decisione L): livelli, corpus PEC, termini, limiti per ente e per casella (decisione I), rimando a 15, API/MCP, matrice Linux/macOS/Windows, copertura, «ogni bug un test». Riassorbe e rinumera il § 9 della 09.
 - **0.2 (1/12/2026).** Revisione avversaria: dichiarati i disallineamenti con 05, 07, 09, 10, 11, 12, 14 e test di assenza TST-R94; TST-R72 allineato a 02 PEC-R15b (CLI unica, CHECK, audit, solo sessione web); TST-R51 rimanda a 02 PEC-R18h (pause, `sospesa`, 4xx, Europe/Rome, tolto `conta_ricevute`); confine N giorni corretto; domini condivisi; CLI `aco`; `time-machine` unico; presa in carico; non-regressione sul codice riusato; TST-R62 firma e LLM; soglie marcate [S]/[proposta]; licenze e fonti.
+- **0.10 (15/12/2026).** DEMO-R13: pulsante «Entra nella demo» nella pagina di accesso dell'istanza demo, anche sulla piattaforma pubblica (09 DEP-R08, #27).
 - **0.9 (9/12/2026).** Lacune del § 14.1 chiuse nel codice (#21) e demo senza scorciatoie (DEMO-R05, DEMO-R11): copertura con ogni tipo di revisione, `riformulazione`, T27, `parere_garante`, documenti oscurati e pubblicati; test `tests/test_lacune_demo.py`.
 - **0.8 (9/12/2026).** Nuovo § 14 «Istanza demo» (DEMO-R01..R12, attuato) su richiesta di Fabio: `aco demo crea|elimina`, dati reali di enti e CIG, scenari per ogni stato e transizione, marcatura DEMO, nessuna connessione esterna; lacune emerse (§ 14.1); CA-TST-06.
 - **0.7 (9/12/2026).** TST-R31: le firme non si verificano (D-32), alterare la busta non cambia l'atteso; test degli scambi della pratica in `tests/test_scambi.py` e axe-core sulla conversazione in `tests/test_browser.py`.

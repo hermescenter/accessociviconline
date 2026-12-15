@@ -261,7 +261,7 @@ invio_abilitato = false                  # anche se true, serve l'approvazione u
 - l'applicazione ascolta solo su 127.0.0.1, quindi l'intestazione può venire solo dal proxy.
 
 **DEP-R08.** Piattaforma pubblica in fase dimostrativa (decisione di Fabio del 14/12/2026): **https://piattaforma.accessociviconline.it** serve un'istanza demo (16 § 14) in modalità `server`, con `demo = true`.
-- La pagina di accesso mostra le credenziali dimostrative e il pulsante **«Iscriviti» disattivato** («Le iscrizioni apriranno con le prime campagne pubbliche»).
+- La pagina di accesso ha il pulsante **«Entra nella demo»** (16 DEMO-R13: un clic, senza credenziali), mostra le credenziali dimostrative e il pulsante **«Iscriviti» disattivato** («Le iscrizioni apriranno con le prime campagne pubbliche»).
 - **Nessun account** si crea da web.
 - La password dell'amministratore demo è cambiata rispetto a quella pubblicata ed è conservata sul server.
 - Gira **senza consumer huey** (`--senza-coda`): niente scheduler, invii, letture IMAP o webhook.

@@ -3,12 +3,13 @@
 from django.contrib.auth import views as auth
 from django.urls import path
 
-from aco.web import guidata, pubblico, viste
+from aco.web import demo, guidata, pubblico, viste
 
 app_name = "web"
 urlpatterns = [
     path("", viste.cruscotto, name="cruscotto"),
     path("accesso/", auth.LoginView.as_view(template_name="web/accesso.html"), name="accesso"),
+    path("accesso/demo/", demo.entra_demo, name="entra_demo"),  # 16 DEMO-R13: solo con demo = true
     path("uscita/", auth.LogoutView.as_view(next_page="web:accesso"), name="uscita"),
     path("benvenuto/", guidata.inizio, name="benvenuto"),
     path("benvenuto/firma/anteprima.png", guidata.anteprima_firma, name="anteprima_firma"),

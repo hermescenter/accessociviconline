@@ -70,6 +70,28 @@ def test_pagina_di_accesso_della_piattaforma_pubblica(db, settings, monkeypatch)
     assert "demo@demo.invalid" in t and "demo-accesso-civico" in t
 
 
+def test_entra_nella_demo_senza_credenziali(db, settings, monkeypatch):
+    """16 DEMO-R13 (#27): un clic entra come utente demo; solo in demo, solo POST, mai un amministratore."""
+    from django.contrib.auth import get_user_model
+    U = get_user_model()
+    U.objects.create_user(username="demo@demo.invalid", password="demo-accesso-civico")
+    U.objects.create_superuser(username="admin@demo.invalid", password="admin-accesso-civico")
+    assert Client().post("/accesso/demo/").status_code == 404  # non demo
+    assert "Entra nella demo" not in Client().get("/accesso/").content.decode()
+    monkeypatch.setattr(settings.CONF, "demo", True)
+    assert "Entra nella demo" in Client().get("/accesso/").content.decode()
+    c = Client()
+    assert c.get("/accesso/demo/").status_code == 405
+    r = c.post("/accesso/demo/")
+    assert r.status_code == 302 and r["Location"] == "/"
+    assert U.objects.get(id=c.session["_auth_user_id"]).username == "demo@demo.invalid"
+    assert c.get("/").status_code == 200
+    U.objects.filter(username="demo@demo.invalid").update(is_superuser=True)  # mai entrare come amministratore
+    assert Client().post("/accesso/demo/").status_code == 404
+    c = Client(enforce_csrf_checks=True)
+    assert c.post("/accesso/demo/").status_code == 403  # CSRF obbligatorio
+
+
 # ---------------------------------------------------------------- procedura guidata
 
 def test_procedura_guidata_completa(db, settings):

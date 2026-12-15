@@ -5,14 +5,14 @@ description: "Istanza dimostrativa di Accesso Civico Online: un comando crea qua
 
 # Istanza demo
 
-**Versione 0.3 (14/12/2026).** Specifica: [16 § 14 — Istanza demo](spec/16-test.md#14-istanza-demo-richiesta-di-fabio-del-9122026) (DEMO-R01..R12). Richiesta di Fabio Pietrosanti del 9/12/2026.
+**Versione 0.4 (15/12/2026).** Specifica: [16 § 14 — Istanza demo](spec/16-test.md#14-istanza-demo-richiesta-di-fabio-del-9122026) (DEMO-R01..R12). Richiesta di Fabio Pietrosanti del 9/12/2026.
 
 Un'istanza completa da guardare e provare, **senza nessuna PEC reale**: tre caselle di invio e una di ricezione finte, qualche mese di campagne, richieste, ricevute, risposte degli enti, scadenze, riesami, interpretazioni ed estrazioni. Tutto è passato dal **codice vero** (macchina a stati, scheduler, invio SMTP e lettura IMAP verso server finti locali, ricevute con `daticert.xml`, eventi con catena di hash, archivio sha256) con un orologio simulato dal 6 luglio 2026.
 
 ## Provarla online
 
 La demo è pubblicata su **[piattaforma.accessociviconline.it]({{ site.piattaforma }}/accesso/)** (09 DEP-R08).
-- Si entra con utente `demo@demo.invalid` e password `demo-accesso-civico`.
+- Si entra con il pulsante **«Entra nella demo»**, senza scrivere niente, oppure con utente `demo@demo.invalid` e password `demo-accesso-civico`.
 - Le iscrizioni sono disattivate e apriranno con le prime campagne pubbliche.
 - L'istanza online non invia nulla: niente scheduler, PEC, IMAP o webhook.
 - Ogni notte torna allo stato iniziale.
@@ -107,6 +107,7 @@ La prima versione della demo aveva mostrato funzioni previste dalla specifica ma
 
 ## Registro delle revisioni
 
+- **0.4 (15/12/2026).** Pulsante «Entra nella demo» (16 DEMO-R13, #27).
 - **0.3 (14/12/2026).** Demo pubblicata su piattaforma.accessociviconline.it (09 DEP-R08): senza invii, ripristinata ogni notte, iscrizioni disattivate.
 - **0.2 (9/12/2026).** Lacune chiuse nel codice e demo senza scorciatoie: correzione del destinatario, riformulazione, difensore civico, segnalazione ANAC preparata, collegamento debole, parere del Garante, revisioni aperte dal codice, pubblicazione con oscuramento, coda delle estrazioni; numeri della scala media rimisurati.
 - **0.1 (9/12/2026).** Prima versione: comando, contenuto, visita guidata, marcatura, copia scaricabile.

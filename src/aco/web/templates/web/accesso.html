@@ -2,8 +2,10 @@
 {% block contenuto %}
 <h1>Accesso</h1>
 {% if demo %}<div class="alert alert-info" role="note" style="max-width:28rem">
-<p class="mb-1"><strong>Istanza dimostrativa.</strong> Dati inventati, nessuna PEC reale. Entra con:</p>
-<p class="mb-0">utente <code>demo@demo.invalid</code> · password <code>demo-accesso-civico</code></p>
+<p class="mb-1"><strong>Istanza dimostrativa.</strong> Dati inventati, nessuna PEC reale.</p>
+<form method="post" action="{% url 'web:entra_demo' %}" class="mb-2">{% csrf_token %}
+<button class="btn btn-primary">Entra nella demo</button></form>
+<p class="mb-0 small">oppure con utente <code>demo@demo.invalid</code> · password <code>demo-accesso-civico</code></p>
 </div>{% endif %}
 <form method="post" style="max-width:28rem">{% csrf_token %}
 {% include "web/_form.html" %}

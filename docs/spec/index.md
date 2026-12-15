@@ -5,7 +5,7 @@ description: "Indice della specifica tecnica di Accesso Civico Online: sezioni 0
 
 # Specifica tecnica
 
-**Versione 0.37 (14/12/2026), bozza per revisione; M1-M6 implementati e provati senza invii reali; mancano il collaudo con caselle PEC reali (#9), la revisione legale del modello (#1) e il lancio della prima campagna (#10) (stato in § 5.0).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (predefinito 7), nessun limite per dominio PEC (2/12/2026), LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Decisioni del 2/12/2026: **categorie di richiesta** riusabili (17), **fino a 10 CIG dello stesso ente** per richiesta con al massimo 5 tipi di documento, **ambito soggettivo** e blocco «Ambito di applicazione» (18), modello di richiesta 0.3 con revisione legale in un documento separato, richiedente anche **persona giuridica** con il legale rappresentante (10 RAP-R05), **prima richiesta singola e poi una aggregata al mese** per ente (04 CAM-R04c, CAM-R04d), **più caselle PEC economiche** invece di una casella «massiva», con pool di invio, taratura dei limiti, invii nelle 24 ore e casella di ricezione separata (D-27; 02 PEC-R03f, PEC-R05d; 04 CAM-R03b, CAM-R03c, SCH-R43). Decisione del 3/12/2026: invii **7 giorni su 7** a **ritmo costante**, prima campagna con 1 casella di ricezione e 3 di invio, tutto inviato entro 4 mesi (D-29; 04 LIM-08, SCH-R02.6; 02 PEC-R05d). Decisioni del 7/12/2026: interpretazione delle risposte **solo via LLM** all'inizio, regole come segnale (D-30; 05 LLM-R36b), e **framework configurabile** di analisi delle risposte con domande, campi, metadati e KPI per campagna (D-31; 20). Decisione del 9/12/2026: **scambi della pratica** leggibili (conversazione, allegati ad albero, scheda dei metadati di ogni file con correzione umana) e **firme digitali come rumore tecnico**, mai verificate né mostrate (D-32; 02 § 8, 08 § 8.3, 20 § 2bis). Il primo cliente via API è il progetto analisi-spesa-ict.
+**Versione 0.38 (15/12/2026), bozza per revisione; M1-M6 implementati e provati senza invii reali; mancano il collaudo con caselle PEC reali (#9), la revisione legale del modello (#1) e il lancio della prima campagna (#10) (stato in § 5.0).** Dettaglia la [specifica funzionale](../specifica.md) fino al livello in cui si può scrivere il codice. Decisioni fisse (vedi `DECISIONI.md`): Python, solo SQLite autocontenuto, AGPL-3.0, solo PEC verso gli enti, al massimo 1 richiesta ogni N giorni per ente su tutta la piattaforma (predefinito 7), nessun limite per dominio PEC (2/12/2026), LLM configurabili, segnalazioni ANAC mai automatiche, riuso massimo di librerie. Decisioni del 1/12/2026: **costruzione da zero** con design nostro ([perché da zero](../perche-da-zero.md)), riuso di librerie per ogni componente, **uso anche locale** leggero (installazione con un comando, una cartella dati, nessun servizio esterno), **interfaccia MCP** con gli stessi permessi dell'API (mai invio, approvazioni, segnalazioni), **firma autografa in immagine** nei PDF. Decisioni del 2/12/2026: **categorie di richiesta** riusabili (17), **fino a 10 CIG dello stesso ente** per richiesta con al massimo 5 tipi di documento, **ambito soggettivo** e blocco «Ambito di applicazione» (18), modello di richiesta 0.3 con revisione legale in un documento separato, richiedente anche **persona giuridica** con il legale rappresentante (10 RAP-R05), **prima richiesta singola e poi una aggregata al mese** per ente (04 CAM-R04c, CAM-R04d), **più caselle PEC economiche** invece di una casella «massiva», con pool di invio, taratura dei limiti, invii nelle 24 ore e casella di ricezione separata (D-27; 02 PEC-R03f, PEC-R05d; 04 CAM-R03b, CAM-R03c, SCH-R43). Decisione del 3/12/2026: invii **7 giorni su 7** a **ritmo costante**, prima campagna con 1 casella di ricezione e 3 di invio, tutto inviato entro 4 mesi (D-29; 04 LIM-08, SCH-R02.6; 02 PEC-R05d). Decisioni del 7/12/2026: interpretazione delle risposte **solo via LLM** all'inizio, regole come segnale (D-30; 05 LLM-R36b), e **framework configurabile** di analisi delle risposte con domande, campi, metadati e KPI per campagna (D-31; 20). Decisione del 9/12/2026: **scambi della pratica** leggibili (conversazione, allegati ad albero, scheda dei metadati di ogni file con correzione umana) e **firme digitali come rumore tecnico**, mai verificate né mostrate (D-32; 02 § 8, 08 § 8.3, 20 § 2bis). Il primo cliente via API è il progetto analisi-spesa-ict.
 
 ## 1. Sezioni
 
@@ -79,12 +79,12 @@ Conteggio automatico dei requisiti numerati **definiti** (`XXX-Rnn` a inizio rig
 | 13 | MCP | 31 |
 | 14 | FIR | 32 |
 | 15 | ANO | 28 |
-| 16 | TST, DEMO | 56 |
+| 16 | TST, DEMO | 57 |
 | 17 | CAT | 27 |
 | 18 | AMB | 9 |
 | 19 | PERM | 28 |
 | 20 | ANR | 27 |
-| **totale** | | **859** |
+| **totale** | | **860** |
 
 Il prefisso `LIM` compare in 01 e in 04, `DEP` in 09 e in 11, con numeri diversi: per citarli si scrive sempre la sezione (`01 LIM-R03`, `11 DEP-R50`).
 
@@ -236,6 +236,8 @@ Risolte il 1/12/2026 (decisioni A-F in `DECISIONI.md`) e tolte dalla tabella: D-
 Restano anche i punti [da verificare] della revisione legale (sospensione dei termini per i controinteressati, sabato e patroni nelle scadenze, conservazione delle ricevute dopo una cancellazione GDPR), elencati in 01 § 12 e 03 § 13.
 
 ## 7. Registro delle revisioni
+
+**Revisione 0.38 (15/12/2026, richiesta di Fabio, #27).** 16 0.10 (DEMO-R13): pulsante «Entra nella demo» nella pagina di accesso dell'istanza demo e della piattaforma pubblica; requisiti 860 (+1).
 
 **Revisione 0.37 (14/12/2026, decisione di Fabio).** Piattaforma pubblica dimostrativa su piattaforma.accessociviconline.it: 09 0.14 (DEP-R07 proxy HTTPS e CSRF, DEP-R08 istanza demo pubblica senza invii, iscrizioni disattivate, ripristino notturno), pagina di accesso con le credenziali demo e «Iscriviti» disattivato, pulsanti «Accedi» e «Iscriviti» sul sito; requisiti 859 (+2).
 
