@@ -19,7 +19,7 @@ interrompere e riprendere. Servono curl, sha256sum, zstd, tar e python3.
 
 | settimana | creato | dimensione | pacchetti | commit del codice | file |
 |---|---|---:|---:|---|---|
-| 2026-W51 | 2026-12-14 | 0.01 GB | 2 | `a2d310ba56` | [manifest](https://visibilita.51-158-36-151.sslip.io/snapshots/accessociviconline/2026-W51/manifest.json) · [replica](https://visibilita.51-158-36-151.sslip.io/snapshots/accessociviconline/2026-W51/REPLICA.md) |
+| 2026-W51 | 2026-12-20 | 0.02 GB | 2 | `d3f17eb93a` | [manifest](https://visibilita.51-158-36-151.sslip.io/snapshots/accessociviconline/2026-W51/manifest.json) · [replica](https://visibilita.51-158-36-151.sslip.io/snapshots/accessociviconline/2026-W51/REPLICA.md) |
 
 Si tengono le ultime settimane; i pacchetti che non cambiano sono condivisi, quindi una settimana nuova occupa solo
 quello che è cambiato.
